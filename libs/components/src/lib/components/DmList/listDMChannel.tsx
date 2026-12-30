@@ -10,6 +10,7 @@ import {
 	selectVoiceJoined,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { generateE2eId, toggleDisableHover } from '@mezon/utils';
 import { memo, useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useSelector } from 'react-redux';
@@ -60,7 +61,7 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 
 		const totalAdjustment = heightAroundComponent + streamAdjustment + callAdjustment + voiceAdjustment + pinnedSectionHeight;
 
-		return `calc(100dvh - ${totalAdjustment}px)`;
+		return `calc(100dvh - ${totalAdjustment}px - var(--mz-audio-bar-h, 0px) + var(--mz-audio-bar-shift, 0px))`;
 	}, [streamPlay, isInCall, isVoiceJoined, pinnedCount]);
 
 	const [height, setHeight] = useState<string | number>(calculateHeight());
@@ -68,8 +69,8 @@ const ListDMChannel = ({ listDM, isPinnedList, pinnedCount = 0 }: ListDMChannelP
 	useEffect(() => {
 		const updateHeight = () => setHeight(calculateHeight());
 		updateHeight();
-		window.addEventListener('resize', updateHeight);
-		return () => window.removeEventListener('resize', updateHeight);
+		window.addEventListener(WINDOW_EVENTS.resize, updateHeight);
+		return () => window.removeEventListener(WINDOW_EVENTS.resize, updateHeight);
 	}, [calculateHeight]);
 
 	const parentRef = useRef<HTMLDivElement>(null);

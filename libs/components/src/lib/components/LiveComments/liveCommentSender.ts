@@ -39,6 +39,7 @@ export interface LiveCommentClanRosterEntry {
 	entities?: {
 		entities?: Record<string, LiveCommentClanMember | undefined>;
 	};
+	profileCache?: Record<string, LiveCommentClanMember | undefined>;
 	rosterCapped?: boolean;
 }
 
@@ -56,6 +57,7 @@ export interface ResolveLiveCommentSenderInput {
 	rosterCapped: boolean;
 	fallbackMember?: LiveCommentClanMember | null;
 	fallbackName?: string | null;
+	fallbackAvatar?: string | null;
 }
 
 export const truncateLiveComment = (text: string, maxLength = MAX_LIVE_COMMENT_LENGTH): string => {
@@ -84,7 +86,7 @@ export const findMemberInAnyLoadedClan = (
 	let fallbackMatch: LiveCommentClanMember | null = null;
 	for (const [clanId, clanRoster] of Object.entries(byClans)) {
 		if (excludeClanId && clanId === excludeClanId) continue;
-		const member = clanRoster?.entities?.entities?.[normalizedUserId];
+		const member = clanRoster?.entities?.entities?.[normalizedUserId] ?? clanRoster?.profileCache?.[normalizedUserId];
 		if (!member) continue;
 		const hasUserName = Boolean(member.user?.display_name?.trim() || member.user?.username?.trim());
 		const hasUserAvatar = Boolean(member.user?.avatar_url?.trim());
@@ -102,7 +104,8 @@ export const resolveLiveCommentSender = ({
 	rosterLoaded,
 	rosterCapped,
 	fallbackMember,
-	fallbackName
+	fallbackName,
+	fallbackAvatar
 }: ResolveLiveCommentSenderInput): LiveCommentSender | null => {
 	const normalizedUserId = typeof userId === 'string' ? userId.trim() : '';
 	if (
@@ -138,6 +141,7 @@ export const resolveLiveCommentSender = ({
 	const memberAvatar =
 		getAvatarForPrioritize(clanMember?.clan_avatar?.trim() || undefined, clanMember?.user?.avatar_url?.trim() || undefined) ||
 		fallbackMember?.user?.avatar_url?.trim() ||
+		fallbackAvatar?.trim() ||
 		'';
 	if (fallbackMemberName) {
 		return {

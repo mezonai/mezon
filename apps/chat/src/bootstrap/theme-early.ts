@@ -62,13 +62,11 @@ try {
 		'--mz-glass-modal-pct-light',
 		'--mz-glass-island-pct-light',
 		'--mz-glass-side-pct-light',
-		'--mz-glass-settings-pct-light',
 		'--mz-glass-surface-pct-dark',
 		'--mz-glass-elevated-pct-dark',
 		'--mz-glass-modal-pct-dark',
 		'--mz-glass-island-pct-dark',
-		'--mz-glass-side-pct-dark',
-		'--mz-glass-settings-pct-dark'
+		'--mz-glass-side-pct-dark'
 	];
 	if (mode === 'liquid-glass') {
 		const src = surface && typeof surface === 'object' ? surface : {};
@@ -86,13 +84,11 @@ try {
 		root.style.setProperty('--mz-glass-modal-pct-light', `${Math.round(96 - t * 38)}%`);
 		root.style.setProperty('--mz-glass-island-pct-light', `${Math.round(96 - t * 38)}%`);
 		root.style.setProperty('--mz-glass-side-pct-light', `${Math.round(96 - t * 36)}%`);
-		root.style.setProperty('--mz-glass-settings-pct-light', `${Math.round(97 - t * 29)}%`);
 		root.style.setProperty('--mz-glass-surface-pct-dark', `${Math.round(88 - t * 68)}%`);
 		root.style.setProperty('--mz-glass-elevated-pct-dark', `${Math.round(94 - t * 50)}%`);
 		root.style.setProperty('--mz-glass-modal-pct-dark', `${Math.round(94 - t * 44)}%`);
 		root.style.setProperty('--mz-glass-island-pct-dark', `${Math.round(94 - t * 46)}%`);
 		root.style.setProperty('--mz-glass-side-pct-dark', `${Math.round(94 - t * 44)}%`);
-		root.style.setProperty('--mz-glass-settings-pct-dark', `${Math.round(96 - t * 34)}%`);
 	} else {
 		root.removeAttribute('data-mz-material');
 		root.removeAttribute('data-mz-glass-intensity');

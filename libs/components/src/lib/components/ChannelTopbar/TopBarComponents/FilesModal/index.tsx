@@ -1,19 +1,23 @@
-import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
+import { useEnsureClanMembers, useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import {
+	appActions,
 	attachmentActions,
 	getStore,
+	messagesActions,
 	selectAllListDocumentByChannel,
 	selectAttachmentPaginationByChannel,
 	selectCurrentDM,
 	selectCurrentUserId,
 	selectCurrentUsername,
+	selectIsShowCanvas,
 	useAppDispatch,
-	useAppSelector
+	useAppSelector,
+	type AttachmentEntity
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { AttachmentTypeUpload, isRealClanId } from '@mezon/utils';
 import type { RefObject, UIEvent } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGalleryTarget } from '../../GalleryModal';
 import EmptyFile from './EmptyFile';
@@ -39,6 +43,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 	const pagination = useAppSelector((state) => selectAttachmentPaginationByChannel(state, channelId, AttachmentTypeUpload.doc));
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const currentUsername = useAppSelector(selectCurrentUsername);
+	const isShowCanvas = useAppSelector(selectIsShowCanvas);
 	const currentDm = useAppSelector(selectCurrentDM);
 	const modalRef = useRef<HTMLDivElement>(null);
 
@@ -90,9 +95,28 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 		}
 	};
 
+	const handleJumpToMessage = useCallback(
+		(attachment: AttachmentEntity) => {
+			if (!attachment.message_id || !channelId) return;
+			if (isShowCanvas) dispatch(appActions.setIsShowCanvas(false));
+
+			dispatch(
+				messagesActions.jumpToMessage({
+					clanId: clanId || '0',
+					messageId: attachment.message_id,
+					channelId
+				})
+			);
+			onClose();
+		},
+		[channelId, clanId, dispatch, isShowCanvas, onClose]
+	);
+
 	const filteredAttachments = allAttachments.filter(
 		(attachment) => attachment.filename && attachment.filename.toLowerCase().includes(keywordSearch.toLowerCase())
 	);
+	const visibleUploaderIds = useMemo(() => filteredAttachments.map((attachment) => attachment?.uploader), [filteredAttachments]);
+	useEnsureClanMembers(clanId, visibleUploaderIds, !isDirect);
 
 	useEscapeKeyClose(modalRef, onClose);
 	useOnClickOutside(modalRef, onClose, rootRef);
@@ -101,7 +125,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 		<div
 			ref={modalRef}
 			tabIndex={-1}
-			className="absolute top-10 right-0 max-md:fixed max-md:top-14 max-md:left-4 max-md:right-4 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
+			className="absolute top-10 right-0 max-md:fixed max-md:top-[calc(3.5rem_+_var(--mz-audio-bar-h,0px))] max-md:left-4 max-md:right-4 rounded-xl dark:shadow-shadowBorder shadow-shadowInbox z-[99999999] origin-top-right"
 		>
 			<div className="mz-glass-elevated flex bg-theme-setting-primary flex-col rounded-xl min-h-[400px] w-full md:w-[480px] max-h-[80vh] lg:w-[540px]  shadow-sm overflow-hidden">
 				<div className=" bg-theme-setting-nav flex flex-row items-center justify-between p-[16px] h-12">
@@ -124,6 +148,7 @@ const FileModal = ({ onClose, rootRef }: FileModalProps) => {
 							channelId={channelId}
 							isDirect={isDirect}
 							fallbackUsername={fallbackUsernames[attachment.uploader ?? '']}
+							onJumpToMessage={handleJumpToMessage}
 						/>
 					))}
 

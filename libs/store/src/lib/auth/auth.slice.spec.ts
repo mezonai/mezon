@@ -866,7 +866,7 @@ describe('logOut clean-up order', () => {
 		await pending;
 
 		expect(calls).toEqual(['logOutMezon:start', 'logOutMezon:end', 'publish:null:logout', 'clearStorage']);
-		expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:surface-material:v1']));
+		expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:surface-material:v1', 'persist:emojiRecent']));
 		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
 		expect(store.getState()[AUTH_FEATURE_KEY].session).toBeNull();
 	});
@@ -883,5 +883,98 @@ describe('logOut clean-up order', () => {
 		expect(restoreLocalStorage).toHaveBeenCalledTimes(1);
 		expect(store.getState()[AUTH_FEATURE_KEY].isLogin).toBe(false);
 		consoleError.mockRestore();
+	});
+
+	const withMockLocalStorage = async (initialEntries: Array<[string, string]>, run: (storageMap: Map<string, string>) => Promise<void>) => {
+		const storageMap = new Map<string, string>(initialEntries);
+		const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			value: {
+				get length() {
+					return storageMap.size;
+				},
+				key(index: number) {
+					return Array.from(storageMap.keys())[index] ?? null;
+				},
+				getItem(key: string) {
+					return storageMap.get(key) ?? null;
+				},
+				setItem(key: string, val: string) {
+					storageMap.set(key, val);
+				},
+				removeItem(key: string) {
+					storageMap.delete(key);
+				},
+				clear() {
+					storageMap.clear();
+				}
+			},
+			configurable: true,
+			writable: true
+		});
+
+		try {
+			await run(storageMap);
+		} finally {
+			if (prevDescriptor) {
+				Object.defineProperty(globalThis, 'localStorage', prevDescriptor);
+			} else {
+				delete (globalThis as Record<string, unknown>).localStorage;
+			}
+		}
+	};
+
+	it('clears only the logging-out user personal reminders on logOut and preserves other accounts in restoreLocalStorage', async () => {
+		await withMockLocalStorage(
+			[
+				['mezon:personal_reminders:v1:user-7', '[{"id":1}]'],
+				['mezon:personal_reminders:v1:user-8', '[{"id":2}]'],
+				['other_ephemeral_key', 'gone']
+			],
+			async (storageMap) => {
+				const store = createStore();
+				store.dispatch(authActions.setSession({ ...sessionWithoutIdToken, user_id: 'user-7' }));
+				const pending = store.dispatch(logOut({}));
+				finishServerLogout();
+				await pending;
+
+				expect(storageMap.has('mezon:personal_reminders:v1:user-7')).toBe(false);
+				expect(storageMap.has('mezon:personal_reminders:v1:user-8')).toBe(true);
+				expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-7']));
+				expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-8']));
+				expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['other_ephemeral_key']));
+			}
+		);
+	});
+
+	it('resolves logout user id from sessionRef JWT claims when redux has no account or session', async () => {
+		const refToken = `header.${Buffer.from(JSON.stringify({ uid: 'user-7' })).toString('base64url')}.signature`;
+		jest.mocked(getMezonCtx).mockImplementation(
+			() =>
+				({
+					logOutMezon: mockLogOutMezon,
+					sessionRef: { current: { ...sessionWithoutIdToken, token: refToken } }
+				}) as never
+		);
+
+		await withMockLocalStorage(
+			[
+				['mezon:personal_reminders:v1:user-7', '[{"id":1}]'],
+				['mezon:personal_reminders:v1:user-8', '[{"id":2}]'],
+				['other_ephemeral_key', 'gone']
+			],
+			async (storageMap) => {
+				const store = createStore();
+				const pending = store.dispatch(logOut({}));
+				finishServerLogout();
+				await pending;
+
+				expect(storageMap.has('mezon:personal_reminders:v1:user-7')).toBe(false);
+				expect(storageMap.has('mezon:personal_reminders:v1:user-8')).toBe(true);
+				expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-7']));
+				expect(restoreLocalStorage).toHaveBeenCalledWith(expect.arrayContaining(['mezon:personal_reminders:v1:user-8']));
+				expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['other_ephemeral_key']));
+			}
+		);
 	});
 });

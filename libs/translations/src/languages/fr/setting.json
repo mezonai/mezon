@@ -45,10 +45,6 @@
 		"chat": "Conversation",
 		"webBrowser": "Navigateur web",
 		"appIcon": "Icône",
-		"advanced": "Avancé",
-		"appVersion": "Version de l'application",
-		"startUp": "Démarrage",
-		"quitApp": "Quitter l'application",
 		"server": "Serveur"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Cette clé a expiré. Générez-en une nouvelle pour passer en direct.",
 		"error": "Impossible d'obtenir la clé de stream. Veuillez réessayer."
 	},
-	"autoStart": {
-		"title": "Démarrer l'application automatiquement",
-		"description": "Ouvrez automatiquement l'application au démarrage de l'ordinateur pour que vous puissiez l'utiliser immédiatement."
-	},
-	"hardwareAcceleration": {
-		"title": "Utiliser l'accélération graphique si disponible",
-		"description": "Lorsqu'activé, l'application exploitera la puissance du GPU (carte graphique) pour traiter les tâches graphiques intensives comme le rendu d'images 3D et le décodage vidéo. Cela augmente les taux de rafraîchissement et la réactivité de l'interface. En cas d'erreurs d'affichage ou de plantements de l'application, essayez de désactiver cette fonctionnalité pour améliorer la stabilité."
-	},
-	"autoHidden": {
-		"title": "Démarrer caché avec le système d'exploitation",
-		"description": "L'application démarrera automatiquement en mode caché lors de l'exécution avec le système d'exploitation."
-	},
 	"activity": {
 		"title": "Afficher mon activité",
 		"description": "Partagez vos activités actuelles avec vos amis. Cela les aide à savoir ce que vous faites et facilite la connexion !"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Quoi de neuf",
 		"whatsNew": "Quoi de neuf"
-	},
-	"updateGate": {
-		"outOfDateVersion": "NOUVELLE VERSION PRÊTE",
-		"updateExperience": "Une mise à jour rapide est nécessaire pour continuer à utiliser nos dernières fonctionnalités familiales.",
-		"updateNow": "Mettre à jour maintenant",
-		"versionInfo": "VERSION"
 	},
 	"language": {
 		"title": "Langue",
@@ -176,6 +154,10 @@
 			"title": "Ne pas recevoir de messages d'inconnus",
 			"description": "Lorsque cette option est activée, seules les personnes qui sont vos amis peuvent démarrer une conversation avec vous.",
 			"denied": "Vous ne pouvez pas envoyer de message à cet utilisateur."
+		},
+		"allowFindMe": {
+			"title": "Autoriser les autres à me trouver pour m'ajouter comme ami",
+			"description": "Lorsque cette option est désactivée, on peut toujours vous envoyer une demande d'ami, mais votre nom et votre avatar restent masqués jusqu'à ce que vous l'acceptiez."
 		}
 	}
 }

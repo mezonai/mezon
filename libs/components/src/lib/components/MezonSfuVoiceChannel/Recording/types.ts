@@ -1,4 +1,4 @@
-export type RecordingStatus = 'idle' | 'starting' | 'recording' | 'stopping' | 'error';
+export type RecordingStatus = 'idle' | 'starting' | 'recording' | 'paused' | 'stopping' | 'error';
 
 export type RecordingPipeline = 'worker' | 'canvas' | 'none';
 

@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { AppDispatch } from '../store';
 import { EStateFriend, friendsActions } from './friend.slice';
 
@@ -78,6 +79,6 @@ export function initFriendRelationCrossTabSync(dispatch: AppDispatch): () => voi
 		}
 	};
 
-	window.addEventListener('storage', handler);
-	return () => window.removeEventListener('storage', handler);
+	window.addEventListener(WINDOW_EVENTS.storage, handler);
+	return () => window.removeEventListener(WINDOW_EVENTS.storage, handler);
 }

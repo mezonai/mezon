@@ -80,7 +80,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled, isMeeting = false }: Vo
 	};
 
 	return (
-		<div className="pointer-events-auto absolute left-1/2 top-[62px] z-30 flex max-h-[184px] w-full max-w-md -translate-x-1/2 flex-col gap-2 overflow-y-auto px-3">
+		<div className="mz-voice-waiting pointer-events-auto absolute left-1/2 top-[62px] z-30 flex max-h-[184px] w-full max-w-md -translate-x-1/2 flex-col gap-2 overflow-y-auto px-3">
 			{waitingUsers.map((user) => {
 				const label = user.display_name?.trim() || user.username?.trim() || user.user_id;
 				const isBusy = busyUserId === user.user_id;
@@ -105,7 +105,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled, isMeeting = false }: Vo
 							<div className="min-w-0 flex-1">
 								<div className="flex items-center min-w-0">
 									<span className="truncate text-sm font-semibold">{label}</span>
-									<ProNameBadge userId={user.user_id} className="ml-1" />
+									<ProNameBadge userId={user.user_id} className="ml-1" onDark />
 								</div>
 								<div className="truncate text-xs text-zinc-300">
 									{isMeeting
@@ -127,7 +127,7 @@ export const VoiceWaitingBanner = ({ channelId, enabled, isMeeting = false }: Vo
 								type="button"
 								disabled={Boolean(busyUserId)}
 								onClick={() => void handleReview(user.user_id, true)}
-								className="rounded-lg bg-green-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-green-500 disabled:opacity-50"
+								className="rounded-lg bg-green-700 px-3 py-1 text-xs font-semibold text-white transition hover:bg-green-600 disabled:opacity-50"
 							>
 								{isBusy ? '...' : t('voiceWaiting.admit', 'Admit')}
 							</button>

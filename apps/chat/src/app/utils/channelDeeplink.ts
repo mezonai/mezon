@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { isMobileBrowser, openAppDeeplink } from './deeplink';
 
 export const getMobileChannelPath = (pathname: string): string | null => {
@@ -27,14 +28,14 @@ export const attemptChannelAppBeforeLogin = (path: string, continueLogin: () => 
 	};
 	const pause = () => clearTimeout(timer);
 	document.addEventListener('visibilitychange', resume);
-	window.addEventListener('pagehide', pause);
-	window.addEventListener('pageshow', resume);
+	window.addEventListener(WINDOW_EVENTS.pageHide, pause);
+	window.addEventListener(WINDOW_EVENTS.pageShow, resume);
 	resume();
 	return () => {
 		disposed = true;
 		pause();
 		document.removeEventListener('visibilitychange', resume);
-		window.removeEventListener('pagehide', pause);
-		window.removeEventListener('pageshow', resume);
+		window.removeEventListener(WINDOW_EVENTS.pageHide, pause);
+		window.removeEventListener(WINDOW_EVENTS.pageShow, resume);
 	};
 };

@@ -115,21 +115,6 @@
 .scrollbar-hide::-webkit-scrollbar {
 	display: none;
 }
-.react-datepicker {
-	background-color: var(--bg-option-theme) !important	;
-}
-.react-datepicker__header {
-	background: var(--bg-option-theme) !important;
-	color: var(--text-theme-primary) !important;
-	border-top-left-radius: 8px !important;
-	border-top-right-radius: 8px !important;
-}
-.react-datepicker__current-month {
-	color: var(--text-theme-primary) !important;
-}
-.react-datepicker__day-name {
-	color: var(--text-theme-primary) !important;
-}
 /* Hide scrollbar for IE, Edge and Firefox */
 .scrollbar-hide {
 	-ms-overflow-style: none;
@@ -979,12 +964,6 @@ input:-webkit-autofill:active {
 	animation: line-retract 1.5s forwards;
 }
 
-.custom-datepicker {
-	&::-webkit-calendar-picker-indicator {
-		opacity: 0;
-	}
-}
-
 .contexify_itemContent {
 	width: 100%;
 }
@@ -1721,59 +1700,130 @@ input:-webkit-autofill:active {
 	}
 }
 
-html.mobile-open-app-banner-active {
-	--mobile-open-app-banner-offset: calc(56px + env(safe-area-inset-top, 0px));
-	--mobile-app-vh: calc(100dvh - var(--mobile-open-app-banner-offset));
-}
+@mixin app-below-top-strip {
+	--mobile-app-vh: calc(100dvh - var(--app-top-strip));
 
-html.mobile-open-app-banner-active #root {
-	position: fixed;
-	top: var(--mobile-open-app-banner-offset);
-	right: 0;
-	bottom: 0;
-	left: 0;
-	overflow: clip;
-}
+	#root {
+		position: fixed;
+		top: var(--app-top-strip);
+		right: 0;
+		bottom: 0;
+		left: 0;
+		overflow: clip;
+	}
 
-html.mobile-open-app-banner-active .fixed.top-0:not(.relative):not([data-testid='mobile-open-app-banner']),
-html.mobile-open-app-banner-active .fixed.inset-0:not(.relative):not([data-testid='mobile-open-app-modal']) {
-	top: var(--mobile-open-app-banner-offset);
-	max-height: var(--mobile-app-vh);
-}
+	.fixed.top-0:not(.relative):not([data-testid='mobile-open-app-banner']),
+	.fixed.inset-0:not(.relative):not([data-testid='mobile-open-app-modal']) {
+		top: var(--app-top-strip);
+		max-height: var(--mobile-app-vh);
+	}
 
-@media (min-width: 480px) {
-	html.mobile-open-app-banner-active .sbm\:relative.top-0 {
-		top: 0;
-		max-height: none;
+	@media (min-width: 480px) {
+		.sbm\:relative.top-0 {
+			top: 0;
+			max-height: none;
+		}
+	}
+
+	.h-dvh {
+		height: var(--mobile-app-vh);
+	}
+
+	.h-heightWithoutTopBar,
+	.h-heightWithoutTopBarMobile,
+	.h-messageViewChatDM {
+		height: calc(var(--mobile-app-vh) - 50px);
+	}
+
+	.h-heighChannelList {
+		height: calc(var(--mobile-app-vh) - 56px);
+	}
+
+	.h-heightMessageViewChat {
+		height: calc(var(--mobile-app-vh) - 112px);
+	}
+
+	.h-heightMessageViewChatMobile {
+		height: calc(var(--mobile-app-vh) - 62px);
+	}
+
+	.h-heightMessageViewChatDM {
+		height: calc(var(--mobile-app-vh) - 100px);
+	}
+
+	.h-heightMessageViewChatThread {
+		height: calc(var(--mobile-app-vh) - 120px);
 	}
 }
 
-html.mobile-open-app-banner-active .h-dvh {
-	height: var(--mobile-app-vh);
+html.mobile-open-app-banner-active {
+	--mobile-open-app-banner-offset: calc(56px + env(safe-area-inset-top, 0px));
+	--app-top-strip: var(--mobile-open-app-banner-offset);
+
+	@include app-below-top-strip;
 }
 
-html.mobile-open-app-banner-active .h-heightWithoutTopBar,
-html.mobile-open-app-banner-active .h-heightWithoutTopBarMobile,
-html.mobile-open-app-banner-active .h-messageViewChatDM {
-	height: calc(var(--mobile-app-vh) - 50px);
+@media (max-width: 767.98px) {
+	html.mz-audio-bar-open {
+		--app-top-strip: calc(var(--mobile-open-app-banner-offset, 0px) + 44px);
+
+		@include app-below-top-strip;
+	}
 }
 
-html.mobile-open-app-banner-active .h-heighChannelList {
-	height: calc(var(--mobile-app-vh) - 56px);
+.mz-typing-dots {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 1.5px;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	padding-top: 1px;
+
+	> span {
+		width: 3.5px;
+		height: 3.5px;
+		border-radius: 9999px;
+		background: currentColor;
+		opacity: 0.35;
+		animation: mz-typing-dot 1221ms infinite;
+	}
+
+	> span:nth-child(2) {
+		animation-delay: 222ms;
+	}
+
+	> span:nth-child(3) {
+		animation-delay: 444ms;
+	}
 }
 
-html.mobile-open-app-banner-active .h-heightMessageViewChat {
-	height: calc(var(--mobile-app-vh) - 112px);
+@keyframes mz-typing-dot {
+	0% {
+		transform: translateY(0);
+		opacity: 0.35;
+		animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+	}
+	30% {
+		transform: translateY(-2px);
+		opacity: 1;
+		animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+	}
+	60%,
+	100% {
+		transform: translateY(0);
+		opacity: 0.35;
+	}
 }
 
-html.mobile-open-app-banner-active .h-heightMessageViewChatMobile {
-	height: calc(var(--mobile-app-vh) - 62px);
+@media (prefers-reduced-motion: reduce) {
+	.mz-typing-dots > span {
+		animation: none;
+	}
 }
 
-html.mobile-open-app-banner-active .h-heightMessageViewChatDM {
-	height: calc(var(--mobile-app-vh) - 100px);
-}
-
-html.mobile-open-app-banner-active .h-heightMessageViewChatThread {
-	height: calc(var(--mobile-app-vh) - 120px);
+.mz-motion-off .mz-typing-dots > span {
+	animation: none;
 }

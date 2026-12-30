@@ -2,6 +2,8 @@ import { EmojiSuggestionProvider, useQuickReactionEmoji } from '@mezon/core';
 import {
 	appActions,
 	fetchDMSetting,
+	quickReactionActions,
+	selectAllowFindMe,
 	selectIsQuickReactionEnabled,
 	selectIsQuickReply,
 	selectOnlyFriendsDM,
@@ -22,18 +24,20 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 	const { t } = useTranslation('setting');
 	const isQuickReply = useSelector(selectIsQuickReply);
 	const onlyFriendsDM = useSelector(selectOnlyFriendsDM);
+	const allowFindMe = useSelector(selectAllowFindMe);
 	const quickReaction = useQuickReactionEmoji();
 	const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
 	const [isQuickReactionPickerOpen, setIsQuickReactionPickerOpen] = useState(false);
 	const dispatch = useAppDispatch();
 
 	const handleSelectQuickReaction = (emojiId: string, emojiShortname: string) => {
-		dispatch(appActions.setQuickReactionEmoji({ id: emojiId, shortname: emojiShortname }));
+		dispatch(quickReactionActions.updateQuickReactionSetting({ emoji: { id: emojiId, shortname: emojiShortname } }));
 		setIsQuickReactionPickerOpen(false);
 	};
 
 	useEffect(() => {
 		dispatch(fetchDMSetting());
+		dispatch(quickReactionActions.fetchQuickReactionSetting());
 	}, [dispatch]);
 
 	const rows = [
@@ -50,6 +54,13 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 			description: t('chat.onlyFriendsDm.description'),
 			checked: onlyFriendsDM,
 			onChange: () => dispatch(updateDMSetting({ only_friends_dm: !onlyFriendsDM }))
+		},
+		{
+			id: 'allow_find_me_switch',
+			title: t('chat.allowFindMe.title'),
+			description: t('chat.allowFindMe.description'),
+			checked: allowFindMe,
+			onChange: () => dispatch(updateDMSetting({ only_friends_dm: onlyFriendsDM, allow_find_me: !allowFindMe }))
 		}
 	] as const;
 
@@ -121,7 +132,9 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 							)}
 							{t('chat.quickReactionChange')}
 						</button>
-						{renderSwitch('quick_reaction_switch', isQuickReactionEnabled, () => dispatch(appActions.toggleIsQuickReactionEnabled()))}
+						{renderSwitch('quick_reaction_switch', isQuickReactionEnabled, () =>
+							dispatch(quickReactionActions.updateQuickReactionSetting({ enabled: !isQuickReactionEnabled }))
+						)}
 					</div>
 					{isQuickReactionPickerOpen && (
 						<div className="rounded-lg border border-color-primary bg-theme-setting-primary">

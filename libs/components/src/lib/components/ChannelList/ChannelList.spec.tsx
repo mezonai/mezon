@@ -58,6 +58,15 @@ jest.mock(
 );
 
 jest.mock(
+	'@mezon/transport',
+	() => ({
+		CLOSE_CLAN_SETTINGS_EVENT: 'mezon:close-clan-settings',
+		WINDOW_EVENTS: { resize: 'resize' }
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
 	'@mezon/store',
 	() => {
 		const channels = [

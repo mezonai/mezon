@@ -35,6 +35,7 @@ import { ACTIVITIES_API_FEATURE_KEY, activitiesAPIReducer } from './activities/a
 import { SETTING_USER_FEATURE_KEY, reconcileRehydratedSettings, settingUserReducer } from './app/setting.slice';
 import { adminApplicationReducer } from './application/applications.slice';
 import { attachmentReducer } from './attachment/attachments.slice';
+import { AUDIO_PLAYER_FEATURE_KEY, audioPlayerReducer } from './audioPlayer/audioPlayer.slice';
 import { auditLogReducer } from './auditLog/auditLog.slice';
 import { auditLogFilterReducer } from './auditLog/auditLogFilter.slice';
 import { canvasAPIReducer } from './canvas/canvasAPI.slice';
@@ -61,7 +62,7 @@ import { audioCallReducer } from './dmcall/audioCall.slice';
 import { DMCallReducer } from './dmcall/dmcall.slice';
 import { dragAndDropReducer } from './dragAndDrop/dragAndDrop.slice';
 import { E2EE_FEATURE_KEY, e2eeReducer } from './e2ee/e2ee.slice';
-import { emojiRecentReducer } from './emojiSuggestion/emojiRecent.slice';
+import { EMOJI_RECENT_PERSISTED_KEYS, emojiRecentReducer, reconcileRehydratedEmojiRecent } from './emojiSuggestion/emojiRecent.slice';
 import { errorListenerMiddleware } from './errors/errors.listener';
 import { ERRORS_FEATURE_KEY, errorsReducer } from './errors/errors.slice';
 import { eventManagementReducer } from './eventManagement/eventManagement.slice';
@@ -77,10 +78,13 @@ import { notificationSettingReducer } from './notificationSetting/notificationSe
 import { defaultNotificationClanReducer } from './notificationSetting/notificationSettingClan.slice';
 import { ONBOARDING_FEATURE_KEY, onboardingReducer } from './onboarding/onboarding.slice';
 import { permissionRoleChannelReducer } from './permissionChannel/permissionRoleChannel.slice';
+import { PERSONAL_REMINDERS_FEATURE_KEY, personalRemindersReducer } from './personalReminders/personalReminders.slice';
 import { pinMessageReducer } from './pinMessages/pinMessage.slice';
+import { PLAN_LIMIT_FEATURE_KEY, planLimitReducer } from './planLimit/planLimit.slice';
 import { OVERRIDDEN_POLICIES_FEATURE_KEY, overriddenPoliciesReducer } from './policies/overriddenPolicies.slice';
 import { POLLS_FEATURE_KEY, pollsReducer } from './polls/polls.slice';
 import { QUICK_MENU_FEATURE_KEY, quickMenuReducer } from './quickMenu/quickMenu.slice';
+import { QUICK_REACTION_FEATURE_KEY, quickReactionReducer } from './quickReaction/quickReaction.slice';
 import { REPORT_MESSAGE_FEATURE_KEY, reportMessageReducer } from './reportMessage/reportMessage.slice';
 import { IsShowReducer, RolesClanReducer, roleIdReducer } from './roleclan/roleclan.slice';
 import { SEARCH_MESSAGES_FEATURE_KEY, searchMessageReducer } from './searchmessages/searchmessage.slice';
@@ -149,10 +153,20 @@ const persistedAppReducer = persistReducer(
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
 			'history',
-			'isOpenRecommand'
+			'isOpenRecommand',
+			'quickReactionEmoji',
+			'isQuickReactionEnabled'
 		]
 	},
 	appReducer
+);
+
+const persistedQuickReactionReducer = persistReducer(
+	{
+		key: QUICK_REACTION_FEATURE_KEY,
+		storage
+	},
+	quickReactionReducer
 );
 
 const persistedEmojiSuggestionReducer = persistReducer(
@@ -166,7 +180,9 @@ const persistedEmojiSuggestionReducer = persistReducer(
 const persistedEmojiRecentReducer = persistReducer(
 	{
 		key: 'emojiRecent',
-		storage
+		storage,
+		whitelist: EMOJI_RECENT_PERSISTED_KEYS,
+		stateReconciler: reconcileRehydratedEmojiRecent
 	},
 	emojiRecentReducer
 );
@@ -289,6 +305,15 @@ const persistedComunityReducer = persistReducer(
 	comunityReducer
 );
 
+const persistedAudioPlayerReducer = persistReducer(
+	{
+		key: AUDIO_PLAYER_FEATURE_KEY,
+		storage,
+		whitelist: ['volume']
+	},
+	audioPlayerReducer
+);
+
 const persistedChannelAppReducer = persistReducer(
 	{
 		key: CHANNEL_APP,
@@ -328,7 +353,7 @@ const persistedChannelMetaReducer = persistReducer(
 	{
 		key: 'channelmeta',
 		storage,
-		blacklist: ['entities', 'ids']
+		blacklist: ['entities', 'ids', 'manuallyUnreadChannelIds', 'manualUnreadMarkerIds']
 	},
 	channelMetaReducer
 );
@@ -436,14 +461,18 @@ const reducer = {
 	[COMPOSE_FEATURE_KEY]: persistedCompose,
 	groupCall: groupCallReducer,
 	[QUICK_MENU_FEATURE_KEY]: quickMenuReducer,
+	[QUICK_REACTION_FEATURE_KEY]: persistedQuickReactionReducer,
 	[COMUNITY_FEATURE_KEY]: persistedComunityReducer,
 	[TRANSACTION_HISTORY_FEATURE_KEY]: transactionHistoryReducer,
 	[WALLET_FEATURE_KEY]: persistedWalletStore,
 	[USER_STATUS_FEATURE_KEY]: statusReducer,
 	[DEVICES_FEATURE_KEY]: devicesReducer,
 	[POLLS_FEATURE_KEY]: persistedPollsReducer,
+	[AUDIO_PLAYER_FEATURE_KEY]: persistedAudioPlayerReducer,
 	[CDN_SIGNATURE_FEATURE_KEY]: cdnSignatureReducer,
-	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer
+	[SETTING_USER_FEATURE_KEY]: persistedSettingUserReducer,
+	[PERSONAL_REMINDERS_FEATURE_KEY]: personalRemindersReducer,
+	[PLAN_LIMIT_FEATURE_KEY]: planLimitReducer
 };
 
 let storeInstance = configureStore({

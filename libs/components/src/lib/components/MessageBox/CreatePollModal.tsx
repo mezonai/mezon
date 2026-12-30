@@ -137,7 +137,7 @@ function CreatePollModal({ onClose, onSubmit }: CreatePollModalProps) {
 
 			{/* Modal */}
 			<div ref={modalRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
-				<div className="bg-theme-primary rounded-lg w-full max-w-[480px] mx-4 shadow-xl">
+				<div className="mz-glass-modal bg-theme-primary rounded-lg w-full max-w-[480px] mx-4 shadow-xl">
 					{/* Header */}
 					<div className="flex items-center justify-between p-4">
 						<h2 className="text-xl font-semibold text-theme-primary-active">{t('poll.createTitle')}</h2>
@@ -247,7 +247,7 @@ function CreatePollModal({ onClose, onSubmit }: CreatePollModalProps) {
 								</span>
 
 								{durationDropdownOpen && (
-									<div className="absolute left-0 right-0 top-full mt-1 z-50 rounded border border-theme-primary bg-theme-setting-primary shadow-xl overflow-hidden">
+									<div className="mz-glass-elevated absolute left-0 right-0 top-full mt-1 z-50 rounded border border-theme-primary bg-theme-setting-primary shadow-xl overflow-hidden">
 										{DURATION_OPTIONS.map((option) => (
 											<button
 												key={option.value}
@@ -298,7 +298,7 @@ function CreatePollModal({ onClose, onSubmit }: CreatePollModalProps) {
 
 			{emojiPickerIndex !== null && (
 				<div
-					className="fixed z-[70] w-[420px] max-w-[calc(100vw-3rem)] rounded-lg border border-theme-primary bg-theme-setting-primary shadow-xl"
+					className="mz-glass-elevated fixed z-[70] w-[420px] max-w-[calc(100vw-3rem)] rounded-lg border border-theme-primary bg-theme-setting-primary shadow-xl"
 					style={{ top: `${emojiPickerPosition.top}px`, left: `${emojiPickerPosition.left}px` }}
 				>
 					<EmojiSuggestionProvider>

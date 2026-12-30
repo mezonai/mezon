@@ -50,6 +50,7 @@ export const DATA_E2E_IDENTIFIER = {
 		},
 		button: {
 			edit_profile: '',
+			my_documents: '',
 			add_role: ''
 		},
 		action: {
@@ -68,6 +69,30 @@ export const DATA_E2E_IDENTIFIER = {
 					cancel: '',
 					save: ''
 				}
+			},
+			personal_reminder: {
+				input: {
+					title: '',
+					date: '',
+					time: '',
+					repeat: '',
+					note: ''
+				},
+				error: '',
+				button: {
+					delete: '',
+					edit: '',
+					close: '',
+					cancel: '',
+					save: ''
+				}
+			}
+		},
+		personal_reminders: {
+			item: '',
+			empty: '',
+			button: {
+				add: ''
 			}
 		},
 		role: {
@@ -278,6 +303,7 @@ export const DATA_E2E_IDENTIFIER = {
 				start_modal: '',
 				button_create: '',
 				button_create_dropdown: '',
+				button_create_meeting_link: '',
 				button_edit: '',
 				button_close: '',
 				next: '',
@@ -624,6 +650,7 @@ export const DATA_E2E_IDENTIFIER = {
 					kick: '',
 					mute_mic: '',
 					record: '',
+					pause_record: '',
 					open_context: ''
 				},
 				time_record: '',
@@ -1007,7 +1034,8 @@ export const DATA_E2E_IDENTIFIER = {
 			}
 		},
 		button: {
-			wave_to_say_hi: ''
+			wave_to_say_hi: '',
+			calendar_event: ''
 		},
 		search_message: {
 			button: {
@@ -1124,6 +1152,7 @@ export const DATA_E2E_IDENTIFIER = {
 			tab: '',
 			quick_reply_switch: '',
 			only_friends_dm_switch: '',
+			allow_find_me_switch: '',
 			quick_reaction_switch: ''
 		}
 	},

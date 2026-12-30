@@ -22,6 +22,7 @@ import { fetchUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
+import { personalRemindersActions } from '../personalReminders/personalReminders.slice';
 import type { RootState } from '../store';
 import { walletActions } from '../wallet/wallet.slice';
 import { profileBannerUpdated } from './profileBanner.actions';
@@ -138,22 +139,30 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 	}
 );
 
+const GRPC_FAILED_PRECONDITION = 9;
+const HTTP_PRECONDITION_FAILED = 412;
+
+export const isFailedPreconditionError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_FAILED_PRECONDITION || code === HTTP_PRECONDITION_FAILED || status === HTTP_PRECONDITION_FAILED;
+};
+
 export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		const deletedUserId = (thunkAPI.getState() as RootState)?.account?.userProfile?.user?.id || '';
 
 		const response = await mezon.client.deleteAccount(mezon.session);
 		thunkAPI.dispatch(authActions.setLogout());
+		if (deletedUserId) {
+			thunkAPI.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: deletedUserId }));
+		}
 		thunkAPI.dispatch(walletActions.setLogout());
 		clearApiCallTracker();
 		return response;
 	} catch (error) {
-		//Todo: check clan owner before deleting account
-		// TODO: This toast needs i18n but it's in Redux slice, need to handle differently
-		toast.error('Error: You are the owner of the clan');
+		toast.error(t(isFailedPreconditionError(error) ? 'accountSetting:toast.deleteAccount.ownsClan' : 'accountSetting:toast.deleteAccount.error'));
 		throw error;
-		// captureSentryError(error, 'account/deleteaccount');
-		// return thunkAPI.rejectWithValue(error);
 	}
 });
 
@@ -167,6 +176,9 @@ export const isLinkConflictError = (error: unknown): boolean => {
 
 export const isLinkedToAnotherAccountError = (error: unknown): boolean =>
 	isLinkConflictError(error) && (error as { linkedToAnotherAccount?: unknown }).linkedToAnotherAccount === true;
+
+export const isLinkedToThisAccountError = (error: unknown): boolean =>
+	isLinkConflictError(error) && (error as { linkedToThisAccount?: unknown }).linkedToThisAccount === true;
 
 const GRPC_RESOURCE_EXHAUSTED = 8;
 const HTTP_TOO_MANY_REQUESTS = 429;
@@ -196,9 +208,13 @@ export const addPhoneNumber = createAsyncThunk<ApiLinkAccountConfirmRequest, { d
 				return thunkAPI.rejectWithValue({ ...err, message: messageData }, {});
 			} else if (isLinkConflictError(error)) {
 				await thunkAPI.dispatch(getUserProfile({ noCache: true }));
-				const phoneNumber = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.user?.phone_number;
+				const phoneNumber = (thunkAPI.getState() as RootState)[ACCOUNT_FEATURE_KEY]?.userProfile?.user?.phone_number?.trim();
 				return thunkAPI.rejectWithValue(
-					{ code: GRPC_ALREADY_EXISTS, linkedToAnotherAccount: !phoneNumber?.trim() },
+					{
+						code: GRPC_ALREADY_EXISTS,
+						linkedToAnotherAccount: !phoneNumber,
+						linkedToThisAccount: !!phoneNumber && phoneNumber === data.phone_number?.trim()
+					},
 					{ error: { toast: false } }
 				);
 			} else {
@@ -566,10 +582,12 @@ export const selectProfileBannerByUserId = createSelector(
 		if (!userId || userId === '0') return undefined;
 		if (account?.user?.id === userId) return account.banner ?? account.user.banner;
 		if (profileBanners?.[userId] !== undefined) return profileBanners[userId];
-		const currentClanBanner = currentClanId ? clans?.[currentClanId]?.entities.entities[userId]?.user?.banner : undefined;
+		const currentClanBanner = currentClanId
+			? (clans?.[currentClanId]?.entities?.entities?.[userId]?.user?.banner ?? clans?.[currentClanId]?.profileCache?.[userId]?.user?.banner)
+			: undefined;
 		if (currentClanBanner !== undefined) return currentClanBanner;
 		for (const clan of Object.values(clans ?? {})) {
-			const banner = clan.entities.entities[userId]?.user?.banner;
+			const banner = clan?.entities?.entities?.[userId]?.user?.banner ?? clan?.profileCache?.[userId]?.user?.banner;
 			if (banner !== undefined) return banner;
 		}
 		const suppliedBanner = profileUser?.id === userId ? profileUser.banner : undefined;

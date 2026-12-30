@@ -105,7 +105,14 @@
 		"back": "Кире",
 		"cancel": "Кире кагу",
 		"createQuickEvent": "Тиз чара булдыру",
-		"quickEventTitle": "Тиз чара"
+		"createMeetingLink": "Очрашу сылтамасы ясау"
+	},
+	"quickEvent": {
+		"title": "{{name}} белән тиз очрашу",
+		"description": "{{clan}} өчен {{name}} белән тиз очрашу.",
+		"optionDescription": "Тышкы очрашуны шунда ук булдырыгыз. Соңыннан аны үзгәртә аласыз.",
+		"fullOptionDescription": "Чараны булдырганчы барлык мәгълүматны тутырыгыз.",
+		"createFailed": "Тиз чараны булдырып булмады. Кабат тырышып карагыз."
 	},
 	"tabs": {
 		"location": "Урын",

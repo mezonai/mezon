@@ -11,9 +11,11 @@ import {
 	selectCurrentTopicId,
 	selectIsShowCreateTopic,
 	threadsActions,
+	toastActions,
 	topicsActions
 } from '@mezon/store';
-import { QUICK_MENU_TYPE, notificationService } from '@mezon/utils';
+import i18n from '@mezon/translations';
+import { QUICK_MENU_TYPE } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { ShouldRevalidateFunction } from 'react-router-dom';
 import type { CustomLoaderFunction } from './appLoader';
@@ -64,7 +66,10 @@ const openLinkedTopic = async (dispatch: AppDispatch, clanId: string, channelId:
 	}
 	if (!messageId || (!isTopicOpen && !(await waitForTopicFetch(topicId)))) return;
 	if (selectCurrentTopicId(getStore().getState()) !== topicId) return;
-	dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
+	const jump = await dispatch(messagesActions.jumpToMessage({ clanId, channelId, messageId, topicId }));
+	if (messagesActions.jumpToMessage.fulfilled.match(jump) && !jump.payload) {
+		dispatch(toastActions.addToast({ message: i18n.t('message:messageDeleteReply'), type: 'error' }));
+	}
 };
 
 let linkedChatChannelId = '';
@@ -107,7 +112,6 @@ export const channelLoader: CustomLoaderFunction = async ({ params, request, dis
 		}
 	});
 	dispatch(channelsActions.setPreviousChannels({ clanId, channelId }));
-	notificationService.setCurrentChannelId(channelId);
 	dispatch(topicsActions.setIsShowCreateTopic(false));
 	dispatch(topicsActions.setCurrentTopicId(''));
 	if (!canvasId) {

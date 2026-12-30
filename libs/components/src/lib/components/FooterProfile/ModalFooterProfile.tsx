@@ -1,4 +1,5 @@
 import { useEscapeKeyClose } from '@mezon/core';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
 import ModalUserProfile from '../ModalUserProfile';
@@ -54,12 +55,12 @@ const ModalFooterProfile = ({ userId, avatar, name, isDM, userStatusProfile, roo
 			}
 		};
 
-		window.addEventListener('focus', handleWindowFocus);
+		window.addEventListener(WINDOW_EVENTS.focus, handleWindowFocus);
 		document.addEventListener('click', handleDocumentClick, true);
 		document.addEventListener('keydown', handleEscapeKey);
 
 		return () => {
-			window.removeEventListener('focus', handleWindowFocus);
+			window.removeEventListener(WINDOW_EVENTS.focus, handleWindowFocus);
 			document.removeEventListener('click', handleDocumentClick, true);
 			document.removeEventListener('keydown', handleEscapeKey);
 		};

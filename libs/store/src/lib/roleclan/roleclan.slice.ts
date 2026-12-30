@@ -3,12 +3,12 @@ import type { IRolesClan, LoadingStatus, UsersClanEntity } from '@mezon/utils';
 import { EPermissionId } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
-import type { ApiRole, ApiRoleListEventResponse, ApiUpdateRoleOrderRequest, ApiUpdateRoleRequest, RoleUserListRoleUser } from 'mezon-js';
+import type { ApiRole, ApiRoleListEventResponse, ApiUpdateRoleOrderRequest, ApiUpdateRoleRequest } from 'mezon-js';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
-import { selectEntitesUserClans } from '../clanMembers/clan.members';
+import { selectClanMemberPointEntities } from '../clanMembers/clan.members';
 import type { MezonValueContext } from '../helpers';
-import { ensureSession, fetchDataWithSocketFallback, getMezonCtx, withRetry } from '../helpers';
+import { ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import type { PermissionUserEntity } from '../policies/policies.slice';
 import { selectAllPermissionsDefaultEntities } from '../policies/policies.slice';
 import type { RootState } from '../store';
@@ -36,7 +36,6 @@ export interface RolesClanState extends EntityState<RolesClanEntity, string> {
 		string,
 		{
 			roles: Record<string, RolesClanEntity>;
-			roleMembers: Record<string, RoleUserListRoleUser[]>;
 			loadingStatus: LoadingStatus;
 			cache?: CacheMetadata;
 		}
@@ -48,7 +47,6 @@ export interface RolesClanState extends EntityState<RolesClanEntity, string> {
 
 const getInitialClanState = () => ({
 	roles: {},
-	roleMembers: {},
 	loadingStatus: 'not loaded' as LoadingStatus
 });
 
@@ -166,38 +164,10 @@ export const fetchRolesClan = createAsyncThunk(
 	}
 );
 
-type FetchReturnMembersRole = {
-	roleID: string;
-	members: RoleUserListRoleUser[];
-};
-
 type FetchMembersRolePayload = {
 	roleId: string;
 	clanId: string;
 };
-export const fetchMembersRole = createAsyncThunk('MembersRole/fetchMembersRole', async ({ roleId, clanId }: FetchMembersRolePayload, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		const response = await withRetry((session) => mezon.client.listRoleUsers(session, roleId, 100, ''), {
-			maxRetries: 3,
-			initialDelay: 1000,
-			scope: 'clan-role-users',
-			mezon
-		});
-		if (!response.role_users) {
-			return thunkAPI.rejectWithValue([]);
-		}
-		return {
-			roleID: roleId,
-			clanId,
-			members: response.role_users
-		} as FetchReturnMembersRole & { clanId: string };
-	} catch (error) {
-		captureSentryError(error, 'MembersRole/fetchMembersRole');
-		return thunkAPI.rejectWithValue(error);
-	}
-});
-
 export const fetchDeleteRole = createAsyncThunk(
 	'DeleteRole/fetchDeleteRole',
 
@@ -256,6 +226,12 @@ export const fetchCreateRole = createAsyncThunk(
 	}
 );
 
+type RoleMemberProfile = {
+	username?: string;
+	display_name?: string;
+	avatar?: string;
+};
+
 type UpdateRolePayload = {
 	roleId: string;
 	title: string | undefined;
@@ -267,6 +243,7 @@ type UpdateRolePayload = {
 	clanId: string;
 	maxPermissionId: string;
 	roleIcon?: string;
+	userProfiles?: Record<string, RoleMemberProfile>;
 };
 
 export const updateRole = createAsyncThunk(
@@ -282,7 +259,8 @@ export const updateRole = createAsyncThunk(
 			removePermissionIds,
 			clanId,
 			maxPermissionId,
-			roleIcon
+			roleIcon,
+			userProfiles
 		}: UpdateRolePayload,
 		thunkAPI
 	) => {
@@ -315,10 +293,10 @@ export const updateRole = createAsyncThunk(
 
 			const roles = store.rolesclan.entities;
 			const permission = selectAllPermissionsDefaultEntities(store);
-			const listUserClan = selectEntitesUserClans(store);
+			const listUserClan = selectClanMemberPointEntities(store);
 			const updatedRole = roles[roleId];
 
-			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan);
+			const updateRoleData = handleMapUpdateRole(updatedRole, body, permission, listUserClan, userProfiles);
 
 			return updateRoleData;
 		} catch (error) {
@@ -328,14 +306,19 @@ export const updateRole = createAsyncThunk(
 	}
 );
 
-export const updateRoleOrder = createAsyncThunk('UpdateRole/updateRolesOrder', async ({ clan_id, roles }: ApiUpdateRoleOrderRequest, thunkAPI) => {
-	try {
-		const mezon = await ensureSession(getMezonCtx(thunkAPI));
-		await mezon.client.updateRoleOrder(mezon.session, { clan_id, roles });
-	} catch (e) {
-		console.error('Error', e);
+export const updateRoleOrder = createAsyncThunk<void, ApiUpdateRoleOrderRequest, { rejectedMeta: { error: { toast: boolean } } }>(
+	'UpdateRole/updateRolesOrder',
+	async ({ clan_id, roles }, thunkAPI) => {
+		try {
+			const mezon = await ensureSession(getMezonCtx(thunkAPI));
+			await mezon.client.updateRoleOrder(mezon.session, { clan_id, roles });
+		} catch (e) {
+			captureSentryError(e, 'UpdateRole/updateRolesOrder');
+			if ((e as { code?: number })?.code === 7) thunkAPI.dispatch(fetchRolesClan({ clanId: clan_id, noCache: true }));
+			return thunkAPI.rejectWithValue(e, { error: { toast: false } });
+		}
 	}
-});
+);
 
 type updatePermission = {
 	roleId: string;
@@ -609,27 +592,19 @@ export const RolesClanSlice = createSlice({
 				state.loadingStatus = 'error';
 				state.error = action.error.message;
 			});
-		builder
-			.addCase(fetchMembersRole.fulfilled, (state: RolesClanState, action: PayloadAction<FetchReturnMembersRole & { clanId: string }>) => {
-				const { roleID, members, clanId } = action.payload;
-				if (!state.byClans[clanId]) {
-					state.byClans[clanId] = getInitialClanState();
-				}
-				state.byClans[clanId].roleMembers[roleID] = members;
-			})
-			.addCase(updateRole.fulfilled, (state: RolesClanState, action: PayloadAction<RolesClanEntity>) => {
-				const role = action.payload;
-				const clanId = role.clan_id;
+		builder.addCase(updateRole.fulfilled, (state: RolesClanState, action: PayloadAction<RolesClanEntity>) => {
+			const role = action.payload;
+			const clanId = role.clan_id;
 
-				if (clanId && state.byClans[clanId]?.roles[role.id]) {
-					state.byClans[clanId].roles[role.id] = role;
-				}
+			if (clanId && state.byClans[clanId]?.roles[role.id]) {
+				state.byClans[clanId].roles[role.id] = role;
+			}
 
-				RolesClanAdapter.updateOne(state, {
-					id: role.id,
-					changes: role
-				});
+			RolesClanAdapter.updateOne(state, {
+				id: role.id,
+				changes: role
 			});
+		});
 	}
 });
 
@@ -760,7 +735,6 @@ export const RolesClanReducer = RolesClanSlice.reducer;
 export const rolesClanActions = {
 	...RolesClanSlice.actions,
 	fetchRolesClan,
-	fetchMembersRole,
 	fetchDeleteRole,
 	fetchCreateRole,
 	updateRole,
@@ -828,7 +802,8 @@ const handleMapUpdateRole = (
 	role: RolesClanEntity,
 	body: ApiUpdateRoleRequest,
 	permissions: Record<string, PermissionUserEntity>,
-	users: Record<string, UsersClanEntity>
+	users: Record<string, UsersClanEntity>,
+	userProfiles?: Record<string, RoleMemberProfile>
 ): RolesClanEntity => {
 	const {
 		active_permission_ids = [],
@@ -859,17 +834,25 @@ const handleMapUpdateRole = (
 		if (removeUserSet.has(id)) continue;
 		if (existingUserIdSet.has(id)) continue;
 		const u = users[id];
-		if (!u) continue;
-
-		userUpdate.push({
-			id: u.id,
-			avatar_url: u.clan_avatar || u.user?.avatar_url,
-			display_name: u.prioritizeName,
-			username: u.user?.username,
-			lang_tag: u.user?.lang_tag,
-			location: u.user?.location,
-			online: u.user?.online
-		});
+		if (u) {
+			userUpdate.push({
+				id: u.id,
+				avatar_url: u.clan_avatar || u.user?.avatar_url,
+				display_name: u.clan_nick || u.prioritizeName || u.user?.display_name,
+				username: u.user?.username,
+				lang_tag: u.user?.lang_tag,
+				location: u.user?.location,
+				online: u.user?.online
+			});
+		} else {
+			const profile = userProfiles?.[id];
+			userUpdate.push({
+				id,
+				...(profile?.avatar ? { avatar_url: profile.avatar } : {}),
+				...(profile?.display_name ? { display_name: profile.display_name } : {}),
+				...(profile?.username ? { username: profile.username } : {})
+			});
+		}
 		existingUserIdSet.add(id);
 	}
 

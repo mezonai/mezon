@@ -11,10 +11,11 @@ type IMessageAvatarProps = {
 	message: IMessageWithUser;
 	isEditing?: boolean;
 	mode?: number;
+	frameHovered?: boolean;
 	onClick?: (e: React.MouseEvent<HTMLImageElement, MouseEvent>) => void;
 };
 
-const MessageAvatar = ({ message, mode, onClick }: IMessageAvatarProps) => {
+const MessageAvatar = ({ message, mode, frameHovered, onClick }: IMessageAvatarProps) => {
 	useAppSelector(selectAvatarVersion);
 	const clanAvatar = message?.clan_avatar;
 	const generalAvatar = message?.avatar;
@@ -45,7 +46,7 @@ const MessageAvatar = ({ message, mode, onClick }: IMessageAvatarProps) => {
 	const isAnonymous = message.sender_id === process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID;
 	return (
 		<div className="absolute left-[16px]">
-			<UserAvatarFrame userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)}>
+			<UserAvatarFrame userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} hovered={frameHovered}>
 				<AvatarImage
 					onContextMenu={(e) => {
 						e.preventDefault();
@@ -78,5 +79,6 @@ export default memo(
 		prev.message.clan_avatar === curr.message.clan_avatar &&
 		prev.message.avatar === curr.message.avatar &&
 		prev.message.sender_id === curr.message.sender_id &&
+		prev.frameHovered === curr.frameHovered &&
 		Boolean(prev.message.isAnonymous) === Boolean(curr.message.isAnonymous)
 );

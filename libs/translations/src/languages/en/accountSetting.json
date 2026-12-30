@@ -91,6 +91,7 @@
 		"emptyOtp": "OTP invalid!",
 		"resendOtp": "Resend OTP!",
 		"tooFast": "Too fast. Please wait {{seconds}} seconds before sending OTP again.",
+		"accountHasPhone": "Your account already has a linked phone number, so it can't be changed",
 		"alreadyLinked": "Phone number is already linked to your account",
 		"alreadyLinkedToAnother": "Phone number is already linked to another account",
 		"verifyOtpMessage": "Please verify the OTP code sent to",
@@ -100,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Account deleted successfully",
-			"error": "You are the owner of the clan"
+			"ownsClan": "Transfer or delete the clans you own before deleting your account",
+			"error": "Could not delete your account. Please try again."
 		}
 	},
 	"phoneNumberSetting": {

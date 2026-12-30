@@ -445,9 +445,7 @@ export const joinChannel = createAsyncThunk(
 							channelMembersActions.fetchChannelMembers({ clanId, channelId, channelType: ChannelType.CHANNEL_TYPE_CHANNEL })
 						);
 					}
-					if (!channel?.channel_private) {
-						thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId }));
-					}
+					thunkAPI.dispatch(channelMembersActions.checkBanInChannel({ clanId, channelId }));
 				}
 			}
 			thunkAPI.dispatch(channelsActions.setModeResponsive({ clanId, mode: ModeResponsive.MODE_CLAN }));
@@ -517,7 +515,8 @@ export const createNewChannel = createAsyncThunk('channels/createNewChannel', as
 		const errorMess = error.code ? t(`errors:error_${error.code}`) : error?.message || 'Something went wrong';
 
 		return thunkAPI.rejectWithValue({
-			message: errorMess
+			message: errorMess,
+			code: error?.code
 		});
 	}
 });
@@ -1107,6 +1106,16 @@ export const initialChannelsState: ChannelsState = {
 	showScrollDownButton: {}
 };
 
+const categoryOf = ({ category_id, category_name }: Partial<ChannelsEntity>): Partial<ChannelsEntity> =>
+	category_id && category_id !== '0' ? { category_id, ...(category_name && { category_name }) } : {};
+
+const moveThreadsWithChannel = (entityState: EntityState<ChannelsEntity, string>, channelId: string, channel: Partial<ChannelsEntity>) => {
+	const changes = categoryOf(channel);
+	if (!changes.category_id || entityState.entities[channelId]?.category_id === changes.category_id) return;
+	const updates = (entityState.ids as string[]).filter((id) => entityState.entities[id]?.parent_id === channelId).map((id) => ({ id, changes }));
+	channelsAdapter.updateMany(entityState, updates);
+};
+
 export const channelsSlice = createSlice({
 	name: CHANNELS_FEATURE_KEY,
 	initialState: initialChannelsState,
@@ -1178,6 +1187,7 @@ export const channelsSlice = createSlice({
 			if (!state.byClans[clanId]) {
 				state.byClans[clanId] = getInitialClanState();
 			}
+			moveThreadsWithChannel(state.byClans[clanId].entities, update.id, update.changes);
 			//For the case: There is no changes in channel label
 			if (!update?.changes?.channel_label) {
 				const newUpdateValue: Update<ChannelsEntity, string> = {
@@ -1197,10 +1207,12 @@ export const channelsSlice = createSlice({
 		},
 
 		upsertOne: (state: ChannelsState, action: PayloadAction<{ clanId: string; channel: ChannelsEntity }>) => {
-			const { clanId, channel } = action.payload;
+			const { clanId } = action.payload;
 			if (!state.byClans[clanId]) {
 				state.byClans[clanId] = getInitialClanState();
 			}
+			const parent = state.byClans[clanId].entities.entities[action.payload.channel.parent_id as string];
+			const channel = parent ? { ...action.payload.channel, ...categoryOf(parent) } : action.payload.channel;
 			const existingEntity = state.byClans[clanId].entities.entities[channel.id];
 			if (
 				!existingEntity ||
@@ -1319,6 +1331,7 @@ export const channelsSlice = createSlice({
 			if (isDmOrGroupChannelType(payload.channel_type) || !isRealClanId(clanId)) return;
 
 			if (state.byClans[clanId]) {
+				moveThreadsWithChannel(state.byClans[clanId].entities, payload.channel_id, payload);
 				channelsAdapter.updateOne(state.byClans[clanId].entities, {
 					id: payload.channel_id,
 					changes: {
@@ -1618,17 +1631,23 @@ export const channelsSlice = createSlice({
 			archiveStates[channelId] = { isArchived: isArchive, version: (previous?.version ?? 0) + 1 };
 		});
 		builder
-			.addCase(fetchChannels.pending, (state: ChannelsState) => {
+			.addCase(fetchChannels.pending, (state: ChannelsState, action) => {
 				state.loadingStatus = 'loading';
+				const clanId = action.meta.arg.clanId;
+				if (clanId && !state.byClans[clanId]) {
+					state.byClans[clanId] = getInitialClanState();
+				}
 			})
 			.addCase(
 				fetchChannels.fulfilled,
 				(state: ChannelsState, action: PayloadAction<{ channels: ChannelsEntity[]; clanId: string; fromCache?: boolean }>) => {
 					state.loadingStatus = 'loaded';
-					state.byClans[action.payload.clanId].fetchChannelSuccess = true;
+					const clanId = action.payload.clanId;
+					const clanState = (state.byClans[clanId] ??= getInitialClanState());
+					clanState.fetchChannelSuccess = true;
 					if (action.payload.fromCache) return;
-					channelsAdapter.setAll(state.byClans[action.payload.clanId].entities, action.payload.channels);
-					state.byClans[action.payload.clanId].channelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
+					clanState.entities = channelsAdapter.setAll(clanState.entities, action.payload.channels);
+					clanState.channelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
 				}
 			)
 			.addCase(fetchChannels.rejected, (state: ChannelsState, action) => {

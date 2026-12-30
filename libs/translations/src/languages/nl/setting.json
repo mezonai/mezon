@@ -45,10 +45,6 @@
 		"chat": "Chat",
 		"webBrowser": "Webbrowser",
 		"appIcon": "App-icoon",
-		"advanced": "Geavanceerd",
-		"appVersion": "App-versie",
-		"startUp": "Opstarten",
-		"quitApp": "App afsluiten",
 		"server": "Server"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Deze sleutel is verlopen. Maak een nieuwe om live te gaan.",
 		"error": "Kan de streamsleutel niet ophalen. Probeer het opnieuw."
 	},
-	"autoStart": {
-		"title": "App automatisch starten",
-		"description": "App opent automatisch bij het opstarten van de computer zodat je direct gebruik kunt maken."
-	},
-	"hardwareAcceleration": {
-		"title": "Gebruik hardware-versnelling wanneer beschikbaar",
-		"description": "Wanneer ingeschakeld, gebruikt de app de kracht van de GPU (grafische kaart) voor geavanceerde grafische taken zoals 3D-rendering en video-decoding. Dit helpt de frame-rate en de responsiviteit van de interface te verhogen. In het geval van visuele fouten of app-stuwing, probeer deze functie uit te schakelen om de stabiliteit te verbeteren."
-	},
-	"autoHidden": {
-		"title": "Gestart samen met het besturingssysteem in de schaduw",
-		"description": "App start automatisch in schaduw-modus wanneer het samen met het besturingssysteem wordt gestart."
-	},
 	"activity": {
 		"title": "Toon mijn activiteit",
 		"description": "Deel je huidige activiteiten met je vrienden. Dit helpt hen te weten wat je doet en vergemakkelijkt de connectie!"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Wat is er nieuw",
 		"whatsNew": "Wat is er nieuw"
-	},
-	"updateGate": {
-		"outOfDateVersion": "Nieuwe Versie Gereed",
-		"updateExperience": "Snelle update nodig om door te gaan met onze nieuwste familiefuncties.",
-		"updateNow": "Nu updaten",
-		"versionInfo": "VERSIE"
 	},
 	"language": {
 		"title": "Taal",
@@ -176,6 +154,10 @@
 			"title": "Geen berichten van onbekenden ontvangen",
 			"description": "Als dit aan staat, kunnen alleen mensen die je vrienden zijn een gesprek met je starten.",
 			"denied": "Je kunt geen bericht sturen naar deze gebruiker."
+		},
+		"allowFindMe": {
+			"title": "Laat mensen mij vinden om mij als vriend toe te voegen",
+			"description": "Als dit uit staat, kunnen mensen je nog steeds een vriendschapsverzoek sturen, maar zien ze je naam en avatar pas als je het accepteert."
 		}
 	}
 }

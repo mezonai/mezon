@@ -8,6 +8,7 @@ type NotificationImageAttachmentProps = {
 	channelId?: string;
 	clanId?: string;
 	messageId?: string;
+	topicId?: string;
 	senderId?: string;
 	createTimeSeconds?: number;
 	mode?: ChannelStreamMode;
@@ -19,6 +20,7 @@ export function NotificationImageAttachment({
 	channelId,
 	clanId,
 	messageId,
+	topicId,
 	senderId,
 	createTimeSeconds,
 	mode,
@@ -40,6 +42,7 @@ export function NotificationImageAttachment({
 			...attachment,
 			id: resolvedMessageId ? generateAttachmentId(attachment, resolvedMessageId) : attachment.url,
 			channelId,
+			topicId,
 			clanId: resolvedClanId,
 			message_id: resolvedMessageId,
 			uploader: attachment.sender_id || senderId,

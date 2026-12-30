@@ -175,12 +175,19 @@
 	"onlyAudioFiles": "Sono ammessi solo file audio",
 	"uploadAudioTypes": "Carica solo file di tipo audio, per favore!",
 	"confirmLogOut": "Sei sicuro di voler disconnetterti?",
-	"confirmDeleteAccount": "Sei sicuro di voler eliminare il tuo account? Questo ti disconnetterà immediatamente e non potrai più accedere.",
+	"confirmDeleteAccount": "Sei sicuro di voler eliminare il tuo account? Verrai disconnesso subito. L'account viene conservato per 30 giorni: accedi di nuovo entro questo periodo per recuperarlo. Dopo verrà eliminato per sempre.",
 	"enterPassword": "Inserisci la tua password",
 	"confirmPassword": "Conferma la tua password",
 	"appearance": "Aspetto",
 	"theme": "Tema",
 	"todayAt": "Oggi alle",
+	"datePicker": {
+		"date": "Data",
+		"calendar": "Calendario",
+		"previous": "Precedente",
+		"next": "Successivo",
+		"clear": "Cancella tutto"
+	},
 	"today": "Oggi",
 	"yesterdayAt": "Ieri alle",
 	"todayAtTime": "Oggi alle {{time}}",
@@ -568,6 +575,7 @@
 	"forward": "Inoltra",
 	"share": "Condividi",
 	"download": "Scarica",
+	"jumpTo": "Vai a",
 	"jumpToMessage": "Vai al messaggio",
 	"groupMembers": "{{members}} su {{total}} membri",
 	"quickReaction": {

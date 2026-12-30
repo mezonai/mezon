@@ -10,8 +10,6 @@ import {
 	isAttachmentPresignPendingForMessage,
 	shouldHidePresignAttachment
 } from '@mezon/utils';
-import type { ChannelStreamMode } from 'mezon-js';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RenderAttachmentThumbnail } from '../../../ThumbnailAttachmentRender';
 
@@ -19,14 +17,15 @@ export const BLOB_URL_REVOKE_DELAY_MS = 60_000;
 
 type FileItemProps = {
 	readonly attachmentData: AttachmentEntity;
-	readonly mode?: ChannelStreamMode;
 	readonly channelId?: string;
 	readonly isDirect?: boolean;
 	readonly fallbackUsername?: string;
+	readonly onJumpToMessage?: (attachment: AttachmentEntity) => void;
 };
 
-const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackUsername }: FileItemProps) => {
+const FileItem = ({ attachmentData, channelId, isDirect = false, fallbackUsername, onJumpToMessage }: FileItemProps) => {
 	const { t } = useTranslation('channelTopbar');
+	const { t: tCommon } = useTranslation('common');
 	const sourceMessage = useAppSelector((state) =>
 		attachmentData.message_id && channelId ? selectMessageByMessageId(state, channelId, attachmentData.message_id) : undefined
 	);
@@ -68,7 +67,7 @@ const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackU
 		}
 	};
 	const thumbnailAttachment = RenderAttachmentThumbnail({
-		attachment: { ...attachmentData, url: signCdnUrl(attachmentData.url) },
+		attachment: { ...attachmentData, channel_id: channelId, url: signCdnUrl(attachmentData.url) },
 		size: 'w-8 h-10',
 		isFileList: true,
 		isPresignPending
@@ -80,23 +79,16 @@ const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackU
 		attachmentData.filetype !== 'image/jpeg' &&
 		attachmentData.filetype !== 'video/mp4';
 
-	const [hoverShowOptButtonStatus, setHoverShowOptButtonStatus] = useState(false);
-	const hoverOptButton = () => {
-		setHoverShowOptButtonStatus(true);
-	};
+	const jumpToMessage = attachmentData.message_id && attachmentData.message_id !== '0' ? onJumpToMessage : undefined;
 
 	if (isHidden) return null;
 
 	return (
 		<div
-			onMouseEnter={hoverOptButton}
-			onMouseLeave={() => setHoverShowOptButtonStatus(false)}
-			onClick={(event) => {
-				event.stopPropagation();
-				handleDownload(event);
-			}}
-			className={`cursor-pointer break-all w-full gap-3 flex py-3 pl-3 pr-3 rounded-lg max-w-full ${hideTheInformationFile ? 'bg-theme-setting-nav border-theme-primary' : ''}  relative`}
-			role="button"
+			onClick={handleDownload}
+			className={`group/file relative cursor-pointer break-all w-full gap-3 flex p-3 rounded-lg max-w-full [@media(hover:none)]:flex-wrap ${hideTheInformationFile ? 'bg-theme-setting-nav border-theme-primary' : ''}`}
+			role="group"
+			aria-label={attachmentData.filename}
 			data-e2e={generateE2eId('chat.channel_message.header.button.file.item')}
 		>
 			<div className="flex items-center">{thumbnailAttachment}</div>
@@ -104,43 +96,55 @@ const FileItem = ({ attachmentData, mode, channelId, isDirect = false, fallbackU
 				<div className="text-red-500">{t('fileItem.attachmentFailed')}</div>
 			) : (
 				hideTheInformationFile && (
-					<>
-						<div className="cursor-pointer">
-							<p
-								className="text-blue-500 hover:underline w-fit one-line"
-								data-e2e={generateE2eId('chat.channel_message.header.button.file.item.file_name')}
-							>
-								{attachmentData?.filename ?? 'File'}
-							</p>
-							{hoverShowOptButtonStatus ? (
-								<span>
-									{t('fileItem.download')} <span className="font-medium uppercase">{fileType}</span>
-								</span>
-							) : (
-								<p className=" w-fit one-line" data-e2e={generateE2eId('chat.channel_message.header.button.file.item.by_time')}>
-									{t('fileItem.sharedBy', { username, time: attachmentSendTime })}
-								</p>
-							)}
-						</div>
-						{hoverShowOptButtonStatus && (
-							<div className="h-8 absolute right-4 top-1/2 transform -translate-y-1/2 rounded-md  border flex flex-row justify-center items-center">
-								<div
-									onClick={(event) => {
-										event.stopPropagation();
-										handleDownload(event);
-									}}
-									role="button"
-									className="rounded-md w-8 h-8 flex flex-row justify-center items-center cursor-pointer bg-theme-input bg-secondary-button-hover text-theme-primary-hover group/mzi"
-								>
-									<MezonIcon
-										icon={MzIcons16.mzDownload}
-										className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
-									/>
-								</div>
-							</div>
-						)}
-					</>
+					<div className="min-w-0 flex-1 [@media(hover:none)]:basis-1/2">
+						<p
+							className="text-blue-500 hover:underline w-fit one-line"
+							data-e2e={generateE2eId('chat.channel_message.header.button.file.item.file_name')}
+						>
+							{attachmentData?.filename ?? 'File'}
+						</p>
+						<span className="hidden truncate group-hover/file:block">
+							{t('fileItem.download')} <span className="font-medium uppercase">{fileType}</span>
+						</span>
+						<p
+							className="w-fit one-line group-hover/file:hidden"
+							data-e2e={generateE2eId('chat.channel_message.header.button.file.item.by_time')}
+						>
+							{t('fileItem.sharedBy', { username, time: attachmentSendTime })}
+						</p>
+					</div>
 				)
+			)}
+			{attachmentData.filename !== EFailAttachment.FAIL_ATTACHMENT && (hideTheInformationFile || jumpToMessage) && (
+				<div
+					className="absolute right-3 ml-auto flex shrink-0 items-center gap-2 self-center opacity-0
+						group-hover/file:static group-hover/file:opacity-100 focus-within:static focus-within:opacity-100
+						[@media(hover:none)]:static [@media(hover:none)]:opacity-100"
+				>
+					{jumpToMessage && (
+						<button
+							type="button"
+							aria-label={tCommon('jumpToMessage')}
+							onClick={(event) => {
+								event.stopPropagation();
+								jumpToMessage(attachmentData);
+							}}
+							className="h-8 rounded-md px-2 text-xs bg-theme-input bg-secondary-button-hover text-theme-primary-hover"
+						>
+							{tCommon('jumpTo')}
+						</button>
+					)}
+					{hideTheInformationFile && (
+						<button
+							type="button"
+							aria-label={t('fileItem.download')}
+							onClick={handleDownload}
+							className="rounded-md w-8 h-8 flex flex-row justify-center items-center cursor-pointer bg-theme-input bg-secondary-button-hover text-theme-primary-hover group/mzi"
+						>
+							<MezonIcon icon={MzIcons16.mzDownload} className="text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]" />
+						</button>
+					)}
+				</div>
 			)}
 		</div>
 	);

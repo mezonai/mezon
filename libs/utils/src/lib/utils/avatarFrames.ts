@@ -48,6 +48,16 @@ export const USER_FRAME_GROUPS = [
 		]
 	},
 	{
+		key: 'clouds',
+		frames: [
+			{ value: 148, id: 'clouds_sunset' },
+			{ value: 149, id: 'clouds_daydream' },
+			{ value: 150, id: 'clouds_lavender' },
+			{ value: 151, id: 'clouds_aurora' },
+			{ value: 152, id: 'clouds_midnight' }
+		]
+	},
+	{
 		key: 'tet',
 		frames: [
 			{ value: 105, id: 'tet27_quat_do' },
@@ -201,7 +211,22 @@ const CLAN_VIP_FRAMES = [
 	'clan_bday_crest'
 ] as const;
 
-export const CLAN_FRAMES = [...AUTOMATIC_FRAMES, ...CLAN_VIP_FRAMES] as const;
+const CLAN_PRO_FRAMES = [
+	'clan_pro_crown',
+	'clan_pro_verified',
+	'clan_pro_star',
+	'clan_pro_gem',
+	'clan_pro_trophy',
+	'clan_pro_flame',
+	'clan_pro_pixel_crown',
+	'clan_pro_pixel_verified',
+	'clan_pro_pixel_star',
+	'clan_pro_pixel_gem',
+	'clan_pro_pixel_trophy',
+	'clan_pro_pixel_flame'
+] as const;
+
+export const CLAN_FRAMES = [...AUTOMATIC_FRAMES, ...CLAN_VIP_FRAMES, ...CLAN_PRO_FRAMES] as const;
 
 type UserFrameGroup = (typeof USER_FRAME_GROUPS)[number];
 
@@ -221,7 +246,8 @@ const AVATAR_FRAME_CDN_BASE = 'https://cdn.komu.vn/avatar-decorator';
 
 const AVATAR_FRAME_FOLDER_BY_ID: ReadonlyMap<AvatarFrameId, string> = new Map<AvatarFrameId, string>([
 	...USER_FRAME_GROUPS.flatMap((group) => group.frames.map((frame) => [frame.id, group.key] as const)),
-	...CLAN_VIP_FRAMES.map((id) => [id, 'clan_vip'] as const)
+	...CLAN_VIP_FRAMES.map((id) => [id, 'clan_vip'] as const),
+	...CLAN_PRO_FRAMES.map((id) => [id, 'clan_pro'] as const)
 ]);
 
 const utf8Encoder = new TextEncoder();

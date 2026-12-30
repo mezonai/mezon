@@ -1,4 +1,4 @@
-import { useEscapeKeyClose, useMemberStatus, useOnClickOutside, useSettingFooter, useUserById } from '@mezon/core';
+import { useEnsureClanMember, useEscapeKeyClose, useMemberStatus, useOnClickOutside, useSettingFooter, useUserById } from '@mezon/core';
 import type { ChannelMembersEntity, RootState } from '@mezon/store';
 import {
 	decorationsActions,
@@ -17,7 +17,7 @@ import {
 } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { INotification } from '@mezon/utils';
-import { EUserSettings, EUserStatus, ModeResponsive, createImgproxyUrl, generateE2eId, userFrameId } from '@mezon/utils';
+import { EUserSettings, EUserStatus, ModeResponsive, createImgproxyUrl, generateE2eId, isRealClanId, userFrameId } from '@mezon/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -66,8 +66,10 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 	const checkAddFriend = infoFriend?.state;
 	const [openGroupIconBanner, setGroupIconBanner] = useState<OpenModalProps>(initOpenModal);
 	const [color, setColor] = useState<string>('');
+	const currentClanId = useSelector(selectCurrentClanId);
 	const currentUserId = useAppSelector(selectCurrentUserId);
 	const isSelf = currentUserId === userId;
+	useEnsureClanMember(currentClanId, userId, Boolean(!isDM && !isSelf && isRealClanId(currentClanId)));
 	const isPro = useAppSelector((state) => selectIsProUser(state, userId));
 	const storedFrame = useAppSelector((state) => selectUserDecorationFrame(state, userId || ''));
 	const frameId = userFrameId(isPro, storedFrame, userId || '');
@@ -79,7 +81,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		}
 	}, [dispatch, userId, shouldFetchDecoration]);
 
-	const needsClanLookup = Boolean(userId && !isSelf && !clanMember);
+	const needsClanLookup = Boolean((isDM || !isRealClanId(currentClanId)) && userId && !isSelf && !clanMember);
 	useEffect(() => {
 		if (needsClanLookup && userId) {
 			dispatch(usersClanActions.fetchClanMemberAcrossClans({ userId }));
@@ -91,7 +93,6 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 	const { setIsShowSettingFooterStatus, setIsShowSettingFooterInitTab, setIsUserProfile, setIsShowSettingProfileInitTab, setClanIdSettingProfile } =
 		useSettingFooter();
 	const userStatus = useMemberStatus(userId || '');
-	const currentClanId = useSelector(selectCurrentClanId);
 
 	const peerIndex = userId && Array.isArray(user?.user_ids) ? (user.user_ids as string[]).indexOf(userId) : -1;
 	const peerUsername: string | undefined = peerIndex >= 0 ? user?.usernames?.[peerIndex] : undefined;
@@ -123,7 +124,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 		(userById?.user as any)?.create_time_seconds ||
 		(user?.user as any)?.create_time_seconds;
 	const statusText = customStatus || (userStatus.user_status as string) || '';
-	const showStatusIcon = VISIBLE_STATUSES.includes(userStatus?.status as EUserStatus);
+	const showStatusIcon = isSelf && VISIBLE_STATUSES.includes(userStatus?.status as EUserStatus);
 
 	const bannerUser = useMemo<ChannelMembersEntity | null>(() => {
 		if (userById?.user?.id) return userById;
@@ -283,7 +284,7 @@ const UserProfileModalInner = ({ userId, notify, onClose, isDM, user, avatar, na
 						{isOPenEditOption && (
 							<div
 								ref={panelRef}
-								className="absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
+								className="mz-glass-elevated absolute left-[calc(100%_+_10px)] top-[-20px] w-[180px] p-2 rounded-sm border-theme-primary bg-theme-setting-primary shadow-lg z-[1] outline-none"
 							>
 								{modeResponsive === ModeResponsive.MODE_CLAN && (
 									<ItemPanel children={t('userProfile.editClanProfile')} onClick={handleOpenClanProfileSetting} />

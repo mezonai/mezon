@@ -88,6 +88,7 @@
 		"emptyOtp": "Kod OTP jest nieprawidłowy!",
 		"resendOtp": "Wyślij ponownie kod OTP!",
 		"tooFast": "Zbyt szybko. Proszę poczekać {{seconds}} sekund przed ponownym wysłaniem kodu OTP.",
+		"accountHasPhone": "Twoje konto ma już powiązany numer telefonu, więc nie można go zmienić",
 		"alreadyLinked": "Ten numer jest już połączony z Twoim kontem",
 		"alreadyLinkedToAnother": "Ten numer jest już połączony z innym kontem",
 		"country": "Kraj",
@@ -100,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Pomyślnie usunięto konto",
-			"error": "Jesteś właścicielem clanu"
+			"ownsClan": "Przekaż lub usuń swoje klany przed usunięciem konta",
+			"error": "Nie udało się usunąć konta. Spróbuj ponownie."
 		}
 	},
 	"phoneNumberSetting": {

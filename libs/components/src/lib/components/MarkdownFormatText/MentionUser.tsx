@@ -1,8 +1,12 @@
 /* eslint-disable @nx/enforce-module-boundaries */
+import { useEnsureClanMember } from '@mezon/core';
 import {
+	getStore,
 	selectChannelMemberByUserIds,
 	selectCurrentChannelId,
 	selectCurrentChannelType,
+	selectCurrentClanId,
+	selectCurrentUserId,
 	selectDmGroupCurrentId,
 	selectMemberByUsername,
 	useAppSelector
@@ -10,6 +14,7 @@ import {
 import {
 	HEIGHT_PANEL_PROFILE,
 	HEIGHT_PANEL_PROFILE_DM,
+	HEIGHT_PANEL_PROFILE_DM_PEER,
 	TITLE_MENTION_HERE,
 	WIDTH_CHANNEL_LIST_BOX,
 	WIDTH_CLAN_SIDE_BAR,
@@ -127,7 +132,9 @@ const MentionUser = ({
 			const heightPanel =
 				mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
 					? HEIGHT_PANEL_PROFILE
-					: HEIGHT_PANEL_PROFILE_DM;
+					: tagUserId === selectCurrentUserId(getStore().getState())
+						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
+						: HEIGHT_PANEL_PROFILE_DM_PEER;
 			if (window.innerHeight - e.clientY > heightPanel) {
 				setPositionShortUser({
 					top: e.clientY,
@@ -152,7 +159,7 @@ const MentionUser = ({
 			setIsShowPanelChannel(!showProfileUser);
 			openProfileItem();
 		},
-		[checkAnonymous, mode, onCloseTooltip, openProfileItem, showProfileUser]
+		[checkAnonymous, mode, tagUserId, onCloseTooltip, openProfileItem, showProfileUser]
 	);
 
 	const renderPerLine = (render: (line: string) => ReactNode) =>
@@ -203,6 +210,7 @@ const MentionUser = ({
 export default memo(MentionUser);
 
 const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionShortUser, onClose, rootRef }: UserProfilePopupProps) => {
+	const currentClanId = useSelector(selectCurrentClanId);
 	const getUserByUsername = useAppSelector((state) => selectMemberByUsername(state, channelId ?? '', username ?? ''));
 	const getUserByUserId = useAppSelector((state) =>
 		selectChannelMemberByUserIds(
@@ -217,6 +225,7 @@ const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionSho
 		return getUserByUserId || getUserByUsername;
 	}, [getUserByUserId, getUserByUsername]);
 	const userId = userGetByNameOrId?.id ?? userID;
+	useEnsureClanMember(currentClanId, userId, !isDm);
 
 	const currentChannelType = useSelector(selectCurrentChannelType);
 	const positionStyle = currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING ? { right: `120px` } : { left: `${positionShortUser?.left}px` };

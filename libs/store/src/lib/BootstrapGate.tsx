@@ -95,6 +95,8 @@ export function BootstrapGate({ children, persistor, fallback }: Props) {
 				const hasSessionId = !!persistedSession?.session_id?.trim();
 
 				if (!hasSessionId) {
+					await waitForPersistorBootstrap(persistor, signal);
+					if (signal.aborted) return;
 					dispatch(authActions.logOut({ skipServerRevoke: true }));
 					completed = true;
 					setReady(true);

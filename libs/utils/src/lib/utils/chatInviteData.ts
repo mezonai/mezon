@@ -1,17 +1,25 @@
 import type { ApiInviteUserRes } from 'mezon-js';
 
-type InviteTarget = Pick<ApiInviteUserRes, 'clan_id' | 'channel_id' | 'channel_label'>;
+export type InviteTarget = Pick<ApiInviteUserRes, 'clan_id' | 'channel_id' | 'channel_label'>;
 
 export function isChannelInvite(invite?: InviteTarget | null): boolean {
 	return Boolean(invite?.channel_id && invite.channel_id !== '0' && !invite.channel_label);
 }
 
-export function acceptedInvitePath(invite: InviteTarget | undefined | null, accepted: InviteTarget): string {
-	const clan = `/chat/clans/${accepted.clan_id}`;
-	if (isChannelInvite(invite) && invite?.clan_id === accepted.clan_id && invite?.channel_id === accepted.channel_id) {
-		return `${clan}/channels/${accepted.channel_id}`;
+export function clanInvitePath(clanId: string, publicWelcomeChannelId?: string | null): string {
+	const clan = `/chat/clans/${clanId}`;
+	if (publicWelcomeChannelId && publicWelcomeChannelId !== '0') {
+		return `${clan}/channels/${publicWelcomeChannelId}`;
 	}
 	return `${clan}/member-safety`;
+}
+
+export function acceptedInvitePath(invite: InviteTarget | undefined | null, accepted: InviteTarget, publicWelcomeChannelId?: string | null): string {
+	const clanId = accepted.clan_id || '';
+	if (isChannelInvite(invite) && invite?.clan_id === accepted.clan_id && invite?.channel_id === accepted.channel_id) {
+		return `/chat/clans/${clanId}/channels/${accepted.channel_id}`;
+	}
+	return clanInvitePath(clanId, publicWelcomeChannelId);
 }
 
 export type ChatInvitePayload = {
@@ -101,6 +109,18 @@ export function parseMezonInviteUrl(raw?: string): MezonInviteLink | null {
 		const profile = decodeChatInviteData(url.searchParams.get('data'));
 		if (!profile?.id) return null;
 		return { kind: 'profile', username, profile, qrValue: url.href };
+	} catch {
+		return null;
+	}
+}
+
+export function shortLinkResolveUrl(raw: string): string | null {
+	try {
+		const url = new URL(raw);
+		if (url.username || url.password) return null;
+		const origins = ['https://mzlk.me', 'https://s.mezon.ai', 'https://shorten-dev.nccsoft.vn'];
+		const code = url.pathname.match(/^\/([\w-]+)$/)?.[1];
+		return origins.includes(url.origin) && code ? `${url.origin}/v1/resolve/${code}` : null;
 	} catch {
 		return null;
 	}

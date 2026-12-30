@@ -1,19 +1,24 @@
-import { useAuth, useDirect, useOnClickOutside, usePermissionChecker, useSendInviteMessage } from '@mezon/core';
+import { useAuth, useDirect, useEnsureClanMember, useOnClickOutside, usePermissionChecker, useSendInviteMessage } from '@mezon/core';
 import {
 	appActions,
+	getStore,
 	giveCoffeeActions,
+	selectCurrentClanId,
+	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectVoiceContextMenu,
+	selectVoiceInfo,
 	selectVoiceUserVolume,
 	selectWalletDetail,
 	toastActions,
 	useAppDispatch,
 	useAppSelector,
+	usersClanActions,
 	voiceActions
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import { EPermission, TypeMessage, compareBigInt, generateE2eId } from '@mezon/utils';
+import { EPermission, TypeMessage, compareBigInt, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelStreamMode, type ApiTokenSentEvent } from 'mezon-js';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,8 +53,13 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 	const [isKicking, setIsKicking] = useState(false);
 
 	const participantId = contextMenu?.openedParticipantId;
+	const voiceInfo = useAppSelector(selectVoiceInfo);
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const clanId = voiceInfo?.clanId || currentClanId || '';
 	const volume = useAppSelector((state) => selectVoiceUserVolume(state, participantId ?? ''));
-	const member = useAppSelector((state) => (participantId ? selectMemberClanByUserId(state, participantId) : undefined));
+	const ensuredMember = useEnsureClanMember(clanId, participantId, Boolean(contextMenu && participantId));
+	const fallbackMember = useAppSelector((state) => (participantId ? selectMemberClanByUserId(state, participantId) : undefined));
+	const member = ensuredMember ?? fallbackMember;
 
 	useOnClickOutside(menuRef, () => {
 		if (contextMenu) dispatch(voiceActions.closeVoiceContextMenu());
@@ -128,6 +138,16 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 				return;
 			}
 
+			let resolvedMember = member;
+			if (!resolvedMember && isRealClanId(clanId)) {
+				try {
+					const fetched = await dispatch(usersClanActions.fetchClanUserById({ clanId, userId: receiverId })).unwrap();
+					resolvedMember = fetched?.member ?? selectMemberByIdAndClanId(getStore().getState(), clanId, receiverId) ?? undefined;
+				} catch {
+					// proceed with fallback identity
+				}
+			}
+
 			flowerCooldownUntilRef.current = Date.now() + FLOWER_COOLDOWN_MS;
 
 			const tokenEvent: ApiTokenSentEvent = {
@@ -142,7 +162,7 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 				giveCoffeeActions.sendToken({
 					tokenEvent: {
 						...tokenEvent,
-						receiver_name: member?.user?.username || ''
+						receiver_name: resolvedMember?.user?.username || ''
 					}
 				})
 			).unwrap();
@@ -150,9 +170,9 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 
 			const response = await createDirectMessageWithUser(
 				receiverId,
-				member?.user?.display_name || '',
-				member?.user?.username || '',
-				member?.user?.avatar_url
+				resolvedMember?.user?.display_name || '',
+				resolvedMember?.user?.username || '',
+				resolvedMember?.user?.avatar_url
 			);
 			if (response?.channel_id) {
 				const channelMode = ChannelStreamMode.STREAM_MODE_DM;
@@ -167,12 +187,10 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 			console.error('Failed to send flower:', error);
 		}
 	}, [
+		clanId,
 		createDirectMessageWithUser,
 		dispatch,
-		member?.user?.avatar_url,
-		member?.user?.display_name,
-		member?.user?.id,
-		member?.user?.username,
+		member,
 		mmnRef,
 		myProfile.userId,
 		myProfile?.userProfile?.user?.username,
@@ -187,12 +205,12 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 	return (
 		<div
 			ref={menuRef}
-			className="contexify fixed z-30 flex w-52 flex-col rounded-md border border-border bg-theme-setting-nav p-2 text-sm font-medium text-theme-primary !bg-theme-contexify !opacity-100"
+			className="mz-voice-context-menu contexify fixed z-30 flex min-w-[220px] flex-col rounded-md border border-border bg-theme-setting-nav p-1.5 text-sm text-theme-primary !bg-theme-contexify !opacity-100"
 			style={{ top: contextMenu.position.y, left: contextMenu.position.x }}
 		>
-			<div className="flex flex-col gap-1.5 p-2">
+			<div className="flex flex-col gap-1.5 px-2.5 py-1.5">
 				<div className="flex items-center justify-between">
-					<span>{t('userVolume')}</span>
+					<span className="text-theme-primary-active">{t('userVolume')}</span>
 					<span className="text-xs text-theme-primary-hover">{volume}%</span>
 				</div>
 				<input
@@ -208,32 +226,32 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 			</div>
 			<div className="contexify_separator" />
 			<button
-				className="flex w-full cursor-pointer items-center justify-between rounded p-2 hover:bg-[#f67e882a] hover:text-white group/mzi"
+				className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-theme-primary-active hover:bg-item-hover"
 				onClick={handleGiveFlowers}
 				data-e2e={generateE2eId('clan_page.screen.voice_room.button.send_flower')}
 			>
 				<span>{t('giveFlowers')}</span>
-				<MezonIcon icon={MzIcons16.mzGift} className="text-[var(--mz-icon)] group-hover/mzi:text-white" />
+				<MezonIcon icon={MzIcons16.mzGift} className="text-[var(--mz-icon)]" />
 			</button>
 			{canManageVoice && (
 				<button
 					disabled={isMuting}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 hover:bg-item-hover disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleMute()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.mute_mic')}
 				>
 					<span>{t('muteMic')}</span>
 					{isMuting ? (
-						<div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+						<div className="h-4 w-4 animate-spin rounded-full border-2 border-[#E13542] border-t-transparent" />
 					) : (
-						<MezonIcon icon={MzIcons16.mzMicOff} className="text-white" />
+						<MezonIcon icon={MzIcons16.mzMicOff} />
 					)}
 				</button>
 			)}
 			{canManageVoice && (
 				<button
 					disabled={isKicking}
-					className="flex w-full cursor-pointer items-center justify-between rounded p-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex w-full cursor-pointer items-center justify-between rounded px-2.5 py-2 text-[#E13542] hover:bg-[#f67e882a] disabled:cursor-not-allowed disabled:opacity-50"
 					onClick={() => void handleKick()}
 					data-e2e={generateE2eId('clan_page.screen.voice_room.button.kick')}
 				>
@@ -246,7 +264,11 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 				</button>
 			)}
 			<div className="contexify_separator" />
-			<ButtonCopy className="flex flex-row-reverse justify-between p-2" title={t('copyUserId')} copyText={member?.id || participantId} />
+			<ButtonCopy
+				className="flex w-full flex-row-reverse justify-between rounded !px-2.5 !py-2"
+				title={t('copyUserId')}
+				copyText={member?.id || participantId}
+			/>
 		</div>
 	);
 };

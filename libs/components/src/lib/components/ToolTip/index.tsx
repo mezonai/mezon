@@ -1,3 +1,4 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -26,12 +27,12 @@ export const CustomTooltip = ({ children, text, offsetX = 12 }: CustomTooltipPro
 		};
 
 		updatePosition();
-		window.addEventListener('scroll', updatePosition, true);
-		window.addEventListener('resize', updatePosition);
+		window.addEventListener(WINDOW_EVENTS.scroll, updatePosition, true);
+		window.addEventListener(WINDOW_EVENTS.resize, updatePosition);
 
 		return () => {
-			window.removeEventListener('scroll', updatePosition, true);
-			window.removeEventListener('resize', updatePosition);
+			window.removeEventListener(WINDOW_EVENTS.scroll, updatePosition, true);
+			window.removeEventListener(WINDOW_EVENTS.resize, updatePosition);
 		};
 	}, [isVisible]);
 

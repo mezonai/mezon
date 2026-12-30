@@ -8,6 +8,7 @@
     "dev:chat": "nx run chat:serve --host=127.0.0.1 --port=4200",
     "dev:admin": "nx run admin:serve --host=127.0.0.1 --port=4200",
     "dev:discover": "nx run discover:serve",
+    "dev:homepage": "nx run homepage:serve",
     "lint": "nx run-many --target=lint --all",
     "lint:fix": "nx run-many --target=lint --all --fix",
     "test": "nx run-many --target=test --all",
@@ -16,6 +17,7 @@
     "build:chat": "nx build chat --prod",
     "build:admin": "nx build admin --prod",
     "build:discover": "nx build discover --prod",
+    "build:homepage": "nx build homepage --prod",
     "analyze:chat": "cross-env ANALYZE=true nx build chat --prod",
     "prepare": "husky"
   },
@@ -27,6 +29,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@floating-ui/react": "^0.27.16",
+    "@fontsource-variable/inter": "^6.0.1",
     "@reduxjs/toolkit": "^2.2.7",
     "@theinternetfolks/snowflake": "^1.3.0",
     "@tiptap/core": "^3.30.4",
@@ -50,8 +53,8 @@
     "lodash.debounce": "^4.0.8",
     "lodash.isequal": "^4.5.0",
     "lowlight": "^3.3.0",
-    "mezon-js": "2.16.42",
-    "mezon-js-protobuf": "1.10.104",
+    "mezon-js": "2.16.48",
+    "mezon-js-protobuf": "1.10.110",
     "mmn-client-js": "1.0.16",
     "onnxruntime-web": "1.20.1",
     "qrcode-generator": "^2.0.4",
@@ -184,6 +187,5 @@
     "yarn": ">=1.22.4 <2",
     "npm": "Please use yarn instead of NPM to install dependencies"
   },
-  "author": "Mezon App <hello@mezon.vn>",
-  "desktopVersion": "2.1.19"
+  "author": "Mezon App <hello@mezon.vn>"
 }

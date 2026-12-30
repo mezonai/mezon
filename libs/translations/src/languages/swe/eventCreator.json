@@ -105,7 +105,14 @@
 		"back": "Tillbaka",
 		"cancel": "Avbryt",
 		"createQuickEvent": "Skapa snabb händelse",
-		"quickEventTitle": "Snabb händelse"
+		"createMeetingLink": "Skapa möteslänk"
+	},
+	"quickEvent": {
+		"title": "Snabbmöte med {{name}}",
+		"description": "Snabbmöte med {{name}} för {{clan}}.",
+		"optionDescription": "Skapa ett externt möte direkt. Du kan redigera det senare.",
+		"fullOptionDescription": "Fyll i alla detaljer innan händelsen skapas.",
+		"createFailed": "Det gick inte att skapa snabbhändelsen. Försök igen."
 	},
 	"tabs": {
 		"location": "Plats",

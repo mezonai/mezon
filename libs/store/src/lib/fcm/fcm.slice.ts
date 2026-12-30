@@ -2,10 +2,9 @@ import { PublicKeyMaterial, notificationService } from '@mezon/utils';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { ApiPubKey, ApiSession } from 'mezon-js';
 import { selectCurrentUserId } from '../account/account.slice';
+import type { ThunkConfigWithError } from '../errors';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
 import type { RootState } from '../store';
-
-const REGIS_FCM_TOKEN_CACHED_TIME = 1000 * 60 * 60;
 
 export const FCM_FEATURE_KEY = 'fcm';
 export interface fcm {
@@ -27,9 +26,12 @@ type FcmDeviceTokenPayload = {
 	voipToken?: string;
 };
 
-export const registFcmDeviceToken = createAsyncThunk(
+const createFcmThunk = createAsyncThunk.withTypes<ThunkConfigWithError>();
+const pushErrorMeta = { error: { toast: false } };
+
+export const registFcmDeviceToken = createFcmThunk(
 	'fcm/registFcmDeviceToken',
-	async ({ session, tokenId, deviceId, platform, voipToken }: FcmDeviceTokenPayload, thunkAPI) => {
+	async ({ tokenId, platform, voipToken }: FcmDeviceTokenPayload, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const response = await withRetry(
@@ -42,17 +44,17 @@ export const registFcmDeviceToken = createAsyncThunk(
 				}
 			);
 			if (!response) {
-				return thunkAPI.rejectWithValue(null);
+				return thunkAPI.rejectWithValue(null, pushErrorMeta);
 			}
 			return response;
 		} catch (e) {
-			console.error('Error', e);
+			console.warn('registFcmDeviceToken: push registration failed', e);
 			return null;
 		}
 	}
 );
 
-export const connectNotificationService = createAsyncThunk('fcm/connectNotificationService', async (_, thunkAPI) => {
+export const connectNotificationService = createFcmThunk('fcm/connectNotificationService', async (_, thunkAPI) => {
 	try {
 		const state = thunkAPI.getState() as RootState;
 		const session = state.auth?.session;
@@ -82,6 +84,7 @@ export const connectNotificationService = createAsyncThunk('fcm/connectNotificat
 		});
 		// A registration response must not reopen Gotify after logout or an account switch.
 		if (!isCurrentSession()) return null;
+		if (!response) return thunkAPI.rejectWithValue(null, pushErrorMeta);
 
 		const notifyToken = `${response.token || state.fcm.token || ''}`.trim();
 		if (!notifyToken) {
@@ -118,8 +121,7 @@ export const connectNotificationService = createAsyncThunk('fcm/connectNotificat
 			deviceId: response.device_id
 		};
 	} catch (e) {
-		console.error('connectNotificationService error:', e);
-		return thunkAPI.rejectWithValue(e);
+		return thunkAPI.rejectWithValue(e ?? null, pushErrorMeta);
 	}
 });
 

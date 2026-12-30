@@ -91,6 +91,7 @@
 		"emptyOtp": "¡OTP inválido!",
 		"resendOtp": "Reenviar OTP",
 		"tooFast": "Muy rápido. Espera {{seconds}} segundos antes de enviar OTP de nuevo.",
+		"accountHasPhone": "Tu cuenta ya tiene un número de teléfono vinculado, por lo que no se puede cambiar",
 		"alreadyLinked": "El número de teléfono ya está vinculado a tu cuenta",
 		"alreadyLinkedToAnother": "El número de teléfono ya está vinculado a otra cuenta",
 		"verifyOtpMessage": "Por favor, verifica el código OTP enviado a",
@@ -100,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "Cuenta eliminada correctamente",
-			"error": "Eres el propietario del clan"
+			"ownsClan": "Transfiere o elimina los clanes que te pertenecen antes de eliminar tu cuenta",
+			"error": "No se pudo eliminar tu cuenta. Inténtalo de nuevo."
 		}
 	},
 	"phoneNumberSetting": {

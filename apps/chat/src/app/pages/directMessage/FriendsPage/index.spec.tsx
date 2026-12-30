@@ -9,6 +9,7 @@ type TestInstance = {
 };
 type TestRenderer = {
 	root: {
+		findAllByProps: (props: Record<string, unknown>) => TestInstance[];
 		findByType: (type: string) => TestInstance;
 		findByProps: (props: Record<string, unknown>) => TestInstance;
 	};
@@ -205,6 +206,21 @@ describe('FriendsPage search debounce', () => {
 			jest.advanceTimersByTime(200);
 		});
 		expect(mockFriendList).toHaveBeenCalledTimes(4);
+
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('does not render an online tab and only shows all, pending, and block tabs', () => {
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<FriendsPage />);
+		});
+
+		const tabs = renderer.root.findAllByProps({ 'data-e2e': 'friend_page.tab' });
+		expect(tabs).toHaveLength(3);
+		expect(tabs.some((tab) => String(tab.children.join('')).toLowerCase().includes('online'))).toBe(false);
 
 		act(() => {
 			renderer.unmount();

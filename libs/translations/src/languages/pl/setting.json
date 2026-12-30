@@ -45,10 +45,6 @@
 		"chat": "Czat",
 		"webBrowser": "Przeglądarka internetowa",
 		"appIcon": "Ikona",
-		"advanced": "Zaawansowane",
-		"appVersion": "Wersja aplikacji",
-		"startUp": "Uruchamianie",
-		"quitApp": "Wyjdź z aplikacji",
 		"server": "Serwer"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Ten klucz wygasł. Wygeneruj nowy, aby rozpocząć transmisję.",
 		"error": "Nie udało się pobrać klucza transmisji. Spróbuj ponownie."
 	},
-	"autoStart": {
-		"title": "Automatyczne uruchamianie aplikacji",
-		"description": "Automatycznie otwiera aplikację podczas uruchamiania komputera, abyś mógł jej używać natychmiast."
-	},
-	"hardwareAcceleration": {
-		"title": "Użyj akceleracji graficznej, gdy dostępna",
-		"description": "Gdy jest włączona, aplikacja wykorzysta moc GPU (karty graficznej) do przetwarzania zaawansowanych zadań graficznych, takich jak renderowanie grafiki 3D i dekodowanie wideo. To przyspiesza liczbę klatek na sekundę i responsywność interfejsu. W przypadku wystąpienia błędów wyświetlania lub zawieszania aplikacji, spróbuj wyłączyć tę funkcję, aby poprawić stabilność."
-	},
-	"autoHidden": {
-		"title": "Uruchomienie ukryte razem z systemem operacyjnym",
-		"description": "Aplikacja będzie uruchamiać się w trybie ukrytym, gdy działa razem z systemem operacyjnym."
-	},
 	"activity": {
 		"title": "Pokaż moją aktywność",
 		"description": "Udzielaj się w swoich bieżących aktywnościach z przyjaciółmi. To pomaga im wiedzieć, co robisz i łatwiej się łączyć!"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Co nowego",
 		"whatsNew": "Co nowego"
-	},
-	"updateGate": {
-		"outOfDateVersion": "NOWA WERSJA JEST DOSTĘPNA",
-		"updateExperience": "Wymaga szybkiej aktualizacji, aby kontynuować korzystanie z najnowszych funkcji rodzinnych.",
-		"updateNow": "Zaktualizuj teraz",
-		"versionInfo": "WERSJA"
 	},
 	"language": {
 		"title": "Język",
@@ -176,6 +154,10 @@
 			"title": "Nie odbieraj wiadomości od nieznajomych",
 			"description": "Gdy włączone, tylko osoby, które są Twoimi znajomymi, mogą rozpocząć z Tobą rozmowę.",
 			"denied": "Nie możesz wysłać wiadomości do tego użytkownika."
+		},
+		"allowFindMe": {
+			"title": "Pozwól innym znajdować mnie, aby dodać mnie do znajomych",
+			"description": "Gdy wyłączone, inni nadal mogą wysyłać Ci zaproszenia do znajomych, ale nie zobaczą Twojego imienia ani awatara, dopóki nie przyjmiesz zaproszenia."
 		}
 	}
 }

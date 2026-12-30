@@ -1,10 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { toast } from 'react-toastify';
+import { ensureSession } from '../helpers';
 import { EStateFriend, FRIEND_FEATURE_KEY, friendsActions, friendsReducer, selectAllFriends } from './friend.slice';
 
 jest.mock('@mezon/translations', () => ({ t: (key: string) => key }), { virtual: true });
 jest.mock('@mezon/utils', () => ({ EUserStatus: { ONLINE: 'Online', INVISIBLE: 'Invisible' } }));
 jest.mock('../account/account.slice', () => ({ selectAllAccount: jest.fn(), selectCurrentUserId: jest.fn() }));
-jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 jest.mock('../helpers', () => ({
 	getMezonCtx: () => ({}),
 	ensureSession: jest.fn(),
@@ -91,6 +93,51 @@ it('turns a stale incoming row into a friend on an accepted AddFriend', async ()
 		})
 	);
 	expect(friends(store)[0]).toEqual(expect.objectContaining({ state: EStateFriend.FRIEND }));
+});
+
+it('shows a new request the way the server answers it and says when it was already sent', async () => {
+	const answer = { ids: [PEER], usernames: [''], display_names: ['Hidden user'], avatars: [''] };
+	const store = configureStore({ reducer: { [FRIEND_FEATURE_KEY]: friendsReducer, account: () => ({ userProfile: { user: { id: ME } } }) } });
+	const addFriends = async () => {
+		const user = { user_id: PEER, username: '', display_name: 'Hidden user', avatar: '', state: EStateFriend.OTHER_PENDING };
+		await store.dispatch(friendsActions.applyFriendStateUpdated({ user, myId: ME }));
+		return answer;
+	};
+	jest.mocked(ensureSession).mockResolvedValue({ client: { addFriends } } as never);
+	await store.dispatch(friendsActions.sendRequestAddFriend({ usernames: 'bichtest' }));
+	expect([jest.mocked(toast.success).mock.calls.length, jest.mocked(toast.warn).mock.calls.length]).toEqual([1, 0]);
+	await store.dispatch(friendsActions.sendRequestAddFriend({ usernames: 'bichtest' }));
+	expect([jest.mocked(toast.success).mock.calls.length, jest.mocked(toast.warn).mock.calls.length]).toEqual([1, 1]);
+	expect(friends(store)).toEqual([
+		expect.objectContaining({
+			id: PEER,
+			state: EStateFriend.OTHER_PENDING,
+			user: { id: PEER, username: '', avatar_url: '', display_name: 'Hidden user' }
+		})
+	]);
+});
+
+it('shows the person once they accept a request sent to a hidden user', async () => {
+	const store = createStore();
+	await store.dispatch(
+		friendsActions.applyFriendStateUpdated({
+			user: { user_id: PEER, username: '', display_name: 'Hidden user', avatar: '', state: EStateFriend.OTHER_PENDING },
+			myId: ME
+		})
+	);
+	await store.dispatch(
+		friendsActions.upsertFriendRequest({
+			user: { user_id: PEER, username: 'bichtest', display_name: 'Bich', avatar: 'a.png', accepted: true },
+			myId: ME
+		})
+	);
+	expect(friends(store)).toEqual([
+		expect.objectContaining({
+			id: PEER,
+			state: EStateFriend.FRIEND,
+			user: { id: PEER, username: 'bichtest', avatar_url: 'a.png', display_name: 'Bich' }
+		})
+	]);
 });
 
 it('keeps a plain AddFriend as an incoming request', async () => {

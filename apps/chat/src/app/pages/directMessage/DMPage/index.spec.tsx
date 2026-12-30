@@ -21,8 +21,13 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockSetSubPanelActive: ((next: string) => void) | undefined;
+let mockIsManuallyUnread = false;
+let mockLastMessageViewport: { id: string; isSending?: boolean } | undefined;
+let mockLastMessageChannel: { id: string } | undefined;
 const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
+const mockMarkAsReadSeen = jest.fn();
+const mockSetChannelManuallyUnread = jest.fn((payload: unknown) => ({ type: 'channelmeta/setChannelManuallyUnread', payload }));
 
 jest.mock(
 	'@mezon/components',
@@ -56,7 +61,7 @@ jest.mock(
 			return { subPanelActive };
 		},
 		useSearchMessages: () => ({ totalResult: 0, currentPage: 1, messageSearchByChannelId: [] }),
-		useSeenMessagePool: () => ({ markAsReadSeen: jest.fn() })
+		useSeenMessagePool: () => ({ markAsReadSeen: mockMarkAsReadSeen })
 	}),
 	{ virtual: true }
 );
@@ -67,6 +72,7 @@ jest.mock(
 		const dmGroup = { id: 'dm-1', channel_id: 'dm-1', type: 3, user_ids: ['user-1', 'user-2'], usernames: ['bob'], avatars: ['a.png'] };
 		const smilePos = { top: 200, bottom: 240, left: 400, right: 430 };
 		return {
+			channelMetaActions: { setChannelManuallyUnread: (payload: unknown) => mockSetChannelManuallyUnread(payload) },
 			directActions: { setActiveDirect: jest.fn(), fetchDirectDetail: jest.fn() },
 			directMetaActions: { updateLastSeenTime: jest.fn() },
 			e2eeActions: { setOpenModalE2ee: jest.fn() },
@@ -83,13 +89,14 @@ jest.mock(
 			selectDmGroupCurrentId: () => 'dm-1',
 			selectFriendById: () => undefined,
 			selectHasKeyE2ee: () => true,
+			selectIsChannelManuallyUnread: () => mockIsManuallyUnread,
 			selectIsSearchMessage: () => false,
 			selectIsShowCreateThread: () => false,
 			selectIsShowMemberListDM: () => false,
 			selectIsUseProfileDM: () => false,
-			selectLastMessageViewportByChannelId: () => undefined,
+			selectLastMessageViewportByChannelId: () => mockLastMessageViewport,
 			selectLastSeenMessageIdDM: () => undefined,
-			selectLastSentMessageStateByChannelId: () => undefined,
+			selectLastSentMessageStateByChannelId: () => mockLastMessageChannel,
 			selectPositionEmojiButtonSmile: () => smilePos,
 			selectReactionTopState: () => false,
 			selectSearchMessagesLoadingStatus: () => 'loaded',
@@ -150,6 +157,11 @@ describe('DMPage emoji picker layout read', () => {
 	beforeEach(() => {
 		mockDispatch.mockClear();
 		mockNavigate.mockClear();
+		mockMarkAsReadSeen.mockClear();
+		mockSetChannelManuallyUnread.mockClear();
+		mockIsManuallyUnread = false;
+		mockLastMessageViewport = undefined;
+		mockLastMessageChannel = undefined;
 		Object.defineProperty(globalThis, 'window', {
 			value: {
 				innerWidth: 1200,
@@ -206,6 +218,40 @@ describe('DMPage emoji picker layout read', () => {
 		});
 
 		expect(rectSpy).toHaveBeenCalledTimes(1);
+
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it('suppresses markAsReadSeen while DM is manually unread and clears manual unread on unmount', () => {
+		mockIsManuallyUnread = true;
+		mockLastMessageViewport = { id: '200' };
+		mockLastMessageChannel = { id: '200' };
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<DirectMessage />);
+		});
+
+		expect(mockMarkAsReadSeen).not.toHaveBeenCalled();
+
+		act(() => {
+			renderer.unmount();
+		});
+
+		expect(mockSetChannelManuallyUnread).toHaveBeenCalledWith({ channelId: 'dm-1', messageId: null, keepMarker: true });
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'channelmeta/setChannelManuallyUnread',
+			payload: { channelId: 'dm-1', messageId: null, keepMarker: true }
+		});
+
+		mockIsManuallyUnread = false;
+		act(() => {
+			renderer = create(<DirectMessage />);
+		});
+
+		expect(mockMarkAsReadSeen).toHaveBeenCalledTimes(1);
 
 		act(() => {
 			renderer.unmount();

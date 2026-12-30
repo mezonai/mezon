@@ -21,6 +21,7 @@ import {
 	topicsActions,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { SubPanelName } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import { useEffect, useRef } from 'react';
@@ -71,10 +72,10 @@ const ClanEffects: React.FC<{
 		};
 
 		updateChatStreamWidth();
-		window.addEventListener('resize', updateChatStreamWidth);
+		window.addEventListener(WINDOW_EVENTS.resize, updateChatStreamWidth);
 
 		return () => {
-			window.removeEventListener('resize', updateChatStreamWidth);
+			window.removeEventListener(WINDOW_EVENTS.resize, updateChatStreamWidth);
 		};
 	}, [isShowChatStream, chatStreamRef, dispatch]);
 
@@ -140,7 +141,7 @@ const ClanLayout = () => {
 				<ChannelList />
 			</div>
 			<div
-				className={`mz-chat-stage-wrap flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[50px] ${isVoiceFullScreen ? 'z-20' : ''} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'bg-theme-secondary' : ''}`}
+				className={`mz-chat-stage-wrap flex flex-1 shrink min-w-0 bg-theme-chat h-heightWithoutTopBar mt-[calc(50px_+_var(--mz-audio-bar-shift,0px))] ${isVoiceFullScreen ? 'z-20' : ''} ${currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'bg-theme-secondary' : ''}`}
 			>
 				<div
 					className={`mz-chat-island flex flex-col flex-1 shrink ${isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL ? 'max-sm:hidden' : ''} min-w-0 bg-transparent h-heightWithoutTopBar overflow-visible }`}
@@ -151,7 +152,7 @@ const ClanLayout = () => {
 				{isShowChatStream && currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && memberPath !== currentURL && (
 					<div
 						ref={chatStreamRef}
-						className="mz-side-island z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-dvh max-xl:w-full max-xl:border-l-0"
+						className="mz-side-island z-20 flex h-full w-[500px] max-w-full flex-shrink-0 flex-col overflow-hidden border-l border-border bg-bgPrimary dark:border-bgTertiary sbm:-mt-[50px] sbm:h-[calc(100dvh_-_var(--mz-audio-bar-h,0px))] xl:-mt-[calc(50px_+_var(--mz-audio-bar-shift,0px))] xl:h-dvh max-xl:w-full max-xl:border-l-0"
 					>
 						<ChatStream />
 					</div>

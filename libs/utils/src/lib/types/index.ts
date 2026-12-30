@@ -427,7 +427,7 @@ export type AnimationComponent = IMessageComponent<IMessageAnimation> & { type: 
 export type GridComponent = IEmbedShapeComponent<IMessageGrid> & { type: EMessageComponentType.GRID };
 
 export interface IMessageActionRow {
-	components: Array<ButtonComponent | SelectComponent | InputComponent>;
+	components: Array<ButtonComponent | SelectComponent | InputComponent | AnimationComponent>;
 }
 
 export interface IPollAnswer {
@@ -440,9 +440,19 @@ export enum EPollType {
 	MULTIPLE = 1
 }
 
+export interface ICalendarEventMetadata {
+	title: string;
+	start: number;
+	end?: number;
+	repeat?: number;
+	s?: number;
+	e?: number;
+}
+
 export interface IMessageSendPayload {
 	t?: string;
 	e2ee?: number;
+	cal?: ICalendarEventMetadata;
 	hg?: IHashtagOnMessage[];
 	ej?: IEmojiOnMessage[];
 	lk?: ILinkOnMessage[];
@@ -744,6 +754,8 @@ export type EmojiDataOptionals = {
 export type SenderInfoOptionals = {
 	sender_id?: string;
 	count: number | undefined;
+	sender_name?: string;
+	sender_avatar?: string;
 };
 
 export type ChannelDraftMessages = {
@@ -943,7 +955,7 @@ export enum NotificationCode {
 	USER_REACTIONED = -10,
 	USER_REPLIED = -11,
 	NOTIFICATION_CLAN = -12,
-	NOTIFICATION_TOPIC = -13
+	TRANSFER_FUND = -13
 }
 
 export enum NotificationCategory {
@@ -1122,9 +1134,7 @@ export enum EUserSettings {
 	SERVER = 'Server',
 	VOICE = 'Voice',
 	STREAMER_MODE = 'Streamer Mode',
-	ADVANCED = 'Advanced',
-	LOG_OUT = 'Log Out',
-	START_UP = 'START_UP'
+	LOG_OUT = 'Log Out'
 }
 
 export enum ENotificationTypes {
@@ -1231,13 +1241,6 @@ export type IActivity = {
 	id: string;
 };
 
-export interface ActivitiesInfo {
-	appName: string;
-	windowTitle: string;
-	startTime: string;
-	typeActivity: number;
-}
-
 export enum ActivitiesType {
 	VISUAL_STUDIO_CODE = 1,
 	SPOTIFY = 2,
@@ -1274,7 +1277,8 @@ export enum TypeMessage {
 	ShareContact = 16,
 	Location = 17,
 	Poll = 18,
-	DeleteThread = 19
+	DeleteThread = 19,
+	CalendarEvent = 20
 }
 
 export enum ServerSettingsMenuValue {

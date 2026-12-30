@@ -1,4 +1,13 @@
-import { clansActions, getStore, inviteActions, selectCanvasIdsByChannelId, selectClanById, useAppDispatch } from '@mezon/store';
+import {
+	clansActions,
+	getStore,
+	inviteActions,
+	resolveAcceptedInvitePath,
+	resolveClanInvitePath,
+	selectCanvasIdsByChannelId,
+	selectClanById,
+	useAppDispatch
+} from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IExtendedMessage, InlineStyleFlags, MarkdownBlockLine, MezonInviteLink, NamedLink } from '@mezon/utils';
 import {
@@ -8,7 +17,6 @@ import {
 	NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	TITLE_MENTION_HERE,
 	TypeMessage,
-	acceptedInvitePath,
 	convertMarkdown,
 	createImgproxyUrl,
 	findBlockEscapes,
@@ -25,7 +33,7 @@ import { ChannelStreamMode } from 'mezon-js';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CanvasHashtag, ChannelHashtag, EmojiMarkup, MarkdownContent, MentionUser, PlainText } from '../../components';
 import { QrLinkPreview } from '../SettingAccount/QrLinkPreview';
 import OgpEmbed from './OgpEmbed';
@@ -177,12 +185,31 @@ type InvitePreviewCardProps = {
 const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePreviewCardProps) => {
 	const { t } = useTranslation('linkMessageInvite');
 	const dispatch = useAppDispatch();
+	const location = useLocation();
 	const navigate = useNavigate();
 	const [joining, setJoining] = useState(false);
 	const [joinPending, setJoinPending] = useState(false);
 	const [error, setError] = useState('');
 	const { inviteId } = invite;
 	const joinedClan = useSelector(selectClanById(element?.clanId || ''));
+	const mountedRef = useRef(true);
+	const viewGenRef = useRef(0);
+	const joinSeqRef = useRef(0);
+	const joiningRef = useRef(false);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	useEffect(() => {
+		viewGenRef.current += 1;
+		joinSeqRef.current += 1;
+		joiningRef.current = false;
+		setJoining(false);
+	}, [location.pathname, location.search]);
 
 	const clanTitle = element.title || t('unknownClan');
 	const isJoined = Boolean(joinedClan);
@@ -193,32 +220,53 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 
 	const handleJoinOrGoTo = async (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
-		if (joining || (joinPending && !isJoined)) return;
+		if (joiningRef.current || joining || (joinPending && !isJoined)) return;
+		const viewGen = viewGenRef.current;
+		const joinId = ++joinSeqRef.current;
+		const isActiveView = () => mountedRef.current && viewGenRef.current === viewGen;
+		joiningRef.current = true;
 		try {
 			setJoining(true);
 			setError('');
 			const invite = await dispatch(inviteActions.getLinkInvite({ inviteId })).unwrap();
+			if (!isActiveView()) return;
 			if (!invite.clan_id || invite.clan_id !== element.clanId) {
 				navigate(`/invite/${inviteId}`);
 				return;
 			}
 			if (isJoined || invite.user_joined) {
-				navigate(isChannelInvite(invite) ? `/invite/${inviteId}` : `/chat/clans/${invite.clan_id}/member-safety`);
+				const path = isChannelInvite(invite)
+					? `/invite/${inviteId}`
+					: await dispatch(resolveClanInvitePath({ clanId: invite.clan_id })).unwrap();
+				if (!isActiveView()) return;
+				navigate(path);
 				return;
 			}
 			const res = await dispatch(inviteActions.inviteUser({ inviteId })).unwrap();
+			if (!isActiveView()) {
+				if (res?.clan_id && res.clan_id !== '0') {
+					void dispatch(clansActions.fetchClans({ noCache: true }));
+				}
+				return;
+			}
 			if (res?.join_pending) {
 				setJoinPending(true);
 				return;
 			}
-			if (res?.clan_id) {
-				dispatch(clansActions.fetchClans({ noCache: true }));
-				navigate(acceptedInvitePath(invite, res));
+			if (res?.clan_id && res.clan_id !== '0') {
+				const path = await dispatch(resolveAcceptedInvitePath({ invite, accepted: res })).unwrap();
+				if (!isActiveView()) return;
+				navigate(path);
 			}
 		} catch {
-			setError(t('failedToJoin'));
+			if (isActiveView()) {
+				setError(t('failedToJoin'));
+			}
 		} finally {
-			setJoining(false);
+			if (mountedRef.current && joinSeqRef.current === joinId) {
+				joiningRef.current = false;
+				setJoining(false);
+			}
 		}
 	};
 

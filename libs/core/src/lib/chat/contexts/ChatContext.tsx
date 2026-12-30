@@ -51,13 +51,17 @@ import {
 	permissionRoleChannelActions,
 	pinMessageActions,
 	policiesActions,
+	quickReactionActions,
 	referencesActions,
 	resetRefreshState,
 	rolesClanActions,
 	selectAllAccount,
 	selectAllChannels,
+	selectAllDirectMessages,
 	selectBadgeClanById,
+	selectBreakoutRoom,
 	selectCategoryById,
+	selectCategoryEntityStateByClanId,
 	selectChannelById,
 	selectChannelByIdAndClanId,
 	selectChannelMetaById,
@@ -66,6 +70,7 @@ import {
 	selectChannelsByClanId,
 	selectClanBadges,
 	selectClanMemberByClanId,
+	selectClanMemberPointEntities,
 	selectClanView,
 	selectClansEntities,
 	selectClansLoadingStatus,
@@ -85,9 +90,12 @@ import {
 	selectEntitiesChannelsByUser,
 	selectEstablishedCall,
 	selectFriendById,
+	selectIsChannelManuallyUnread,
 	selectIsInCall,
 	selectIsLiveActive,
 	selectIsProUser,
+	selectIsShowChatStream,
+	selectIsShowChatVoice,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectLastMessageByChannelId,
@@ -96,8 +104,12 @@ import {
 	selectLiveChannelId,
 	selectLiveInfo,
 	selectLoadingStatus,
+	selectMediaChannelViewMode,
+	selectMemberByIdAndClanId,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
+	selectOpenModalAttachment,
+	selectShowScrollDownButton,
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
@@ -125,6 +137,7 @@ import {
 	CHECK_HEALTHY_EVENT,
 	REALTIME_SERVER_CHANGED_EVENT,
 	RECONNECT_NETWORK_PROBE_TIMEOUT_MS,
+	WINDOW_EVENTS,
 	disableSlowReports,
 	isRealtimeServerPinned,
 	probeNetworkReachability,
@@ -161,6 +174,7 @@ import {
 	isRealClanId,
 	isUiActive,
 	normalizeClanId,
+	notificationService,
 	subBigInt,
 	useLastCallback
 } from '@mezon/utils';
@@ -179,6 +193,7 @@ import type {
 	ApiNotification,
 	ApiNotificationUserChannel,
 	ApiPermissionUpdate,
+	ApiQuickReactionSetting,
 	ApiTokenSentEvent,
 	ApiUpdateCategoryDescRequest,
 	ApiWebhook,
@@ -254,6 +269,7 @@ import {
 	waitForNetworkProbeSlot
 } from '../utils/socketReconnectBudget';
 import { createClanEventsRefresher } from './clanEventsRefresh';
+import { applyLastSeenUpdatedEvent } from './lastSeenEvent';
 import { prepareReconnectAttempt } from './reconnectAttempt';
 import { watchReconnectNotice } from './reconnectNotice';
 import { playVoiceJoinRequestSound, shouldRingForVoiceJoinRequest } from './voiceJoinRequestSound';
@@ -585,7 +601,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 							})
 						: [];
 
-				if (attachmentList?.length && message?.code === TypeMessage.Chat) {
+				if (attachmentList?.length && (message?.code === TypeMessage.Chat || message?.code === TypeMessage.CalendarEvent)) {
 					dispatch(attachmentActions.addAttachments({ listAttachments: attachmentList, channelId: message.channel_id }));
 
 					if (store.getState().gallery?.galleryByChannel?.[message.channel_id]) {
@@ -670,7 +686,13 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					const isFriendPageView = path.includes('/chat/direct/friends');
 					const isFocus = !isBackgroundModeActive();
 
-					isNotCurrentDirect = isFriendPageView || isClanView || !currentDirectId || !isSameDirect || !isFocus;
+					isNotCurrentDirect =
+						isFriendPageView ||
+						isClanView ||
+						!currentDirectId ||
+						!isSameDirect ||
+						!isFocus ||
+						selectIsChannelManuallyUnread(store.getState(), message.channel_id);
 
 					if (isNotCurrentDirect) {
 						if (message.sender_id !== userId && message.code !== TypeMessage.ChatUpdate && message.code !== TypeMessage.ChatRemove) {
@@ -679,6 +701,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 
 					if (mess.isMe && !isContentMutation) {
+						dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: message.channel_id, messageId: null }));
 						const directReceiver = selectDirectById(store.getState(), mess?.channel_id);
 						if (
 							directReceiver &&
@@ -696,12 +719,18 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 				} else {
 					if (mess.isMe) {
-						badgeService.resetChannel({
-							clanId: message.clan_id || '0',
-							channelId: message.channel_id,
-							timestamp,
-							messageId: message.id
-						});
+						const isContentMutation = message.code === TypeMessage.ChatUpdate || message.code === TypeMessage.ChatRemove;
+						if (!isContentMutation) {
+							dispatch(channelMetaActions.setChannelManuallyUnread({ channelId: message.channel_id, messageId: null }));
+						}
+						if (!isContentMutation || !selectIsChannelManuallyUnread(store.getState(), message.channel_id)) {
+							badgeService.resetChannel({
+								clanId: message.clan_id || '0',
+								channelId: message.channel_id,
+								timestamp,
+								messageId: message.id
+							});
+						}
 					} else {
 						if (isRealClanId(message.clan_id)) {
 							dispatch(clansActions.setHasUnreadMessage({ clanId: message.clan_id, hasUnread: true }));
@@ -722,7 +751,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 										isClanView: selectClanView(state),
 										isFocused
 									})
-								: mess.isCurrentChannel && isFocused;
+								: mess.isCurrentChannel && isFocused && !selectIsChannelManuallyUnread(state, message.channel_id);
 							const topicId = isTopicMessage ? (message.topic_id ?? message.channel_id) : '';
 
 							const checkChannelId = isTopicMessage ? topicId : message.channel_id;
@@ -1117,9 +1146,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const RETRY_DELAY_MS = 2000;
 
 		const handleLastSeenUpdated = async (event: LastSeenMessageEvent, retryCount = 0) => {
-			const { clan_id, channel_id, message_id } = event;
-			let badge_count = event.badge_count;
-
 			const store = getStore();
 			const state = store.getState() as RootState;
 			const channelsLoadingStatus = selectLoadingStatus(state);
@@ -1132,24 +1158,40 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				return;
 			}
 
-			const isDM = isDMStreamMode(event.mode) || !isRealClanId(clan_id);
-			if (!isDM) {
-				const channel = selectChannelMetaById(state, channel_id);
-				badge_count = channel?.count_mess_unread || 0;
-				const needsServerSync =
-					selectBadgeClanById(state, clan_id) > (channel?.count_mess_unread || 0) && !badgeService.wasResetRecently(channel_id, 5000);
-				badgeService.resetChannel({
-					clanId: clan_id,
-					channelId: channel_id,
-					badgeCount: badge_count,
-					messageId: message_id
-				});
-				if (needsServerSync) {
-					badgeService.syncClanFromServer(clan_id);
+			const isDM = isDMStreamMode(event.mode) || !isRealClanId(event.clan_id);
+			applyLastSeenUpdatedEvent({
+				state,
+				event: event as LastSeenMessageEvent & { timestamp_seconds?: number },
+				isDM,
+				getChannelBadgeCount: (channelId) => selectChannelMetaById(state, channelId)?.count_mess_unread || 0,
+				needsClanServerSync: (clanId, channelId, channelBadge) =>
+					selectBadgeClanById(state, clanId) > channelBadge && !badgeService.wasResetRecently(channelId, 5000),
+				isChannelViewing: (channelId) => {
+					const isClanView = selectClanView(state);
+					if (isDM) {
+						const isFriendPageView = window.location.pathname.includes('/chat/direct/friends');
+						return !isClanView && !isFriendPageView && selectDmGroupCurrentId(state) === channelId;
+					}
+					const currentChannelId = selectCurrentChannelId(state);
+					const isThreadBoxOpen =
+						!!currentChannelId &&
+						selectIsShowCreateThread(state, currentChannelId) &&
+						selectThreadCurrentChannel(state)?.channel_id === channelId;
+					return isClanView && (currentChannelId === channelId || isThreadBoxOpen);
+				},
+				clearManuallyUnread: (channelId) => {
+					store.dispatch(channelMetaActions.setChannelManuallyUnread({ channelId, messageId: null }));
+				},
+				resetChannel: (params) => {
+					badgeService.resetChannel(params);
+				},
+				syncClanFromServer: (clanId) => {
+					badgeService.syncClanFromServer(clanId);
+				},
+				resetDm: (channelId, timestamp, messageId) => {
+					badgeService.resetDm(channelId, timestamp, messageId);
 				}
-			} else {
-				badgeService.resetDm(channel_id, undefined, message_id);
-			}
+			});
 		};
 
 		await handleLastSeenUpdated(lastSeenMess);
@@ -1292,9 +1334,6 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					}
 					if (user.clan_id === currentVoice?.clanId) {
 						dispatch(voiceActions.resetVoiceControl());
-						if (document.pictureInPictureElement) {
-							document.exitPictureInPicture();
-						}
 					}
 					if (user.clan_id === currentStream?.clanId) {
 						dispatch(videoStreamActions.resetPlayback());
@@ -1446,21 +1485,26 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (!isDmOrGroupChannelType(channel_desc.type) && isRealClanId(clan_id) && currentClanId === clan_id) {
 				// Only members the roster lacks: an entry replaces the roster's whole user, and the event carries just the id
 				// when the server has no cached profile, which blanked the member's name everywhere until the next fetch.
-				const roster = selectEntitesUserClans(store.getState() as unknown as RootState);
+				const state = store.getState() as unknown as RootState;
+				const roster = selectEntitesUserClans(state);
+				const known = selectClanMemberPointEntities(state);
 				const members = users
-					.filter((user) => user?.user_id && !roster[user.user_id] && (user.username || user.display_name))
-					.map((user) => ({
-						id: user.user_id,
-						user: {
-							id: user.user_id,
-							avatar_url: user.avatar,
-							display_name: user.display_name,
-							metadata: user.custom_status,
-							username: user.username,
-							create_time: new Date(user.create_time_second * 1000).toISOString(),
-							online: user.online
-						}
-					}));
+					.filter((user) => user?.user_id && !roster[user.user_id] && (known[user.user_id] || user.username || user.display_name))
+					.map(
+						(user) =>
+							known[user.user_id] ?? {
+								id: user.user_id,
+								user: {
+									id: user.user_id,
+									avatar_url: user.avatar,
+									display_name: user.display_name,
+									metadata: user.custom_status,
+									username: user.username,
+									create_time: new Date(user.create_time_second * 1000).toISOString(),
+									online: user.online
+								}
+							}
+					);
 
 				dispatch(usersClanActions.upsertMany({ users: members, clanId: clan_id }));
 
@@ -1796,9 +1840,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 
 	const onmessagereaction = useCallback(
 		async (e: ApiMessageReaction) => {
-			if (e.sender_id === userId && !e.action) {
-				dispatch(emojiRecentActions.setLastEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
-				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_recents_id: e.emoji_recent_id, emoji_id: e.emoji_id }));
+			if (userId && e.sender_id === userId && !e.action && e.emoji_id) {
+				dispatch(emojiRecentActions.addFirstEmojiRecent({ emoji_id: e.emoji_id, user_id: userId }));
 			}
 			const reactionEntity = mapReactionToEntity(e);
 			const store = await getStoreAsync();
@@ -1924,18 +1967,19 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		}
 
 		if (channelCreated.channel_type === ChannelType.CHANNEL_TYPE_DM) {
-			dispatch(
-				directActions.upsertOne({
-					id: channelCreated.channel_id,
-					channel_id: channelCreated.channel_id,
-					creator_id: channelCreated.creator_id,
-					channel_label: channelCreated.channel_label,
-					type: channelCreated.channel_type,
-					active: 1
-				})
-			);
 			if (channelCreated.creator_id !== userId) {
 				dispatch(directActions.followReopenedDirectMessage({ channelId: channelCreated.channel_id }));
+			} else {
+				dispatch(
+					directActions.upsertOne({
+						id: channelCreated.channel_id,
+						channel_id: channelCreated.channel_id,
+						creator_id: channelCreated.creator_id,
+						channel_label: channelCreated.channel_label,
+						type: channelCreated.channel_type,
+						active: 1
+					})
+				);
 			}
 		}
 	});
@@ -2136,10 +2180,16 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					dispatch(accountActions.setUpdateAccount(accountPatch));
 				}
 			} else {
-				if (userUpdated.channel_id) {
+				const dmId =
+					userUpdated.channel_id && userUpdated.channel_id !== '0'
+						? userUpdated.channel_id
+						: selectAllDirectMessages(getStore().getState() as unknown as RootState).find(
+								({ type, user_ids }) => type === ChannelType.CHANNEL_TYPE_DM && user_ids?.includes(userUpdated.user_id)
+							)?.id;
+				if (dmId) {
 					dispatch(
 						directActions.updateMemberDMGroup({
-							dmId: userUpdated.channel_id,
+							dmId,
 							user_id: userUpdated.user_id,
 							avatar: userUpdated.avatar,
 							display_name: userUpdated.display_name,
@@ -2187,19 +2237,32 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		[dispatch]
 	);
 
+	const onquickreactionsettingupdated = useCallback(
+		(setting: ApiQuickReactionSetting) => {
+			dispatch(quickReactionActions.receiveQuickReactionSetting(setting));
+		},
+		[dispatch]
+	);
+
 	const ondeleteaccount = useCallback(
 		(deleteAccountEvent: DeleteAccountEvent) => {
-			// eslint-disable-next-line @typescript-eslint/no-unused-vars
+			dispatch(friendsActions.remove(deleteAccountEvent.user_id));
 		},
-		[dispatch, userId]
+		[dispatch]
 	);
 
 	const onchannelupdated = useCallback(
 		async (channelUpdated: ChannelUpdatedEvent) => {
 			channelUpdated.channel_private = channelUpdated.channel_private ? 1 : 0;
 			if (!channelUpdated) return;
-			const { active: _active, ...channelPayload } = channelUpdated;
+			const { active: _active, count_mess_unread: _countMessUnread, app_id, ...changes } = channelUpdated;
 			const store = await getStoreAsync();
+			const category = selectCategoryEntityStateByClanId(store.getState(), channelUpdated.clan_id)?.entities[channelUpdated.category_id];
+			const channelPayload = {
+				...changes,
+				...(app_id && app_id !== '0' && { app_id }),
+				...(category?.category_name && { category_name: category.category_name })
+			};
 			const currentChannelId = selectCurrentChannelId(store.getState() as unknown as RootState);
 			const channelExist = selectChannelByIdAndClanId(
 				store.getState() as unknown as RootState,
@@ -2561,12 +2624,20 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				if (!senderToken) {
 					return;
 				}
-				const allMembersClan = selectEntitesUserClans(store.getState() as unknown as RootState);
-
-				const member = allMembersClan[senderToken];
-				if (!member) return;
-				const prioritizedName = member.clan_nick || member.user?.display_name || member.user?.username;
-				const prioritizedAvatar = member.clan_avatar || member.user?.avatar_url;
+				const state = store.getState() as unknown as RootState;
+				const currentClanId = selectCurrentClanId(state);
+				const clanId = coffeeEvent.clan_id || currentClanId || '';
+				let member = clanId ? selectMemberByIdAndClanId(state, clanId, senderToken) : selectClanMemberPointEntities(state)[senderToken];
+				if (!member && isRealClanId(clanId)) {
+					try {
+						await store.dispatch(usersClanActions.fetchClanUserById({ clanId, userId: senderToken }) as never);
+						member = selectMemberByIdAndClanId(store.getState() as unknown as RootState, clanId, senderToken);
+					} catch {
+						// fallback to anonymous sender label
+					}
+				}
+				const prioritizedName = member?.clan_nick || member?.user?.display_name || member?.user?.username || 'Someone';
+				const prioritizedAvatar = member?.clan_avatar || member?.user?.avatar_url;
 
 				const title = t('tokensSent');
 				const body = `+${(AMOUNT_TOKEN.TEN_TOKENS * TOKEN_TO_AMOUNT.ONE_THOUNSAND).toLocaleString('vi-VN')}vnđ from ${prioritizedName}`;
@@ -3036,7 +3107,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			dispatch(decorationsActions.fetchUnknownUserDecorations(shownDecorationIds));
 		}
 		if (typeof window !== 'undefined') {
-			window.dispatchEvent(new CustomEvent('mezon:socket-reconnect', { detail: { success: true } }));
+			window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.mezonSocketReconnect, { detail: { success: true } }));
 		}
 	}, [dispatch]);
 
@@ -3168,6 +3239,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				onuserprofileupdate,
 				onuserdecorationupdated,
 				onclanbadgesupdated,
+				onquickreactionsettingupdated,
 				ondeleteaccount,
 				onpermissionset,
 				onpermissionchanged,
@@ -3209,6 +3281,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onuserprofileupdate,
 			onuserdecorationupdated,
 			onclanbadgesupdated,
+			onquickreactionsettingupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,
@@ -3411,9 +3484,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const onWaveReset = () => {
 			dispatch(toastActions.removeToast('SOCKET_RECONNECT_BUDGET'));
 		};
-		window.addEventListener('mezon:reconnect-wave-reset', onWaveReset);
+		window.addEventListener(WINDOW_EVENTS.mezonReconnectWaveReset, onWaveReset);
 		return () => {
-			window.removeEventListener('mezon:reconnect-wave-reset', onWaveReset);
+			window.removeEventListener(WINDOW_EVENTS.mezonReconnectWaveReset, onWaveReset);
 		};
 	}, [dispatch]);
 
@@ -3486,6 +3559,40 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const socket = clientRef.current;
 		if (socket) return setCallbackEventFn(socket);
 	}, [clientRef, setCallbackEventFn]);
+
+	useEffect(() => {
+		notificationService.setOnScreenResolver((channelId, topicId) => {
+			if (document.querySelector('.mz-glass-settings-shell')) return false;
+
+			const state = getStore().getState() as unknown as RootState;
+			if (selectOpenModalAttachment(state)) return false;
+
+			const channelType = selectChannelById(state, channelId)?.type;
+			const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
+			const isStream = channelType === ChannelType.CHANNEL_TYPE_STREAMING;
+			const isTopicOpen = selectIsShowCreateTopic(state);
+
+			if (isVoice && (!selectIsShowChatVoice(state) || selectBreakoutRoom(state)?.parentChannelId === channelId)) return false;
+			if (isStream && !selectIsShowChatStream(state)) return false;
+
+			if (!topicId || topicId === '0') {
+				if (selectClanView(state) && selectMediaChannelViewMode(state)) return false;
+				return !((isVoice || isStream) && isTopicOpen) && !selectShowScrollDownButton(state, channelId);
+			}
+			return (
+				isTopicConversationVisible({
+					channelId,
+					topicId,
+					currentChannelId: selectCurrentChannelId(state),
+					currentTopicId: selectCurrentTopicId(state),
+					isTopicOpen,
+					isClanView: selectClanView(state),
+					isFocused: true
+				}) && !selectShowScrollDownButton(state, topicId)
+			);
+		});
+		return () => notificationService.setOnScreenResolver(null);
+	}, []);
 
 	const value = React.useMemo<ChatContextValue>(
 		() => ({

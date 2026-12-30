@@ -1,8 +1,10 @@
 import { selectAllUserClans } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import type { UsersClanEntity } from '@mezon/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
+import { clanUserFromMentionUser, useRemoteClanMembers } from '../../ChannelSetting/Component/useRemoteClanMembers';
 import SelectGroup from '../SelectGroup';
 import SelectItem from '../SelectItem';
 import { getSearchOptions } from '../constant';
@@ -29,17 +31,27 @@ const SearchMessageChannelModal = ({
 	const { t } = useTranslation('searchMessageChannel');
 	const translatedSearchOptions = getSearchOptions(t, isClanMode);
 	const usersClan = useSelector(selectAllUserClans);
+	const { users: remoteUsers } = useRemoteClanMembers(isClanMode && !hasKeySearch && valueInputSearch ? (valueDisplay ?? '') : '');
 
 	const userClanSearch = useMemo(() => {
-		return usersClan.length
-			? usersClan
-					.filter((item: UsersClanEntity) => {
-						const name = item.user?.username ?? '';
-						return name.indexOf(valueDisplay ?? '') > -1;
-					})
-					.slice(0, 3)
-			: [];
-	}, [usersClan, valueDisplay]);
+		const localMatches = usersClan.filter((item: UsersClanEntity) => {
+			const name = item.user?.username ?? '';
+			return name.indexOf(valueDisplay ?? '') > -1;
+		});
+		if (localMatches.length >= 3 || !remoteUsers.length) {
+			return localMatches.slice(0, 3);
+		}
+		const seenIds = new Set(localMatches.map((item) => item.id));
+		const merged = [...localMatches];
+		for (const remoteUser of remoteUsers) {
+			if (remoteUser.id && !seenIds.has(remoteUser.id)) {
+				seenIds.add(remoteUser.id);
+				merged.push(clanUserFromMentionUser(remoteUser));
+				if (merged.length >= 3) break;
+			}
+		}
+		return merged;
+	}, [usersClan, remoteUsers, valueDisplay]);
 
 	const [index, setIndex] = useState(0);
 	const totalOptions = translatedSearchOptions.length;
@@ -61,15 +73,15 @@ const SearchMessageChannelModal = ({
 	};
 
 	useEffect(() => {
-		window.addEventListener('keydown', handleKeyDown as EventListener);
+		window.addEventListener(WINDOW_EVENTS.keyDown, handleKeyDown as EventListener);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown as EventListener);
+			window.removeEventListener(WINDOW_EVENTS.keyDown, handleKeyDown as EventListener);
 		};
 	}, [index, totalOptions, onClickSearchOptions]);
 
 	return (
 		<div
-			className={`mz-glass-elevated bg-theme-contexify absolute right-0 top-[calc(100%+14px)] max-[900px]:fixed max-[900px]:top-[74px] max-[900px]:right-3 pb-3 border-r-b-l-theme-primary ${valueDisplay ? 'pt-0' : 'pt-3'} rounded-xl theme-base-color z-[9999] w-widthModalSearch max-w-[calc(100vw-24px)] shadow `}
+			className={`mz-glass-elevated bg-theme-contexify absolute right-0 top-[calc(100%+14px)] max-[900px]:fixed max-[900px]:top-[calc(74px_+_var(--mz-audio-bar-h,0px))] max-[900px]:right-3 pb-3 border-r-b-l-theme-primary ${valueDisplay ? 'pt-0' : 'pt-3'} rounded-xl theme-base-color z-[9999] w-widthModalSearch max-w-[calc(100vw-24px)] shadow `}
 			tabIndex={0}
 		>
 			{valueDisplay && (

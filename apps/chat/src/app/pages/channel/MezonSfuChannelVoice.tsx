@@ -12,6 +12,7 @@ import { EmojiSuggestionProvider } from '@mezon/core';
 import {
 	VOICE_JOIN_WAITING_TIMEOUT_MS,
 	appActions,
+	buildMeetMetadataForClan,
 	generateMeetToken,
 	getStore,
 	selectBreakoutRoom,
@@ -31,6 +32,7 @@ import {
 	selectShowMicrophone,
 	selectStatusMenu,
 	selectTokenJoinVoice,
+	selectUserClanProfileByClanID,
 	selectVoiceFullScreen,
 	selectVoiceInfo,
 	selectVoiceJoinRejected,
@@ -39,6 +41,7 @@ import {
 	selectVoiceOpenPopOut,
 	toastActions,
 	useAppDispatch,
+	userClanProfileActions,
 	voiceActions
 } from '@mezon/store';
 
@@ -55,7 +58,7 @@ import { SfuReconnectModal } from './SfuReconnectModal';
 type VoiceJoinTarget = NonNullable<ReturnType<typeof selectVoiceInfo>>;
 
 const VOICE_CHAT_PANEL_CLASS =
-	'mz-voice-chat-panel z-40 w-[500px] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
+	'mz-voice-chat-panel z-40 w-[500px] xl:max-w-[50%] flex-shrink-0 border-l border-border bg-bgPrimary dark:border-bgTertiary max-xl:absolute max-xl:inset-0 max-xl:w-full max-xl:border-l-0';
 
 interface VoicePreJoinWrapperProps {
 	loading: boolean;
@@ -442,10 +445,25 @@ const MezonSfuChannelVoiceInner = () => {
 		setLoading(true);
 
 		try {
-			const clanMember = selectMemberByIdAndClanId(storeState, currentClanId, userProfile?.user?.id || '');
-			const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username;
-			const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url;
-			const metadata = username || avatar ? `${username};${avatar}` : '';
+			const userId = userProfile?.user?.id || '';
+			if (
+				userId &&
+				isRealClanId(currentClanId as string) &&
+				!selectMemberByIdAndClanId(storeState, currentClanId as string, userId) &&
+				!selectUserClanProfileByClanID(currentClanId as string, userId)(storeState)
+			) {
+				let timer: ReturnType<typeof setTimeout> | undefined;
+				await Promise.race([
+					dispatch(userClanProfileActions.fetchUserClanProfile({ clanId: currentClanId as string })),
+					new Promise<void>((resolve) => {
+						timer = setTimeout(resolve, 1500);
+					})
+				]);
+				if (timer !== undefined) {
+					clearTimeout(timer);
+				}
+			}
+			const metadata = buildMeetMetadataForClan(getStore().getState(), currentClanId as string);
 			const result = await dispatch(
 				generateMeetToken({
 					channelId: currentChannelId as string,
@@ -505,12 +523,7 @@ const MezonSfuChannelVoiceInner = () => {
 		const channelId = voiceInfo?.channelId;
 		const clanId = voiceInfo?.clanId;
 		if (!channelId || !clanId) return undefined;
-		const storeState = getStore().getState();
-		const userProfile = storeState.account.userProfile;
-		const clanMember = selectMemberByIdAndClanId(storeState, clanId, userProfile?.user?.id || '');
-		const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username;
-		const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url;
-		const metadata = username || avatar ? `${username};${avatar}` : '';
+		const metadata = buildMeetMetadataForClan(getStore().getState(), clanId);
 		try {
 			const result = await dispatch(
 				generateMeetToken({
@@ -531,12 +544,7 @@ const MezonSfuChannelVoiceInner = () => {
 		const channelId = voiceInfo?.channelId;
 		const clanId = voiceInfo?.clanId;
 		if (!channelId || !clanId) return undefined;
-		const storeState = getStore().getState();
-		const userProfile = storeState.account.userProfile;
-		const clanMember = selectMemberByIdAndClanId(storeState, clanId, userProfile?.user?.id || '');
-		const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username;
-		const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url;
-		const metadata = username || avatar ? `${username};${avatar}` : '';
+		const metadata = buildMeetMetadataForClan(getStore().getState(), clanId);
 		try {
 			return await dispatch(
 				generateMeetToken({
@@ -631,7 +639,11 @@ const MezonSfuChannelVoiceInner = () => {
 		<Suspense fallback={<div>loading ...</div>}>
 			<div
 				className={`${!isVoiceFullScreen ? 'mz-voice-stage-island ' : ''}${isOpenPopOut ? 'pointer-events-none' : ''} ${!isChannelMezonVoice || isShowSettingFooter?.status ? 'hidden' : ''} ${isVoiceFullScreen ? 'fixed inset-0 z-[100]' : `absolute bottom-0 right-0 ${isOnMenu ? 'max-sbm:z-1 z-30' : 'z-30'}`} ${!isOnMenu && !isVoiceFullScreen ? ' max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]' : ''}`}
-				style={!isVoiceFullScreen ? { width: 'calc(100% - 72px - 272px)', height: '100%' } : { width: '100vw', height: '100vh' }}
+				style={
+					!isVoiceFullScreen
+						? { width: 'calc(100% - 72px - 272px)', height: 'calc(100% - var(--mz-audio-bar-shift, 0px))' }
+						: { width: '100vw', height: '100vh' }
+				}
 			>
 				{!rejoinTarget && (token === '' || !serverUrl || !isRealClanId(voiceInfo?.clanId)) ? (
 					isChannelMezonVoice && (
@@ -705,7 +717,7 @@ class VoiceErrorBoundary extends React.Component<{ children: ReactNode }, VoiceE
 		if (this.state.hasError) {
 			return (
 				<div
-					className="mz-voice-stage-island absolute bottom-0 right-0 z-30 flex items-center justify-center h-full max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
+					className="mz-voice-stage-island absolute bottom-0 right-0 z-30 flex items-center justify-center h-[calc(100%_-_var(--mz-audio-bar-shift,0px))] max-sbm:left-0 max-sbm:!w-full max-sbm:!h-[calc(100%_-_50px)]"
 					style={{ width: 'calc(100% - 72px - 272px)' }}
 				>
 					<div className="text-center text-textSecondary">

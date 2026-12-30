@@ -1,8 +1,9 @@
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { throttle } from 'lodash';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { MEZON_LOGO, NAVIGATION_LINKS, Z_INDEX } from '../../constants/constants';
 
 interface HeaderProps {
@@ -41,8 +42,8 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	);
 
 	useEffect(() => {
-		window.addEventListener('scroll', handleScroll);
-		return () => window.removeEventListener('scroll', handleScroll);
+		window.addEventListener(WINDOW_EVENTS.scroll, handleScroll);
+		return () => window.removeEventListener(WINDOW_EVENTS.scroll, handleScroll);
 	}, [handleScroll]);
 
 	useEffect(() => {
@@ -88,7 +89,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 								<img
 									src={isOverlay ? MEZON_LOGO.ON_DARK : MEZON_LOGO.ON_LIGHT}
 									alt="Mezon"
-									className="h-6 md:h-7 w-auto object-contain"
+									className="h-6 md:h-7 xl:h-10 w-auto object-contain"
 								/>
 							</a>
 							<div className="hidden lg:flex items-center gap-[32px]">
@@ -185,9 +186,9 @@ const HeaderMezon = memo((props: HeaderProps) => {
 				className={`fixed top-0 left-0 right-0 z-[${Z_INDEX.HEADER}] bg-[var(--surface-elevated)] h-[80px] max-md:h-[72px] border-b border-[var(--border-default)]`}
 			>
 				<div className="container mx-auto flex items-center justify-between px-4 h-full">
-					<Link to={'/'} className="flex items-center gap-2">
-						<img src={MEZON_LOGO.ON_LIGHT} alt="Mezon" className="h-6 w-auto object-contain" />
-					</Link>
+					<a href="/" className="flex items-center gap-2">
+						<img src={MEZON_LOGO.ON_LIGHT} alt="Mezon" className="h-6 xl:h-10 w-auto object-contain" />
+					</a>
 					<button
 						className="max-lg:block lg:hidden p-2 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-gray-100"
 						onClick={toggleSideBar}

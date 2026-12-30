@@ -15,6 +15,7 @@ import {
 	ModalWalletNotAvailable,
 	MultiStepModalE2ee,
 	NavLinkComponent,
+	NotificationPermissionPrompt,
 	SearchModal,
 	SidebarClanItem,
 	SidebarLogoItem,
@@ -65,6 +66,7 @@ import {
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
+import { WINDOW_EVENTS } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { PLATFORM_ENV, Platform, TIME_OF_SHOWING_FIRST_POPUP, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
@@ -255,6 +257,7 @@ function MyApp() {
 				{isShowPopupQuickMess && <PopupQuickMess />}
 			</div>
 
+			<NotificationPermissionPrompt />
 			<InternetStatusPopover />
 			{isShortcutsModalOpen && <KeyboardShortcutsModal onClose={closeShortcutsModal} />}
 		</div>
@@ -345,10 +348,10 @@ const SidebarMenu = memo(
 				handleSizeWidth();
 			};
 
-			window.addEventListener('resize', handleResize);
+			window.addEventListener(WINDOW_EVENTS.resize, handleResize);
 
 			return () => {
-				window.removeEventListener('resize', handleResize);
+				window.removeEventListener(WINDOW_EVENTS.resize, handleResize);
 			};
 		}, []);
 
@@ -375,7 +378,7 @@ const SidebarMenu = memo(
 
 		return (
 			<div
-				className={`contain-strict h-dvh fixed z-10 left-0 top-0 w-[72px] duration-100 ${closeMenu ? (statusMenu ? '' : 'max-sm:hidden') : ''}`}
+				className={`contain-strict h-dvh fixed z-10 left-0 top-0 w-[72px] ${closeMenu ? (statusMenu ? '' : 'max-sm:hidden') : ''}`}
 				onClick={() => handleMenu}
 				id="menu"
 			>
@@ -669,7 +672,7 @@ const PreviewOnboardingMode = () => {
 		dispatch(onboardingActions.closeOnboardingPreviewMode());
 	};
 	return (
-		<div className="fixed z-50 top-0 left-0 w-screen  bg-theme-setting-primary flex px-4 py-2 h-12 items-center justify-center ">
+		<div className="fixed z-50 top-0 md:top-[var(--mz-audio-bar-bottom,0px)] left-0 w-screen  bg-theme-setting-primary flex px-4 py-2 h-12 items-center justify-center ">
 			<div className="absolute cursor-pointer bg-item-theme-hover left-6 px-2 flex gap-1 border-2 py-1 items-center justify-center  border-theme-primary rounded bg-transparent">
 				<MezonIcon icon={MzIcons20.mzArrowLeft} className="text-[var(--mz-icon)]" />
 				<p

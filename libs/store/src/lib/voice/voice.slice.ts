@@ -74,11 +74,13 @@ export const UsersInVoiceAdapter = createEntityAdapter({
 	selectId: (user: VoiceUserData) => user.user_id
 });
 
-export type VoiceRecordingStatus = 'idle' | 'starting' | 'recording' | 'stopping' | 'error';
+export type VoiceRecordingStatus = 'idle' | 'starting' | 'recording' | 'paused' | 'stopping' | 'error';
 
 export interface VoiceRecordingState {
 	status: VoiceRecordingStatus;
 	startedAt: number | null;
+	pausedAt: number | null;
+	pausedMs: number;
 	deadlineAt: number | null;
 	streamingToDisk: boolean;
 	pipeline: 'worker' | 'canvas' | 'none';
@@ -413,12 +415,19 @@ function extractGrpcErrorCode(error: unknown): number | undefined {
 	return error instanceof SfuBreakoutApiError ? error.code : undefined;
 }
 
-function buildMeetMetadataForClan(state: RootState, clanId: string): string {
+export function buildMeetMetadataForClan(state: RootState, clanId: string): string {
 	const userProfile = state.account.userProfile;
 	const userId = userProfile?.user?.id || '';
 	const clanMember = state.usersClan?.byClans?.[clanId]?.entities?.entities?.[userId];
-	const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username || '';
-	const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url || '';
+	const clanProfile = state.userClanProfile?.entities?.[`${clanId}${userId}`];
+	const username =
+		clanMember?.clan_nick ||
+		clanProfile?.nick_name ||
+		clanMember?.prioritizeName ||
+		userProfile?.user?.display_name ||
+		userProfile?.user?.username ||
+		'';
+	const avatar = clanMember?.clan_avatar || clanProfile?.avatar || userProfile?.user?.avatar_url || '';
 	return username || avatar ? `${username};${avatar}` : '';
 }
 
@@ -759,6 +768,8 @@ export const initialVoiceState: VoiceState = {
 	recording: {
 		status: 'idle',
 		startedAt: null,
+		pausedAt: null,
+		pausedMs: 0,
 		deadlineAt: null,
 		streamingToDisk: false,
 		pipeline: 'none',
@@ -788,10 +799,12 @@ export const voiceSlice = createSlice({
 			state.listVoiceMemberByClan[clan_id] ??= {};
 			const room = (state.listVoiceMemberByClan[clan_id][channel_id] ??= UsersInVoiceAdapter.getInitialState());
 			const previous = room.entities[user_id];
+			const trimmedName = user_name?.trim() || '';
+			const trimmedAvatar = user_avatar?.trim() || '';
 			state.listVoiceMemberByClan[clan_id][channel_id] = UsersInVoiceAdapter.upsertOne(room, {
 				user_id,
-				user_name: user_name || previous?.user_name || '',
-				user_avatar: user_avatar || previous?.user_avatar || ''
+				user_name: trimmedName || previous?.user_name || '',
+				user_avatar: trimmedAvatar || previous?.user_avatar || ''
 			});
 			if (user_id) {
 				const status = state.listInVoiceStatus[user_id];
@@ -1254,12 +1267,17 @@ export const voiceSlice = createSlice({
 						if (status.clanId === clanId && status.channelId === channelId) delete state.listInVoiceStatus[userId];
 					}
 					const listIdInVoice: VoiceUserData[] = [];
-					for (const id of new Set(listUser)) {
+					const seen = new Set<string>();
+					listUser.forEach((id, index) => {
+						if (seen.has(id)) return;
+						seen.add(id);
 						if (id.length === LENGHT_USER_ID) {
+							const serverName = list.names?.[index]?.trim() || '';
+							const serverAvatar = list.avatars?.[index]?.trim() || '';
 							listIdInVoice.push({
 								user_id: id,
-								user_avatar: previousRoom?.entities[id]?.user_avatar ?? '',
-								user_name: previousRoom?.entities[id]?.user_name ?? ''
+								user_avatar: serverAvatar || previousRoom?.entities[id]?.user_avatar || '',
+								user_name: serverName || previousRoom?.entities[id]?.user_name || ''
 							});
 							state.listInVoiceStatus[id] = {
 								clanId,
@@ -1267,7 +1285,7 @@ export const voiceSlice = createSlice({
 								status: list.share_screen_ids?.length && listShare.has(id) ? EInvoice.SHARING_SCREEN : EInvoice.INVOICE
 							};
 						}
-					}
+					});
 					if (!state.listVoiceMemberByClan[clanId][channelId]) {
 						state.listVoiceMemberByClan[clanId][channelId] = UsersInVoiceAdapter.getInitialState();
 					}

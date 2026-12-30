@@ -7,6 +7,7 @@ import {
 	hasE2EEContent,
 	hasSpoilerMarkup,
 	selectBanMeInChannel,
+	selectCurrentUserId,
 	selectDirectById,
 	selectMessageTranslationById,
 	useAppDispatch,
@@ -17,6 +18,7 @@ import type { IExtendedMessage, IMentionOnMessage, ObserveFn, UsersClanEntity } 
 import {
 	HEIGHT_PANEL_PROFILE,
 	HEIGHT_PANEL_PROFILE_DM,
+	HEIGHT_PANEL_PROFILE_DM_PEER,
 	ID_MENTION_HERE,
 	TOPIC_MAX_WIDTH,
 	TypeMessage,
@@ -41,6 +43,7 @@ import { EmbedMessageWrap } from '../EmbedMessage/EmbedMessageWrap';
 import { MessageActionsPanel } from '../MessageActionsPanel';
 import ModalUserProfile from '../ModalUserProfile';
 import TokenTransactionMessage from '../TokenTransactionMsg/TokenTransactionMsg';
+import CalendarEventButton from './CalendarEventButton';
 import MessageAttachment from './MessageAttachment';
 import MessageAvatar from './MessageAvatar';
 import MessageContent, { TopicViewButton } from './MessageContent';
@@ -263,7 +266,9 @@ function MessageWithUser({
 		return includesUser || includesRole;
 	})();
 
-	const checkMessageHasReply = !!message?.references?.length && (message?.code === TypeMessage.Chat || message?.code === TypeMessage.Topic);
+	const checkMessageHasReply =
+		!!message?.references?.length &&
+		(message?.code === TypeMessage.Chat || message?.code === TypeMessage.CalendarEvent || message?.code === TypeMessage.Topic);
 	const isEphemeralMessage = message?.code === TypeMessage.Ephemeral;
 
 	const shouldRenderMessageReply = checkMessageHasReply && !isEphemeralMessage;
@@ -303,7 +308,9 @@ function MessageWithUser({
 			const heightPanel =
 				mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
 					? HEIGHT_PANEL_PROFILE
-					: HEIGHT_PANEL_PROFILE_DM;
+					: userId === selectCurrentUserId(getStore().getState())
+						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
+						: HEIGHT_PANEL_PROFILE_DM_PEER;
 			const messageRowLeft =
 				e.currentTarget.closest<HTMLElement>('.fullBoxText')?.getBoundingClientRect().left ?? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX;
 			const left = Math.min(messageRowLeft + e.currentTarget.offsetWidth + 24, window.innerWidth - WIDTH_PANEL_PROFILE);
@@ -330,6 +337,7 @@ function MessageWithUser({
 	const isDM = mode === ChannelStreamMode.STREAM_MODE_GROUP || mode === ChannelStreamMode.STREAM_MODE_DM;
 
 	const [isAnonymousOnModal, setIsAnonymousOnModal] = useState<boolean>(false);
+	const [isNameHovered, setIsNameHovered] = useState(false);
 
 	const [openProfileItem, closeProfileItem] = useModal(() => {
 		return (
@@ -423,6 +431,7 @@ function MessageWithUser({
 									message={message}
 									isEditing={isEditing}
 									mode={mode}
+									frameHovered={isNameHovered}
 									onClick={
 										!allowDisplayShortProfile || checkAnonymous
 											? undefined
@@ -445,6 +454,7 @@ function MessageWithUser({
 												}
 									}
 									isDM={isDM}
+									onNameHoverChange={setIsNameHovered}
 								/>
 							</>
 						)}
@@ -494,6 +504,9 @@ function MessageWithUser({
 										entry={translationEntry}
 										richContent={translationRichContent}
 									/>
+								)}
+								{!isPreview && message?.code !== TypeMessage.Poll && Boolean(parsedMessageContent?.cal) && (
+									<CalendarEventButton message={message} isDM={isDM} />
 								)}
 							</>
 						)}
@@ -571,6 +584,7 @@ function MessageWithUser({
 										messageId={message?.id}
 										senderId={message?.sender_id}
 										channelId={message.channel_id}
+										observeIntersectionForLoading={observeIntersectionForLoading}
 									/>
 								</div>
 							))}

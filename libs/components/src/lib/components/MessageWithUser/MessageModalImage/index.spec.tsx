@@ -1,6 +1,9 @@
+/** @jest-environment jsdom */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { AttachmentEntity } from '@mezon/store';
 import type { ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import MessageModalImage from './index';
 
 type TestInstance = { type: unknown; props: Record<string, unknown> };
@@ -16,13 +19,22 @@ const { act, create } = jest.requireActual<{
 
 let mockCurrentAttachment: Partial<AttachmentEntity> | undefined;
 let mockAttachmentUrl = '';
+let mockDirectId: string | undefined;
+let mockTopicId: string | undefined;
+let mockListChannelId: string | undefined;
+let mockMessages: Record<string, Record<string, unknown>> = {};
+const mockNavigate = jest.fn();
+const mockJumpToMessage = jest.fn();
+const mockJumpToInboxTopic = jest.fn();
 
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { keyDown: 'keydown' } }), { virtual: true });
 jest.mock(
 	'@mezon/core',
 	() => ({
-		useAppParams: () => ({ directId: undefined }),
+		useAppParams: () => ({ directId: mockDirectId }),
 		useAttachments: () => ({ setOpenModalAttachment: jest.fn() }),
-		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' })
+		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' }),
+		useEnsureClanMember: () => undefined
 	}),
 	{ virtual: true }
 );
@@ -35,20 +47,26 @@ jest.mock(
 			setCurrentAttachment: jest.fn(),
 			fetchChannelAttachments: jest.fn()
 		},
+		messagesActions: { jumpToMessage: (args: unknown) => mockJumpToMessage(args) },
 		getStore: () => ({ getState: () => ({}) }),
 		selectAllListAttachmentByChannel: () => [],
 		selectAttachment: () => mockAttachmentUrl,
-		selectAttachmentListChannelId: () => undefined,
+		selectAttachmentListChannelId: () => mockListChannelId,
 		selectAttachmentPaginationByChannel: () => ({ isLoading: false, limit: 50, hasMoreBefore: false, hasMoreAfter: false }),
 		selectCurrentAttachmentShowImage: () => mockCurrentAttachment,
 		selectCurrentChannelId: () => 'c1',
 		selectCurrentChannelLabel: () => 'general',
 		selectCurrentClanId: () => 'clan',
+		selectCurrentTopicId: () => mockTopicId,
+		selectIsShowCanvas: () => false,
+		selectDirectById: (_state: unknown, id: string) => (id === 'dm1' ? { id, type: 3 } : undefined),
 		selectDmChannelLabelById: () => '',
+		selectChannelById: () => undefined,
 		selectMemberClanByUserId: () => undefined,
 		selectMemberGroupByUserId: () => undefined,
-		selectMessageByMessageId: () => undefined,
+		selectMessageByMessageId: (_state: unknown, channelId: string, messageId: string) => mockMessages[`${channelId}/${messageId}`],
 		selectMessageIdAttachment: () => 'm1',
+		selectPinMessageByChannelId: () => [],
 		selectModeAttachment: () => 2,
 		selectModeResponsive: () => 'CLAN',
 		selectOpenModalAttachment: () => true,
@@ -57,6 +75,10 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+jest.mock('../../../hooks/useNotificationJump', () => ({
+	useNotificationJump: (props: unknown) => ({ handleClickJump: () => mockJumpToInboxTopic(props) })
+}));
 jest.mock(
 	'@mezon/ui',
 	() => ({
@@ -112,7 +134,12 @@ jest.mock('./listAttachment', () => ({ __esModule: true, default: () => null }))
 beforeEach(() => {
 	mockCurrentAttachment = undefined;
 	mockAttachmentUrl = '';
-	Object.assign(globalThis, { window: { addEventListener: () => undefined, removeEventListener: () => undefined } });
+	mockDirectId = undefined;
+	mockTopicId = undefined;
+	mockListChannelId = undefined;
+	mockMessages = {};
+	mockJumpToMessage.mockClear();
+	mockJumpToInboxTopic.mockClear();
 });
 
 describe('MessageModalImage video detection', () => {
@@ -149,5 +176,97 @@ describe('MessageModalImage video detection', () => {
 			expect(renderer.root.findAllByType('img')).toHaveLength(1);
 			renderer.unmount();
 		}
+	});
+});
+
+describe('MessageModalImage jump to message', () => {
+	const jump = (attachment: Record<string, unknown>) => {
+		mockCurrentAttachment = { id: 'a1', url: 'https://cdn.mezon.ai/1/photo.png', filetype: 'image/png', message_id: 'm1', ...attachment };
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		const button = renderer.root.findAllByType('button').find((item) => item.props['aria-label'] === 'jumpToMessage');
+		act(() => {
+			(button?.props.onClick as (event: unknown) => void)({ stopPropagation: () => undefined });
+		});
+		renderer.unmount();
+		return mockJumpToMessage.mock.calls[0]?.[0];
+	};
+
+	it('jumps to the message of the currently selected attachment', () => {
+		expect(jump({ message_id: 'm2', channelId: 'c1' })).toMatchObject({ channelId: 'c1', messageId: 'm2' });
+	});
+
+	it('leaves Space available to activate Jump while viewing a video', () => {
+		mockCurrentAttachment = { id: 'a3', url: 'https://cdn.mezon.ai/1/clip.mp4', filetype: 'video/mp4', message_id: 'm3' };
+		const container = document.body.appendChild(document.createElement('div'));
+		const root = createRoot(container);
+		const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+		try {
+			flushSync(() => root.render(<MessageModalImage />));
+			const button = container.querySelector<HTMLButtonElement>('button[aria-label="jumpToMessage"]');
+			if (!button) throw new Error('Missing Jump to Message button');
+			button.focus();
+			const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+			button.dispatchEvent(space);
+			expect(space.defaultPrevented).toBe(false);
+			button.click();
+			expect(mockJumpToMessage).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'm3', channelId: 'c1' }));
+		} finally {
+			root.unmount();
+			container.remove();
+			pause.mockRestore();
+		}
+	});
+
+	it.each([undefined, '0'])('does not offer a jump when the selected attachment has message id %s', (message_id) => {
+		mockCurrentAttachment = { id: 'a2', url: 'https://cdn.mezon.ai/1/photo.png', filetype: 'image/png', message_id };
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		expect(renderer.root.findAllByType('button').some((item) => item.props['aria-label'] === 'jumpToMessage')).toBe(false);
+		act(() => renderer.unmount());
+	});
+
+	it('opens the channel of a search hit, not a message with the same id in the open channel', () => {
+		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };
+		expect(jump({ channel_id: 'c2' })).toMatchObject({ channelId: 'c2', messageId: 'm1', topicId: undefined, navigate: mockNavigate });
+	});
+
+	it('opens the channel of an inbox image, not a message with the same id in the open channel', () => {
+		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };
+		expect(jump({ channelId: 'c2' })).toMatchObject({ channelId: 'c2', messageId: 'm1' });
+	});
+
+	it('opens the topic for an inbox image of a topic reply', () => {
+		expect(jump({ channelId: 'c2', clanId: 'clan2', topicId: 't2' })).toBeUndefined();
+		expect(mockJumpToInboxTopic).toHaveBeenCalledWith(
+			expect.objectContaining({ channelId: 'c2', clanId: 'clan2', topicId: 't2', messageId: 'm1', isTopic: true })
+		);
+	});
+
+	it('opens a topic reply without topic_id in its parent channel', () => {
+		mockTopicId = 't1';
+		mockListChannelId = 't1';
+		mockMessages = { 't1/m1': { id: 'm1', channel_id: 't1', clan_id: 'clan' } };
+		expect(jump({ channel_id: 't1' })).toMatchObject({ channelId: 'c1', messageId: 'm1', topicId: 't1' });
+	});
+
+	it('opens the topic root image in the parent channel, outside the topic', () => {
+		mockTopicId = 't1';
+		mockListChannelId = 't1';
+		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };
+		expect(jump({ channel_id: 'c1' })).toMatchObject({ channelId: 'c1', messageId: 'm1', topicId: undefined });
+	});
+
+	it('stays on the open DM and passes the DM type when it has to open one', () => {
+		mockMessages = { 'dm1/m1': { id: 'm1', channel_id: 'dm1', clan_id: '0' } };
+		expect(jump({ channel_id: 'dm1' })).toMatchObject({ clanId: '0', channelId: 'dm1', mode: 3, navigate: mockNavigate });
+
+		mockJumpToMessage.mockClear();
+		mockDirectId = 'dm1';
+		expect(jump({ channel_id: 'dm1' })).toMatchObject({ clanId: '0', channelId: 'dm1', navigate: undefined });
 	});
 });

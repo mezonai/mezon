@@ -61,7 +61,7 @@ const DeviceSelectorComponent = ({ devices, value, onChange, label, disabled, t 
 				</button>
 
 				{isOpen && (
-					<div className="absolute w-full mt-1 bg-theme-setting-primary border border-theme-primary rounded-md shadow-lg z-50 max-h-60 overflow-y-auto">
+					<div className="mz-glass-elevated absolute w-full mt-1 bg-theme-setting-primary border border-theme-primary rounded-md shadow-lg z-50 max-h-60 overflow-y-auto">
 						{options.length === 0 ? (
 							<div className="px-3 py-2 text-sm text-theme-primary-hover">{t('setting:voice.noDevices')}</div>
 						) : (

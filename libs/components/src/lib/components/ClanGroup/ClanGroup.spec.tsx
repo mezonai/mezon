@@ -74,6 +74,7 @@ jest.mock(
 );
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, fallback?: string) => fallback || key }) }));
+jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { mouseMove: 'mousemove', mouseUp: 'mouseup' } }), { virtual: true });
 jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }));
 jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse }));
 jest.mock('../ProfileBadges', () => ({ ProAvatarFrame: () => null }));

@@ -1,20 +1,16 @@
 import { useEscapeKeyClose } from '@mezon/core';
 import { selectTheme } from '@mezon/store';
 import { handleUploadPublicFile, useMezon } from '@mezon/transport';
-import { TextArea, TimePicker } from '@mezon/ui';
+import { DatePicker, TextArea, TimePicker } from '@mezon/ui';
 import type { ContentSubmitEventProps } from '@mezon/utils';
 import { ERepeatType, MAX_FILE_SIZE_1MB, createImgproxyUrl, fileTypeImage, generateE2eId } from '@mezon/utils';
 import { format } from 'date-fns';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalErrorTypeUpload, ModalOverData } from '../../../ModalValidateFile/ModalOverData';
 import { checkError } from '../eventHelper';
 import { getTimeTodayMidNight } from '../timeFomatEvent';
-
-const DatePickerWrapper = lazy(() => import('./DatePickerWrapper'));
-
-const DatePickerPlaceholder = () => <div className="w-full h-[38px]  animate-pulse rounded"></div>;
 
 export type EventInfoModalProps = {
 	contentSubmit: ContentSubmitEventProps;
@@ -29,7 +25,7 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	const { contentSubmit, setErrorTime, setContentSubmit, onClose, errorTopic } = props;
 	const { t } = useTranslation('eventCreator');
 	const { t: tCommon } = useTranslation('common');
-	const [countCharacterDescription, setCountCharacterDescription] = useState(255);
+	const [countCharacterDescription, setCountCharacterDescription] = useState(() => Math.max(0, 255 - (contentSubmit.description?.length ?? 0)));
 	const [errorStart, setErrorStart] = useState(false);
 	const [errorEnd, setErrorEnd] = useState(false);
 	const textAreaRef = useRef<HTMLTextAreaElement>(null);
@@ -39,10 +35,15 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	const dayOfMonth = date.getDate();
 	const month = format(date, 'MMM'); // Jan
 	const weekday = format(date, 'EEEE'); // Monday
+	const isWeekendDate = weekday === 'Sunday' || weekday === 'Saturday';
 
 	const ordinals = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
 	const weekdayOccurrence = ordinals[Math.floor((dayOfMonth - 1) / 7)] ?? 'Unknown';
-	const [selectedFrequency, setSelectedFrequency] = useState(ERepeatType.DOES_NOT_REPEAT);
+	const sanitizeRepeatForWeekday = (repeat: number | undefined, weekend: boolean) => {
+		const value = repeat ?? ERepeatType.DOES_NOT_REPEAT;
+		return weekend && value === ERepeatType.EVERY_WEEKDAY ? ERepeatType.DOES_NOT_REPEAT : value;
+	};
+	const [selectedFrequency, setSelectedFrequency] = useState(() => sanitizeRepeatForWeekday(contentSubmit.repeatType, isWeekendDate));
 
 	useEffect(() => {
 		if (errorEnd || (errorStart && selectedFrequency === ERepeatType.DOES_NOT_REPEAT)) {
@@ -75,11 +76,30 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 	}, [dayOfMonth, weekday, month, weekdayOccurrence]);
 
 	useEffect(() => {
-		setSelectedFrequency(contentSubmit.repeatType ?? ERepeatType.DOES_NOT_REPEAT);
-		if (contentSubmit.selectedDateEnd !== contentSubmit.selectedDateStart) {
-			setContentSubmit((prev) => ({ ...prev, selectedDateEnd: prev.selectedDateStart }));
-		}
+		const safeRepeat = sanitizeRepeatForWeekday(contentSubmit.repeatType, isWeekendDate);
+		setSelectedFrequency(safeRepeat);
+		setContentSubmit((prev) => {
+			const needsEndClamp = prev.selectedDateEnd !== prev.selectedDateStart;
+			const needsRepeatReset = safeRepeat !== prev.repeatType;
+			if (!needsEndClamp && !needsRepeatReset) return prev;
+			return {
+				...prev,
+				...(needsEndClamp ? { selectedDateEnd: prev.selectedDateStart } : {}),
+				...(needsRepeatReset ? { repeatType: safeRepeat } : {})
+			};
+		});
 	}, []);
+
+	useEffect(() => {
+		if (isWeekendDate && selectedFrequency === ERepeatType.EVERY_WEEKDAY) {
+			setSelectedFrequency(ERepeatType.DOES_NOT_REPEAT);
+			setContentSubmit((prev) => ({ ...prev, repeatType: ERepeatType.DOES_NOT_REPEAT }));
+		}
+	}, [isWeekendDate, selectedFrequency, setContentSubmit]);
+
+	useEffect(() => {
+		setCountCharacterDescription(Math.max(0, 255 - (contentSubmit.description?.length ?? 0)));
+	}, [contentSubmit.description]);
 
 	useMemo(() => {
 		checkError(
@@ -193,16 +213,12 @@ const EventInfoModal = (props: EventInfoModalProps) => {
 					{t('fields.startDate.title')}
 					<p className="w-fit h-fit text-left text-xs font-medium leading-[150%] text-[#dc2626]">✱</p>
 				</h3>
-				<Suspense fallback={<DatePickerPlaceholder />}>
-					<DatePickerWrapper
-						className="bg-theme-input p-2 rounded outline-none w-full"
-						wrapperClassName="w-full"
-						selected={new Date(contentSubmit.selectedDateStart)}
-						onChange={handleDateChangeStart}
-						dateFormat="dd/MM/yyyy"
-						minDate={new Date()}
-					/>
-				</Suspense>
+				<DatePicker
+					label={t('fields.startDate.title')}
+					selected={new Date(contentSubmit.selectedDateStart)}
+					onChange={handleDateChangeStart}
+					minDate={new Date()}
+				/>
 			</div>
 			<div className="mb-4 flex gap-x-4">
 				<div className="w-1/2" data-e2e={generateE2eId('clan_page.modal.create_event.event_info.input.start_time')}>

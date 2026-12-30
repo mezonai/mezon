@@ -1,6 +1,7 @@
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStayInRoom } from '../useStayInRoom';
 
 export interface SfuAudioDeviceMenuProps {
 	inputDevices: MediaDeviceInfo[];
@@ -47,6 +48,10 @@ export const SfuAudioDeviceMenu = ({
 	const [expandedDevice, setExpandedDevice] = useState<'input' | 'output' | null>(null);
 	const [flyoutSide, setFlyoutSide] = useState<'right' | 'left'>('right');
 	const menuRef = useRef<HTMLDivElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
+	const flyoutRef = useRef<HTMLDivElement>(null);
+	useStayInRoom(panelRef);
+	useStayInRoom(flyoutRef);
 
 	useEffect(() => {
 		onOpenChange?.(isOpen);
@@ -117,7 +122,10 @@ export const SfuAudioDeviceMenu = ({
 			</button>
 
 			{isOpen && (
-				<div className="mz-glass-elevated absolute bottom-8 right-0 w-[240px] rounded-xl bg-theme-contexify border border-theme-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] z-40 overflow-visible max-md:fixed max-md:inset-x-4 max-md:bottom-16 max-md:w-auto">
+				<div
+					ref={panelRef}
+					className="mz-glass-elevated absolute bottom-8 right-0 w-[240px] rounded-xl bg-theme-contexify border border-theme-primary text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] z-40 overflow-visible max-md:fixed max-md:inset-x-4 max-md:bottom-[calc(var(--mz-sfu-bar-space,57px)_+_7px)] max-md:w-auto"
+				>
 					<div className={`relative ${hasSetSinkId ? 'border-b border-color-primary' : ''}`}>
 						<div
 							className={`px-4 py-3 bg-item-hover cursor-pointer flex gap-3 justify-between items-center transition-colors duration-200 ${
@@ -139,7 +147,8 @@ export const SfuAudioDeviceMenu = ({
 
 						{expandedDevice === 'input' && (
 							<div
-								className={`z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
+								ref={flyoutRef}
+								className={`mz-glass-elevated mz-sfu-device-flyout z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
 							>
 								{inputDevices.length ? (
 									inputDevices.map((device) => {
@@ -210,7 +219,8 @@ export const SfuAudioDeviceMenu = ({
 
 							{expandedDevice === 'output' && (
 								<div
-									className={`z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
+									ref={flyoutRef}
+									className={`mz-glass-elevated mz-sfu-device-flyout z-50 rounded-xl bg-theme-contexify border border-color-primary overflow-hidden min-w-[260px] max-w-[320px] max-h-[320px] overflow-y-auto [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))] p-1.5 absolute bottom-0 ${flyoutPlacementClass} max-md:static max-md:left-auto max-md:bottom-auto max-md:ml-0 max-md:mr-0 max-md:w-full max-md:max-h-[220px] max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:border-t max-md:border-color-primary max-md:shadow-none max-md:bg-theme-setting-nav`}
 								>
 									{outputDevices.length ? (
 										outputDevices.map((device) => {

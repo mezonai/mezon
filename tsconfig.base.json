@@ -25,6 +25,7 @@
 			"@mezon/components": ["libs/components/src/index.ts"],
 			"@mezon/core": ["libs/core/src/index.ts"],
 			"@mezon/logger": ["libs/logger/src/index.ts"],
+			"@mezon/site-shell": ["libs/site-shell/src/index.ts"],
 			"@mezon/store": ["libs/store/src/index.ts"],
 			"@mezon/themes": ["libs/themes/src/index.ts"],
 			"@mezon/translations": ["libs/translations/src/i18n.config.ts"],
@@ -33,7 +34,6 @@
 			"@mezon/ui/lib/*": ["libs/ui/src/lib/*"],
 			"@mezon/utils": ["libs/utils/src/index.ts"],
 			"@mezon/chat-scroll": ["libs/chat-scroll/src/index.ts"],
-			"@mezon/package-js": ["package.json"],
 			"mezon-js/api": ["node_modules/mezon-js/dist/api.d.ts"],
 			"mezon-js/socket": ["node_modules/mezon-js/dist/socket.d.ts"],
 			"react": ["./node_modules/@types/react"]

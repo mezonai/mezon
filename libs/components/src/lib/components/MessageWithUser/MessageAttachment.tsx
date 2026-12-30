@@ -60,6 +60,8 @@ type MessageAttachmentProps = {
 	isTopic?: boolean;
 	defaultMaxWidth?: number;
 	isPreview?: boolean;
+	/** Square preview size in pixels for a single photo or video. File cards keep their normal layout. */
+	thumbnailSize?: number;
 	quickReaction?: React.ReactNode;
 };
 
@@ -191,9 +193,21 @@ const Attachments: React.FC<{
 	isInSearchMessage?: boolean;
 	isTopic?: boolean;
 	defaultMaxWidth?: number;
+	thumbnailSize?: number;
 	quickReaction?: React.ReactNode;
 }> = memo(
-	({ attachments, message, onContextMenu, mode, observeIntersectionForLoading, isInSearchMessage, isTopic, defaultMaxWidth, quickReaction }) => {
+	({
+		attachments,
+		message,
+		onContextMenu,
+		mode,
+		observeIntersectionForLoading,
+		isInSearchMessage,
+		isTopic,
+		defaultMaxWidth,
+		thumbnailSize,
+		quickReaction
+	}) => {
 		const classified = useMemo(() => classifyAttachments(attachments, message), [attachments, message]);
 		const cdnUrls = useMemo(() => attachments.flatMap((attachment) => [attachment.url, attachment.thumbnail]), [attachments]);
 		const { signCdnUrl, isAwaitingSignature } = useCdnUrlSigner(cdnUrls, message.channel_id);
@@ -212,13 +226,18 @@ const Attachments: React.FC<{
 		return (
 			<>
 				{videos.length > 0 && (
-					<div className="flex flex-row justify-start flex-wrap w-full gap-2 mt-5">
+					<div className={`flex flex-row justify-start flex-wrap w-full gap-2 ${thumbnailSize ? '' : 'mt-5'}`}>
 						{videos.map((video, index) => {
 							const videoQuickReaction = quickReactionTarget === 'video' && index === videos.length - 1 ? quickReaction : undefined;
 							return (
-								<div key={index} className={`gap-y-2 max-w-full min-w-0 ${videoQuickReaction ? 'relative' : ''}`}>
+								<div
+									key={index}
+									className={`gap-y-2 max-w-full min-w-0 ${videoQuickReaction ? 'relative' : ''}`}
+									style={thumbnailSize ? { width: thumbnailSize, height: thumbnailSize } : undefined}
+								>
 									<MessageVideo
 										attachmentData={signAttachment(video, signCdnUrl, isAwaitingSignature)}
+										isPreview={!!thumbnailSize}
 										isMobile={isMobile}
 										isSending={message.isSending}
 										isPresignPending={isPresignPendingForUrl(video.url)}
@@ -243,6 +262,7 @@ const Attachments: React.FC<{
 						isInSearchMessage={isInSearchMessage}
 						isTopic={isTopic}
 						defaultMaxWidth={defaultMaxWidth}
+						thumbnailSize={thumbnailSize}
 						isMobile={isMobile}
 						isPresignPendingForUrl={isPresignPendingForUrl}
 						signCdnUrl={signCdnUrl}
@@ -271,7 +291,13 @@ const Attachments: React.FC<{
 					audio.map((audioItem, index) => (
 						<MessageAudio
 							key={`${index}_${audioItem.url}`}
-							audioUrl={isAwaitingSignature(audioItem.url) ? '' : signCdnUrl(audioItem.url || '')}
+							attachment={audioItem}
+							src={isAwaitingSignature(audioItem.url) ? '' : signCdnUrl(audioItem.url || '')}
+							cover={isAwaitingSignature(audioItem.thumbnail) ? undefined : signCdnUrl(audioItem.thumbnail)}
+							channelId={message.channel_id}
+							topicId={message.topic_id}
+							messageId={message.id}
+							senderName={message.clan_nick || message.display_name || message.username}
 							isPresignPending={message.isSending || isPresignPendingForUrl(audioItem.url)}
 							quickReaction={quickReactionTarget === 'audio' && index === audio.length - 1 ? quickReaction : undefined}
 						/>
@@ -287,6 +313,7 @@ const Attachments: React.FC<{
 		prev.message.content === next.message.content &&
 		prev.mode === next.mode &&
 		prev.isTopic === next.isTopic &&
+		prev.thumbnailSize === next.thumbnailSize &&
 		!!prev.quickReaction === !!next.quickReaction
 );
 
@@ -345,6 +372,7 @@ const MessageAttachment = memo(
 		isTopic,
 		defaultMaxWidth,
 		isPreview,
+		thumbnailSize,
 		quickReaction
 	}: MessageAttachmentProps) => {
 		const { t } = useTranslation('message');
@@ -413,6 +441,7 @@ const MessageAttachment = memo(
 					isInSearchMessage={isInSearchMessage}
 					isTopic={isTopic}
 					defaultMaxWidth={defaultMaxWidth}
+					thumbnailSize={thumbnailSize}
 					quickReaction={quickReaction}
 				/>
 				{canRetryUpload && <PresignUploadRetry channelId={uploadChannelId} messageId={message.id} showFailedText className="mt-1" />}
@@ -427,6 +456,7 @@ const MessageAttachment = memo(
 		prev.isTopic === next.isTopic &&
 		prev.defaultMaxWidth === next.defaultMaxWidth &&
 		prev.isPreview === next.isPreview &&
+		prev.thumbnailSize === next.thumbnailSize &&
 		!!prev.quickReaction === !!next.quickReaction &&
 		prev.message?.content?.presign_finish === next.message?.content?.presign_finish
 );
@@ -443,6 +473,7 @@ const ImageAlbum = memo(
 		isInSearchMessage,
 		isTopic,
 		defaultMaxWidth,
+		thumbnailSize,
 		isMobile,
 		isPresignPendingForUrl,
 		signCdnUrl,
@@ -457,6 +488,7 @@ const ImageAlbum = memo(
 		isInSearchMessage?: boolean;
 		isTopic?: boolean;
 		defaultMaxWidth?: number;
+		thumbnailSize?: number;
 		isMobile?: boolean;
 		isPresignPendingForUrl?: (url?: string) => boolean;
 		signCdnUrl: SignCdnUrl;
@@ -484,6 +516,7 @@ const ImageAlbum = memo(
 				const resolvedCreateTimeSeconds = attachmentData?.create_time_seconds || messageCreateTime || Date.now() / 1000;
 				const enhancedAttachmentData = {
 					...attachmentData,
+					channel_id: message.channel_id,
 					create_time_seconds: resolvedCreateTimeSeconds
 				};
 
@@ -620,20 +653,27 @@ const ImageAlbum = memo(
 
 		if (images.length === 1 && photoProps) {
 			const firstImage = images[0];
+			const thumbnail = thumbnailSize ? { width: thumbnailSize, height: thumbnailSize } : undefined;
+			const isSticker = photoProps.filetype === EMimeTypes.sticker;
+			const thumbnailFit = isSticker ? '[&_img]:object-contain' : '[&_img]:object-cover';
 			const attachmentId = firstImage ? generateAttachmentId(firstImage, message.id) : message.id;
 			const isPresignPending = isPresignPendingForUrl?.(firstImage?.url);
 			const photoWrapperClass = !quickReaction
 				? ''
-				: photoProps.width || photoProps.filetype === EMimeTypes.sticker
+				: photoProps.width || isSticker
 					? 'relative w-fit max-w-full'
 					: 'relative w-[150px] max-w-full';
 			return (
-				<div className="w-full py-1">
+				<div
+					className={thumbnail ? `relative overflow-hidden rounded [&_img]:object-center ${thumbnailFit}` : 'w-full py-1'}
+					style={thumbnail}
+				>
 					<div className={photoWrapperClass}>
 						<Photo
 							id={attachmentId}
 							key={message.id}
 							photo={photoProps}
+							dimensions={thumbnail && { ...thumbnail, x: 0, y: 0 }}
 							observeIntersection={observeIntersectionForLoading}
 							onClick={handleClick}
 							isDownloading={false}
@@ -663,6 +703,7 @@ const ImageAlbum = memo(
 		prev.isTopic === next.isTopic &&
 		prev.isMobile === next.isMobile &&
 		prev.defaultMaxWidth === next.defaultMaxWidth &&
+		prev.thumbnailSize === next.thumbnailSize &&
 		prev.signCdnUrl === next.signCdnUrl &&
 		!!prev.quickReaction === !!next.quickReaction
 );

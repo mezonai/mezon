@@ -2,8 +2,8 @@ import { useAuth, useChatReaction, useSettingFooter } from '@mezon/core';
 import { selectCurrentChannelId, selectCurrentChannelParentId, selectCurrentChannelPrivate, selectEmojiSrcById, useAppSelector } from '@mezon/store';
 import type { IMessageWithUser } from '@mezon/utils';
 import { EUserSettings, getSrcEmoji, isPublicChannel } from '@mezon/utils';
-import type { MouseEvent, PointerEvent } from 'react';
-import { memo, useCallback, useEffect, useRef } from 'react';
+import type { MouseEvent, PointerEvent, Ref } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 interface IReactionItem {
@@ -16,6 +16,7 @@ interface IReactionItem {
 	isTopic: boolean;
 	className?: string;
 	openSettingOnLongPress?: boolean;
+	imageRef?: Ref<HTMLImageElement>;
 }
 
 const LONG_PRESS_DELAY = 500;
@@ -29,11 +30,13 @@ const ReactionItem: React.FC<IReactionItem> = ({
 	message,
 	isTopic,
 	className,
-	openSettingOnLongPress
+	openSettingOnLongPress,
+	imageRef
 }) => {
 	const { reactionMessageDispatch } = useChatReaction();
 	const emojiSrc = useAppSelector((state) => selectEmojiSrcById(state, emojiId));
-	const getUrl = getSrcEmoji(emojiId, emojiSrc);
+	const src = getSrcEmoji(emojiId, emojiSrc);
+	const [failedSrc, setFailedSrc] = useState<string>();
 	const { userProfile } = useAuth();
 
 	// Select individual channel properties to avoid unnecessary rerenders
@@ -117,7 +120,25 @@ const ReactionItem: React.FC<IReactionItem> = ({
 					: `${isAddReactionPanel ? 'w-5' : 'w-10 h-10 rounded-full flex justify-center items-center  '} cursor-pointer`)
 			}
 		>
-			<img src={getUrl} draggable="false" className="w-5 h-5 flex-shrink-0 object-contain" alt="emoji" />
+			{src && src !== failedSrc ? (
+				<img
+					ref={imageRef}
+					src={src}
+					draggable="false"
+					className="w-5 h-5 flex-shrink-0 object-contain"
+					alt={emojiShortCode || 'emoji'}
+					onError={({ currentTarget }) => {
+						// The global CDN handler may already have started loading the backup.
+						const currentSrc = currentTarget.getAttribute('src');
+						if (currentSrc !== src && !currentTarget.complete) return;
+						setFailedSrc(currentSrc || src);
+					}}
+				/>
+			) : (
+				<span role="img" aria-label={emojiShortCode || 'emoji'} className="inline-flex items-center justify-center leading-none">
+					{emojiShortCode === ':heart:' ? '❤️' : '🙂'}
+				</span>
+			)}
 		</div>
 	);
 };

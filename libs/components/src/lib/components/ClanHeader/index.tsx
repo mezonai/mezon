@@ -6,6 +6,7 @@ import {
 	defaultNotificationCategoryActions,
 	emojiSuggestionSlice,
 	hasGrandchildModal,
+	planLimitActions,
 	selectCurrentClan,
 	selectCurrentClanId,
 	selectCurrentClanName,
@@ -13,6 +14,7 @@ import {
 	selectCurrentVoiceChannelId,
 	selectInvitePeopleStatus,
 	selectIsShowEmptyCategory,
+	selectPlanLimitBenefitPlan,
 	selectToOnboard,
 	settingClanStickerActions,
 	settingClanStickerSlice,
@@ -21,6 +23,7 @@ import {
 	useAppDispatch,
 	walletActions
 } from '@mezon/store';
+import { CLOSE_CLAN_SETTINGS_EVENT, WINDOW_EVENTS } from '@mezon/transport';
 import { CLAN_PRO_PLAN_MIN_PRICE, EPermission, USER_PRO_PLAN_MIN_PRICE, USER_PRO_PLAN_PRICE, generateE2eId } from '@mezon/utils';
 import type { ApiCreateCategoryDescRequest } from 'mezon-js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -74,6 +77,8 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	const [isBuyingClanPro, setIsBuyingClanPro] = useState(false);
 	const [isBuyingUserPro, setIsBuyingUserPro] = useState(false);
 	const [isShowModalPanelClan, setIsShowModalPanelClan] = useState<boolean>(false);
+	const [benefitCenterPlan, setBenefitCenterPlan] = useState<BenefitPlanId | null>(null);
+	const requestedBenefitPlan = useSelector(selectPlanLimitBenefitPlan);
 	const hasChildModal = useSelector(hasGrandchildModal);
 	const hasChildModalRef = useRef(false);
 	if (hasChildModal) {
@@ -110,7 +115,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	};
 
 	const handleInputFocus = () => {
-		window.dispatchEvent(new CustomEvent('open-search-modal'));
+		window.dispatchEvent(new CustomEvent(WINDOW_EVENTS.openSearchModal));
 		inputRef.current?.blur();
 	};
 
@@ -135,6 +140,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 
 	const handleShowClanBenefits = () => {
 		if (!isCurrentUserClanOwner || isClanPro) return;
+		setBenefitCenterPlan(null);
 		openClanBenefitModal();
 		setIsShowModalPanelClan(false);
 	};
@@ -244,15 +250,16 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		},
 		[currentClanId, dispatch, t]
 	);
+	const benefitPlans: BenefitPlanId[] = isClanContext && isCurrentUserClanOwner ? ['clan', 'user'] : ['user'];
 	const [openClanBenefitModal, closeClanBenefitModal] = useModal(
 		() => (
 			<BenefitModal
 				open
 				onClose={closeClanBenefitModal}
-				centerPlan={isClanContext ? 'clan' : 'user'}
-				availablePlans={['clan', 'user']}
+				centerPlan={benefitCenterPlan ?? (isClanContext ? 'clan' : 'user')}
+				availablePlans={benefitPlans}
 				activePlans={{ clan: isClanPro, user: isUserPro }}
-				couponPlans={['clan', 'user']}
+				couponPlans={benefitPlans}
 				onConfirmPlan={(plan) => (plan === 'clan' ? handleBuyClanProPlan() : handleBuyUserProPlan())}
 				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(plan, action) => {
@@ -310,6 +317,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 			/>
 		),
 		[
+			benefitCenterPlan,
 			clanProPlanPrice,
 			currentClanName,
 			handleApplyBenefitCoupon,
@@ -318,6 +326,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 			i18n.language,
 			isClanContext,
 			isClanPro,
+			isCurrentUserClanOwner,
 			isUserPro,
 			t,
 			userProfile?.user?.username
@@ -354,6 +363,13 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	}, [closeClanBenefitModal, closeNotiSettingModal]);
 
 	useEffect(() => {
+		if (!requestedBenefitPlan) return;
+		setBenefitCenterPlan(requestedBenefitPlan);
+		openClanBenefitModal();
+		dispatch(planLimitActions.benefitOpened());
+	}, [dispatch, openClanBenefitModal, requestedBenefitPlan]);
+
+	useEffect(() => {
 		if (params?.clanId) {
 			closeAllModals();
 		}
@@ -379,6 +395,16 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	);
 
 	useEffect(() => {
+		const closeClanSettings = () => {
+			closeServerSettingsModal();
+			closeNotiSettingModal();
+		};
+
+		window.addEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeClanSettings);
+		return () => window.removeEventListener(CLOSE_CLAN_SETTINGS_EVENT, closeClanSettings);
+	}, [closeServerSettingsModal, closeNotiSettingModal]);
+
+	useEffect(() => {
 		if (toOnboard === null) return;
 		if (toOnboard) {
 			openServerSettingsModal();
@@ -389,13 +415,13 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		<>
 			{type === 'direct' ? (
 				<div
-					className="contain-strict px-3 font-semibold  h-heightHeader flex items-center border-b-theme-primary "
+					className="contain-strict px-2 font-semibold h-heightHeader flex items-center border-b-theme-primary"
 					data-e2e={generateE2eId('chat.direct_message.button.search')}
 				>
 					<input
 						ref={inputRef}
 						placeholder={t('findOrStartConversation')}
-						className={`font-[500] px-[16px] rounded-lg outline-none text-[14px] w-full h-[36px] bg-theme-input color-text-secondary border-theme-primary`}
+						className={`font-[500] px-[16px] rounded-xl outline-none text-[14px] w-full h-[36px] bg-theme-input color-text-secondary border-theme-primary`}
 						type="text"
 						onFocus={handleInputFocus}
 					/>

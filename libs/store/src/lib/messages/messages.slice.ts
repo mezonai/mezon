@@ -72,6 +72,7 @@ import { getCurrentChannelBadgeCount } from '../badge/badgeHelpers';
 import { badgeService } from '../badge/badgeService';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
+import { ensureCdnSignature } from '../cdnSignature/cdnSignature.slice';
 import { channelMetaActions, selectDmLastSentMessage, selectLastSentMessageId } from '../channels/channelmeta.slice';
 import { channelsActions, selectChannelById, selectLoadingStatus, selectShowScrollDownButton } from '../channels/channels.slice';
 import { selectUserClanProfileByClanID } from '../clanProfile/clanProfile.slice';
@@ -116,10 +117,17 @@ const beginMessageAckWait = (getState: () => unknown, channelId: string) => {
 };
 const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 
-const fetchLateOgpPreview = (target: OgpPreviewTarget): Promise<OgpEntity | null> =>
+const fetchLateOgpPreview = (
+	target: OgpPreviewTarget,
+	signingChannelId: string,
+	dispatch: (action: unknown) => unknown,
+	getState: () => unknown
+): Promise<OgpEntity | null> =>
 	fetchOgpPreview(target, {
 		unknownClanName: t('linkMessageInvite:unknownClan'),
-		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count })
+		formatMemberCount: (count) => t('linkMessageInvite:memberCount', { count }),
+		signingChannelId,
+		getHmacSignature: (chId, failedSignature) => ensureCdnSignature(dispatch, getState, chId, { failedSignature })
 	});
 
 export const MESSAGES_FEATURE_KEY = 'messages';
@@ -133,11 +141,17 @@ const PRESIGN_PATCH_BACKOFF_MS = [1000, 3000, 0];
 const PRESIGN_PUT_URL_TTL_MS = 15 * 60 * 1000;
 const SOCKET_MESSAGE_MAX_BYTES = 4 * 1024;
 
+const toList = <T>(value: T): T => (value && !Array.isArray(value) ? ([] as T) : value);
+
 export const mapMessageChannelToEntity = (channelMess: ChannelMessage, lastSeenId?: string): IMessageWithUser => {
 	const isAnonymous = channelMess?.sender_id === NX_CHAT_APP_ANNONYMOUS_USER_ID;
 	const createTimeSeconds = channelMess.create_time_seconds || Date.now() / 1000;
 	return {
 		...channelMess,
+		reactions: toList(channelMess.reactions),
+		mentions: toList(channelMess.mentions),
+		attachments: toList(channelMess.attachments),
+		references: toList(channelMess.references),
 		isFirst: channelMess.code === EMessageCode.FIRST_MESSAGE,
 		creationTime: new Date(createTimeSeconds * 1000),
 		id: channelMess.id || channelMess.message_id || '0',
@@ -651,11 +665,15 @@ export const fetchMessages = createAsyncThunk(
 					? undefined
 					: selectLastSentMessageId(state, channelId);
 
-			let lastSentMessage = isClanChannel ? liveLastMessage || lastSentState : lastSentState || liveHeader;
+			let lastSentMessage = isClanChannel
+				? liveLastMessage || lastSentState
+				: isOlderMessageId(lastSentState?.id, liveHeader?.id)
+					? liveHeader
+					: lastSentState || liveHeader;
 
 			if (!fromCache) {
 				// The fallback page is the latest one, so its newest row also heals a tail the server no longer has.
-				const newestInBatch = fetchedLatestPage ? response.messages?.[0] : undefined;
+				const newestInBatch = fetchedLatestPage || nothingNewer ? response.messages?.[0] : undefined;
 				lastSentMessage =
 					(response.last_sent_message as ApiChannelMessageHeader) ||
 					(newestInBatch
@@ -1009,25 +1027,24 @@ type UpdateMessageArgs = {
 	updateLast?: boolean;
 	isTopic?: boolean;
 	parentChannelId?: string;
+	isMarkUnread?: boolean;
+	unreadCount?: number;
+	lastSentTimestamp?: number;
 };
 
 const lastSeenSocketWriteChainByKey = new Map<string, Promise<void>>();
 const lastSeenSocketWriteGenByKey = new Map<string, number>();
 
-function lastSeenPairKey(channelId: string, messageId: string): string {
-	return `${channelId}\0${messageId}`;
-}
-
 function dedupeLastSeenQueuePayloads(items: readonly UpdateMessageArgs[]): UpdateMessageArgs[] {
 	const lastByKey = new Map<string, UpdateMessageArgs>();
 	for (const item of items) {
-		lastByKey.set(lastSeenPairKey(item.channelId, item.messageId), item);
+		lastByKey.set(item.channelId, item);
 	}
 	return [...lastByKey.values()];
 }
 
-function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string, run: () => Promise<void>): Promise<void> {
-	const key = lastSeenPairKey(channelId, messageId);
+function enqueueSerializedLastSeenSocketRpc(channelId: string, run: () => Promise<void>): Promise<void> {
+	const key = channelId;
 	const generation = (lastSeenSocketWriteGenByKey.get(key) ?? 0) + 1;
 	lastSeenSocketWriteGenByKey.set(key, generation);
 
@@ -1052,7 +1069,7 @@ function enqueueSerializedLastSeenSocketRpc(channelId: string, messageId: string
 	return merged;
 }
 
-const lastSeenSocketRpcFingerprintByPairKey = new Map<string, string>();
+const lastSeenSocketRpcFingerprintByChannelId = new Map<string, string>();
 
 async function performDedupedSerializedLastSeenSocketRpc(params: {
 	mezon: MezonValueContext;
@@ -1064,26 +1081,39 @@ async function performDedupedSerializedLastSeenSocketRpc(params: {
 	badgeCount: number;
 }): Promise<void> {
 	const { mezon, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount } = params;
-	const pairKey = lastSeenPairKey(channelId, messageId);
 	const fingerprint = `${clanId}|${mode}|${badgeCount}|${messageTimeSeconds}|${messageId}`;
 
-	await enqueueSerializedLastSeenSocketRpc(channelId, messageId, async () => {
-		if (lastSeenSocketRpcFingerprintByPairKey.get(pairKey) === fingerprint) {
+	await enqueueSerializedLastSeenSocketRpc(channelId, async () => {
+		if (lastSeenSocketRpcFingerprintByChannelId.get(channelId) === fingerprint) {
 			return;
 		}
 		const client = mezon.clientRef.current;
 		if (!client) return;
 		await client.writeLastSeenMessage(mezon.session, clanId, channelId, mode, messageId, messageTimeSeconds, badgeCount);
-		if (lastSeenSocketRpcFingerprintByPairKey.size >= 500) {
-			lastSeenSocketRpcFingerprintByPairKey.clear();
+		if (lastSeenSocketRpcFingerprintByChannelId.size >= 500) {
+			lastSeenSocketRpcFingerprintByChannelId.clear();
 		}
-		lastSeenSocketRpcFingerprintByPairKey.set(pairKey, fingerprint);
+		lastSeenSocketRpcFingerprintByChannelId.set(channelId, fingerprint);
 	});
 }
 
 async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAPI: GetThunkAPI<unknown>): Promise<void> {
-	const { clanId, channelId, messageId, mode, badge_count, message_time, updateLast = false, isTopic = false, parentChannelId } = args;
+	const {
+		clanId,
+		channelId,
+		messageId,
+		mode,
+		badge_count,
+		message_time,
+		updateLast = false,
+		isTopic = false,
+		parentChannelId,
+		isMarkUnread = false,
+		unreadCount,
+		lastSentTimestamp
+	} = args;
 	const now = Math.floor(Date.now() / 1000);
+	const effectiveTime = message_time !== undefined ? message_time : now;
 	const state = thunkAPI.getState() as RootState;
 	const isDM = isDMStreamMode(mode) || !isRealClanId(clanId);
 
@@ -1103,62 +1133,109 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 	const channelsLoadingStatus = selectLoadingStatus(state);
 	const clansLoadingStatus = selectClansLoadingStatus(state);
 	if (!isDM && (channelsLoadingStatus === 'loading' || clansLoadingStatus === 'loading')) {
-		thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count, message_time }));
+		thunkAPI.dispatch(
+			messagesActions.queueLastSeenMessage({
+				clanId,
+				channelId,
+				messageId,
+				mode,
+				badge_count,
+				message_time,
+				isTopic,
+				parentChannelId,
+				isMarkUnread,
+				unreadCount,
+				lastSentTimestamp
+			})
+		);
 		return;
 	}
 
 	let badgeCount = badge_count;
 
-	if (!isDM) {
+	if (!isDM && !isMarkUnread) {
 		const currentChannelBadge = getCurrentChannelBadgeCount({ getState: () => thunkAPI.getState() as RootState }, clanId, channelId);
 		badgeCount = currentChannelBadge;
 	}
 
-	if (!isDM) {
-		badgeService.resetChannel({
-			clanId,
-			channelId,
-			badgeCount,
-			timestamp: message_time ?? now,
-			messageId,
-			isTopic
-		});
-	} else {
-		badgeService.resetDm(channelId, message_time ?? now, messageId);
-	}
-
-	if (!isDM && isRealClanId(clanId)) {
-		const latestState = thunkAPI.getState() as RootState;
-		const hasUnread = selectClanHasUnreadMessage(latestState, clanId);
-		if (hasUnread) {
-			requestIdleCallback(() => {
-				thunkAPI.dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId }));
+	const applyLocalLastSeenState = (preserveBadge = false) => {
+		if (!isDM) {
+			badgeService.resetChannel({
+				clanId,
+				channelId,
+				badgeCount: preserveBadge ? 0 : badgeCount,
+				timestamp: effectiveTime,
+				messageId,
+				isTopic,
+				lastSentTimestamp,
+				preserveBadge
 			});
+		} else {
+			badgeService.resetDm(channelId, effectiveTime, messageId, unreadCount, lastSentTimestamp, isMarkUnread);
 		}
-	}
+
+		if (!isDM && isRealClanId(clanId)) {
+			if (isMarkUnread) {
+				thunkAPI.dispatch(clansActions.setHasUnreadMessage({ clanId, hasUnread: true }));
+			} else {
+				const latestState = thunkAPI.getState() as RootState;
+				const hasUnread = selectClanHasUnreadMessage(latestState, clanId);
+				if (hasUnread) {
+					requestIdleCallback(() => {
+						thunkAPI.dispatch(clansActions.updateHasUnreadBasedOnChannels({ clanId }));
+					});
+				}
+			}
+		}
+	};
+
+	applyLocalLastSeenState();
 
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
 		if (!isMezonClientSocketOpen(mezon)) {
-			thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count: badgeCount, message_time }));
+			thunkAPI.dispatch(
+				messagesActions.queueLastSeenMessage({
+					clanId,
+					channelId,
+					messageId,
+					mode,
+					badge_count: badgeCount,
+					message_time,
+					isTopic,
+					parentChannelId,
+					isMarkUnread,
+					unreadCount,
+					lastSentTimestamp
+				})
+			);
 			return;
 		}
-		const queuedMessages = (thunkAPI.getState() as RootState).messages?.queuedLastSeenMessages;
-		const outboundPairKey = lastSeenPairKey(channelId, messageId);
-		const queuedAlsoTargetsThisSeen = queuedMessages.some((q) => lastSeenPairKey(q.channelId, q.messageId) === outboundPairKey);
+		const queuedMessages = (thunkAPI.getState() as RootState).messages?.queuedLastSeenMessages ?? [];
+		const lastQueuedForChannel = dedupeLastSeenQueuePayloads(queuedMessages).find((q) => q.channelId === channelId);
+		const queuedAlsoTargetsThisSeen =
+			lastQueuedForChannel !== undefined &&
+			lastQueuedForChannel.messageId === messageId &&
+			Boolean(lastQueuedForChannel.isMarkUnread) === Boolean(isMarkUnread) &&
+			(lastQueuedForChannel.message_time === undefined
+				? message_time === undefined
+				: Math.floor(lastQueuedForChannel.message_time) === Math.floor(effectiveTime));
 
 		if (queuedMessages.length > 0) {
 			await thunkAPI.dispatch(processQueuedLastSeenMessages()).unwrap();
 		}
 
 		if (!queuedAlsoTargetsThisSeen) {
+			if (lastQueuedForChannel) {
+				applyLocalLastSeenState(true);
+			}
 			await performDedupedSerializedLastSeenSocketRpc({
 				mezon,
 				clanId: isDM ? '0' : clanId,
 				channelId,
 				mode,
 				messageId,
-				messageTimeSeconds: message_time ?? now,
+				messageTimeSeconds: effectiveTime,
 				badgeCount
 			});
 		}
@@ -1167,7 +1244,21 @@ async function executeUpdateLastSeenMessageBody(args: UpdateMessageArgs, thunkAP
 		if ((e as { error?: { message?: string } })?.error?.message === 'permission denied') {
 			return;
 		}
-		thunkAPI.dispatch(messagesActions.queueLastSeenMessage({ clanId, channelId, messageId, mode, badge_count: badgeCount, message_time }));
+		thunkAPI.dispatch(
+			messagesActions.queueLastSeenMessage({
+				clanId,
+				channelId,
+				messageId,
+				mode,
+				badge_count: badgeCount,
+				message_time,
+				isTopic,
+				parentChannelId,
+				isMarkUnread,
+				unreadCount,
+				lastSentTimestamp
+			})
+		);
 	}
 }
 
@@ -1177,7 +1268,10 @@ export const updateLastSeenMessage = createAsyncThunk(
 		await executeUpdateLastSeenMessageBody(args, thunkAPI);
 	},
 	{
-		condition: ({ channelId, messageId }, { getState }) => {
+		condition: ({ channelId, messageId, isMarkUnread }, { getState }) => {
+			if (isMarkUnread) {
+				return true;
+			}
 			const state = getState() as MessagesRootState;
 			const message = selectMessageEntityById(state, channelId, messageId);
 			if (!message) {
@@ -1204,7 +1298,9 @@ export const processQueuedLastSeenMessages = createAsyncThunk('messages/processQ
 	const uniqueQueued = dedupeLastSeenQueuePayloads(queuedMessages);
 	for (const queuedMessage of uniqueQueued) {
 		const channelEntity = state.channelmeta?.entities?.[queuedMessage.channelId];
-		const actualBadgeCount = channelEntity?.count_mess_unread || queuedMessage.badge_count;
+		const actualBadgeCount = queuedMessage.isMarkUnread
+			? queuedMessage.badge_count
+			: channelEntity?.count_mess_unread || queuedMessage.badge_count;
 		await executeUpdateLastSeenMessageBody({ ...queuedMessage, badge_count: actualBadgeCount }, thunkAPI);
 	}
 });
@@ -1310,7 +1406,7 @@ export const sendMessageViaApi = createAsyncThunk('messages/sendMessageViaApi', 
 			sender_id: anonymous ? NX_CHAT_APP_ANNONYMOUS_USER_ID : senderId,
 			username: anonymous ? '' : username || '',
 			avatar: anonymous ? '' : finalAvatar,
-			clan_avatar: isRealClan ? clanAvatar : undefined,
+			clan_avatar: isRealClan && !anonymous ? clanAvatar : undefined,
 			clan_id: isRealClan ? clanId : undefined,
 			isSending: true,
 			references: references?.filter((item) => item) || [],
@@ -1747,9 +1843,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 		senderId,
 		avatar,
 		username,
-		code,
 		topicId
 	} = payload;
+	let code = payload.code;
 	const storeChannelId = topicId || channelId;
 	let attachments = sourceAttachments;
 	let attachmentsMessage: ApiMessageAttachment[] =
@@ -1814,6 +1910,15 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 	};
 
 	const checkEnableE2EE = checkE2EE(clanId, channelId, thunkAPI, mode);
+	if (checkEnableE2EE) {
+		if (content?.cal !== undefined) {
+			const { cal: _strippedCal, ...restContent } = content;
+			content = restContent;
+		}
+		if (TypeMessage.CalendarEvent !== undefined && code === TypeMessage.CalendarEvent) {
+			code = TypeMessage.Chat;
+		}
+	}
 	let sentOverHttp = false;
 
 	async function doSend() {
@@ -2004,7 +2109,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			sender_id: anonymous ? NX_CHAT_APP_ANNONYMOUS_USER_ID : senderId,
 			username: anonymous ? '' : username || '',
 			avatar: anonymous ? '' : finalAvatar,
-			clan_avatar: isRealClan ? clanAvatar : undefined,
+			clan_avatar: isRealClan && !anonymous ? clanAvatar : undefined,
 			clan_id: isRealClan ? clanId : undefined,
 			isSending: true,
 			references: references?.filter((item) => item) || [],
@@ -2224,7 +2329,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 
 			const lateOgpPreviewPromise =
 				messageResult?.message_id && lateOgpTarget
-					? fetchLateOgpPreview(lateOgpTarget).catch((error) => {
+					? fetchLateOgpPreview(lateOgpTarget, channelId, thunkAPI.dispatch, thunkAPI.getState).catch((error) => {
 							console.error('Late OGP preview fetch failed:', error);
 							return null;
 						})
@@ -2706,7 +2811,7 @@ export const messagesSlice = createSlice({
 		},
 
 		updateMessageReactions: (state, action: PayloadAction<ReactionEntity>) => {
-			const { channel_id, message_id, emoji_id, sender_id, action: remove } = action.payload;
+			const { channel_id, message_id, emoji_id, sender_id, action: remove, sender_name, sender_avatar } = action.payload;
 
 			if (!state.channelMessages[channel_id]?.entities[message_id]) return;
 			const message = state.channelMessages[channel_id].entities[message_id];
@@ -2717,7 +2822,14 @@ export const messagesSlice = createSlice({
 				? message.reactions.findIndex((r) => r.emoji_id === emoji_id && r.sender_id === sender_id)
 				: -1;
 			if (existingReactionIndex !== -1) {
-				!remove ? message.reactions[existingReactionIndex].count++ : (message.reactions[existingReactionIndex].count = 0);
+				const existing = message.reactions[existingReactionIndex];
+				if (!remove) {
+					existing.count++;
+					if (sender_name) existing.sender_name = sender_name;
+					if (sender_avatar !== undefined) existing.sender_avatar = sender_avatar;
+				} else {
+					existing.count = 0;
+				}
 			} else {
 				message.reactions.push(action.payload);
 			}
@@ -2778,6 +2890,7 @@ export const messagesSlice = createSlice({
 				case TypeMessage.ShareContact:
 				case TypeMessage.Location:
 				case TypeMessage.Poll:
+				case TypeMessage.CalendarEvent:
 				case TypeMessage.Chat: {
 					// A same-user event can come from another device. Accept it and let
 					// confirmSentMessage reconcile our own send using the acknowledged ID.
@@ -2887,6 +3000,8 @@ export const messagesSlice = createSlice({
 		},
 		setManyLastMessages: (state, action: PayloadAction<ApiChannelMessageHeaderWithChannel[]>) => {
 			action.payload.forEach((message) => {
+				const knownId = state.lastMessageByChannel[message.channel_id]?.id;
+				if (knownId && (!message.id || isOlderMessageId(message.id, knownId))) return;
 				state.lastMessageByChannel[message.channel_id] = message;
 			});
 		},
@@ -3837,19 +3952,13 @@ const handleRemoveOneMessage = ({ state, channelId, messageId }: { state: Messag
 	// check if the message is the  channel last message
 	// if it is, remove the last message
 	if (state.lastMessageByChannel[channelId]?.id === messageId) {
-		if (isViewingOlderMessages) {
-			// remove last message
-			delete state.lastMessageByChannel[channelId];
-		} else {
-			// get let last message id
-			const prevMessageId = channelEntity.ids[index - 1];
+		const isTailShown = !isViewingOlderMessages || state.channelViewPortMessageIds[channelId]?.includes(messageId);
+		const prevMessageId = isTailShown ? channelEntity.ids[index - 1] : undefined;
 
-			if (prevMessageId) {
-				// set last message id to the previous message
-				state.lastMessageByChannel[channelId] = channelEntity.entities[prevMessageId];
-			} else {
-				delete state.lastMessageByChannel[channelId];
-			}
+		if (prevMessageId) {
+			state.lastMessageByChannel[channelId] = channelEntity.entities[prevMessageId];
+		} else if (isTailShown) {
+			delete state.lastMessageByChannel[channelId];
 		}
 	}
 

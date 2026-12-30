@@ -30,7 +30,7 @@ const RemoveFriendModal = ({
 
 	return (
 		<ModalLayout onClose={onClose}>
-			<div className="bg-theme-setting-primary rounded-xl w-[420px] shadow-2xl">
+			<div className="mz-glass-modal bg-theme-setting-primary rounded-xl w-[420px] shadow-2xl">
 				<div className="px-6 pt-6 pb-4">
 					<h2 className="text-theme-primary-active text-xl font-semibold mb-2 truncate" title={displayUsername}>
 						{heading}

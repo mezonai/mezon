@@ -4,6 +4,7 @@ import React from 'react';
 import { ButtonSwitch } from '.';
 interface CopyButtonComponentProps {
 	title?: string;
+	ariaLabel?: string;
 	copyText?: string;
 	disabled?: boolean;
 	duration?: number;
@@ -14,6 +15,7 @@ interface CopyButtonComponentProps {
 
 const CopyButtonComponent: React.FC<CopyButtonComponentProps> = ({
 	title,
+	ariaLabel,
 	copyText,
 	disabled,
 	duration,
@@ -78,6 +80,7 @@ const CopyButtonComponent: React.FC<CopyButtonComponentProps> = ({
 			onClick={handleCopy}
 			disabled={disabled}
 			title={title}
+			ariaLabel={ariaLabel}
 			duration={duration}
 		/>
 	);

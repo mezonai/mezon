@@ -45,10 +45,6 @@
 		"chat": "Chat",
 		"webBrowser": "Webbrowser",
 		"appIcon": "App-Icon",
-		"advanced": "Erweitert",
-		"appVersion": "App-Version",
-		"startUp": "Startverhalten",
-		"quitApp": "App beenden",
 		"server": "Server"
 	},
 	"server": {
@@ -75,18 +71,6 @@
 		"expired": "Dieser Schlüssel ist abgelaufen. Erzeuge einen neuen, um live zu gehen.",
 		"error": "Der Stream-Schlüssel konnte nicht abgerufen werden. Bitte versuche es erneut."
 	},
-	"autoStart": {
-		"title": "App automatisch starten",
-		"description": "Die App wird beim Starten des Computers automatisch geöffnet, damit du sofort loslegen kannst."
-	},
-	"hardwareAcceleration": {
-		"title": "Hardwarebeschleunigung verwenden, wenn verfügbar",
-		"description": "Wenn aktiviert, nutzt die App die Leistung der GPU (Grafikkarte), um grafikintensive Aufgaben wie 3D-Rendering und Videodekodierung zu bearbeiten. Dies erhöht die Bildrate und die Reaktionsfähigkeit der Benutzeroberfläche. Falls Anzeigefehler oder App-Abstürze auftreten, versuche diese Funktion zu deaktivieren, um die Stabilität zu verbessern."
-	},
-	"autoHidden": {
-		"title": "Mit dem Betriebssystem im Hintergrund starten",
-		"description": "Die App startet automatisch im Hintergrund, wenn das Betriebssystem geladen wird."
-	},
 	"activity": {
 		"title": "Meine Aktivität anzeigen",
 		"description": "Teile deine aktuellen Aktivitäten mit deinen Freunden. So wissen sie, was du gerade machst, und können leichter Kontakt aufnehmen!"
@@ -100,12 +84,6 @@
 	"whatsNew": {
 		"title": "Neuigkeiten",
 		"whatsNew": "Was ist neu"
-	},
-	"updateGate": {
-		"outOfDateVersion": "NEUE VERSION VERFÜGBAR",
-		"updateExperience": "Ein schnelles Update ist erforderlich, um unsere neuesten Familienfunktionen nutzen zu können.",
-		"updateNow": "Jetzt aktualisieren",
-		"versionInfo": "VERSION"
 	},
 	"language": {
 		"title": "Sprache",
@@ -176,6 +154,10 @@
 			"title": "Keine Nachrichten von Fremden erhalten",
 			"description": "Wenn aktiviert, können nur Personen, die mit dir befreundet sind, eine Unterhaltung mit dir beginnen.",
 			"denied": "Du kannst dieser Person keine Nachricht senden."
+		},
+		"allowFindMe": {
+			"title": "Anderen erlauben, mich zu finden und als Freund hinzuzufügen",
+			"description": "Wenn deaktiviert, können andere dir weiterhin eine Freundschaftsanfrage senden, sehen aber deinen Namen und dein Profilbild erst, wenn du sie annimmst."
 		}
 	}
 }

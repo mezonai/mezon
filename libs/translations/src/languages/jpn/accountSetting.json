@@ -88,6 +88,7 @@
 		"emptyOtp": "OTPが無効です!",
 		"resendOtp": "OTPを再送信!",
 		"tooFast": "早すぎます。OTPを再送信する前に{{seconds}}秒お待ちください。",
+		"accountHasPhone": "アカウントにはすでに電話番号がリンクされているため、変更できません",
 		"alreadyLinked": "この番号はすでにあなたのアカウントにリンクされています",
 		"alreadyLinkedToAnother": "この番号は他のアカウントにリンクされています",
 		"country": "国",
@@ -100,7 +101,8 @@
 	"toast": {
 		"deleteAccount": {
 			"success": "アカウントの削除に成功しました",
-			"error": "あなたはクランのオーナーです"
+			"ownsClan": "アカウントを削除する前に、所有しているクランを譲渡または削除してください",
+			"error": "アカウントを削除できませんでした。もう一度お試しください。"
 		}
 	},
 	"phoneNumberSetting": {
