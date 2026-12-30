@@ -47,7 +47,9 @@ const listRowAtTextStart = (node: Node, offset: number): HTMLElement | null => {
 	const head = document.createRange();
 	head.setStart(rowText, 0);
 	head.setEnd(node, offset);
-	return head.toString() || head.cloneContents().querySelector('img') ? null : rowText.parentElement;
+	const content = head.cloneContents();
+	content.querySelectorAll('.hidden').forEach((element) => element.remove());
+	return content.textContent || content.querySelector('img') ? null : rowText.parentElement;
 };
 
 export const readCopyRange = (source: Range): { html: string; text: string } | null => {
