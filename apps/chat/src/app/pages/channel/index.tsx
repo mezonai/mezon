@@ -44,23 +44,18 @@ import {
 	selectOnboardingMode,
 	selectProcessingByClan,
 	selectSearchMessagesLoadingStatus,
+	selectSession,
 	selectStatusMenu,
 	selectTimelineViewMode,
 	selectToCheckAppIsOpening,
 	selectVoiceInfo,
 	useAppDispatch,
-	useAppSelector,
-	usersClanActions
+	useAppSelector
 } from '@mezon/store';
-import { MezonIcon, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
+import { MezonIcon, MzIcons20, MzIcons24 } from '@mezon/ui';
 import {
 	DONE_ONBOARDING_STATUS,
 	EOverriddenPermission,
-	FOR_10_MINUTES_SEC,
-	FOR_1_HOUR_SEC,
-	FOR_24_HOURS_SEC,
-	ONE_MILISECONDS,
-	ONE_MINUTE_MS,
 	SubPanelName,
 	ThreadStatus,
 	buildChannelAppLaunchUrl,
@@ -76,11 +71,14 @@ import type { DragEvent } from 'react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useComposerDockHeight } from '../../hooks/useComposerDockHeight';
+import { BanCountDown } from './BanCountDown';
 import { ChannelMedia } from './ChannelMedia';
 import { ChannelMessageBox } from './ChannelMessageBox';
 import { ChannelTyping } from './ChannelTyping';
+
+export { BanCountDown } from './BanCountDown';
 
 function useChannelSeen(channelId: string, isVoiceChatPanel: boolean) {
 	const dispatch = useAppDispatch();
@@ -182,6 +180,8 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	const currentChannel = useAppSelector((state) => selectChannelById(state, channelId ?? '')) || {};
 	const isShowMemberList = useSelector(selectIsShowMemberList);
 	const { userId } = useAuth();
+	const sessionUser = useSelector(selectSession);
+	const effectiveUserId = userId || sessionUser?.user_id || '';
 	const mode =
 		currentChannel?.type === ChannelType.CHANNEL_TYPE_CHANNEL ||
 		currentChannel?.type === ChannelType.CHANNEL_TYPE_STREAMING ||
@@ -237,10 +237,10 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	if (isBanned) {
 		return (
 			<BanCountDown
-				userId={userId || ''}
-				clanId={currentClanId || ''}
+				userId={effectiveUserId}
+				clanId={currentClanId || currentChannel?.clan_id || ''}
 				channelId={currentChannel.id}
-				banTime={isBanned.ban_time ? isBanned.ban_time - Date.now() : Infinity}
+				banTime={isBanned.ban_time || Infinity}
 			/>
 		);
 	}
@@ -540,80 +540,5 @@ const OnboardingGuide = ({
 				</div>
 			) : null}
 		</>
-	);
-};
-
-export const BanCountDown = ({ banTime, clanId, channelId, userId }: { banTime: number; clanId: string; channelId: string; userId: string }) => {
-	const dispatch = useDispatch();
-	const { t } = useTranslation('common');
-	const [time, setTime] = useState<number | null>(null);
-	const countdown = useMemo(() => {
-		if (banTime > FOR_24_HOURS_SEC) {
-			return t('timeFormat.timeAgo.days', { count: Math.round(banTime / FOR_24_HOURS_SEC) });
-		}
-		if (banTime < FOR_10_MINUTES_SEC * 6) {
-			return t('timeFormat.timeAgo.minutes', { count: Math.round(banTime / 60) });
-		}
-		if (banTime > FOR_1_HOUR_SEC) {
-			return t('timeFormat.timeAgo.hours', { count: Math.round(banTime / FOR_1_HOUR_SEC) });
-		}
-		return null;
-	}, [banTime, t]);
-
-	useEffect(() => {
-		if (banTime < 0) {
-			dispatch(
-				usersClanActions.removeBannedUser({
-					clanId,
-					channelId,
-					userIds: [userId]
-				})
-			);
-			return;
-		}
-		if (banTime < FOR_10_MINUTES_SEC) {
-			const timer = setTimeout(
-				() => {
-					setTime(banTime < 60 ? banTime : 60);
-				},
-				banTime * ONE_MILISECONDS - ONE_MINUTE_MS
-			);
-			return () => clearTimeout(timer);
-		}
-	}, []);
-
-	useEffect(() => {
-		if (time === null) return;
-		if (time <= 0) {
-			dispatch(
-				usersClanActions.removeBannedUser({
-					clanId,
-					channelId,
-					userIds: [userId]
-				})
-			);
-			return;
-		}
-
-		const timer = setTimeout(() => {
-			setTime(time - 1);
-		}, 1000);
-
-		return () => clearTimeout(timer);
-	}, [time]);
-
-	return (
-		<div
-			className="mz-glass-surface mz-composer-notice relative flex h-12 gap-3 items-center opacity-80 bg-theme-contexify text-theme-primary-active ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded"
-			data-e2e={generateE2eId('mention.banned')}
-		>
-			<MezonIcon icon={MzIcons32.mzClock} className="text-[#e03c47]" />
-			<div className="flex flex-col gap-1 flex-1">
-				<span className="leading-[14px] font-semibold text-sm">{t('timeout')}</span>
-				<span className="leading-3 text-xs">{t('timeoutDesc')}</span>
-			</div>
-
-			<span data-e2e={generateE2eId('mention.banned.time')}>{time ? `${time}s` : banTime !== Infinity && countdown}</span>
-		</div>
 	);
 };

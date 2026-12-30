@@ -1306,4 +1306,115 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCache).toBeUndefined();
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(3);
 	});
+
+	it('converts server ban durations from seconds to millisecond expiry timestamps and preserves permanent bans across addBannedUser, upsertBanFromChannel, and fetchListBanUser', async () => {
+		clearApiCallTracker();
+		let fakeNow = 1_700_000_000_000;
+		const dateSpy = jest.spyOn(Date, 'now').mockImplementation(() => fakeNow);
+
+		try {
+			const store = configureStore({
+				reducer: {
+					[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
+					[ACCOUNT_FEATURE_KEY]: () => ({ userProfile: { user: { id: 'me-1' } } }),
+					clans: () => ({ currentClanId: CLAN })
+				}
+			});
+
+			// Private channel member list arriving before clan roster is loaded on reload
+			store.dispatch(
+				usersClanActions.upsertBanFromChannel({
+					clanId: CLAN,
+					channelId: 'private-ch',
+					users: [
+						{ user_id: 'me-1', is_banned: true, expired_ban_time: 892 },
+						{ user_id: 'perm-1', is_banned: true, expired_ban_time: 0 }
+					] as never
+				})
+			);
+			expect(selectBanMeInChannel(store.getState() as unknown as RootState, 'private-ch')).toEqual({
+				banner_id: '',
+				ban_time: fakeNow + 892_000
+			});
+			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, 'private-ch', 'perm-1')).toEqual({
+				banner_id: '',
+				ban_time: undefined
+			});
+
+			// Roster hydration preserves bans and subsequent socket/API ban updates convert seconds -> ms
+			store.dispatch(
+				initClanMembersAction({
+					clanId: CLAN,
+					users: [makeMemberEntity('me-1'), makeMemberEntity('perm-1')],
+					page: 1,
+					totalCount: 2,
+					hasMore: false
+				})
+			);
+
+			store.dispatch(
+				usersClanActions.addBannedUser({
+					clanId: CLAN,
+					channelId: CHANNEL,
+					userIds: ['me-1'],
+					banner_id: 'mod-1',
+					ban_time: 900
+				})
+			);
+			store.dispatch(
+				usersClanActions.addBannedUser({
+					clanId: CLAN,
+					channelId: OTHER_CHANNEL,
+					userIds: ['me-1'],
+					banner_id: 'mod-1',
+					ban_time: 0
+				})
+			);
+
+			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toEqual({
+				banner_id: 'mod-1',
+				ban_time: fakeNow + 900_000
+			});
+			expect(selectBanMeInChannel(store.getState() as unknown as RootState, OTHER_CHANNEL)).toEqual({
+				banner_id: 'mod-1',
+				ban_time: undefined
+			});
+
+			const listBannedUsers = jest
+				.fn()
+				.mockResolvedValueOnce({
+					banned_users: [
+						{ banned_id: 'me-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: 600 },
+						{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: 0 }
+					]
+				})
+				.mockResolvedValueOnce({
+					banned_users: [{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: 0 }]
+				});
+			jest.mocked(ensureSession).mockResolvedValue({ client: { listBannedUsers }, session: { token: 't-sec' } } as never);
+
+			await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: CHANNEL }) as never);
+			expect(listBannedUsers).toHaveBeenCalledTimes(1);
+			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toEqual({
+				banner_id: 'mod-1',
+				ban_time: fakeNow + 600_000
+			});
+			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'perm-1')).toEqual({
+				banner_id: 'mod-1',
+				ban_time: undefined
+			});
+
+			// Once the 10-minute ban expires locally, fetchListBanUser bypasses cache and drops the expired ban
+			fakeNow += 601_000;
+			await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: CHANNEL }) as never);
+			expect(listBannedUsers).toHaveBeenCalledTimes(2);
+			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toBeUndefined();
+			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'perm-1')).toEqual({
+				banner_id: 'mod-1',
+				ban_time: undefined
+			});
+		} finally {
+			dateSpy.mockRestore();
+		}
+	});
 });

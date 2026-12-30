@@ -11,6 +11,7 @@ import {
 	selectCurrentChannelPrivate,
 	selectCurrentChannelType,
 	selectCurrentClanId,
+	selectCurrentUserId,
 	selectDataReferences,
 	selectInitTopicMessageId,
 	selectLastMessageViewportByChannelId,
@@ -57,6 +58,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 	const currentChannelClanId = useSelector(selectCurrentChannelClanId);
 	const currentChannelPrivate = useSelector(selectCurrentChannelPrivate);
 	const currentClanId = useSelector(selectCurrentClanId);
+	const currentUserId = useSelector(selectCurrentUserId);
 	const allUserIdsInChannel = useAppSelector((state) => selectAllChannelMemberIds(state, currentChannelId as string, false));
 	const sessionUser = useSelector(selectSession);
 	const [isFetchMessageDone, setIsFetchMessageDone] = useState(false);
@@ -329,10 +331,10 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 				<div className={`mz-composer-dock flex-shrink flex flex-col bg-theme-chat h-auto relative`}>
 					{isBanned ? (
 						<BanCountDown
-							banTime={isBanned.ban_time ? isBanned.ban_time - Date.now() : Infinity}
+							banTime={isBanned.ban_time || Infinity}
 							channelId={currentChannelId || ''}
-							clanId={currentClanId || ''}
-							userId={sessionUser?.user_id || ''}
+							clanId={currentClanId || currentChannelClanId || ''}
+							userId={currentUserId || sessionUser?.user_id || ''}
 						/>
 					) : (
 						<>

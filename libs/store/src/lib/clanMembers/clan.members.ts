@@ -58,6 +58,34 @@ const MAX_ACROSS_CLAN_LOOKUPS = 10;
 type BanEntry = { banner_id?: string; ban_time?: number };
 type ClanBanMap = Record<string, Record<string, BanEntry>>;
 
+const BAN_SECOND_MS = 1000;
+
+const resolveBanExpiryMs = (banDurationSec?: number, now = Date.now()): number | undefined => {
+	if (typeof banDurationSec !== 'number' || Number.isNaN(banDurationSec) || banDurationSec <= 0 || !Number.isFinite(banDurationSec)) {
+		return undefined;
+	}
+	return now + banDurationSec * BAN_SECOND_MS;
+};
+
+const isBanEntryExpired = (entry?: BanEntry, now = Date.now()): boolean =>
+	typeof entry?.ban_time === 'number' && Number.isFinite(entry.ban_time) && entry.ban_time <= now;
+
+const hasExpiredBanInClan = (clan: UsersClanState['byClans'][string] | undefined, channelId: string, now = Date.now()): boolean => {
+	if (!clan?.bansByUserId) return false;
+	const isChannelScoped = Boolean(channelId && channelId !== '0');
+	for (const channelMap of Object.values(clan.bansByUserId)) {
+		if (!channelMap) continue;
+		if (isChannelScoped) {
+			if (isBanEntryExpired(channelMap[channelId], now)) {
+				return true;
+			}
+		} else if (Object.values(channelMap).some((entry) => isBanEntryExpired(entry, now))) {
+			return true;
+		}
+	}
+	return false;
+};
+
 type ClanRoster = {
 	users: UsersClanEntity[];
 	clanId: string;
@@ -716,7 +744,7 @@ export const fetchListBanMembersCached = async (
 	const clanData = currentState[USERS_CLANS_FEATURE_KEY].byClans[clanId];
 
 	const apiKey = createApiKey('listBannedUsers', clanId, channelId, ensuredMezon.session?.token || '');
-	const shouldForceCall = shouldForceApiCall(apiKey, clanData?.cache, noCache);
+	const shouldForceCall = shouldForceApiCall(apiKey, clanData?.cache, noCache || hasExpiredBanInClan(clanData, channelId));
 
 	if (!shouldForceCall) {
 		return {
@@ -1320,11 +1348,13 @@ export const UsersClanSlice = createSlice({
 			if (!clan.bansByUserId) {
 				clan.bansByUserId = {};
 			}
+			const now = Date.now();
+			const resolvedBanTime = resolveBanExpiryMs(ban_time, now);
 			const banList: Update<UsersClanEntity, string>[] = userIds.map((id) => {
 				const oldBanList = clan.entities?.entities[id]?.ban_list || clan.bansByUserId?.[id] || {};
-				const nextBanEntry = {
-					banner_id,
-					ban_time: ban_time ? Date.now() + (ban_time || 0) : ban_time
+				const nextBanEntry: BanEntry = {
+					banner_id: banner_id || oldBanList[channelId]?.banner_id || banner_id,
+					ban_time: resolvedBanTime
 				};
 				clan.bansByUserId![id] = {
 					...(clan.bansByUserId?.[id] || {}),
@@ -1366,9 +1396,15 @@ export const UsersClanSlice = createSlice({
 		},
 		upsertBanFromChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; users: ChannelUserListChannelUser[] }>) => {
 			const { clanId, channelId, users } = action.payload;
+			if (!users?.length) return;
+			if (!state.byClans[clanId]) {
+				if (!users.some((user) => user?.is_banned && user?.user_id)) return;
+				state.byClans[clanId] = getInitialClanState();
+			}
 			const clan = state.byClans?.[clanId];
 			const clanEntities = clan?.entities?.entities;
 			if (!clan || !clanEntities) return;
+			const now = Date.now();
 			const updates: Update<UsersClanEntity, string>[] = [];
 			for (let i = 0; i < users.length; i++) {
 				const user = users[i];
@@ -1376,9 +1412,11 @@ export const UsersClanSlice = createSlice({
 				if (!clan.bansByUserId) {
 					clan.bansByUserId = {};
 				}
-				const nextBanEntry = {
-					ban_time: user?.expired_ban_time ? Date.now() + (user?.expired_ban_time || 0) : undefined,
-					banner_id: ''
+				const existingBannerId =
+					clanEntities[user.user_id]?.ban_list?.[channelId]?.banner_id || clan.bansByUserId[user.user_id]?.[channelId]?.banner_id;
+				const nextBanEntry: BanEntry = {
+					ban_time: resolveBanExpiryMs(user?.expired_ban_time, now),
+					banner_id: existingBannerId || ''
 				};
 				clan.bansByUserId[user.user_id] = {
 					...(clan.bansByUserId[user.user_id] || {}),
@@ -1549,19 +1587,18 @@ export const UsersClanSlice = createSlice({
 					const clan = state.byClans[clanId];
 					const grouped: Record<string, Record<string, BanEntry>> = {};
 
+					const now = Date.now();
 					for (const user of ban_list) {
 						if (!user.banned_id || !user.channel_id) continue;
+						const nextBanEntry: BanEntry = {
+							banner_id: user.banner_id || '',
+							ban_time: resolveBanExpiryMs(user?.ban_time, now)
+						};
 						if (grouped[user.banned_id]) {
-							grouped[user.banned_id][user.channel_id] = {
-								banner_id: user.banner_id || '',
-								ban_time: user?.ban_time ? Date.now() + (user?.ban_time || 0) : user?.ban_time
-							};
+							grouped[user.banned_id][user.channel_id] = nextBanEntry;
 						} else {
 							grouped[user.banned_id] = {
-								[user.channel_id]: {
-									banner_id: user.banner_id || '',
-									ban_time: user?.ban_time ? Date.now() + (user?.ban_time || 0) : user?.ban_time
-								}
+								[user.channel_id]: nextBanEntry
 							};
 						}
 					}
@@ -1865,11 +1902,13 @@ export const selectBanMeInChannel = createSelector(
 	[
 		getUsersClanState,
 		selectCurrentUserId,
+		(state: RootState) => state.auth?.session?.user_id,
 		(state: RootState) => state.clans.currentClanId as string,
 		(_: RootState, channelId?: string | null) => channelId
 	],
-	(state, userId, clanId, channelId) => {
-		if (!channelId) return false;
+	(state, accountUserId, sessionUserId, clanId, channelId) => {
+		const userId = accountUserId || sessionUserId || '';
+		if (!channelId || !userId) return false;
 		const clan = state.byClans?.[clanId];
 		if (!clan?.entities) return false;
 		return selectById(clan.entities, userId)?.ban_list?.[channelId] ?? clan.bansByUserId?.[userId]?.[channelId];
