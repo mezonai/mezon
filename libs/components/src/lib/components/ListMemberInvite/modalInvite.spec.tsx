@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import InvitesChannel from '../ChannelSetting/Component/InvitesChannel';
@@ -14,12 +14,12 @@ type MockInviteResponse = {
 };
 
 const mockWriteText = jest.fn(async (_url: string) => undefined);
-const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png', total_members: 128 };
+const mockProfile = { user: { id: '123', username: 'alice', display_name: 'Alice' }, short_url: '' };
+const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png' };
 const mockCreateInvite = jest.fn<() => Promise<MockInviteResponse>>(async () => ({ invite_link: 'abc-123' }));
 const mockDispatch = jest.fn();
 const mockSetOgpData = jest.fn();
-let mockRosterCapped = false;
-let mockMembersCount = 0;
+let mockMembersCount = 128;
 let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean } | null = null;
 
 jest.mock(
@@ -33,7 +33,7 @@ jest.mock(
 jest.mock(
 	'@mezon/core',
 	() => ({
-		useAuth: () => ({ userProfile: { user: { id: '123', username: 'alice', display_name: 'Alice' } } }),
+		useAuth: () => ({ userProfile: mockProfile }),
 		useInvite: () => ({ createLinkInviteUser: mockCreateInvite }),
 		useEscapeKeyClose: () => undefined
 	}),
@@ -46,7 +46,6 @@ jest.mock(
 		getStore: () => ({ getState: () => ({}) }),
 		selectCurrentClan: () => mockClan,
 		selectCurrentClanId: () => mockClan.id,
-		selectClanRosterCapped: (_state: unknown, clanId: string) => clanId === mockClan.id && mockRosterCapped,
 		selectMembersClanCount: () => mockMembersCount,
 		referencesActions: { setOgpData: (...args: unknown[]) => mockSetOgpData(...args) }
 	}),
@@ -85,27 +84,32 @@ jest.mock('../SettingAccount/DottedQrCode', () => ({
 }));
 
 describe('Profile and clan QR sharing', () => {
+	beforeEach(() => {
+		Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+		Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: mockWriteText } });
+	});
+
 	const copyLink = async (expected: string) => {
 		expect(screen.queryByLabelText('qrProfile.customizeLogo')).toBeNull();
 		expect(document.querySelector('input[type=file]')).toBeNull();
 		expect(screen.getByTitle('qrProfile.copyImage')).toBeTruthy();
 		expect(screen.getByTitle('qrProfile.download')).toBeTruthy();
-		Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: mockWriteText } });
 		fireEvent.click(screen.getByTitle('qrProfile.copyLink'));
 		await screen.findByText('qrProfile.copiedLink');
-		expect(mockWriteText).toHaveBeenCalledWith(expected);
+		expect(mockWriteText).toHaveBeenLastCalledWith(expected);
 	};
 
 	afterEach(() => {
 		cleanup();
+		mockProfile.short_url = '';
 		mockCreateInvite.mockClear();
 		mockWriteText.mockClear();
+		Reflect.deleteProperty(window, 'isSecureContext');
 		Reflect.deleteProperty(navigator, 'clipboard');
 		mockDispatch.mockClear();
 		mockSetOgpData.mockClear();
 		mockListMemberInviteProps = null;
-		mockRosterCapped = false;
-		mockMembersCount = 0;
+		mockMembersCount = 128;
 	});
 
 	it('copies the profile QR URL without offering logo customization', async () => {
@@ -113,6 +117,28 @@ describe('Profile and clan QR sharing', () => {
 		const url = screen.getByLabelText('qr_profile').getAttribute('data-value') as string;
 		expect(url).toMatch(/^https:\/\/mezon\.ai\/chat\/alice\?data=/);
 		await copyLink(url);
+	});
+
+	it.each(['https://s.mezon.ai/AbC', 'https://mzlk.me/AbC'])('uses mzlk.me only for the profile QR given %s', async (url) => {
+		mockProfile.short_url = url;
+		render(<QrProfile onClose={jest.fn()} />);
+		expect(screen.getByLabelText('qr_profile').getAttribute('data-value')).toBe('https://mzlk.me/AbC');
+		await copyLink('https://s.mezon.ai/AbC');
+	});
+
+	it.each(['https://s.mezon.ai/Clan42', 'https://mzlk.me/Clan42'])('uses mzlk.me only for the clan QR given %s', async (url) => {
+		const shortUrl = 'https://s.mezon.ai/Clan42';
+		mockCreateInvite.mockResolvedValueOnce({ invite_link: '123', short_url: url });
+		render(<ModalInvite open onClose={jest.fn()} />);
+		await screen.findByDisplayValue(shortUrl);
+		expect(mockListMemberInviteProps?.url).toBe(shortUrl);
+		fireEvent.click(screen.getByRole('button', { name: 'buttons.copy' }));
+		await screen.findByText('buttons.copied');
+		expect(mockWriteText).toHaveBeenCalledWith(shortUrl);
+		mockWriteText.mockClear();
+		fireEvent.click(screen.getByRole('button', { name: 'buttons.copyQR' }));
+		expect(screen.getByLabelText('invitation:modal.clanInvite').getAttribute('data-value')).toBe('https://mzlk.me/Clan42');
+		await copyLink(shortUrl);
 	});
 
 	it('uses the existing invite link and displays the clan image and Mezon logo separately', async () => {
@@ -172,7 +198,7 @@ describe('Profile and clan QR sharing', () => {
 			url: `${window.location.origin}/invite/priv-code`,
 			image: mockClan.logo,
 			banner: '',
-			member_count: 0,
+			member_count: 128,
 			clan_id: '123',
 			is_community: undefined,
 			type: 'invite',
@@ -248,17 +274,13 @@ describe('Profile and clan QR sharing', () => {
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
 	});
 
-	it.each([
-		{ rosterCapped: false, expected: 127 },
-		{ rosterCapped: true, expected: mockClan.total_members }
-	])('sends $expected members when rosterCapped is $rosterCapped', async ({ rosterCapped, expected }) => {
-		mockRosterCapped = rosterCapped;
+	it('sends the roster total as the member count', async () => {
 		mockMembersCount = 127;
 		render(<ModalInvite open onClose={jest.fn()} />);
 
 		await screen.findByDisplayValue(`${window.location.origin}/invite/abc-123`);
-		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: expected }));
-		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: expected }));
+		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: 127 }));
+		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: 127 }));
 	});
 
 	it('keeps clan and private-channel invites isolated even when preparedInvite is mismatched or channelId is invalid', async () => {
@@ -327,16 +349,20 @@ describe('Private channel invite settings', () => {
 		cleanup();
 		mockCreateInvite.mockClear();
 	});
-	it('opens the QR and share panels with the same URL, and only reloads on explicit refresh', async () => {
+	it('uses the QR domain only for the code and reloads the invite on explicit refresh', async () => {
 		const expiry = Math.floor(Date.now() / 1000) + 86400;
 		const short = 'https://s.mezon.ai/t1';
 		mockCreateInvite.mockResolvedValueOnce({ invite_link: '111', short_url: short, expiry_time_seconds: expiry });
 		render(<InvitesChannel target={target} />);
 		await screen.findByDisplayValue(short);
 		expect(mockCreateInvite).toHaveBeenCalledWith('123', '42', 10);
-		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe(short);
+		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://mzlk.me/t1');
 		expect(screen.queryByRole('combobox')).toBeNull();
 		fireEvent.click(screen.getByText('invitation:buttons.copyQR'));
+		expect(screen.getAllByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).map((qr) => qr.getAttribute('data-value'))).toEqual([
+			'https://mzlk.me/t1',
+			'https://mzlk.me/t1'
+		]);
 		expect(screen.getAllByText(/invitation:modal.expiresAt/)).toHaveLength(2);
 		fireEvent.click(screen.getByLabelText('qrProfile.close'));
 		fireEvent.click(screen.getByText('invitation:buttons.invite'));
@@ -356,9 +382,9 @@ describe('Private channel invite settings', () => {
 		expect(refresh.disabled).toBe(true);
 		expect(mockCreateInvite).toHaveBeenCalledTimes(2);
 		expect(screen.queryByDisplayValue(short)).toBeNull();
-		resolveRefresh?.({ invite_link: '222', short_url: 'https://s.mezon.ai/t2', expiry_time_seconds: expiry + 600 });
+		resolveRefresh?.({ invite_link: '222', short_url: 'https://mzlk.me/t2', expiry_time_seconds: expiry + 600 });
 		await screen.findByDisplayValue('https://s.mezon.ai/t2');
-		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://s.mezon.ai/t2');
+		expect(screen.getByLabelText('invitation:modal.clanInvite', { selector: 'svg' }).getAttribute('data-value')).toBe('https://mzlk.me/t2');
 	});
 	it('does not expose an expired or denied link and allows retry', async () => {
 		mockQr.mockClear();

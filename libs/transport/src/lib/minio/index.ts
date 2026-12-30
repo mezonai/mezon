@@ -20,6 +20,23 @@ export const isValidUrl = (urlString: string) => {
 	return url.protocol === 'https:' || url.protocol === 'http:';
 };
 
+export enum ETypesCDN {
+	MEZON = 1,
+	CLOUDFLARE = 2,
+	US = 3
+}
+
+export const getCdnFileUrl = (typeCdn: number | undefined, filename = '') => {
+	const cdn =
+		typeCdn === ETypesCDN.MEZON
+			? process.env.NX_MEZON_CDN_URL
+			: typeCdn === ETypesCDN.US
+				? process.env.NX_US_CDN_URL
+				: process.env.NX_CLOUDFLARE_CDN_URL;
+	if (!cdn || !isValidUrl(cdn)) throw new Error(`CDN URL is not configured for type ${typeCdn}`);
+	return `${cdn.replace(/\/+$/, '')}/${filename.replace(/^\/+/, '')}`;
+};
+
 export const isContainsUrl = (text: string): boolean => {
 	if (!text) return false;
 	return /(https?:\/\/[^\s]+)/.test(text);
@@ -270,10 +287,8 @@ export async function handleUploadFile(
 				const storedFilename = finish?.filename || start.filename;
 				const typeCdn = finish?.type_cdn ?? start.type_cdn;
 				if (!storedFilename) throw new Error('Multipart upload is missing its stored filename');
-				const cdn = typeCdn === 1 ? process.env.NX_MEZON_CDN_URL : process.env.NX_CLOUDFLARE_CDN_URL;
-				if (!cdn || !isValidUrl(cdn)) throw new Error('Multipart upload CDN URL is not configured');
 				resolve({
-					url: `${cdn.replace(/\/+$/, '')}/${storedFilename.replace(/^\/+/, '')}`,
+					url: getCdnFileUrl(typeCdn, storedFilename),
 					filetype: shortFileType,
 					size: file.size,
 					filename,
@@ -434,7 +449,7 @@ export async function uploadFile(
 		await putFileToPresignedUrl(data, buf, size);
 		return {
 			filename: originalFilename,
-			url: `${data.type_cdn === 1 ? process.env.NX_MEZON_CDN_URL : process.env.NX_CLOUDFLARE_CDN_URL}/${data.filename}`,
+			url: getCdnFileUrl(data.type_cdn, data.filename),
 			filetype: type,
 			size,
 			width,

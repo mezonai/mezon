@@ -122,8 +122,8 @@
 			"add": "배지 추가",
 			"newBadge": "새 배지",
 			"nameLabel": "배지 이름",
-			"namePlaceholder": "예: Mezoner",
-			"nameHint": "2–16자: 문자, 숫자, 공백 및 하이픈.",
+			"namePlaceholder": "예: Mezon",
+			"nameHint": "2–6자: 문자, 숫자, 공백 및 하이픈.",
 			"colorLabel": "배지 색상",
 			"colors": {
 				"neutral": "기본값",
@@ -142,7 +142,7 @@
 			"remove": "배지 제거",
 			"saved": "클랜 배지가 저장되었습니다.",
 			"saveFailed": "클랜 배지를 저장하지 못했습니다. 다시 시도해 주세요.",
-			"invalidName": "이름은 2–16자의 문자, 숫자, 공백 또는 하이픈이어야 하며 예약어는 사용할 수 없습니다.",
+			"invalidName": "이름은 2–6자의 문자, 숫자, 공백 또는 하이픈이어야 하며 예약어는 사용할 수 없습니다.",
 			"needsPro": "배지를 설정하려면 이 클랜에 Clan Pro가 필요합니다.",
 			"changedByOther": "다른 사용자가 배지를 변경했습니다. 최신 목록을 불러왔습니다."
 		}

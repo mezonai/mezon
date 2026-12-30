@@ -84,6 +84,7 @@ import { PLAN_LIMIT_FEATURE_KEY, planLimitReducer } from './planLimit/planLimit.
 import { OVERRIDDEN_POLICIES_FEATURE_KEY, overriddenPoliciesReducer } from './policies/overriddenPolicies.slice';
 import { POLLS_FEATURE_KEY, pollsReducer } from './polls/polls.slice';
 import { QUICK_MENU_FEATURE_KEY, quickMenuReducer } from './quickMenu/quickMenu.slice';
+import { QUICK_REACTION_FEATURE_KEY, quickReactionReducer } from './quickReaction/quickReaction.slice';
 import { REPORT_MESSAGE_FEATURE_KEY, reportMessageReducer } from './reportMessage/reportMessage.slice';
 import { IsShowReducer, RolesClanReducer, roleIdReducer } from './roleclan/roleclan.slice';
 import { SEARCH_MESSAGES_FEATURE_KEY, searchMessageReducer } from './searchmessages/searchmessage.slice';
@@ -151,10 +152,21 @@ const persistedAppReducer = persistReducer(
 			'isShowCanvas',
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
-			'isOpenRecommand'
+			'history',
+			'isOpenRecommand',
+			'quickReactionEmoji',
+			'isQuickReactionEnabled'
 		]
 	},
 	appReducer
+);
+
+const persistedQuickReactionReducer = persistReducer(
+	{
+		key: QUICK_REACTION_FEATURE_KEY,
+		storage
+	},
+	quickReactionReducer
 );
 
 const persistedEmojiSuggestionReducer = persistReducer(
@@ -449,6 +461,7 @@ const reducer = {
 	[COMPOSE_FEATURE_KEY]: persistedCompose,
 	groupCall: groupCallReducer,
 	[QUICK_MENU_FEATURE_KEY]: quickMenuReducer,
+	[QUICK_REACTION_FEATURE_KEY]: persistedQuickReactionReducer,
 	[COMUNITY_FEATURE_KEY]: persistedComunityReducer,
 	[TRANSACTION_HISTORY_FEATURE_KEY]: transactionHistoryReducer,
 	[WALLET_FEATURE_KEY]: persistedWalletStore,

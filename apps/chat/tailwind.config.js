@@ -1,5 +1,6 @@
 const { createGlobPatternsForDependencies } = require('@nx/react/tailwind');
 const { join } = require('path');
+// eslint-disable-next-line @nx/enforce-module-boundaries -- Node loads this Tailwind config without TypeScript path aliases.
 const Colors = require('../../libs/ui/src/lib/Variables/Colors');
 const topBarHeight = '50px';
 const topAreaHeight = `${topBarHeight} - var(--mz-audio-bar-h, 0px)`;

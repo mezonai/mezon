@@ -2,10 +2,12 @@ import type { PublicKeyMaterial } from '../e2ee';
 import { MessageCrypt } from '../e2ee';
 import { MezonNotificationService } from './notification';
 
+let mockIsBackground = false;
+
 jest.mock('mezon-js', () => ({ safeJSONParse: JSON.parse }));
 jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { mezonNavigate: 'mezon:navigate' } }), { virtual: true });
 jest.mock('../e2ee', () => ({ MessageCrypt: { mapE2EEcontent: jest.fn() } }));
-jest.mock('../hooks/useBackgroundMode', () => ({ isBackgroundModeActive: () => false }));
+jest.mock('../hooks/useBackgroundMode', () => ({ isBackgroundModeActive: () => mockIsBackground }));
 jest.mock('../types', () => ({ EUserStatus: { DO_NOT_DISTURB: 'dnd' } }));
 
 type TestSocket = {
@@ -32,6 +34,7 @@ describe('Gotify reconnect lifecycle', () => {
 
 	beforeEach(() => {
 		jest.useFakeTimers();
+		mockIsBackground = false;
 		jest.mocked(MessageCrypt.mapE2EEcontent).mockReset();
 		jest.spyOn(Math, 'random').mockReturnValue(0);
 		process.env.NX_CHAT_APP_NOTIFICATION_WS_URL = 'wss://notify.example.test/gotify';
@@ -59,7 +62,10 @@ describe('Gotify reconnect lifecycle', () => {
 			}
 		);
 		globalThis.Notification = notificationMock as unknown as typeof Notification;
-		Object.defineProperty(globalThis, 'window', { configurable: true, value: { Notification: notificationMock } });
+		Object.defineProperty(globalThis, 'window', {
+			configurable: true,
+			value: { Notification: notificationMock, location: { pathname: '/chat/direct/friends' } }
+		});
 		const storage = new Map<string, string>();
 		Object.defineProperty(globalThis, 'localStorage', {
 			configurable: true,
@@ -70,6 +76,7 @@ describe('Gotify reconnect lifecycle', () => {
 			}
 		});
 		service = new MezonNotificationService();
+		service.setOnScreenResolver(() => true);
 		localStorage.clear();
 	});
 
@@ -354,7 +361,7 @@ describe('Gotify reconnect lifecycle', () => {
 
 	it('preserves channel filtering and notifications across reconnect', async () => {
 		await service.connect('token', 'user');
-		service.setCurrentChannelId('current');
+		window.location.pathname = '/chat/clans/1/channels/current';
 		sockets[0].onerror?.();
 		await jest.advanceTimersByTimeAsync(500);
 		sockets[1].onopen?.();
@@ -364,6 +371,80 @@ describe('Gotify reconnect lifecycle', () => {
 		expect(notificationMock).toHaveBeenCalledTimes(1);
 		service.disconnectAll();
 		expect(notificationMock.mock.results[0].value.close).toHaveBeenCalledTimes(1);
+	});
+
+	describe('with the payload format sent by Gotify', () => {
+		const DM_ID = '2048775833006379008';
+		const CHANNEL_ID = '1840651254099873793';
+		const SENDER_ID = '1840651254099873795';
+		const USER_ID = '1840651254099873797';
+		const DM_PATH = `/chat/direct/message/${DM_ID}/3`;
+		const CHANNEL_PATH = `/chat/clans/1840651254099873799/channels/${CHANNEL_ID}`;
+
+		const directFrame = (channelId: string, senderId = SENDER_ID, message = 'hello') =>
+			`{"id":0,"channel_id":${channelId},"message":${JSON.stringify(message)},"title":"Peer","sender_id":${senderId},"extras":{"channel":"${channelId}","topic":"0","sender":"${senderId}"}}`;
+		const mentionFrame = (channelId: string, topicId = '0') =>
+			`{"id":0,"appid":20318,"message":"hi","title":"Peer","extras":{"channel":"${channelId}","topic":"${topicId}","sender":"${SENDER_ID}"}}`;
+
+		const receive = async (pathname: string, data: string) => {
+			window.location.pathname = pathname;
+			await service.connect('token', USER_ID);
+			sockets[0].onopen?.();
+			await sockets[0].onmessage?.({ data });
+		};
+
+		it.each([
+			['a direct message', DM_PATH, directFrame(DM_ID)],
+			['a channel message', CHANNEL_PATH, directFrame(CHANNEL_ID)],
+			['a mention without channel_id', CHANNEL_PATH, mentionFrame(CHANNEL_ID)],
+			['a mention with channel_id 0', CHANNEL_PATH, mentionFrame(CHANNEL_ID).replace('"id":0', '"channel_id":0')],
+			['our own message', '/chat/direct/friends', directFrame(DM_ID, USER_ID)]
+		])('stays silent for %s', async (_name, pathname, frame) => {
+			await receive(pathname, frame);
+			expect(notificationMock).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			['a direct message after leaving for the friends page', '/chat/direct/friends', directFrame(DM_ID)],
+			['a channel whose id rounds to the same number', CHANNEL_PATH, directFrame('1840651254099873794')],
+			['a mention in another channel', CHANNEL_PATH, mentionFrame(DM_ID)],
+			['a mention while a canvas covers the channel', `${CHANNEL_PATH}/canvas/5`, mentionFrame(CHANNEL_ID)]
+		])('notifies for %s', async (_name, pathname, frame) => {
+			await receive(pathname, frame);
+			expect(notificationMock).toHaveBeenCalledTimes(1);
+		});
+
+		it.each([
+			['a channel mention', mentionFrame(CHANNEL_ID), '0'],
+			['a topic mention', mentionFrame(CHANNEL_ID, '2088098374732484608'), '2088098374732484608']
+		])('asks the app whether %s is visible', async (_name, frame, topicId) => {
+			const resolver = jest.fn(() => false);
+			service.setOnScreenResolver(resolver);
+			await receive(CHANNEL_PATH, frame);
+			expect(resolver).toHaveBeenCalledWith(CHANNEL_ID, topicId);
+			expect(notificationMock).toHaveBeenCalledTimes(1);
+			resolver.mockReturnValue(true);
+			await sockets[0].onmessage?.({ data: frame });
+			expect(notificationMock).toHaveBeenCalledTimes(1);
+		});
+
+		it('notifies when the chat is not mounted', async () => {
+			service.setOnScreenResolver(null);
+			await receive(DM_PATH, directFrame(DM_ID));
+			expect(notificationMock).toHaveBeenCalledTimes(1);
+		});
+
+		it('notifies when the window is not focused', async () => {
+			mockIsBackground = true;
+			await receive(DM_PATH, directFrame(DM_ID));
+			expect(notificationMock).toHaveBeenCalledTimes(1);
+		});
+
+		it('keeps the full channel id and leaves the message text untouched', async () => {
+			const message = `{"channel_id":${CHANNEL_ID}}`;
+			await receive('/chat/direct/friends', directFrame(DM_ID, SENDER_ID, message));
+			expect(notificationMock).toHaveBeenCalledWith('Peer', expect.objectContaining({ body: message, tag: DM_ID }));
+		});
 	});
 
 	it('uses the sender public key and connection user to decrypt after reconnect', async () => {

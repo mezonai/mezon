@@ -1,6 +1,6 @@
 import { DottedQrCode } from '@mezon/components';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons24, SpinningIcon } from '@mezon/ui';
-import { copyImageToClipboard, downloadBlob, loadPngBlob, safeShareUrl } from '@mezon/utils';
+import { copyImageToClipboard, downloadBlob, loadPngBlob, safeShareUrl, toQrUrl } from '@mezon/utils';
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -107,7 +107,7 @@ const ClanQrCode = ({ value, clan, hint, svgRef }: ClanQrCodeProps) => {
 			<div className="mx-auto w-full max-w-[clamp(12rem,92svh-15rem,20rem)]">
 				<DottedQrCode
 					svgRef={svgRef}
-					value={value}
+					value={toQrUrl(value)}
 					size={960}
 					level="M"
 					margin={4}
@@ -153,9 +153,9 @@ const ClanInviteContent = ({ clan, mode }: { clan: DiscoverClan; mode: ClanModal
 		);
 	}
 
+	const shortUrl = safeShareUrl(invite?.shortUrl);
 	if (mode === 'share') {
-		const url = safeShareUrl(invite?.shortUrl) || inviteUrl || getClanHref(clan);
-		return <ShareClanContent clan={clan} url={url} />;
+		return <ShareClanContent clan={clan} url={shortUrl || inviteUrl || getClanHref(clan)} />;
 	}
 
 	if (!inviteUrl || !invite) {
@@ -185,7 +185,7 @@ const ClanInviteContent = ({ clan, mode }: { clan: DiscoverClan; mode: ClanModal
 
 	return (
 		<>
-			<ClanQrCode value={inviteUrl} clan={clan} hint={t('joinModal.scanHint')} />
+			<ClanQrCode value={shortUrl || inviteUrl} clan={clan} hint={t('joinModal.scanHint')} />
 			<button
 				type="button"
 				onClick={handleJoinNow}

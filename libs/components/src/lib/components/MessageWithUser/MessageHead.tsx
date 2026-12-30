@@ -119,7 +119,6 @@ const BaseMessageHead = ({
 					</div>
 				) : (
 					<>
-						<ProNameBadge userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} className="ml-1" />
 						{userRolesClan?.highestPermissionRoleIcon &&
 							mode !== ChannelStreamMode.STREAM_MODE_DM &&
 							mode !== ChannelStreamMode.STREAM_MODE_GROUP && (
@@ -131,6 +130,7 @@ const BaseMessageHead = ({
 									className="'w-5 h-5 ml-1"
 								/>
 							)}
+						<ProNameBadge userId={message.sender_id} anonymous={isAnonymous || Boolean(message.isAnonymous)} className="ml-1" />
 					</>
 				)}
 			</div>

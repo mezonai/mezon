@@ -151,7 +151,6 @@ export type {
 } from './components/BenefitModal';
 export * from './components/ButtonSwitchCustom';
 export { default as ButtonCopy } from './components/ButtonSwitchCustom/CopyButtonComponent';
-export { default as CustomCookieConsent } from './components/CustomCookieConsent';
 export * from './components/DmCall';
 export { DmCallManager } from './components/DmCall/DmCallManager';
 export { default as FirstSetupUsername } from './components/FirstJoinPopup/FirstSetupUsername';

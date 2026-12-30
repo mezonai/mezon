@@ -122,8 +122,8 @@
 			"add": "Thêm huy hiệu",
 			"newBadge": "Huy hiệu mới",
 			"nameLabel": "Tên huy hiệu",
-			"namePlaceholder": "VD: Mezoner",
-			"nameHint": "2–16 ký tự: chữ, số, dấu cách và dấu gạch ngang.",
+			"namePlaceholder": "VD: Mezon",
+			"nameHint": "2–6 ký tự: chữ, số, dấu cách và dấu gạch ngang.",
 			"colorLabel": "Màu huy hiệu",
 			"colors": {
 				"neutral": "Mặc định",
@@ -142,7 +142,7 @@
 			"remove": "Gỡ huy hiệu",
 			"saved": "Đã lưu huy hiệu clan.",
 			"saveFailed": "Lưu huy hiệu clan thất bại. Vui lòng thử lại.",
-			"invalidName": "Tên phải gồm 2–16 chữ, số, dấu cách hoặc dấu gạch ngang và không phải từ bị hạn chế.",
+			"invalidName": "Tên phải gồm 2–6 chữ, số, dấu cách hoặc dấu gạch ngang và không phải từ bị hạn chế.",
 			"needsPro": "Clan này cần có Clan Pro để đặt huy hiệu.",
 			"changedByOther": "Người khác vừa thay đổi huy hiệu. Đã tải lại danh sách mới nhất."
 		}

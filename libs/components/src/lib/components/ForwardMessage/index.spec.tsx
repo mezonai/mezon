@@ -8,6 +8,9 @@ let mockModeResponsive = 1;
 let mockCurrentClanId = 'clan-1';
 let mockClanEntities: Record<string, unknown> = {};
 let mockRemoteUsers: Array<Record<string, unknown>> = [];
+let mockAttachments: Array<{ filetype: string; url: string }> = [];
+let mockSignaturePending = false;
+let mockUploadPending = false;
 const mockUseRemoteClanMembers = jest.fn();
 const mockUseEnsureVisibleClanMembers = jest.fn();
 const mockListSearchForward = jest.fn();
@@ -15,6 +18,7 @@ const mockListSearchForward = jest.fn();
 jest.mock(
 	'@mezon/core',
 	() => ({
+		...jest.requireActual<object>('../../../../../core/src/lib/chat/hooks/useCdnSignature'),
 		useAuth: () => ({ userProfile: { user: { id: 'me' } } }),
 		useDirect: () => ({ createDirectMessageWithUser: jest.fn() }),
 		useForwardChannelSearch: () => ({ channels: [], pending: false }),
@@ -26,9 +30,18 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		EStateFriend: { FRIEND: 0, BLOCK: 3 },
+		cdnSignatureActions: { fetchCdnSignature: jest.fn() },
+		selectCdnSignatureEntry: (_state: unknown, channelId: string) =>
+			mockSignaturePending ? undefined : { signature: `sig=${channelId}`, cache: { expiresAt: Infinity } },
+		selectIsCdnSignaturePending: () => mockSignaturePending,
 		channelsActions: { openCreateNewModalChannel: jest.fn() },
 		getIsFowardAll: () => false,
-		getSelectedMessage: () => ({ id: 'm-1', channel_id: 'ch-source', content: { t: 'hello' } }),
+		getSelectedMessage: () => ({
+			id: 'm-1',
+			channel_id: '101',
+			content: { t: 'hello', presign_finish: mockUploadPending ? [] : undefined },
+			attachments: mockAttachments
+		}),
 		getStore: () => ({ getState: () => ({ messages: { channelMessages: {} } }) }),
 		selectAllChannelMembers: () => [],
 		selectAllChannelsByUser: () => [{ id: 'ch-1', channel_label: 'general', type: 1, clan_id: 'clan-1' }],
@@ -61,6 +74,9 @@ jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: {}, MzIcons20:
 jest.mock(
 	'@mezon/utils',
 	() => ({
+		...jest.requireActual<object>('../../../../../utils/src/lib/constant'),
+		...jest.requireActual<object>('../../../../../utils/src/lib/utils/cdnSignature'),
+		...jest.requireActual<object>('../../../../../utils/src/lib/utils/presignFinish'),
 		MAX_FORWARD_MESSAGE_LENGTH: 2000,
 		ModeResponsive: { MODE_CLAN: 1, MODE_DM: 2 },
 		TypeSearch: { Dm_Type: 1, Channel_Type: 2 },
@@ -79,11 +95,7 @@ jest.mock(
 		forwardableServerChannels: () => [],
 		generateE2eId: (p: string) => p.replace(/\./g, '-'),
 		getAvatarForPrioritize: (clanAv?: string, userAv?: string) => clanAv || userAv || '',
-		isAttachmentPresignPendingForMessage: () => false,
-		isFileAttachment: () => false,
-		isImageFileType: () => false,
 		isRealClanId: (id?: string) => Boolean(id && id !== '0'),
-		isVideoFileType: () => false,
 		normalizeString: (s: string) => s,
 		pickRecentSuggestions: (
 			recent: string[],
@@ -154,6 +166,47 @@ jest.mock('./ListSearchForwardMessage', () => ({
 		);
 	}
 }));
+
+describe('ForwardMessageModal attachment previews', () => {
+	const cdnOrigin = process.env.NX_MEZON_CDN_URL || 'https://cdn.mezon.ai';
+
+	afterEach(() => {
+		cleanup();
+		mockAttachments = [];
+		mockSignaturePending = false;
+		mockUploadPending = false;
+	});
+
+	it.each([
+		['image', 'img', 'legacy/photo.jpg', '101'],
+		['video', 'video', '000000000000002a/clip.mp4', '42']
+	])('waits for the CDN signature before loading a web %s preview', (filetype, tag, path, channelId) => {
+		const url = `${cdnOrigin}/${path}`;
+		mockAttachments = [{ filetype, url }];
+		mockSignaturePending = true;
+		const { container, rerender } = render(<ForwardMessageModal />);
+		expect(container.querySelector('img, video')).toBeNull();
+
+		mockSignaturePending = false;
+		rerender(<ForwardMessageModal />);
+		expect(container.querySelector(tag)?.getAttribute('src')).toBe(`${url}?sig=${channelId}`);
+		expect(mockAttachments[0].url).toBe(url);
+	});
+
+	it('keeps the preview hidden while the upload is pending even with a cached signature', () => {
+		mockAttachments = [{ filetype: 'image/png', url: `${cdnOrigin}/legacy/photo.png` }];
+		mockUploadPending = true;
+		const { container } = render(<ForwardMessageModal />);
+		expect(container.querySelector('img')).toBeNull();
+	});
+
+	it('leaves a public preview URL unchanged', () => {
+		const url = 'https://example.org/clip.mp4';
+		mockAttachments = [{ filetype: 'video/mp4', url }];
+		const { container } = render(<ForwardMessageModal />);
+		expect(container.querySelector('video')?.getAttribute('src')).toBe(url);
+	});
+});
 
 describe('ForwardMessageModal member completion and lookups', () => {
 	beforeEach(() => {

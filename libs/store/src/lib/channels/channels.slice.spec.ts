@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { channelMembersActions } from '../channelmembers/channel.members';
-import { joinChannel } from './channels.slice';
+import { channelsReducer, channelsSlice, joinChannel } from './channels.slice';
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/utils', () => ({
@@ -149,5 +149,46 @@ describe('joinChannel ban verification', () => {
 			type: 'channelMembers/checkBanInChannel',
 			payload: { clanId: 'clan-1', channelId: 'chan-private' }
 		});
+	});
+});
+
+describe('threads follow a channel that moves to another category', () => {
+	const row = (id: string, parent_id: string) => ({
+		id,
+		channel_id: id,
+		clan_id: 'clan-1',
+		parent_id,
+		category_id: 'old',
+		category_name: 'Old',
+		channel_label: id
+	});
+	const rows = [row('moved', '0'), row('its-thread', 'moved'), row('other', '0'), row('other-thread', 'other')];
+	const before = {
+		byClans: { 'clan-1': { entities: { ids: rows.map((r) => r.id), entities: Object.fromEntries(rows.map((r) => [r.id, r])) } } }
+	} as never;
+	const { update, updateChannelSocket, upsertOne } = channelsSlice.actions as never as Record<string, (payload: unknown) => { type: string }>;
+	const place = (state: ReturnType<typeof channelsReducer>) =>
+		Object.values(state.byClans['clan-1'].entities.entities).map((r) => `${r?.id} ${r?.category_id} ${r?.category_name}`);
+
+	const target = { category_id: 'new', category_name: 'New' };
+	const event = { clan_id: 'clan-1', channel_id: 'moved', channel_type: 1, channel_label: 'moved' };
+
+	it.each([
+		['the event about a public channel', () => updateChannelSocket({ ...event, ...target })],
+		['a move made here or of a private channel', () => update({ clanId: 'clan-1', update: { id: 'moved', changes: { ...event, ...target } } })]
+	])('%s', (_, move) => {
+		expect(place(channelsReducer(before, move()))).toEqual(['moved new New', 'its-thread new New', 'other old Old', 'other-thread old Old']);
+	});
+
+	it('an event without a category leaves the threads where they are', () => {
+		const state = channelsReducer(before, updateChannelSocket({ ...event, category_id: '0' }));
+		expect(place(state)).toContain('its-thread old Old');
+	});
+
+	it('a thread opened from a list saved before the move stays with its channel', () => {
+		const moved = channelsReducer(before, updateChannelSocket({ ...event, ...target }));
+		const open = (id: string) => upsertOne({ clanId: 'clan-1', channel: row(id, 'moved') });
+		const state = channelsReducer(channelsReducer(moved, open('its-thread')), open('unseen-thread'));
+		expect(place(state)).toEqual(expect.arrayContaining(['its-thread new New', 'unseen-thread new New', 'other-thread old Old']));
 	});
 });

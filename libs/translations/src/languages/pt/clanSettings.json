@@ -122,8 +122,8 @@
 			"add": "Adicionar insígnia",
 			"newBadge": "Nova insígnia",
 			"nameLabel": "Nome da insígnia",
-			"namePlaceholder": "ex.: Mezoner",
-			"nameHint": "2–16 caracteres: letras, números, espaços e hífens.",
+			"namePlaceholder": "ex.: Mezon",
+			"nameHint": "2–6 caracteres: letras, números, espaços e hífens.",
 			"colorLabel": "Cor da insígnia",
 			"colors": {
 				"neutral": "Padrão",
@@ -142,7 +142,7 @@
 			"remove": "Remover insígnia",
 			"saved": "Insígnias do clã salvas.",
 			"saveFailed": "Falha ao salvar as insígnias do clã. Tente novamente.",
-			"invalidName": "O nome deve ter 2–16 letras, números, espaços ou hífens e não ser uma palavra reservada.",
+			"invalidName": "O nome deve ter 2–6 letras, números, espaços ou hífens e não ser uma palavra reservada.",
 			"needsPro": "Este clã precisa do Clan Pro para definir insígnias.",
 			"changedByOther": "Outra pessoa alterou as insígnias. A lista mais recente foi carregada."
 		}

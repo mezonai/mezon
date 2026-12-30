@@ -42,7 +42,7 @@ import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
-import { isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl } from './urlSanitization';
+import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
 export * from './audioMessage';
@@ -234,6 +234,7 @@ export {
 	type MezonInviteLink
 } from './chatInviteData';
 export {
+	US_CDN_DOMAINS,
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
@@ -246,6 +247,7 @@ export {
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
 	toCssUrl,
+	toQrUrl,
 	type SecureURLOptions
 } from './urlSanitization';
 
@@ -317,13 +319,12 @@ export const markCdnPrimaryFailed = (url: string) => {
 };
 
 const idAddressedMediaUrl = (folder: 'emojis' | 'stickers', id: string, wrap: (source: string) => string) => {
-	const primary = wrap(`${process.env.NX_MEZON_CDN_URL}/${folder}/${id}.webp`);
-	const fallback = wrap(`${process.env.NX_CLOUDFLARE_CDN_URL}/${folder}/${id}.webp`);
-	if (failedPrimaryUrls.has(primary)) {
-		return fallback;
-	}
-	cdnFallbackByUrl.set(primary, fallback);
-	return primary;
+	const urls = [process.env.NX_MEZON_CDN_URL, process.env.NX_CLOUDFLARE_CDN_URL, ...US_CDN_DOMAINS].map((cdn) =>
+		wrap(`${cdn}/${folder}/${id}.webp`)
+	);
+	const current = urls.findIndex((url, index) => index === urls.length - 1 || !failedPrimaryUrls.has(url));
+	urls.slice(current + 1).forEach((fallback, index) => cdnFallbackByUrl.set(urls[current + index], fallback));
+	return urls[current];
 };
 
 export const getSrcEmoji = (id: string, src?: string) => {
@@ -955,6 +956,9 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
+	const isUsCdn = isUsCdnUrl(sourceImageUrl);
+	const proxyBaseUrl = isUsCdn ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
+	if (isUsCdn && !proxyBaseUrl) return sourceImageUrl;
 	const { width, height, resizeType } = options;
 	const processingOptions = `rs:${resizeType}:${width}:${height}:1/mb:2097152`;
 	// imgproxy reads a plain source url up to its own `?` / `@`, so a CDN url that
@@ -962,7 +966,7 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	const source = /[?@]/.test(sourceImageUrl) ? encodeURIComponent(sourceImageUrl) : sourceImageUrl;
 	const path = `/${processingOptions}/plain/${source}@webp`;
 
-	return `${process.env.NX_IMGPROXY_BASE_URL}/${process.env.NX_IMGPROXY_KEY}${path}`;
+	return `${proxyBaseUrl}/${process.env.NX_IMGPROXY_KEY}${path}`;
 };
 
 export function copyChannelLink(clanId: string, channelId: string) {

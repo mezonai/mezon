@@ -1,43 +1,49 @@
 /** @jest-environment jsdom */
 import { afterAll, beforeAll, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type * as SiteShell from '@mezon/site-shell';
+import { act, render, screen } from '@testing-library/react';
+import type * as NodeUtil from 'node:util';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app';
-import { TextChannelSection } from './pages/mezonpage/sections/TextChannelSection';
+import Footer from './pages/dicoverpage/Footer';
 
 jest.mock('react-router-dom', () => {
-	const { TextEncoder } = jest.requireActual<typeof import('node:util')>('node:util');
+	const { TextEncoder } = jest.requireActual<typeof NodeUtil>('node:util');
 	Object.assign(globalThis, { TextEncoder });
 	return jest.requireActual('react-router-dom');
 });
-jest.mock('@mezon/assets', () => ({}), { virtual: true });
+jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'app.png', mezonLogoOnDark: 'dark.svg', mezonLogoOnLight: 'light.svg' }), { virtual: true });
 jest.mock('@mezon/translations', () => ({}), { virtual: true });
-jest.mock('@mezon/utils', () => ({ generateE2eId: (id: string) => id, getPlatform: () => 'web', Platform: {} }), { virtual: true });
-jest.mock('@mezon/ui', () => ({ Button: 'button', Image: 'img', MezonIcon: () => null, MzIcons16: {}, MzIcons20: {} }), { virtual: true });
+jest.mock('@mezon/utils', () => ({}), { virtual: true });
+jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons24: {} }), { virtual: true });
+jest.mock(
+	'@mezon/site-shell',
+	() => {
+		const actual = jest.requireActual<typeof SiteShell>('../../../../libs/site-shell/src/index');
+		return {
+			...actual,
+			TalkToUsWidget: () => null,
+			useDiscoverAnalytics: jest.fn()
+		};
+	},
+	{ virtual: true }
+);
 jest.mock('react-i18next', () => ({
 	I18nextProvider: ({ children }: React.PropsWithChildren) => children,
 	useTranslation: () => ({ t: (key: string) => key })
 }));
 jest.mock('./context/DiscoverContext', () => ({ DiscoverProvider: ({ children }: React.PropsWithChildren) => children }));
-jest.mock('./components/TalkToUsWidget', () => () => null);
-jest.mock('./pages/AppDirectory', () => () => null);
-jest.mock('./pages/dicoverpage/ClanDetailPage', () => () => null);
-jest.mock('./pages/mezonpage', () => () => <h1>Discover home</h1>);
-jest.mock('./pages/mezonpage/footer', () => () => null);
-jest.mock('./pages/mezonpage/components/ContactUs', () => ({ ContactUs: () => null }));
-jest.mock('./hooks/useDesktopDownload', () => ({ useDesktopDownload: () => ({ downloadLinks: {} }) }));
+jest.mock('./pages/dicoverpage/DiscoverPage', () => () => <h1>Discover clans</h1>);
+jest.mock('./pages/dicoverpage/ClanDetailPage', () => () => <h1>Clan detail</h1>);
+jest.mock('./constants/constants', () => ({
+	MEZON_LOGO: { ON_DARK: 'dark.svg', ON_LIGHT: 'light.svg' }
+}));
 
-const chatOrigin = 'https://chat.example.test';
-const previousChatOrigin = process.env.NX_CHAT_APP_REDIRECT_URI;
 beforeAll(() => {
-	process.env.NX_CHAT_APP_REDIRECT_URI = chatOrigin;
-	Object.assign(globalThis, { IntersectionObserver: jest.fn(() => ({ observe: jest.fn(), disconnect: jest.fn() })) });
 	jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
 afterAll(() => {
-	if (previousChatOrigin === undefined) delete process.env.NX_CHAT_APP_REDIRECT_URI;
-	else process.env.NX_CHAT_APP_REDIRECT_URI = previousChatOrigin;
 	jest.restoreAllMocks();
 });
 
@@ -50,50 +56,33 @@ function visit(path: string) {
 	);
 }
 
-it.each(['/mezon', '/nonexistent', '/unknown/nested/path'])('returns %s to the home page', (path) => {
+it('renders /clans, /clans/:id, and /clans/clan/:id directly', async () => {
+	const clansView = visit('/clans');
+	expect(await screen.findByRole('heading', { name: 'Discover clans' })).toBeTruthy();
+	expect(window.location.pathname).toBe('/clans');
+	clansView.unmount();
+
+	const shortDetail = visit('/clans/test-clan');
+	expect(await screen.findByRole('heading', { name: 'Clan detail' })).toBeTruthy();
+	expect(window.location.pathname).toBe('/clans/test-clan');
+	shortDetail.unmount();
+
+	const clanDetail = visit('/clans/clan/12345');
+	expect(await screen.findByRole('heading', { name: 'Clan detail' })).toBeTruthy();
+	expect(window.location.pathname).toBe('/clans/clan/12345');
+	clanDetail.unmount();
+});
+
+it.each(['/', '/about', '/nonexistent', '/unknown/nested/path'])('redirects unknown path %s to /clans with replace', async (path) => {
 	const historyLength = window.history.length;
-	visit(path);
-	expect(window.location.pathname).toBe('/');
+	const { unmount } = visit(path);
+	expect(await screen.findByRole('heading', { name: 'Discover clans' })).toBeTruthy();
+	expect(window.location.pathname).toBe('/clans');
 	expect(window.history.length).toBe(historyLength);
-	expect(screen.getByRole('heading', { name: 'Discover home' })).toBeTruthy();
+	unmount();
 });
 
-it.each(['/about', '/aigeneration', '/contact-us', '/customize', '/organize'])('opens and closes the mobile menu on %s', (path) => {
-	visit(path);
-	const menu = screen.getByRole('button', { name: 'Menu' });
-	expect(menu.getAttribute('aria-expanded')).toBe('false');
-	fireEvent.click(menu);
-	expect(menu.getAttribute('aria-expanded')).toBe('true');
-	const navigation = () => screen.getByRole('navigation', { name: 'Menu' });
-	expect(within(navigation()).getByRole('link', { name: 'header.home' }).getAttribute('href')).toBe('/');
-	fireEvent.click(menu);
-	expect(menu.getAttribute('aria-expanded')).toBe('false');
-	expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
-
-	fireEvent.click(menu);
-	fireEvent.click(within(navigation()).getByRole('link', { name: 'header.home' }));
-	expect(window.location.pathname).toBe('/');
-});
-
-it.each(['/aigeneration', '/customize', '/organize'])('links to the configured chat app from Get Started on %s', (path) => {
-	visit(path);
-	expect(screen.getByRole('link', { name: 'Get Started' }).getAttribute('href')).toBe(`${chatOrigin}/mezon`);
-});
-
-it('renders the text channel descriptions as sibling paragraphs', () => {
-	render(
-		<BrowserRouter>
-			<TextChannelSection />
-		</BrowserRouter>
-	);
-	const first = screen.getByText('sections.textChannel.description');
-	const second = screen.getByText('sections.textChannel.description2');
-	expect(first.tagName).toBe('P');
-	expect(second.tagName).toBe('P');
-	expect(first.nextElementSibling).toBe(second);
-});
-
-it('creates and updates canonical, og:url, and twitter:url in place across SPA routes', () => {
+it('creates and updates canonical, og:url, and twitter:url in place across discover routes', async () => {
 	document.head.querySelectorAll('link[rel="canonical"], meta[property="og:url"], meta[name="twitter:url"]').forEach((el) => el.remove());
 
 	const assertHeadUrls = (expected: string) => {
@@ -108,20 +97,28 @@ it('creates and updates canonical, og:url, and twitter:url in place across SPA r
 		expect(twitterUrls[0].getAttribute('content')).toBe(expected);
 	};
 
-	const { unmount } = visit('/');
-	assertHeadUrls('https://mezon.ai/');
+	const { unmount } = visit('/clans');
+	await screen.findByRole('heading', { name: 'Discover clans' });
+	assertHeadUrls('https://mezon.ai/clans');
 
-	act(() => {
-		window.history.pushState(null, '', '/clans/test-clan');
+	await act(async () => {
+		window.history.pushState(null, '', '/clans/test-clan/');
 		window.dispatchEvent(new PopStateEvent('popstate'));
 	});
 	assertHeadUrls('https://mezon.ai/clans/test-clan');
 
-	act(() => {
-		window.history.pushState(null, '', '/about/');
-		window.dispatchEvent(new PopStateEvent('popstate'));
-	});
-	assertHeadUrls('https://mezon.ai/about');
-
 	unmount();
+});
+
+it('uses plain anchor links in discover footer for homepage routes', () => {
+	render(<Footer />);
+	for (const [label, href] of [
+		['About', '/about'],
+		['Brand', '/brand-center'],
+		['Contact', '/contact-us'],
+		['Privacy', '/privacy-policy'],
+		['Terms', '/terms-of-service']
+	]) {
+		expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe(href);
+	}
 });
