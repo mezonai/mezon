@@ -1,7 +1,7 @@
-import { getFileIngestUrl, isFileIngestCandidate, isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import { getCdnFileUrl, getFileIngestUrl, isFileIngestCandidate, isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
 import type { ApiMessageAttachment, ApiMessageMention, ApiSession, Client } from 'mezon-js';
 import type { IMessageSendPayload } from '../types';
-import { AttachmentTypeUpload, ETypeLinkMedia, ETypesCDN } from '../types';
+import { AttachmentTypeUpload, ETypeLinkMedia } from '../types';
 import { isMezonMediaUrl, isTenorUrl } from './urlSanitization';
 import { wantsHlsTranscode } from './videoSource';
 
@@ -102,7 +102,7 @@ export async function generatePathAttachments(
 						presignedThumbnail.filename &&
 						(await uploadFileToPath(presignedThumbnail.url, thumbnailBlob, thumbnailBlob.size))
 					) {
-						thumbnail = `${presignedThumbnail.type_cdn === ETypesCDN.MEZON ? process.env.NX_MEZON_CDN_URL : process.env.NX_CLOUDFLARE_CDN_URL}/${presignedThumbnail.filename}`;
+						thumbnail = getCdnFileUrl(presignedThumbnail.type_cdn, presignedThumbnail.filename);
 					}
 				}
 
@@ -111,7 +111,7 @@ export async function generatePathAttachments(
 					filetype: fileType,
 					filename: attach.filename,
 					uploadName: data.filename,
-					url: `${data.type_cdn === ETypesCDN.MEZON ? process.env.NX_MEZON_CDN_URL : process.env.NX_CLOUDFLARE_CDN_URL}/${data.filename}`,
+					url: getCdnFileUrl(data.type_cdn, data.filename),
 					uploadPath: data.url,
 					ingestUrl: ingest ? getFileIngestUrl(data.url, { type: fileType, name: attach.filename, size: attach.size }) : undefined,
 					thumbnail

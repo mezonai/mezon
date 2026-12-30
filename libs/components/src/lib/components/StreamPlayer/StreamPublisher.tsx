@@ -14,18 +14,10 @@ export function useStreamPublisher(channelId: string): StreamPublisherInfo | nul
 	return useAppSelector((state) => {
 		const publisher = selectStreamMembersByChannelId(state, channelId)[0];
 		if (!publisher) return null;
-		const directName = publisher.user_name?.trim();
-		if (directName) {
-			return {
-				userId: publisher.user_id,
-				name: directName,
-				avatar: publisher.user_avatar || ''
-			};
-		}
 		const member = selectMemberClanByUserId(state, publisher.user_id ?? '');
 		return {
 			userId: publisher.user_id,
-			name: getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || '',
+			name: getNameForPrioritize(member?.clan_nick, member?.user?.display_name, member?.user?.username) || publisher.user_name?.trim() || '',
 			avatar: getAvatarForPrioritize(member?.clan_avatar, member?.user?.avatar_url) || publisher.user_avatar || ''
 		};
 	}, shallowEqual);

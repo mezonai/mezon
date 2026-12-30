@@ -19,7 +19,7 @@
 	},
 	"main": {
 		"uploadInstructions": "INSTRUÇÕES DE CARREGAMENTO",
-		"fileRequirements": "Aceita apenas arquivos .mp3, .wav, com tamanho máximo de 1MB. Dê um nome fácil de lembrar ao efeito sonoro. O efeito sonoro será usado em notificações ou eventos do clã.",
+		"fileRequirements": "Aceita apenas arquivos .mp3, .wav, com tamanho máximo de {{size}}MB. Dê um nome fácil de lembrar ao efeito sonoro. O efeito sonoro será usado em notificações ou eventos do clã.",
 		"uploadHere": "Carregue aqui!",
 		"personalizeDescription": "Personalize os efeitos sonoros para o seu clã!",
 		"uploadSound": "Carregar áudio",
@@ -29,7 +29,7 @@
 	"modal": {
 		"titleEdit": "Editar efeito sonoro",
 		"titleUpload": "Carregar efeito sonoro",
-		"subtitle": "Suporta formatos MP3, WAV • Máximo de 1MB",
+		"subtitle": "Suporta formatos MP3, WAV • Máximo de {{size}}MB",
 		"preview": "Prévia",
 		"audioFile": "Arquivo de áudio",
 		"soundName": "Nome do áudio",
@@ -45,7 +45,8 @@
 		"errorFileSize": "Arquivo muito grande, máximo de 1MB",
 		"errorUploadFailed": "Não foi possível carregar o áudio",
 		"characters": "O nome deve ter de 3 a 64 caracteres",
-		"errorName": "O nome do efeito sonoro deve ter de {{min}} a {{max}} caracteres, contendo apenas letras, números, _ e -"
+		"errorName": "O nome do efeito sonoro deve ter de {{min}} a {{max}} caracteres, contendo apenas letras, números, _ e -",
+		"maxDuration": "A duração máxima é de {{seconds}} segundos."
 	},
 	"deleteModal": {
 		"title": "Excluir efeito sonoro",
