@@ -1339,8 +1339,10 @@ export const voiceSlice = createSlice({
 					return;
 				}
 				state.activeExternalJoinRequestId = undefined;
-				state.guestAccessToken = action.payload.guest_access_token || undefined;
-				state.guestUserId = action.payload.guest_user_id;
+				const rawAccessToken = action.payload.guest_access_token?.trim();
+				state.guestAccessToken = rawAccessToken && rawAccessToken !== '0' ? rawAccessToken : undefined;
+				const rawGuestId = action.payload.guest_user_id?.trim();
+				state.guestUserId = rawGuestId && rawGuestId !== '0' ? rawGuestId : undefined;
 				const normalizedUrl = normalizeSfuWsUrl(action.payload.url);
 				if (normalizedUrl) {
 					state.externalSfuUrl = normalizedUrl;

@@ -648,9 +648,10 @@ describe('PreJoinCalling (external meeting page)', () => {
 			renderer.unmount();
 		});
 
-		it('turns on the host waiting list when admitted directly and disables it for guest-fallback participants', () => {
+		it('turns on the host waiting list when admitted directly (including protobuf guest_user_id "0") and disables it for real guestIds', () => {
 			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
 			mockExternalToken = 'host-token';
+			mockGuestUserId = '0';
 			let renderer!: TestRenderer;
 			act(() => {
 				renderer = create(<PreJoinCalling />);
@@ -667,7 +668,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 			});
 		});
 
-		it('falls back to generateMeetTokenExternal during onRefreshToken when waiting-room status expires mid-call', async () => {
+		it('returns undefined without calling generateMeetTokenExternal when getMeetJoinStatus fails for an approved guest', async () => {
 			mockIsLogin = false;
 			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
 			mockJoinStatusResults = [
@@ -677,24 +678,18 @@ describe('PreJoinCalling (external meeting page)', () => {
 			await advance(2_000);
 			act(() => renderer.update(<PreJoinCalling />));
 
-			expect(mockSetExternalSfuUrl).toHaveBeenCalledWith('wss://sfu2.mezon.vn/ws');
-			expect(mockVoiceRoomProps.serverUrl).toBe('wss://sfu2.mezon.vn/ws');
-
-			// Simulate Redis waiting-room status expiring hours into the call
 			mockGenerateMeetTokenExternal.mockClear();
-			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 3, token: '' } }];
-			mockJoinPayload = { token: 'fallback-refreshed-token', url: 'wss://sfu3.mezon.vn/ws' };
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 500 } }];
 
-			await expect((mockVoiceRoomProps.onRefreshToken as () => Promise<string>)()).resolves.toBe('fallback-refreshed-token');
-			expect(mockGenerateMeetTokenExternal).toHaveBeenCalledWith(expect.objectContaining({ silent: true }));
-			expect(mockSetExternalSfuUrl).toHaveBeenLastCalledWith('wss://sfu3.mezon.vn/ws');
+			await expect((mockVoiceRoomProps.onRefreshToken as () => Promise<string | undefined>)()).resolves.toBeUndefined();
+			expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
 			act(() => {
 				renderer.unmount();
 			});
 		});
 	});
 
-	describe('session isolation, SFU routing/failover, isUser detection, and room code lifecycle', () => {
+	describe('session isolation, SFU URL precedence, isUser detection, and room code lifecycle', () => {
 		it('never overwrites auth.session with guestAccessToken', () => {
 			mockGuestAccessToken = 'header.eyJ1aWQiOiI5OTkiLCJleHAiOjE5MDAwMDAwMDB9.sig';
 			let renderer!: TestRenderer;
@@ -738,31 +733,34 @@ describe('PreJoinCalling (external meeting page)', () => {
 			renderer.unmount();
 		});
 
-		it('passes dynamic externalSfuUrl to MezonSfuVoiceRoom and supports SFU failover to a new node', async () => {
-			mockExternalToken = 'active-sfu-token';
-			mockExternalSfuUrl = 'wss://sfu2.mezon.vn/ws';
-			let renderer!: TestRenderer;
-			act(() => {
-				renderer = create(<PreJoinCalling />);
-			});
+		it('prefers NX_CHAT_APP_SFU_WS_URL over externalSfuUrl on PROD and falls back to externalSfuUrl when env var is unset', () => {
+			const originalSfuWsUrl = process.env.NX_CHAT_APP_SFU_WS_URL;
+			try {
+				process.env.NX_CHAT_APP_SFU_WS_URL = 'wss://sfu.mezon.vn/ws';
+				mockExternalToken = 'active-sfu-token';
+				mockExternalSfuUrl = 'wss://sfu.mezon.ai/ws';
+				let renderer!: TestRenderer;
+				act(() => {
+					renderer = create(<PreJoinCalling />);
+				});
+				expect(mockVoiceRoomProps.serverUrl).toBe('wss://sfu.mezon.vn/ws');
 
-			expect(mockVoiceRoomProps.serverUrl).toBe('wss://sfu2.mezon.vn/ws');
-			expect(typeof mockVoiceRoomProps.onSfuFailover).toBe('function');
-
-			// Same failed URL -> returns undefined so failover stops cleanly
-			mockJoinPayload = { token: 'same-node-token', url: 'https://sfu2.mezon.vn' };
-			await expect((mockVoiceRoomProps.onSfuFailover as (u: string) => Promise<unknown>)('wss://sfu2.mezon.vn/ws')).resolves.toBeUndefined();
-
-			// Healthy new node URL -> returns new token & normalized URL without mutating serverUrl prop prematurely (so MezonSfuVoiceRoom fails over in-place without tearing down local media)
-			mockJoinPayload = { token: 'failover-node-token', url: 'https://sfu4.mezon.vn' };
-			await expect((mockVoiceRoomProps.onSfuFailover as (u: string) => Promise<unknown>)('wss://sfu2.mezon.vn/ws')).resolves.toEqual({
-				token: 'failover-node-token',
-				url: 'wss://sfu4.mezon.vn/ws'
-			});
-			expect(mockSetExternalSfuUrl).not.toHaveBeenCalled();
-			act(() => {
-				renderer.unmount();
-			});
+				delete process.env.NX_CHAT_APP_SFU_WS_URL;
+				mockExternalSfuUrl = 'wss://sfu2.mezon.vn/ws';
+				act(() => {
+					renderer.update(<PreJoinCalling />);
+				});
+				expect(mockVoiceRoomProps.serverUrl).toBe('wss://sfu2.mezon.vn/ws');
+				act(() => {
+					renderer.unmount();
+				});
+			} finally {
+				if (originalSfuWsUrl === undefined) {
+					delete process.env.NX_CHAT_APP_SFU_WS_URL;
+				} else {
+					process.env.NX_CHAT_APP_SFU_WS_URL = originalSfuWsUrl;
+				}
+			}
 		});
 
 		it('resets external call state when route :code changes and on unmount', () => {

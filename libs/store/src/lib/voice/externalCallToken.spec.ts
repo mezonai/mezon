@@ -1,3 +1,4 @@
+import type { CredentialProbe } from '@mezon/transport';
 import { configureStore } from '@reduxjs/toolkit';
 import type { ApiSession } from 'mezon-js';
 import { ensureClientAsync } from '../helpers';
@@ -16,12 +17,15 @@ import {
 	initialVoiceState,
 	selectExternalSfuUrl,
 	selectExternalToken,
+	selectGuestAccessToken,
+	selectGuestUserId,
 	selectVoiceInfo,
 	voiceActions,
 	voiceReducer
 } from './voice.slice';
 
 const mockFetchSessionRefresh = jest.fn();
+const mockProbeCredential = jest.fn<(apiUrl: string, credential: string) => Promise<CredentialProbe>>(async () => 'alive');
 const mockPersistSessionTokens = jest.fn();
 const mockPublishSessionUpdate = jest.fn();
 const mockReadStoredSession = jest.fn<() => ApiSession | null>(() => null);
@@ -40,6 +44,7 @@ jest.mock(
 		getMezonConfig: () => mockGetMezonConfig(),
 		isRefreshRefused: (status: number) => status === 400 || status === 401 || status === 403,
 		persistSessionTokens: (...args: unknown[]) => mockPersistSessionTokens(...args),
+		probeCredential: (apiUrl: string, credential: string) => mockProbeCredential(apiUrl, credential),
 		publishSessionUpdate: (...args: unknown[]) => mockPublishSessionUpdate(...args),
 		readStoredSession: () => mockReadStoredSession(),
 		withSessionRecoveryLock: <T>(work: () => Promise<T>) => work()
@@ -88,16 +93,17 @@ function makeSession(overrides: Partial<ApiSession> = {}): ApiSession {
 	} as ApiSession;
 }
 
-describe('external call token recovery, SFU URL routing, and host actions', () => {
+describe('external call pre-call session validation, SFU URL routing, and host actions', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
 		resetExternalSessionIdHold();
+		mockProbeCredential.mockResolvedValue('alive');
 		mockReadStoredSession.mockReturnValue(null);
 		mockAllowedApiUrl.mockImplementation((s) => s.api_url || 'https://api.mezon.ai');
 		mockGetMezonConfig.mockReturnValue({ key: 'mezon-server-key' });
 	});
 
-	describe('normalizeSfuWsUrl and dynamic externalSfuUrl state', () => {
+	describe('normalizeSfuWsUrl, guest_user_id "0" normalization, and externalSfuUrl state', () => {
 		it('normalizes SFU URLs across protocols and paths without mutating clan sfuUrl', () => {
 			expect(normalizeSfuWsUrl('https://sfu2.mezon.vn')).toBe('wss://sfu2.mezon.vn/ws');
 			expect(normalizeSfuWsUrl('http://sfu1.mezon.vn/')).toBe('ws://sfu1.mezon.vn/ws');
@@ -105,6 +111,26 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			expect(normalizeSfuWsUrl('wss://sfu4.mezon.vn/custom-ws')).toBe('wss://sfu4.mezon.vn/custom-ws');
 			expect(normalizeSfuWsUrl('')).toBe('');
 			expect(normalizeSfuWsUrl('   ')).toBe('');
+		});
+
+		it('treats protobuf zero guest_user_id "0" and guest_access_token "0" as undefined for authenticated hosts', async () => {
+			const generate = jest.fn().mockResolvedValue({
+				token: 'host-sfu-token',
+				url: 'https://sfu1.mezon.vn',
+				guest_user_id: '0',
+				guest_access_token: '0'
+			});
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session: makeSession()
+			});
+
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-code', username: 'host', isGuest: false }));
+
+			expect(selectGuestUserId(store.getState() as never)).toBeUndefined();
+			expect(selectGuestAccessToken(store.getState() as never)).toBeUndefined();
+			expect(selectExternalToken(store.getState() as never)).toBe('host-sfu-token');
 		});
 
 		it('stores normalized externalSfuUrl from generateMeetTokenExternal and getMeetJoinStatus and resets cleanly', async () => {
@@ -135,10 +161,9 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			let state = store.getState();
 			expect(selectExternalToken(state as never)).toBe('ext-sfu-token');
 			expect(selectExternalSfuUrl(state as never)).toBe('wss://sfu2.mezon.vn/ws');
-			// Clan Voice sfuUrl must remain completely isolated
+			expect(selectGuestUserId(state as never)).toBe('guest-42');
 			expect(state[VOICE_FEATURE_KEY].sfuUrl).toBe('wss://clan-sfu.mezon.vn/ws');
 
-			// Once already in-call (externalToken set), silent background refresh or getMeetJoinStatus does not overwrite externalSfuUrl or joinCallExtStatus
 			store.dispatch(voiceActions.resetExternalCall());
 			await store.dispatch(getMeetJoinStatus({ token: 'room-code', guestUserId: 'guest-42' }));
 			state = store.getState();
@@ -182,16 +207,14 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 
 			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
 
-			// 1. Start joining room-A, then switch to room-B and start joining room-B before room-A resolves
 			const joinA = store.dispatch(generateMeetTokenExternal({ token: 'room-A', username: 'guest', isGuest: true }));
 			store.dispatch(voiceActions.resetExternalCall());
 			const joinB = store.dispatch(generateMeetTokenExternal({ token: 'room-B', username: 'guest', isGuest: true }));
 
-			await Promise.resolve();
+			await new Promise((resolve) => setTimeout(resolve, 0));
 			resolveRoomA({ token: 'stale-room-A-token', url: 'https://sfu1.mezon.vn' });
 			await joinA;
 
-			// Stale room-A token must NOT leak into Redux while room-B is pending!
 			expect(selectExternalToken(store.getState() as never)).toBeUndefined();
 
 			resolveRoomB({ token: 'fresh-room-B-token', url: 'https://sfu2.mezon.vn' });
@@ -208,14 +231,19 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 		});
 	});
 
-	describe('generateMeetTokenExternal auth recovery & fallback', () => {
-		it('retries immediately with in-memory fresh JWT when dead session_id returns 401 and clears dead session_id', async () => {
+	describe('pre-call session validation & recovery before generateMeetTokenExternal', () => {
+		it('switches to fresh in-memory JWT BEFORE calling generateMeetTokenExternal when probeCredential reports session_id is dead', async () => {
 			const session = makeSession({ session_id: 'evicted-sid' });
 			const sessionRef = { current: session };
-			const generate = jest
-				.fn()
-				.mockRejectedValueOnce(new Response(null, { status: 401 }))
-				.mockResolvedValueOnce({ token: 'sfu-ok', url: 'wss://sfu2.mezon.vn/ws' });
+			mockProbeCredential.mockImplementation(async (_url, cred) => (cred === 'evicted-sid' ? 'rejected' : 'alive'));
+
+			// Simulate real mezon-gw api.go L586 behavior: if evicted-sid were sent, gateway would return 200 waiting guest instead of 401!
+			const generate = jest.fn(async (_t, _u, _m, _g, reqSession?: ApiSession) => {
+				if (reqSession?.session_id === 'evicted-sid') {
+					return { token: '', guest_user_id: '900' };
+				}
+				return { token: 'host-admitted-token', guest_user_id: '0', url: 'wss://sfu2.mezon.vn/ws' };
+			});
 
 			ensureClientAsyncMock.mockResolvedValue({
 				client: { generateMeetTokenExternal: generate },
@@ -230,11 +258,8 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			);
 
 			expect(action.meta.requestStatus).toBe('fulfilled');
-			expect(generate).toHaveBeenCalledTimes(2);
-			expect(generate).toHaveBeenNthCalledWith(1, 'room-1', 'alice', 'alice;', false, session);
-			// Second call strips session_id so mezon-js sends Bearer <fresh_jwt> instead of evicted-sid
-			expect(generate).toHaveBeenNthCalledWith(
-				2,
+			expect(generate).toHaveBeenCalledTimes(1);
+			expect(generate).toHaveBeenCalledWith(
 				'room-1',
 				'alice',
 				'alice;',
@@ -242,25 +267,14 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 				expect.objectContaining({ session_id: '', token: session.token })
 			);
 			expect(mockFetchSessionRefresh).not.toHaveBeenCalled();
-			// Holds refused session_id in memory so subsequent calls lead directly with JWT, while keeping persisted session_id intact for BootstrapGate!
 			expect(isExternalSessionIdRefused('evicted-sid')).toBe(true);
+			// Persisted session_id stays intact in memory/storage so BootstrapGate never force-logs out on reload
 			expect(sessionRef.current.session_id).toBe('evicted-sid');
-
-			// Next call within hold window skips evicted-sid upfront in 1 single round-trip
-			generate.mockResolvedValueOnce({ token: 'sfu-second-call' });
-			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', metadata: 'alice;', isGuest: false }));
-			expect(generate).toHaveBeenCalledTimes(3);
-			expect(generate).toHaveBeenNthCalledWith(
-				3,
-				'room-1',
-				'alice',
-				'alice;',
-				false,
-				expect.objectContaining({ session_id: '', token: session.token })
-			);
+			expect(selectExternalToken(store.getState() as never)).toBe('host-admitted-token');
+			expect(selectGuestUserId(store.getState() as never)).toBeUndefined();
 		});
 
-		it('refreshes expired JWT via fetchSessionRefresh when dead session_id returns 401, persists tokens, and succeeds as authenticated user', async () => {
+		it('refreshes expired JWT BEFORE calling generateMeetTokenExternal when session_id is dead so host never lands in waiting room', async () => {
 			const nowSec = Math.floor(Date.now() / 1000);
 			const expiredJwt = buildJwt({ uid: '101', exp: nowSec - 300 });
 			const freshJwt = buildJwt({ uid: '101', exp: nowSec + 600 });
@@ -268,15 +282,18 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			const session = makeSession({ session_id: 'evicted-sid', token: expiredJwt });
 			const sessionRef = { current: session };
 
+			mockProbeCredential.mockImplementation(async (_url, cred) => (cred === 'evicted-sid' ? 'rejected' : 'alive'));
 			mockFetchSessionRefresh.mockResolvedValue({
 				status: 200,
 				tokens: { token: freshJwt, refresh_token: rotatedRefresh }
 			});
 
-			const generate = jest
-				.fn()
-				.mockRejectedValueOnce(new Response(null, { status: 401 }))
-				.mockResolvedValueOnce({ token: 'host-sfu-token', url: 'https://sfu1.mezon.vn' });
+			const generate = jest.fn(async (_t, _u, _m, _g, reqSession?: ApiSession) => {
+				if (!reqSession?.token || reqSession.token !== freshJwt || reqSession.session_id) {
+					return { token: '', guest_user_id: '900' };
+				}
+				return { token: 'host-sfu-token', guest_user_id: '0', url: 'https://sfu1.mezon.vn' };
+			});
 
 			ensureClientAsyncMock.mockResolvedValue({
 				client: { generateMeetTokenExternal: generate },
@@ -292,9 +309,8 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 
 			expect(action.meta.requestStatus).toBe('fulfilled');
 			expect(mockFetchSessionRefresh).toHaveBeenCalledTimes(1);
-			expect(generate).toHaveBeenCalledTimes(2);
-			expect(generate).toHaveBeenNthCalledWith(
-				2,
+			expect(generate).toHaveBeenCalledTimes(1);
+			expect(generate).toHaveBeenCalledWith(
 				'room-1',
 				'alice',
 				'alice;',
@@ -308,13 +324,11 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 					refresh_token: rotatedRefresh
 				})
 			);
-			expect(isExternalSessionIdRefused('evicted-sid')).toBe(true);
 			expect(mockPublishSessionUpdate).toHaveBeenCalledWith(expect.objectContaining({ token: freshJwt }), 'refresh');
 			expect(store.getState()[VOICE_FEATURE_KEY].externalToken).toBe('host-sfu-token');
-			expect(store.getState()[VOICE_FEATURE_KEY].externalSfuUrl).toBe('wss://sfu1.mezon.vn/ws');
 		});
 
-		it('reuses tokens already rotated by a sibling tab (Admin/Chat) without failing on consumed refresh_token', async () => {
+		it('reuses tokens already rotated by a sibling tab (Admin/Chat) before calling generateMeetTokenExternal', async () => {
 			const nowSec = Math.floor(Date.now() / 1000);
 			const expiredJwt = buildJwt({ uid: '101', exp: nowSec - 120 });
 			const siblingFreshJwt = buildJwt({ uid: '101', exp: nowSec + 600 });
@@ -326,12 +340,10 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 				refresh_token: siblingRefresh
 			});
 			const sessionRef = { current: staleTabSession };
+			mockProbeCredential.mockImplementation(async (_url, cred) => (cred === 'evicted-sid' ? 'rejected' : 'alive'));
 			mockReadStoredSession.mockReturnValue(siblingStoredSession);
 
-			const generate = jest
-				.fn()
-				.mockRejectedValueOnce(new Response(null, { status: 401 }))
-				.mockResolvedValueOnce({ token: 'recovered-from-sibling-tab' });
+			const generate = jest.fn().mockResolvedValue({ token: 'recovered-from-sibling-tab', guest_user_id: '0' });
 
 			ensureClientAsyncMock.mockResolvedValue({
 				client: { generateMeetTokenExternal: generate },
@@ -347,8 +359,8 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 
 			expect(action.meta.requestStatus).toBe('fulfilled');
 			expect(mockFetchSessionRefresh).not.toHaveBeenCalled();
-			expect(generate).toHaveBeenNthCalledWith(
-				2,
+			expect(generate).toHaveBeenCalledTimes(1);
+			expect(generate).toHaveBeenCalledWith(
 				'room-1',
 				'alice',
 				'alice;',
@@ -358,7 +370,33 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			expect(store.getState()[VOICE_FEATURE_KEY].externalToken).toBe('recovered-from-sibling-tab');
 		});
 
-		it('strips expired unrefreshable guest tokens upfront before the first API request', async () => {
+		it('rejects instead of silently demoting a signed-in host to a waiting guest when SessionRefresh hits a transient 503', async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			const session = makeSession({
+				session_id: 'evicted-sid',
+				token: buildJwt({ uid: '101', exp: nowSec - 300 })
+			});
+			mockProbeCredential.mockResolvedValue('rejected');
+			mockFetchSessionRefresh.mockResolvedValue({ status: 503, tokens: null });
+
+			const generate = jest.fn();
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session,
+				sessionRef: { current: session },
+				getLatestSession: () => session
+			});
+
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+			const action = await store.dispatch(
+				generateMeetTokenExternal({ token: 'room-1', username: 'alice', metadata: 'alice;', isGuest: false })
+			);
+
+			expect(action.meta.requestStatus).toBe('rejected');
+			expect(generate).not.toHaveBeenCalled();
+		});
+
+		it('strips expired unrefreshable guest tokens upfront before calling generateMeetTokenExternal', async () => {
 			const nowSec = Math.floor(Date.now() / 1000);
 			const expiredGuestSession = {
 				token: buildJwt({ uid: 'guest-9', exp: nowSec - 10 }),
@@ -382,19 +420,17 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			expect(store.getState()[VOICE_FEATURE_KEY].externalToken).toBe('guest-sfu-token');
 		});
 
-		it('falls back to guest join when user refresh_token itself is expired/refused, allowing valid meeting links to work', async () => {
+		it('falls back to guest join before calling gateway when refresh_token itself is refused (401)', async () => {
 			const nowSec = Math.floor(Date.now() / 1000);
 			const deadSession = makeSession({
 				session_id: 'dead-sid',
 				token: buildJwt({ uid: '101', exp: nowSec - 600 }),
 				refresh_token: buildJwt({ uid: '101', exp: nowSec - 10 })
 			});
+			mockProbeCredential.mockResolvedValue('rejected');
 			mockFetchSessionRefresh.mockResolvedValue({ status: 401, tokens: null });
 
-			const generate = jest
-				.fn()
-				.mockRejectedValueOnce(new Response(null, { status: 401 }))
-				.mockResolvedValueOnce({ token: '', guest_user_id: 'waiting-guest-77' });
+			const generate = jest.fn().mockResolvedValue({ token: '', guest_user_id: 'waiting-guest-77' });
 
 			ensureClientAsyncMock.mockResolvedValue({
 				client: { generateMeetTokenExternal: generate },
@@ -409,27 +445,25 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			);
 
 			expect(action.meta.requestStatus).toBe('fulfilled');
-			expect(generate).toHaveBeenCalledTimes(2);
-			expect(generate).toHaveBeenNthCalledWith(2, 'valid-room', 'alice', 'alice;', true, undefined);
+			expect(generate).toHaveBeenCalledTimes(1);
+			expect(generate).toHaveBeenCalledWith('valid-room', 'alice', 'alice;', true, undefined);
 			expect(store.getState()[VOICE_FEATURE_KEY].guestUserId).toBe('waiting-guest-77');
 			expect(store.getState()[VOICE_FEATURE_KEY].joinCallExtStatus).toBeNull();
 
-			// Subsequent call in the same tab skips both dead-sid and refused refresh_token in 1 single guest call without 401 spam
+			// Subsequent call skips both dead-sid and refused refresh_token without re-probing or re-refreshing
 			generate.mockResolvedValueOnce({ token: 'mid-call-guest-token' });
 			await store.dispatch(
 				generateMeetTokenExternal({ token: 'valid-room', username: 'alice', metadata: 'alice;', isGuest: false, silent: true })
 			);
-			expect(generate).toHaveBeenCalledTimes(3);
-			expect(generate).toHaveBeenNthCalledWith(3, 'valid-room', 'alice', 'alice;', true, undefined);
+			expect(generate).toHaveBeenCalledTimes(2);
 			expect(mockFetchSessionRefresh).toHaveBeenCalledTimes(1);
 		});
 
-		it('preserves valid session_id and reports 401 invalid_meeting_link when the meeting link itself is invalid', async () => {
+		it('preserves valid session_id and reports 401 invalid_meeting_link without extra retries when the meeting link is invalid', async () => {
 			const liveSession = makeSession({ session_id: 'live-sid' });
 			const sessionRef = { current: liveSession };
-			const generate = jest.fn().mockImplementation(async () => {
-				throw new Response(null, { status: 401 });
-			});
+			mockProbeCredential.mockResolvedValue('alive');
+			const generate = jest.fn().mockRejectedValue(new Response(null, { status: 401 }));
 
 			ensureClientAsyncMock.mockResolvedValue({
 				client: { generateMeetTokenExternal: generate },
@@ -444,10 +478,56 @@ describe('external call token recovery, SFU URL routing, and host actions', () =
 			);
 
 			expect(action.meta.requestStatus).toBe('rejected');
+			expect(generate).toHaveBeenCalledTimes(1);
 			expect(action.payload).toEqual({ status: 401, meetingFull: false });
 			expect(store.getState()[VOICE_FEATURE_KEY].joinCallExtStatus).toBe(401);
-			// Live session_id must NOT be wiped when the link itself was invalid!
 			expect(sessionRef.current.session_id).toBe('live-sid');
+		});
+
+		it('trusts a freshly server-issued JWT despite a fast local laptop clock and fails over from a dead session.api_url node', async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			// Simulate a laptop whose local clock is 15 minutes ahead of the server: server-issued 10m JWT looks expired by local clock
+			const serverMintedJwt = buildJwt({ uid: '101', exp: nowSec - 300 });
+			const rotatedRefresh = buildJwt({ uid: '101', exp: nowSec + 86_400 });
+			const session = makeSession({
+				session_id: 'evicted-sid',
+				token: buildJwt({ uid: '101', exp: nowSec - 900 }),
+				api_url: 'https://retired-node.mezon.ai'
+			});
+			const sessionRef = { current: session };
+
+			mockAllowedApiUrl.mockImplementation((s) => (s.api_url ? s.api_url : 'https://api.mezon.ai'));
+			mockProbeCredential.mockImplementation(async (url, cred) => {
+				if (url === 'https://retired-node.mezon.ai') return 'inconclusive';
+				return cred === 'evicted-sid' ? 'rejected' : 'alive';
+			});
+			mockFetchSessionRefresh.mockImplementation(async (url: string) => {
+				if (url === 'https://retired-node.mezon.ai') return { status: 0, tokens: null };
+				return { status: 200, tokens: { token: serverMintedJwt, refresh_token: rotatedRefresh } };
+			});
+
+			const generate = jest.fn().mockResolvedValue({ token: 'host-token', guest_user_id: '0' });
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session,
+				sessionRef,
+				getLatestSession: () => sessionRef.current
+			});
+
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', isGuest: false }));
+			expect(mockFetchSessionRefresh).toHaveBeenCalledTimes(2); // 1 failed on retired node + 1 succeeded on fallback api.mezon.ai
+			expect(generate).toHaveBeenLastCalledWith(
+				'room-1',
+				'alice',
+				undefined,
+				false,
+				expect.objectContaining({ session_id: '', token: serverMintedJwt })
+			);
+
+			// Immediate second call trusts serverMintedJwt without calling fetchSessionRefresh again despite fast local clock
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', isGuest: false, silent: true }));
+			expect(mockFetchSessionRefresh).toHaveBeenCalledTimes(2);
 		});
 	});
 
