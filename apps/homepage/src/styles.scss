@@ -1215,6 +1215,24 @@ body {
 	}
 }
 
+@media (max-width: 479px) {
+	.mz-hp-top .mz-hp-btn-main {
+		min-width: 0;
+		min-height: 40px;
+		padding: 4px 10px;
+		font-size: 14px;
+	}
+	.mz-hp-top .mz-hp-btn-main .mz-hp-icon {
+		display: none;
+	}
+	.mz-hp-top .mz-hp-btn-main span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
 .mz-hp-cookie-box {
 	position: fixed;
 	left: 8px;
