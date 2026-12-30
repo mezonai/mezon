@@ -1,16 +1,25 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+/** @jest-environment jsdom */
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { IUsersClan } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import TableMember from './TableMember';
 
+type TestInstance = {
+	type: unknown;
+	props: Record<string, unknown>;
+};
+
 type TestRenderer = {
+	root: {
+		find: (predicate: (node: TestInstance) => boolean) => TestInstance;
+	};
 	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options?: { createNodeMock?: (element: TestInstance) => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
 type RenderedRowProps = {
@@ -24,12 +33,15 @@ type RenderedRowProps = {
 const mockUseEnsureClanMembers = jest.fn();
 const mockRenderedRows: RenderedRowProps[] = [];
 let mockClanId: string | undefined = 'clan-1';
-let mockPartialProfileIds: Record<string, true> | undefined;
+let mockSearchQuery = '';
+let mockIsSearching = false;
+let mockListElement = { scrollTop: 0, scrollHeight: 0 };
 
 jest.mock(
 	'@mezon/core',
 	() => ({
-		useEnsureClanMembers: (...args: unknown[]) => mockUseEnsureClanMembers(...args)
+		useEnsureClanMembers: (...args: unknown[]) => mockUseEnsureClanMembers(...args),
+		useMemberContext: () => ({ searchQuery: mockSearchQuery, isSearching: mockIsSearching })
 	}),
 	{ virtual: true }
 );
@@ -38,13 +50,7 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		selectCurrentClanId: (state: { clanId?: string }) => state.clanId,
-		useAppSelector: (selector: (state: unknown) => unknown) =>
-			selector({
-				clanId: mockClanId,
-				usersClan: {
-					byClans: mockClanId ? { [mockClanId]: { partialProfileIds: mockPartialProfileIds } } : {}
-				}
-			})
+		useAppSelector: (selector: (state: unknown) => unknown) => selector({ clanId: mockClanId })
 	}),
 	{ virtual: true }
 );
@@ -62,16 +68,116 @@ jest.mock('./TableMemberItem', () => ({
 	}
 }));
 
+const makeMembers = (count: number): IUsersClan[] =>
+	Array.from({ length: count }, (_, idx) => ({
+		id: `u-${idx}`,
+		prioritizeName: `User ${idx}`,
+		user: { id: `u-${idx}`, username: `user_${idx}` }
+	})) as unknown as IUsersClan[];
+
+const createOptions = {
+	createNodeMock: (el: TestInstance) => (el.type === 'div' && typeof el.props?.onScroll === 'function' ? mockListElement : null)
+};
+
 describe('TableMember', () => {
 	beforeEach(() => {
+		jest.useFakeTimers();
 		mockUseEnsureClanMembers.mockClear();
 		mockRenderedRows.length = 0;
 		mockClanId = 'clan-1';
-		mockPartialProfileIds = undefined;
+		mockSearchQuery = '';
+		mockIsSearching = false;
+		mockListElement = { scrollTop: 0, scrollHeight: 0 };
 	});
 
-	it('ensures displayed members and partialProfileIds and renders formatted join dates once populated', () => {
-		mockPartialProfileIds = { 'u-partial': true };
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('caps hydration to 10 rows on a 50-row page and shifts window after scroll debounce', () => {
+		const members = makeMembers(50);
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TableMember currentPage={1} pageSize={50} dataMember={members} />, createOptions);
+		});
+
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			Array.from({ length: 10 }, (_, idx) => `u-${idx}`)
+		);
+
+		mockListElement.scrollTop = 960;
+		mockListElement.scrollHeight = 2400;
+		const scrollContainer = renderer.root.find((node) => node.type === 'div' && typeof node.props?.onScroll === 'function');
+		act(() => {
+			(scrollContainer.props.onScroll as () => void)();
+		});
+
+		act(() => {
+			jest.advanceTimersByTime(140);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			Array.from({ length: 10 }, (_, idx) => `u-${idx}`)
+		);
+
+		act(() => {
+			jest.advanceTimersByTime(10);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			Array.from({ length: 10 }, (_, idx) => `u-${idx + 20}`)
+		);
+
+		act(() => renderer.unmount());
+	});
+
+	it('waits until typing and remote search stop before hydrating at most 10 search rows', () => {
+		const members = makeMembers(50);
+		mockSearchQuery = 'ng';
+		mockIsSearching = true;
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TableMember currentPage={1} pageSize={50} dataMember={members} />, createOptions);
+		});
+
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', []);
+
+		mockIsSearching = false;
+		act(() => {
+			renderer.update(<TableMember currentPage={1} pageSize={50} dataMember={members} />);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', []);
+
+		act(() => {
+			jest.advanceTimersByTime(400);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', []);
+
+		mockSearchQuery = 'ngu';
+		act(() => {
+			renderer.update(<TableMember currentPage={1} pageSize={50} dataMember={members} />);
+		});
+
+		act(() => {
+			jest.advanceTimersByTime(400);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', []);
+
+		act(() => {
+			jest.advanceTimersByTime(100);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			Array.from({ length: 10 }, (_, idx) => `u-${idx}`)
+		);
+
+		act(() => renderer.unmount());
+	});
+
+	it('renders formatted join dates once populated', () => {
 		const members: IUsersClan[] = [
 			{
 				id: 'u-remote',
@@ -82,10 +188,9 @@ describe('TableMember', () => {
 
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<TableMember currentPage={1} pageSize={10} dataMember={members} />);
+			renderer = create(<TableMember currentPage={1} pageSize={10} dataMember={members} />, createOptions);
 		});
 
-		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', ['u-remote', 'u-partial']);
 		expect(mockRenderedRows[0]).toMatchObject({
 			userId: 'u-remote',
 			clanJoinTime: undefined,
@@ -93,7 +198,6 @@ describe('TableMember', () => {
 		});
 
 		mockRenderedRows.length = 0;
-		mockPartialProfileIds = undefined;
 		const hydratedMembers: IUsersClan[] = [
 			{
 				id: 'u-remote',
