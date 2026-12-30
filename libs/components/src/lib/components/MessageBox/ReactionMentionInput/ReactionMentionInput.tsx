@@ -5,6 +5,7 @@ import {
 	emojiSuggestionActions,
 	getStore,
 	gifsStickerEmojiActions,
+	planLimitActions,
 	quickMenuActions,
 	referencesActions,
 	selectAddEmojiState,
@@ -484,6 +485,10 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 				}
 
 				if (charCount > messageCharLimit && (isCreatingThread || (props.isTopic && !currTopicId))) {
+					if (!isProUser) {
+						dispatch(planLimitActions.show('message'));
+						return;
+					}
 					toast.error(t('channelTopbar:createThread.toast.messageLimitExceeded', { limit: messageCharLimit }));
 					return;
 				}
@@ -649,6 +654,10 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			}
 
 			if (charCount > messageCharLimit && (isCreatingThread || (props.isTopic && !currTopicId))) {
+				if (!isProUser) {
+					dispatch(planLimitActions.show('message'));
+					return;
+				}
 				toast.error(t('channelTopbar:createThread.toast.messageLimitExceeded', { limit: messageCharLimit }));
 				return;
 			}
@@ -854,6 +863,7 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			tMessage,
 			fileCharLimit,
 			messageCharLimit,
+			isProUser,
 			isCreatingThread,
 			openLongMessageConfirm,
 			t

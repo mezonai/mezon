@@ -187,7 +187,7 @@ const DmItemProfile = ({
 
 			{isTypeDMGroup ? (
 				<div className="flex flex-col justify-center min-w-0">
-					<span className="one-line text-start" data-e2e={generateE2eId(`chat.direct_message.chat_item.group_name`)}>
+					<span className="one-line text-start" title={channel_label} data-e2e={generateE2eId(`chat.direct_message.chat_item.group_name`)}>
 						{channel_label}
 					</span>
 				</div>
@@ -212,7 +212,7 @@ const DmInvoiceProfile = memo(({ userId, directId, name }: { userId: string; dir
 
 			<div className="flex flex-col justify-center min-w-0">
 				<div className="flex items-center min-w-0">
-					<span className="one-line text-start leading-4" data-e2e={generateE2eId(`chat.direct_message.chat_item.username`)}>
+					<span className="one-line text-start leading-4" title={name} data-e2e={generateE2eId(`chat.direct_message.chat_item.username`)}>
 						{name}
 					</span>
 					<ProNameBadge userId={userId} className="ml-1" />

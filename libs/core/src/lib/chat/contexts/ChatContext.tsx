@@ -51,6 +51,7 @@ import {
 	permissionRoleChannelActions,
 	pinMessageActions,
 	policiesActions,
+	quickReactionActions,
 	referencesActions,
 	resetRefreshState,
 	rolesClanActions,
@@ -58,6 +59,7 @@ import {
 	selectAllChannels,
 	selectAllDirectMessages,
 	selectBadgeClanById,
+	selectBreakoutRoom,
 	selectCategoryById,
 	selectCategoryEntityStateByClanId,
 	selectChannelById,
@@ -92,6 +94,8 @@ import {
 	selectIsInCall,
 	selectIsLiveActive,
 	selectIsProUser,
+	selectIsShowChatStream,
+	selectIsShowChatVoice,
 	selectIsShowCreateThread,
 	selectIsShowCreateTopic,
 	selectLastMessageByChannelId,
@@ -100,9 +104,12 @@ import {
 	selectLiveChannelId,
 	selectLiveInfo,
 	selectLoadingStatus,
+	selectMediaChannelViewMode,
 	selectMemberByIdAndClanId,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
+	selectOpenModalAttachment,
+	selectShowScrollDownButton,
 	selectThreadCurrentChannel,
 	selectUserCallId,
 	selectVoiceInfo,
@@ -167,6 +174,7 @@ import {
 	isRealClanId,
 	isUiActive,
 	normalizeClanId,
+	notificationService,
 	subBigInt,
 	useLastCallback
 } from '@mezon/utils';
@@ -185,6 +193,7 @@ import type {
 	ApiNotification,
 	ApiNotificationUserChannel,
 	ApiPermissionUpdate,
+	ApiQuickReactionSetting,
 	ApiTokenSentEvent,
 	ApiUpdateCategoryDescRequest,
 	ApiWebhook,
@@ -1596,7 +1605,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					shortname: eventEmoji.short_name,
 					src: eventEmoji.user_id === userId || !eventEmoji.is_for_sale ? eventEmoji.source : undefined,
 					logo: eventEmoji.logo,
-					clan_name: eventEmoji.clan_name
+					clan_name: eventEmoji.clan_name,
+					is_for_sale: eventEmoji.is_for_sale
 				};
 
 				dispatch(emojiSuggestionActions.add(newEmoji));
@@ -2224,6 +2234,13 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					badges: event.badges ?? []
 				})
 			);
+		},
+		[dispatch]
+	);
+
+	const onquickreactionsettingupdated = useCallback(
+		(setting: ApiQuickReactionSetting) => {
+			dispatch(quickReactionActions.receiveQuickReactionSetting(setting));
 		},
 		[dispatch]
 	);
@@ -3223,6 +3240,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 				onuserprofileupdate,
 				onuserdecorationupdated,
 				onclanbadgesupdated,
+				onquickreactionsettingupdated,
 				ondeleteaccount,
 				onpermissionset,
 				onpermissionchanged,
@@ -3264,6 +3282,7 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			onuserprofileupdate,
 			onuserdecorationupdated,
 			onclanbadgesupdated,
+			onquickreactionsettingupdated,
 			ondeleteaccount,
 			onpermissionset,
 			onpermissionchanged,
@@ -3541,6 +3560,40 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 		const socket = clientRef.current;
 		if (socket) return setCallbackEventFn(socket);
 	}, [clientRef, setCallbackEventFn]);
+
+	useEffect(() => {
+		notificationService.setOnScreenResolver((channelId, topicId) => {
+			if (document.querySelector('.mz-glass-settings-shell')) return false;
+
+			const state = getStore().getState() as unknown as RootState;
+			if (selectOpenModalAttachment(state)) return false;
+
+			const channelType = selectChannelById(state, channelId)?.type;
+			const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
+			const isStream = channelType === ChannelType.CHANNEL_TYPE_STREAMING;
+			const isTopicOpen = selectIsShowCreateTopic(state);
+
+			if (isVoice && (!selectIsShowChatVoice(state) || selectBreakoutRoom(state)?.parentChannelId === channelId)) return false;
+			if (isStream && !selectIsShowChatStream(state)) return false;
+
+			if (!topicId || topicId === '0') {
+				if (selectClanView(state) && selectMediaChannelViewMode(state)) return false;
+				return !((isVoice || isStream) && isTopicOpen) && !selectShowScrollDownButton(state, channelId);
+			}
+			return (
+				isTopicConversationVisible({
+					channelId,
+					topicId,
+					currentChannelId: selectCurrentChannelId(state),
+					currentTopicId: selectCurrentTopicId(state),
+					isTopicOpen,
+					isClanView: selectClanView(state),
+					isFocused: true
+				}) && !selectShowScrollDownButton(state, topicId)
+			);
+		});
+		return () => notificationService.setOnScreenResolver(null);
+	}, []);
 
 	const value = React.useMemo<ChatContextValue>(
 		() => ({

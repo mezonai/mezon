@@ -436,6 +436,7 @@ const ListOptionRole = ({
 							/>
 							<span
 								className="text-xs font-medium px-1 truncate flex-1 text-theme-primary leading-[15px]"
+								title={role.title}
 								data-e2e={generateE2eId('clan_page.member_list.role_settings.add_role.role_name')}
 							>
 								{role.title}

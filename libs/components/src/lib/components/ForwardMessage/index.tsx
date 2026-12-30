@@ -1,4 +1,4 @@
-import { useAuth, useDirect, useForwardChannelSearch, useSendForwardMessage } from '@mezon/core';
+import { useAuth, useCdnUrlSigner, useDirect, useForwardChannelSearch, useSendForwardMessage } from '@mezon/core';
 import type { DirectEntity, MessagesEntity } from '@mezon/store';
 import {
 	EStateFriend,
@@ -608,9 +608,11 @@ const ForwardMessageModal = () => {
 			? selectMessageByMessageId(state, previewChannelId, previewMessageId)
 			: undefined
 	);
-	// The message being forwarded may still be uploading; requesting its CDN url
-	// now would only cache a not-found.
-	const isPreviewPresignPending = isAttachmentPresignPendingForMessage(previewAttachment?.attachment?.url, previewOwnerMessage ?? selectedMessage);
+	const previewMessage = previewOwnerMessage ?? selectedMessage;
+	const previewUrl = previewAttachment?.attachment.url;
+	const { signCdnUrl, isAwaitingSignature } = useCdnUrlSigner([previewUrl], previewMessage?.channel_id || previewChannelId);
+	const previewSrc =
+		isAttachmentPresignPendingForMessage(previewUrl, previewMessage) || isAwaitingSignature(previewUrl) ? undefined : signCdnUrl(previewUrl);
 
 	return (
 		<ModalLayout onClose={handleCloseModal}>
@@ -719,18 +721,18 @@ const ForwardMessageModal = () => {
 						</div>
 						{previewAttachment && (
 							<div className="relative w-20 h-20 rounded overflow-hidden bg-theme-input flex-shrink-0">
-								{isPreviewPresignPending ? (
+								{!previewSrc ? (
 									<div className="w-full h-full" />
 								) : previewAttachment.isVideo ? (
 									<>
-										<video src={previewAttachment.attachment.url} className="w-full h-full object-cover" />
+										<video src={previewSrc} className="w-full h-full object-cover" />
 										<div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
 											<MezonIcon icon={MzIcons32.mzPlay} className="text-white" />
 										</div>
 									</>
 								) : (
 									<img
-										src={previewAttachment.attachment.url}
+										src={previewSrc}
 										alt={previewAttachment.attachment.filename || 'attachment'}
 										className="w-full h-full object-cover"
 									/>

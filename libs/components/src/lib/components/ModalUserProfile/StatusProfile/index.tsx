@@ -29,7 +29,6 @@ import { ButtonCopy } from '../../../components';
 import BenefitModal, { type BenefitPlanId, type CouponValidationResult } from '../../BenefitModal';
 import { getCouponFailureKey } from '../../BenefitModal/couponError';
 import ItemModal from '../../ClanHeader/ItemModal';
-import TransactionHistory from '../../TransactionHistory';
 import ItemStatus from './ItemStatus';
 import ItemStatusUpdate from './ItemStatusUpdate';
 
@@ -37,8 +36,9 @@ type StatusProfileProps = {
 	userById: ChannelMembersEntity | null;
 	modalRef: React.MutableRefObject<boolean>;
 	onClose: () => void;
+	onOpenHistory?: () => void;
 };
-const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
+const StatusProfile = ({ userById, modalRef, onClose, onOpenHistory }: StatusProfileProps) => {
 	const { t, i18n } = useTranslation(['userProfile', 'message']);
 	const dispatch = useAppDispatch();
 	const { isMobile } = useAppLayout();
@@ -62,7 +62,6 @@ const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 			user_status: userProfile?.user?.user_status
 		};
 	}, [getStatus, userById?.id, userProfile?.user?.id, userProfile?.user?.status, userProfile?.user?.user_status]);
-	const [isShowModalHistory, setIsShowModalHistory] = useState<boolean>(false);
 
 	const { walletDetail } = useWallet();
 	const handleBuyUserProPlan = useCallback(async (): Promise<boolean> => {
@@ -149,11 +148,9 @@ const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 		dispatch(giveCoffeeActions.setShowModalSendToken(true));
 	};
 
-	const handleOpenHistoryModal = () => {
-		setIsShowModalHistory(true);
-	};
-	const handleCloseHistoryModal = () => {
-		setIsShowModalHistory(false);
+	const handleOpenHistory = () => {
+		onClose();
+		onOpenHistory?.();
 	};
 	const statusIcon = (status: string): ReactNode => {
 		switch (status) {
@@ -256,7 +253,7 @@ const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 					startIcon={<MezonIcon icon={MzIcons16.mzSendMoney} className="text-[var(--mz-icon)]" />}
 				/>
 				<ItemStatus
-					onClick={handleOpenHistoryModal}
+					onClick={handleOpenHistory}
 					children={t('statusProfile.historyTransaction.title')}
 					startIcon={<MezonIcon icon={MzIcons16.mzHistory} className="text-[var(--mz-icon)]" />}
 				/>
@@ -327,7 +324,6 @@ const StatusProfile = ({ userById, modalRef, onClose }: StatusProfileProps) => {
 				children={isUserPro ? t('statusProfile.userProPlan.active') : t('statusProfile.userProPlan.enable')}
 				endIcon={<MezonIcon icon={MzIcons16.mzLock} className={isUserPro ? 'text-theme-secondary' : 'text-white'} />}
 			/>
-			{isShowModalHistory && <TransactionHistory onClose={handleCloseHistoryModal} />}
 		</>
 	);
 };

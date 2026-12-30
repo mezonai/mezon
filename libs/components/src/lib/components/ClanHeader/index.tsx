@@ -6,6 +6,7 @@ import {
 	defaultNotificationCategoryActions,
 	emojiSuggestionSlice,
 	hasGrandchildModal,
+	planLimitActions,
 	selectCurrentClan,
 	selectCurrentClanId,
 	selectCurrentClanName,
@@ -13,6 +14,7 @@ import {
 	selectCurrentVoiceChannelId,
 	selectInvitePeopleStatus,
 	selectIsShowEmptyCategory,
+	selectPlanLimitBenefitPlan,
 	selectToOnboard,
 	settingClanStickerActions,
 	settingClanStickerSlice,
@@ -75,6 +77,8 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 	const [isBuyingClanPro, setIsBuyingClanPro] = useState(false);
 	const [isBuyingUserPro, setIsBuyingUserPro] = useState(false);
 	const [isShowModalPanelClan, setIsShowModalPanelClan] = useState<boolean>(false);
+	const [benefitCenterPlan, setBenefitCenterPlan] = useState<BenefitPlanId | null>(null);
+	const requestedBenefitPlan = useSelector(selectPlanLimitBenefitPlan);
 	const hasChildModal = useSelector(hasGrandchildModal);
 	const hasChildModalRef = useRef(false);
 	if (hasChildModal) {
@@ -136,6 +140,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 
 	const handleShowClanBenefits = () => {
 		if (!isCurrentUserClanOwner || isClanPro) return;
+		setBenefitCenterPlan(null);
 		openClanBenefitModal();
 		setIsShowModalPanelClan(false);
 	};
@@ -245,15 +250,16 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		},
 		[currentClanId, dispatch, t]
 	);
+	const benefitPlans: BenefitPlanId[] = isClanContext && isCurrentUserClanOwner ? ['clan', 'user'] : ['user'];
 	const [openClanBenefitModal, closeClanBenefitModal] = useModal(
 		() => (
 			<BenefitModal
 				open
 				onClose={closeClanBenefitModal}
-				centerPlan={isClanContext ? 'clan' : 'user'}
-				availablePlans={['clan', 'user']}
+				centerPlan={benefitCenterPlan ?? (isClanContext ? 'clan' : 'user')}
+				availablePlans={benefitPlans}
 				activePlans={{ clan: isClanPro, user: isUserPro }}
-				couponPlans={['clan', 'user']}
+				couponPlans={benefitPlans}
 				onConfirmPlan={(plan) => (plan === 'clan' ? handleBuyClanProPlan() : handleBuyUserProPlan())}
 				onApplyCoupon={handleApplyBenefitCoupon}
 				getConfirmation={(plan, action) => {
@@ -311,6 +317,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 			/>
 		),
 		[
+			benefitCenterPlan,
 			clanProPlanPrice,
 			currentClanName,
 			handleApplyBenefitCoupon,
@@ -319,6 +326,7 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 			i18n.language,
 			isClanContext,
 			isClanPro,
+			isCurrentUserClanOwner,
 			isUserPro,
 			t,
 			userProfile?.user?.username
@@ -353,6 +361,13 @@ function ClanHeader({ name, type }: ClanHeaderProps) {
 		closeNotiSettingModal();
 		dispatch(clansActions.toggleInvitePeople({ status: false }));
 	}, [closeClanBenefitModal, closeNotiSettingModal]);
+
+	useEffect(() => {
+		if (!requestedBenefitPlan) return;
+		setBenefitCenterPlan(requestedBenefitPlan);
+		openClanBenefitModal();
+		dispatch(planLimitActions.benefitOpened());
+	}, [dispatch, openClanBenefitModal, requestedBenefitPlan]);
 
 	useEffect(() => {
 		if (params?.clanId) {

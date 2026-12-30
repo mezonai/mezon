@@ -2,6 +2,7 @@ import { EmojiSuggestionProvider, useQuickReactionEmoji } from '@mezon/core';
 import {
 	appActions,
 	fetchDMSetting,
+	quickReactionActions,
 	selectAllowFindMe,
 	selectIsQuickReactionEnabled,
 	selectIsQuickReply,
@@ -30,12 +31,13 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 	const dispatch = useAppDispatch();
 
 	const handleSelectQuickReaction = (emojiId: string, emojiShortname: string) => {
-		dispatch(appActions.setQuickReactionEmoji({ id: emojiId, shortname: emojiShortname }));
+		dispatch(quickReactionActions.updateQuickReactionSetting({ emoji: { id: emojiId, shortname: emojiShortname } }));
 		setIsQuickReactionPickerOpen(false);
 	};
 
 	useEffect(() => {
 		dispatch(fetchDMSetting());
+		dispatch(quickReactionActions.fetchQuickReactionSetting());
 	}, [dispatch]);
 
 	const rows = [
@@ -130,7 +132,9 @@ const SettingChat = ({ menuIsOpen }: SettingChatProps) => {
 							)}
 							{t('chat.quickReactionChange')}
 						</button>
-						{renderSwitch('quick_reaction_switch', isQuickReactionEnabled, () => dispatch(appActions.toggleIsQuickReactionEnabled()))}
+						{renderSwitch('quick_reaction_switch', isQuickReactionEnabled, () =>
+							dispatch(quickReactionActions.updateQuickReactionSetting({ enabled: !isQuickReactionEnabled }))
+						)}
 					</div>
 					{isQuickReactionPickerOpen && (
 						<div className="rounded-lg border border-color-primary bg-theme-setting-primary">

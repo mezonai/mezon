@@ -15,9 +15,7 @@ import {
 	convertTimeString,
 	convertTimestampToTimeRemainingI18n,
 	generateE2eId,
-	getShareContactInfo,
-	isImageFileType,
-	isVideoFileType
+	getShareContactInfo
 } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
 import { ChannelStreamMode, decodeAttachments, safeJSONParse } from 'mezon-js';
@@ -65,7 +63,6 @@ const getPinAttachments = (rawAttachments: unknown): ApiMessageAttachment[] => {
 
 const ItemPinMessage = (props: ItemPinMessageProps) => {
 	const { t } = useTranslation('channelTopbar');
-	const { t: tPin } = useTranslation('pinMessage');
 	const { pinMessage, contentString, handleUnPinMessage, onClose, mode } = props;
 	const senderId = String(pinMessage.sender_id || '');
 	const checkAnonymous = pinMessage?.sender_id === NX_CHAT_APP_ANNONYMOUS_USER_ID;
@@ -101,7 +98,6 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 	const attachmentsList = useMemo(() => getPinAttachments(pinMessage.attachment), [pinMessage.attachment]);
 	const firstAttachment = attachmentsList[0];
 	const remainingCount = Math.max(0, attachmentsList.length - 1);
-	const isImageOrVideo = isImageFileType(firstAttachment?.filetype) || isVideoFileType(firstAttachment?.filetype);
 	const pollData = useMemo(() => {
 		const contentObj = messageContentObject as Record<string, unknown>;
 		if (!contentObj || !('id' in contentObj || 'question' in contentObj || 'answer_counts' in contentObj)) return null;
@@ -207,41 +203,25 @@ const ItemPinMessage = (props: ItemPinMessageProps) => {
 						)}
 					</div>
 					{firstAttachment && (
-						<div className="flex flex-col">
-							<div
-								className={
-									isImageOrVideo
-										? 'relative w-[120px] h-[120px] overflow-hidden rounded cursor-default [&_*]:cursor-default [&_*]:hover:!scale-100 [&_*]:hover:!bg-transparent [&_*]:hover:!opacity-100'
-										: 'relative cursor-default'
+						<div className="flex flex-col gap-1 cursor-default">
+							<MessageAttachment
+								mode={mode as ChannelStreamMode}
+								message={
+									{
+										...pinMessage,
+										id: String(pinMessage.message_id || '0'),
+										attachments: [firstAttachment],
+										create_time: validCreateTime,
+										sender_id: senderId,
+										message_id: String(pinMessage.message_id || '0')
+									} as unknown as IMessageWithUser
 								}
-							>
-								<div
-									className={
-										isImageOrVideo
-											? 'w-full h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover [&_img]:w-full [&_img]:h-full [&_img]:object-cover [&_div]:w-full [&_div]:h-full'
-											: ''
-									}
-								>
-									<MessageAttachment
-										mode={mode as ChannelStreamMode}
-										message={
-											{
-												...pinMessage,
-												id: String(pinMessage.message_id || '0'),
-												attachments: [firstAttachment],
-												create_time: validCreateTime,
-												sender_id: senderId,
-												message_id: String(pinMessage.message_id || '0')
-											} as unknown as IMessageWithUser
-										}
-										defaultMaxWidth={50}
-									/>
-								</div>
-							</div>
-
+								isPreview
+								thumbnailSize={120}
+							/>
 							{remainingCount > 0 && (
-								<div className="bg-theme-setting-primary w-fit text-sm text-theme-primary text-md px-1.5 py-0.5 rounded-full flex items-center justify-center min-h-6 min-w-[35px]">
-									+{remainingCount}
+								<div className="text-xs text-theme-primary">
+									+ {remainingCount} {t(remainingCount === 1 ? 'moreFile' : 'moreFiles')}
 								</div>
 							)}
 						</div>
