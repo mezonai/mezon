@@ -43,6 +43,7 @@ import {
 	isCappBundleUrl,
 	loadAndValidateMzaBundle,
 	normalizeHttpsOrigin,
+	normalizeVoiceRoomKey,
 	parseMezonWebAppDataAssertion,
 	parseMzaArchive,
 	resolveCappFetchUrl,
@@ -576,6 +577,94 @@ describe('mezon-capp Web host protocol', () => {
 		expect(appendedScripts[0]?.src).toBe('blob:null/mock-entry-1');
 		appendedScripts[0]?.onload?.();
 		expect(revokedUrls).toEqual(['blob:null/mock-entry-1']);
+
+		// Non-module IIFE bundles emitted by capp-cli (var __MEZON_CAPP__ = ...) are wrapped to avoid colliding with read-only globalThis.__MEZON_CAPP__ and auto-mounted via __MEZON_MOUNT__.
+		const iifeMessages: Array<{ type: string; payload: unknown }> = [];
+		const iifeListeners = new Map<string, Array<(ev: unknown) => void>>();
+		const iifeScripts: Array<{ src?: string; onload?: () => void }> = [];
+		const receivedHostMsgs: Uint8Array[] = [];
+		let mountedUser = '';
+		const iifeParentWin = {
+			postMessage: (msg: { type: string; payload: unknown }) => iifeMessages.push(msg)
+		};
+		const iifeGlobal: Record<string, any> = {
+			Uint8Array,
+			Promise,
+			Blob: class MockBlob {
+				constructor(public parts: unknown[]) {}
+			},
+			URL: {
+				createObjectURL: () => 'blob:null/mock-iife',
+				revokeObjectURL: () => {}
+			},
+			document: {
+				createElement: () => ({}),
+				body: {
+					appendChild: (el: { src?: string; onload?: () => void }) => {
+						iifeScripts.push(el);
+						return el;
+					}
+				}
+			},
+			window: {
+				parent: iifeParentWin,
+				addEventListener: (event: string, fn: (ev: unknown) => void) => {
+					const list = iifeListeners.get(event) ?? [];
+					list.push(fn);
+					iifeListeners.set(event, list);
+				}
+			}
+		};
+		iifeGlobal.globalThis = iifeGlobal;
+		Object.defineProperty(iifeGlobal, '__MEZON_CAPP__', { value: undefined, writable: true, configurable: true });
+		vm.runInNewContext(bootstrapSource, iifeGlobal);
+		const capturedBlobs: string[] = [];
+		iifeGlobal.Blob = class CaptureBlob {
+			constructor(parts: unknown[]) {
+				capturedBlobs.push(String(parts[0] ?? ''));
+			}
+		};
+		const iifeHandlers = iifeListeners.get('message') ?? [];
+		iifeHandlers.forEach((fn) =>
+			fn({
+				source: iifeParentWin,
+				data: {
+					type: 'mezon:capp:init',
+					payload: {
+						appId: 'ai.mezon.chess-match',
+						instanceId: 'web-chess',
+						hostVersion: '2.4.0',
+						userId: 'user-white',
+						displayName: 'Alice',
+						channelId: 'chan-1',
+						supportedFeatures: ['surface2d', 'sfu_remote_video'],
+						entrySource: '"use strict"; var __MEZON_CAPP__ = (() => ({}))();',
+						isModule: false
+					}
+				}
+			})
+		);
+		expect(capturedBlobs[0]).toContain('(function () {\n"use strict"; var __MEZON_CAPP__');
+		iifeGlobal.__MEZON_MOUNT__ = (cfg: { user: { displayName: string }; bridge: { sendCommit: (u: Uint8Array) => void } }) => {
+			mountedUser = cfg.user.displayName;
+			return {
+				runtime: {
+					triggerMount: () => cfg.bridge.sendCommit(new Uint8Array([1, 2, 3])),
+					receiveHostMessage: (b: Uint8Array) => receivedHostMsgs.push(b),
+					flushNow: () => {}
+				}
+			};
+		};
+		iifeScripts[0]?.onload?.();
+		expect(mountedUser).toBe('Alice');
+		expect(iifeMessages.some((m) => m.type === 'mezon:capp:commit')).toBe(true);
+		iifeHandlers.forEach((fn) =>
+			fn({
+				source: iifeParentWin,
+				data: { type: 'mezon:capp:host-msg', payload: new Uint8Array([9, 8]) }
+			})
+		);
+		expect(receivedHostMsgs).toEqual([new Uint8Array([9, 8])]);
 
 		// Duplicate init and post-init ping must be ignored
 		messageHandlers.forEach((fn) =>
@@ -1393,5 +1482,35 @@ describe('mezon-capp Web host protocol', () => {
 				}
 			)
 		).rejects.toMatchObject({ code: CapStatus.QUOTA_EXCEEDED });
+	});
+
+	it('normalizes private voice room keys and enables maxVideoTiles for sfu_voice_room', () => {
+		expect(normalizeVoiceRoomKey('  match-42:board_1.a  ')).toBe('match-42:board_1.a');
+		expect(() => normalizeVoiceRoomKey('')).toThrow();
+		expect(() => normalizeVoiceRoomKey('../escape')).toThrow();
+		expect(() => normalizeVoiceRoomKey('bad room')).toThrow();
+		expect(
+			resolveCappWireLimits({
+				id: 'ai.mezon.voice-test',
+				version: '1.0.0',
+				version_code: 1,
+				sdk_api_version: 1,
+				min_host_version: '2.4.0',
+				ui_mode: 'retained',
+				entry: 'dist/entry.js',
+				requested_tier: 'standard',
+				capabilities: {
+					kv_local_quota_mb: 1,
+					auth_audiences: [],
+					network_allowlist: [],
+					image_proxy_allowlist: [],
+					chat_card_post: false,
+					sfu_audio_meter: false,
+					sfu_remote_video: false,
+					sfu_voice_room: true,
+					payments: false
+				}
+			}).maxVideoTiles
+		).toBe(STANDARD_CAPP_LIMITS.maxVideoTiles);
 	});
 });

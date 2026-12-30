@@ -10,6 +10,7 @@ import type { CapId as CapIdMap, CapStatus as CapStatusMap, ControlMsgType as Co
 let mockTheme = 'light';
 let mockUserId = 'user-1';
 let mockGenerateAppUserHash = jest.fn((..._args: unknown[]) => ({ type: 'channelApp/generateAppUserHash' }));
+let mockGenerateMeetToken = jest.fn((..._args: unknown[]) => ({ type: 'meet/generateMeetToken' }));
 let mockDispatchImpl = jest.fn((..._args: unknown[]) => ({
 	unwrap: async () => ({ web_app_data: '' })
 }));
@@ -39,6 +40,7 @@ jest.mock(
 	'@mezon/store',
 	() => ({
 		channelAppActions: { generateAppUserHash: (...args: unknown[]) => mockGenerateAppUserHash(...args) },
+		generateMeetToken: (...args: unknown[]) => mockGenerateMeetToken(...args),
 		selectCurrentUserId: () => mockUserId,
 		selectSession: () => (mockUserId ? { user_id: mockUserId } : null),
 		selectTheme: () => mockTheme,
@@ -186,7 +188,7 @@ function makeTestMza(entrySource: string, codec = 0, extraCaps: Record<string, u
 	return buf;
 }
 
-function encodeCapCall(reqId: number, capId: number, methodId: number, payload: unknown): Uint8Array {
+function encodeCapCall(reqId: number, capId: number, methodId: number, payload: unknown, gestureToken = 0n): Uint8Array {
 	const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
 	const buf = new Uint8Array(25 + payloadBytes.byteLength);
 	const view = new DataView(buf.buffer);
@@ -195,7 +197,7 @@ function encodeCapCall(reqId: number, capId: number, methodId: number, payload: 
 	view.setUint32(5, reqId, true);
 	view.setUint16(9, capId, true);
 	view.setUint16(11, methodId, true);
-	view.setBigUint64(13, 0n, true);
+	view.setBigUint64(13, gestureToken, true);
 	view.setUint32(21, payloadBytes.byteLength, true);
 	buf.set(payloadBytes, 25);
 	return buf;
@@ -294,6 +296,12 @@ describe('CappHostView', () => {
 				type: 'mezon:capp:init',
 				payload: {
 					appId: 'ai.mezon.test-host',
+					instanceId: 'web-app-1',
+					hostVersion: '2.4.0',
+					userId: 'user-1',
+					displayName: 'user-1',
+					channelId: 'chan-1',
+					supportedFeatures: ['surface2d', 'payments'],
 					entrySource: 'window.__ENTRY_RAN__ = true;',
 					isModule: false
 				}
@@ -736,5 +744,347 @@ describe('CappHostView', () => {
 		});
 		const res4 = decodeCapResult(sent2.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 4)!.payload);
 		expect(res4.status).toBe(CapStatus.PERMISSION_DENIED);
+	});
+
+	it('executes Web host Chess flow: auto-login via CapId.AUTH(2) + CapId.NET move + Shadow DOM update', async () => {
+		let chessSeq = 1;
+		let chessTurn: 'white' | 'black' = 'white';
+		let lastMove: string | null = null;
+		let loginCount = 0;
+
+		mockDispatchImpl = jest.fn(() => ({
+			unwrap: async () => ({
+				web_app_data:
+					'query_id=q-chess-web&user=%7B%22id%22%3A%22user-1%22%2C%22username%22%3A%22alice%22%2C%22display_name%22%3A%22Alice%22%7D&auth_date=1767000000&signature=c2ln&hash=hchess'
+			})
+		}));
+
+		const chessMza = makeTestMza('console.log("chess-host-test");', 0, {
+			auth_audiences: ['https://chess.example.com'],
+			network_allowlist: ['https://chess.example.com']
+		});
+		global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url === 'https://cdn.mezon.ai/apps/chess.mza') {
+				return {
+					ok: true,
+					status: 200,
+					arrayBuffer: async () => chessMza.buffer.slice(chessMza.byteOffset, chessMza.byteOffset + chessMza.byteLength)
+				} as unknown as Response;
+			}
+			if (url === 'https://chess.example.com/v1/auth/mezon') {
+				const body = JSON.parse(String(init?.body ?? '{}')) as { webAppData?: string };
+				expect(body.webAppData).toContain('query_id=q-chess-web');
+				loginCount += 1;
+				return {
+					ok: true,
+					status: 200,
+					type: 'basic',
+					headers: new Headers({ 'content-type': 'application/json' }),
+					text: async () => JSON.stringify({ accessToken: 'sess-web-1', expiresInSec: 300 })
+				} as unknown as Response;
+			}
+			if (url === 'https://chess.example.com/v1/games/chan-chess/move') {
+				expect((init?.headers as Record<string, string>)?.Authorization).toBe('Bearer sess-web-1');
+				chessSeq = 2;
+				chessTurn = 'black';
+				lastMove = 'e2->e4';
+				return {
+					ok: true,
+					status: 200,
+					type: 'basic',
+					headers: new Headers({ 'content-type': 'application/json' }),
+					text: async () => JSON.stringify({ seq: chessSeq, turn: chessTurn, yourColor: 'white', lastMove })
+				} as unknown as Response;
+			}
+			throw new Error(`Unexpected fetch URL: ${url}`);
+		}) as unknown as typeof fetch;
+
+		const appChannel = { app_id: 'chess-1', channel_id: 'chan-chess', app_url: 'https://cdn.mezon.ai/apps/chess.mza' };
+		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/chess.mza" />);
+		await waitFor(() => {
+			expect(container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
+		});
+		const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
+		const sent: Array<{ type: string; payload: Uint8Array }> = [];
+		Object.defineProperty(iframe.contentWindow, 'postMessage', {
+			value: (msg: { type: string; payload: Uint8Array }) => sent.push(msg),
+			configurable: true
+		});
+
+		const encodeChessCommit = (commitSeq: number, labelText: string) => {
+			const labelBytes = new TextEncoder().encode(labelText);
+			const strTable = new Uint8Array(8 + labelBytes.byteLength);
+			const stView = new DataView(strTable.buffer);
+			stView.setUint32(0, 1, true);
+			stView.setUint32(4, labelBytes.byteLength, true);
+			strTable.set(labelBytes, 8);
+			const createBtnLen = 17;
+			const bindPressLen = 13;
+			const patchLabelLen = 18;
+			const opsEnd = 24 + (commitSeq === 1 ? createBtnLen + bindPressLen + patchLabelLen : patchLabelLen);
+			const buf = new Uint8Array(opsEnd + strTable.byteLength);
+			const dv = new DataView(buf.buffer);
+			dv.setUint32(0, COMMIT_MAGIC, true);
+			dv.setUint16(4, PROTOCOL_VERSION, true);
+			dv.setUint16(6, 1, true);
+			dv.setUint32(8, commitSeq, true);
+			dv.setUint32(12, 0, true);
+			dv.setUint32(16, opsEnd, true);
+			dv.setUint32(20, commitSeq === 1 ? 3 : 1, true);
+			let pos = 24;
+			if (commitSeq === 1) {
+				buf[pos] = Opcode.CREATE_NODE;
+				dv.setUint16(pos + 1, 14, true);
+				dv.setUint32(pos + 3, 12, true);
+				dv.setUint16(pos + 7, 11, true); // NodeKind.BUTTON
+				dv.setUint32(pos + 9, 0, true);
+				dv.setUint32(pos + 13, 0, true);
+				pos += createBtnLen;
+				buf[pos] = 0x07; // Opcode.BIND_HANDLER
+				dv.setUint16(pos + 1, 10, true);
+				dv.setUint32(pos + 3, 12, true);
+				dv.setUint16(pos + 7, 1, true); // EventKind.PRESS
+				dv.setUint32(pos + 9, 9, true);
+				pos += bindPressLen;
+			}
+			buf[pos] = Opcode.PATCH_PROPS;
+			dv.setUint16(pos + 1, 15, true);
+			dv.setUint32(pos + 3, 12, true);
+			dv.setUint16(pos + 7, 1, true);
+			dv.setUint16(pos + 9, 30, true); // PropId.LABEL
+			buf[pos + 11] = TypeTag.STRING_REF;
+			dv.setUint16(pos + 12, 4, true);
+			dv.setUint32(pos + 14, 0, true);
+			buf.set(strTable, opsEnd);
+			return buf;
+		};
+
+		const findCapResult = (reqId: number) =>
+			sent.find(
+				(m) =>
+					m.type === 'mezon:capp:host-msg' &&
+					m.payload.byteLength >= 15 &&
+					m.payload[4] === ControlMsgType.CAP_RESULT &&
+					decodeCapResult(m.payload).reqId === reqId
+			);
+
+		// 1. CapId.AUTH(2) returns host-session assertion; 2. CapId.NET exchanges it at /v1/auth/mezon; 3. Commit initial button
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(10, CapId.AUTH, 2, {}) }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(findCapResult(10)).toBeDefined();
+		});
+		const authRes = decodeCapResult(findCapResult(10)!.payload);
+		const webAppData = (authRes.payload as { webAppData: string }).webAppData;
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: {
+						type: 'mezon:capp:cap-call',
+						payload: encodeCapCall(11, CapId.NET, 1, {
+							url: 'https://chess.example.com/v1/auth/mezon',
+							init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ webAppData }) }
+						})
+					}
+				})
+			);
+			window.dispatchEvent(
+				new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: encodeChessCommit(1, 'e4') } })
+			);
+		});
+		await waitFor(() => {
+			expect(findCapResult(11)).toBeDefined();
+		});
+		expect(loginCount).toBe(1);
+
+		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
+		const moveBtn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+		expect(moveBtn.textContent).toBe('e4');
+
+		// 4. User clicks square-e4 in Shadow DOM -> UI_EVENT sent to sandbox -> sandbox calls /v1/games/chan-chess/move -> updated button text
+		await act(async () => {
+			moveBtn.click();
+		});
+		expect(sent.some((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT)).toBe(true);
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: {
+						type: 'mezon:capp:cap-call',
+						payload: encodeCapCall(12, CapId.NET, 1, {
+							url: 'https://chess.example.com/v1/games/chan-chess/move',
+							init: {
+								method: 'POST',
+								headers: { Authorization: 'Bearer sess-web-1', 'Content-Type': 'application/json' },
+								body: JSON.stringify({ from: 'e2', to: 'e4', expectedSeq: 1 })
+							}
+						})
+					}
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(findCapResult(12)).toBeDefined();
+		});
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: encodeChessCommit(2, 'e4:wP') } })
+			);
+		});
+		expect(moveBtn.textContent).toBe('e4:wP');
+		expect(chessSeq).toBe(2);
+		expect(lastMove).toBe('e2->e4');
+	});
+
+	it('gates sfu_voice_room, validates gestures/roomKeys, streams session updates, and disposes on unmount', async () => {
+		const mza = makeTestMza('console.log("voice");', 0, { sfu_voice_room: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		const requestedRooms: string[] = [];
+		mockGenerateMeetToken.mockImplementation((arg: unknown) => {
+			requestedRooms.push(String((arg as { roomName?: string })?.roomName ?? ''));
+			return { type: 'meet/generateMeetToken' };
+		});
+		mockDispatchImpl.mockImplementation((action: unknown) => {
+			const actObj = action as { type?: string };
+			if (actObj.type === 'meet/generateMeetToken') {
+				return { unwrap: async () => ({ token: 'jwt-private-capp-room', url: '' }) };
+			}
+			return { unwrap: async () => ({ web_app_data: '' }) };
+		});
+
+		const { container, unmount } = render(
+			<CappHostView appChannel={{ app_id: 'app-voice', channel_id: 'ch-chess' }} bundleUrl="https://cdn.mezon.ai/apps/chess.mza" />
+		);
+
+		const iframe = await waitFor(() => {
+			const el = container.querySelector('iframe');
+			expect(el).not.toBeNull();
+			return el as HTMLIFrameElement;
+		});
+
+		const sent: Array<{ type: string; payload: Uint8Array }> = [];
+		const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
+		Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+		act(() => {
+			window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+		});
+		await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+		// Subscribe to voice session stream (method 10)
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(50, CapId.MEDIA, 10, {}) }
+				})
+			);
+		});
+		const subRes = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 50)!.payload);
+		expect(subRes.status).toBe(CapStatus.OK);
+
+		// Join without gesture -> GESTURE_REQUIRED
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(51, CapId.MEDIA, 5, { roomKey: 'match-1', audio: true, video: false }, 0n) }
+				})
+			);
+		});
+		const noGesture = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 51)!.payload);
+		expect(noGesture.status).toBe(CapStatus.GESTURE_REQUIRED);
+
+		// Commit a clickable button to mint a real single-use gesture token via Shadow DOM click
+		const enc = new TextEncoder();
+		const lbl = enc.encode('Trigger');
+		const strStart = 24 + 17 + 13 + 18;
+		const fixedBuf = new Uint8Array(strStart + 8 + lbl.byteLength);
+		const fv = new DataView(fixedBuf.buffer);
+		fv.setUint32(0, COMMIT_MAGIC, true);
+		fv.setUint16(4, PROTOCOL_VERSION, true);
+		fv.setUint16(6, 1, true);
+		fv.setUint32(8, 1, true);
+		fv.setUint32(12, 0, true);
+		fv.setUint32(16, strStart, true);
+		fv.setUint32(20, 3, true);
+		let fp = 24;
+		fixedBuf[fp] = Opcode.CREATE_NODE;
+		fv.setUint16(fp + 1, 14, true);
+		fv.setUint32(fp + 3, 20, true);
+		fv.setUint16(fp + 7, 11, true); // NodeKind.BUTTON
+		fv.setUint32(fp + 9, 0, true);
+		fv.setUint32(fp + 13, 0, true);
+		fp += 17;
+		fixedBuf[fp] = 0x07;
+		fv.setUint16(fp + 1, 10, true);
+		fv.setUint32(fp + 3, 20, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint32(fp + 9, 1, true);
+		fp += 13;
+		fixedBuf[fp] = Opcode.PATCH_PROPS;
+		fv.setUint16(fp + 1, 15, true);
+		fv.setUint32(fp + 3, 20, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint16(fp + 9, 30, true);
+		fixedBuf[fp + 11] = TypeTag.STRING_REF;
+		fv.setUint16(fp + 12, 4, true);
+		fv.setUint32(fp + 14, 0, true);
+		fv.setUint32(strStart, 1, true);
+		fv.setUint32(strStart + 4, lbl.byteLength, true);
+		fixedBuf.set(lbl, strStart + 8);
+
+		await act(async () => {
+			window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } }));
+		});
+		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
+		const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+		await act(async () => {
+			btn.click();
+		});
+		const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+		const gestureTok = new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+
+		// Join with valid gesture -> requests private scoped room `capp:app-voice:match-1` and shows host voice bar
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(52, CapId.MEDIA, 5, { roomKey: 'match-1', audio: true, video: false }, gestureTok) }
+				})
+			);
+		});
+		await waitFor(() => {
+			const res = sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52);
+			expect(res).toBeDefined();
+		});
+		const joinRes = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52)!.payload);
+		expect(joinRes.status).toBe(CapStatus.OK);
+		expect(requestedRooms).toEqual(['capp:app-voice:match-1']);
+		expect(container.querySelector('[data-testid="capp-private-voice-bar"]')).not.toBeNull();
+
+		// Host-owned Leave button disconnects private voice bar cleanly
+		const leaveBtn = container.querySelector('button[aria-label="Leave Private Voice"]') as HTMLButtonElement;
+		await act(async () => {
+			leaveBtn.click();
+		});
+		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-bar"]')).toBeNull());
+		unmount();
 	});
 });

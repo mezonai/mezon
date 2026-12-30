@@ -347,7 +347,7 @@ export function resolveCappWireLimits(manifest: CappManifest): CappWireLimits {
 	const base = manifest.requested_tier === 'elevated' ? ELEVATED_CAPP_LIMITS : STANDARD_CAPP_LIMITS;
 	return {
 		...base,
-		maxVideoTiles: manifest.capabilities.sfu_remote_video ? base.maxVideoTiles : 0
+		maxVideoTiles: manifest.capabilities.sfu_remote_video || manifest.capabilities.sfu_voice_room ? base.maxVideoTiles : 0
 	};
 }
 
@@ -394,6 +394,7 @@ export interface CappManifest {
 		chat_card_post: boolean;
 		sfu_audio_meter: boolean;
 		sfu_remote_video?: boolean;
+		sfu_voice_room?: boolean;
 		payments: boolean;
 	};
 	assets?: { icon?: string; preload?: string[] };
@@ -532,6 +533,10 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 		}
 	}
 	const manifest = JSON.parse(dec.decode(bytes.subarray(manifestOffset + 4, tocOffset))) as CappManifest;
+	if (manifest?.capabilities && typeof manifest.capabilities === 'object') {
+		manifest.capabilities.sfu_remote_video = Boolean(manifest.capabilities.sfu_remote_video);
+		manifest.capabilities.sfu_voice_room = Boolean(manifest.capabilities.sfu_voice_room);
+	}
 	if (manifest.webview !== undefined) {
 		if (!manifest.webview || typeof manifest.webview !== 'object') {
 			throw new Error('manifest.webview must be an object');
@@ -2398,6 +2403,88 @@ export function areRemoteVideoSnapshotsEqual(a: RemoteVideoTracksSnapshot, b: Re
 			x.muted !== y.muted ||
 			x.width !== y.width ||
 			x.height !== y.height
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// ============================================================================
+// Private Capp Voice Room (sfu_voice_room)
+// ============================================================================
+
+export type VoiceRoomState = 'disconnected' | 'connecting' | 'connected';
+
+export interface VoiceRoomParticipant {
+	participantScopedId: string;
+	displayName: string;
+	micEnabled: boolean;
+	cameraEnabled: boolean;
+	screenEnabled: boolean;
+}
+
+export interface VoiceSessionSnapshot {
+	state: VoiceRoomState;
+	roomKey: string | null;
+	localMicEnabled: boolean;
+	localCameraEnabled: boolean;
+	localScreenEnabled: boolean;
+	participants: VoiceRoomParticipant[];
+}
+
+export interface VoiceRoomJoinOptions {
+	roomKey: string;
+	audio?: boolean;
+	video?: boolean;
+}
+
+export const EMPTY_VOICE_SESSION_SNAPSHOT: VoiceSessionSnapshot = {
+	state: 'disconnected',
+	roomKey: null,
+	localMicEnabled: false,
+	localCameraEnabled: false,
+	localScreenEnabled: false,
+	participants: []
+};
+
+const VOICE_ROOM_KEY_RE = /^[a-zA-Z0-9._:-]{1,64}$/;
+
+export function normalizeVoiceRoomKey(raw: string): string {
+	const trimmed = typeof raw === 'string' ? raw.trim() : '';
+	if (!VOICE_ROOM_KEY_RE.test(trimmed) || trimmed.includes('..')) {
+		throw new Error(`Invalid private voice roomKey '${String(raw)}'`);
+	}
+	return trimmed;
+}
+
+export function cloneVoiceSessionSnapshot(snap: VoiceSessionSnapshot): VoiceSessionSnapshot {
+	return {
+		...snap,
+		participants: snap.participants.map((p) => ({ ...p }))
+	};
+}
+
+export function areVoiceSessionSnapshotsEqual(a: VoiceSessionSnapshot, b: VoiceSessionSnapshot): boolean {
+	if (
+		a.state !== b.state ||
+		a.roomKey !== b.roomKey ||
+		a.localMicEnabled !== b.localMicEnabled ||
+		a.localCameraEnabled !== b.localCameraEnabled ||
+		a.localScreenEnabled !== b.localScreenEnabled ||
+		a.participants.length !== b.participants.length
+	) {
+		return false;
+	}
+	for (let i = 0; i < a.participants.length; i++) {
+		const x = a.participants[i]!;
+		const y = b.participants[i]!;
+		if (
+			x.participantScopedId !== y.participantScopedId ||
+			x.displayName !== y.displayName ||
+			x.micEnabled !== y.micEnabled ||
+			x.cameraEnabled !== y.cameraEnabled ||
+			x.screenEnabled !== y.screenEnabled
 		) {
 			return false;
 		}

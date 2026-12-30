@@ -58,7 +58,9 @@
 				configurable: false
 			});
 
-			const blob = new Blob([String(init.entrySource || '')], { type: 'text/javascript' });
+			const rawSource = String(init.entrySource || '');
+			const runnableSource = init.isModule ? rawSource : `(function () {\n${rawSource}\n})();`;
+			const blob = new Blob([runnableSource], { type: 'text/javascript' });
 			const blobUrl = URL.createObjectURL(blob);
 			const script = document.createElement('script');
 			if (init.isModule) {
@@ -66,6 +68,50 @@
 			}
 			script.onload = () => {
 				URL.revokeObjectURL(blobUrl);
+				if (typeof globalThis.__MEZON_MOUNT__ === 'function') {
+					try {
+						const mounted = globalThis.__MEZON_MOUNT__({
+							instanceId: String(init.instanceId || init.appId || 'web-instance'),
+							platform: 'web',
+							hostVersion: String(init.hostVersion || '2.4.0'),
+							supportedFeatures: Array.isArray(init.supportedFeatures) ? init.supportedFeatures : [],
+							user: {
+								scopedId: String(init.userId || '0'),
+								displayName: String(init.displayName || 'Mezon User')
+							},
+							channel: {
+								scopedId: String(init.channelId || ''),
+								type: 'channel'
+							},
+							bridge: {
+								sendCommit: (b) => bridge.postCommit(b),
+								sendCapCall: (b) => bridge.postCapCall(b),
+								sendSurfaceFrame: (b) => bridge.postSurface2d(b)
+							}
+						});
+						bridge.onHostMessage((bytes) => {
+							if (mounted && mounted.runtime && typeof mounted.runtime.receiveHostMessage === 'function') {
+								mounted.runtime.receiveHostMessage(bytes);
+							}
+						});
+						if (mounted && mounted.runtime) {
+							if (typeof mounted.runtime.triggerMount === 'function') {
+								Promise.resolve(mounted.runtime.triggerMount()).catch((err) => {
+									post('mezon:capp:runtime-error', {
+										message: err && err.message ? String(err.message) : String(err || 'Mount error')
+									});
+								});
+							}
+							if (typeof mounted.runtime.flushNow === 'function') {
+								mounted.runtime.flushNow();
+							}
+						}
+					} catch (err) {
+						post('mezon:capp:runtime-error', {
+							message: err && err.message ? String(err.message) : String(err || 'Mount error')
+						});
+					}
+				}
 			};
 			script.onerror = () => {
 				URL.revokeObjectURL(blobUrl);

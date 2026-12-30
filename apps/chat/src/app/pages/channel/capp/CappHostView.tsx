@@ -1,21 +1,25 @@
-import { channelAppActions, selectCurrentUserId, selectSession, selectTheme, useAppDispatch } from '@mezon/store';
+import { channelAppActions, generateMeetToken, selectCurrentUserId, selectSession, selectTheme, useAppDispatch } from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import { getCappRemoteVideoState, subscribeCappRemoteVideoState, type ApiChannelAppResponseExtend } from '@mezon/utils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { CappIsolatedKvStore, resolveCappStorageNamespace } from './cappKvStore';
-import type { RemoteVideoTracksSnapshot, ValidatedMzaBundle, WebViewStageSession } from './cappProtocol';
+import { CappPrivateVoiceController, type CappPrivateVoiceBridge } from './cappPrivateVoice';
+import type { RemoteVideoTracksSnapshot, ValidatedMzaBundle, VoiceSessionSnapshot, WebViewStageSession } from './cappProtocol';
 import {
 	CapId,
 	CapStatus,
 	CappPaymentPolicyGuard,
 	CappWasmComputeRunner,
 	CappWebViewStageManager,
+	EMPTY_VOICE_SESSION_SNAPSHOT,
 	MAX_IN_FLIGHT_NET_REQS,
 	SANDBOX_IFRAME_ATTRS,
 	areRemoteVideoSnapshotsEqual,
+	areVoiceSessionSnapshotsEqual,
 	buildRetainedSandboxSrcDoc,
 	buildScopedRemoteVideoState,
+	cloneVoiceSessionSnapshot,
 	decodeControlCapCall,
 	decodeControlCapCancel,
 	encodeControlCapResult,
@@ -23,6 +27,7 @@ import {
 	executeCappNetFetch,
 	hasMzaMagic,
 	loadAndValidateMzaBundle,
+	normalizeVoiceRoomKey,
 	parseMezonWebAppDataAssertion,
 	resolveCappFetchUrl,
 	resolveCappWireLimits,
@@ -60,9 +65,11 @@ interface CappHostViewProps {
 		idempotencyKey: string;
 	}) => Promise<{ approved: boolean; transactionId?: string }> | { approved: boolean; transactionId?: string };
 	onPickMedia?: (options: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	voiceBridge?: CappPrivateVoiceBridge;
 }
 
-export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChannel, bundleUrl, fallbackWebView, onConfirmPayment, onPickMedia }) => {
+export const CappHostView: React.FC<CappHostViewProps> = React.memo(
+	({ appChannel, bundleUrl, fallbackWebView, onConfirmPayment, onPickMedia, voiceBridge }) => {
 	const dispatch = useAppDispatch();
 	const appearanceTheme = useSelector(selectTheme);
 	const accountUserId = useSelector(selectCurrentUserId);
@@ -76,6 +83,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 	const [errorMsg, setErrorMsg] = useState<string>('');
 	const [loadedBundle, setLoadedBundle] = useState<ValidatedMzaBundle | null>(null);
 	const [stageSession, setStageSession] = useState<WebViewStageSession | null>(null);
+	const [privateVoiceState, setPrivateVoiceState] = useState<VoiceSessionSnapshot>(() =>
+		cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT)
+	);
 
 	const themeMode: 'light' | 'dark' = appearanceTheme === 'light' ? 'light' : 'dark';
 	const themeModeRef = useRef(themeMode);
@@ -84,6 +94,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 	onConfirmPaymentRef.current = onConfirmPayment;
 	const onPickMediaRef = useRef(onPickMedia);
 	onPickMediaRef.current = onPickMedia;
+	const voiceBridgeRef = useRef(voiceBridge);
+	voiceBridgeRef.current = voiceBridge;
+	const voiceControllerRef = useRef<CappPrivateVoiceBridge | null>(null);
 
 	useEffect(() => {
 		rendererRef.current?.setTheme(themeMode);
@@ -162,10 +175,38 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 			: null;
 		const audioMeterSubs = new Set<number>();
 		const remoteVideoSubs = new Map<number, number>();
+		const voiceSessionSubs = new Map<number, number>();
 		const inFlightNetControllers = new Map<number, AbortController>();
-		const sfuRemoteVideoEnabled = Boolean(bundle.manifest.capabilities.sfu_remote_video);
+		const sfuVoiceRoomEnabled = Boolean(bundle.manifest.capabilities.sfu_voice_room);
+		const sfuRemoteVideoEnabled = Boolean(bundle.manifest.capabilities.sfu_remote_video || sfuVoiceRoomEnabled);
+		const voiceController: CappPrivateVoiceBridge | null = sfuVoiceRoomEnabled
+			? (voiceBridgeRef.current ??
+				new CappPrivateVoiceController({
+					appId: String(appChannel.app_id ?? bundle.manifest.id),
+					channelId: String(appChannel.channel_id ?? ''),
+					userId: currentUserId || '0',
+					displayName: currentUserId || 'Mezon User',
+					requestMeetToken: async (roomName) => {
+						const resp = await dispatch(
+							generateMeetToken({
+								channelId: String(appChannel.channel_id ?? ''),
+								roomName
+							})
+						).unwrap();
+						return {
+							token: typeof resp?.token === 'string' ? resp.token : '',
+							url: typeof resp?.url === 'string' ? resp.url : ''
+						};
+					}
+				}))
+			: null;
+		voiceControllerRef.current = voiceController;
 		let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
 		let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
+		let voiceSessionSnapshot: VoiceSessionSnapshot = cloneVoiceSessionSnapshot(
+			voiceController?.getSnapshot() ?? EMPTY_VOICE_SESSION_SNAPSHOT
+		);
+		setPrivateVoiceState(cloneVoiceSessionSnapshot(voiceSessionSnapshot));
 		let cachedWebAppData = '';
 		let cachedWebAppDataExpiresAtMs = 0;
 		let inFlightHostSession: Promise<string> | null = null;
@@ -212,11 +253,21 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		const sendSandboxInit = () => {
 			if (disposed || sandboxInitSent || !iframeRef.current?.contentWindow) return;
 			sandboxInitSent = true;
+			const supportedFeatures = ['surface2d', 'payments'];
+			if (wasmBytes) supportedFeatures.push('wasm_compute');
+			if (sfuRemoteVideoEnabled) supportedFeatures.push('sfu_remote_video');
+			if (sfuVoiceRoomEnabled) supportedFeatures.push('sfu_voice_room');
 			iframeRef.current.contentWindow.postMessage(
 				{
 					type: 'mezon:capp:init',
 					payload: {
 						appId: bundle.manifest.id,
+						instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
+						hostVersion: '2.4.0',
+						userId: currentUserId || '0',
+						displayName: currentUserId || 'Mezon User',
+						channelId: String(appChannel.channel_id ?? ''),
+						supportedFeatures,
 						entrySource: loadedBundle.entryText,
 						isModule: bundle.manifest.entry.toLowerCase().endsWith('.mjs')
 					}
@@ -246,7 +297,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				renderer.setAuthorizedRemoteVideoTracks([]);
 				return;
 			}
-			const next = buildScopedRemoteVideoState(getCappRemoteVideoState(), {
+			const privateLive = voiceController?.getSnapshot().state === 'connected' ? voiceController.getRemoteVideoState() : null;
+			const liveSource = privateLive ?? getCappRemoteVideoState();
+			const next = buildScopedRemoteVideoState(liveSource, {
 				appId: String(appChannel.app_id ?? bundle.manifest.id),
 				channelId: String(appChannel.channel_id ?? '')
 			});
@@ -269,10 +322,29 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 			}
 		};
 
+		const pushVoiceSessionUpdate = () => {
+			if (disposed || !voiceController) return;
+			const nextSnap = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+			setPrivateVoiceState(cloneVoiceSessionSnapshot(nextSnap));
+			if (!areVoiceSessionSnapshotsEqual(voiceSessionSnapshot, nextSnap)) {
+				voiceSessionSnapshot = nextSnap;
+				for (const [reqId, seq] of voiceSessionSubs.entries()) {
+					sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, voiceSessionSnapshot));
+					voiceSessionSubs.set(reqId, seq + 1);
+				}
+			}
+			syncRemoteVideo(true);
+		};
+
 		syncRemoteVideo(false);
 		const unsubRemoteVideo = sfuRemoteVideoEnabled
 			? subscribeCappRemoteVideoState(() => {
 					syncRemoteVideo(true);
+				})
+			: null;
+		const unsubPrivateVoice = voiceController
+			? voiceController.subscribe(() => {
+					pushVoiceSessionUpdate();
 				})
 			: null;
 
@@ -318,6 +390,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				if (cancel) {
 					audioMeterSubs.delete(cancel.reqId);
 					remoteVideoSubs.delete(cancel.reqId);
+					voiceSessionSubs.delete(cancel.reqId);
 					const netCtrl = inFlightNetControllers.get(cancel.reqId);
 					if (netCtrl) {
 						inFlightNetControllers.delete(cancel.reqId);
@@ -415,6 +488,75 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 							syncRemoteVideo(false);
 							remoteVideoSubs.set(call.reqId, 2);
 							result = { subscribed: true, snapshot: remoteVideoSnapshot };
+						} else if (call.methodId >= 5 && call.methodId <= 11) {
+							if (!sfuVoiceRoomEnabled || !voiceController) {
+								throw Object.assign(new Error('sfu_voice_room disabled in manifest'), {
+									code: CapStatus.PERMISSION_DENIED,
+									isCappCapError: true
+								});
+							}
+							if (call.methodId === 5) {
+								if (!renderer.gestures.consume(call.gestureToken)) {
+									throw Object.assign(new Error('Valid user_gesture_token required to join private voice room'), {
+										code: CapStatus.GESTURE_REQUIRED,
+										isCappCapError: true
+									});
+								}
+								let roomKey = '';
+								try {
+									roomKey = normalizeVoiceRoomKey(String(call.payload.roomKey ?? ''));
+								} catch (err) {
+									throw Object.assign(err instanceof Error ? err : new Error('Invalid roomKey'), {
+										code: CapStatus.INVALID_ARGS,
+										isCappCapError: true
+									});
+								}
+								const audio = call.payload.audio !== false;
+								const video = Boolean(call.payload.video);
+								await voiceController.join({ roomKey, audio, video });
+								pushVoiceSessionUpdate();
+								result = voiceSessionSnapshot;
+							} else if (call.methodId === 6) {
+								await voiceController.leave();
+								pushVoiceSessionUpdate();
+								result = voiceSessionSnapshot;
+							} else if (call.methodId === 7 || call.methodId === 8 || call.methodId === 9) {
+								if (typeof call.payload.enabled !== 'boolean') {
+									throw Object.assign(new Error('enabled boolean required'), {
+										code: CapStatus.INVALID_ARGS,
+										isCappCapError: true
+									});
+								}
+								const enabled = call.payload.enabled;
+								if (enabled && !renderer.gestures.consume(call.gestureToken)) {
+									throw Object.assign(new Error('Valid user_gesture_token required to enable media'), {
+										code: CapStatus.GESTURE_REQUIRED,
+										isCappCapError: true
+									});
+								}
+								if (enabled && voiceController.getSnapshot().state !== 'connected') {
+									throw Object.assign(new Error('Must join private voice room first'), {
+										code: CapStatus.INVALID_ARGS,
+										isCappCapError: true
+									});
+								}
+								if (call.methodId === 7) {
+									await voiceController.setMicrophoneEnabled(enabled);
+								} else if (call.methodId === 8) {
+									await voiceController.setCameraEnabled(enabled);
+								} else {
+									await voiceController.setScreenShareEnabled(enabled);
+								}
+								pushVoiceSessionUpdate();
+								result = voiceSessionSnapshot;
+							} else if (call.methodId === 10) {
+								voiceSessionSnapshot = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+								voiceSessionSubs.set(call.reqId, 2);
+								result = { subscribed: true, snapshot: voiceSessionSnapshot };
+							} else {
+								voiceSessionSnapshot = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+								result = voiceSessionSnapshot;
+							}
 						} else {
 							throw Object.assign(new Error(`Unsupported MEDIA method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
 						}
@@ -442,6 +584,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 						if (call.capId === CapId.MEDIA && call.methodId === 4) {
 							sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, remoteVideoSnapshot));
 						}
+						if (call.capId === CapId.MEDIA && call.methodId === 10) {
+							sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, voiceSessionSnapshot));
+						}
 					}
 				} catch (err: unknown) {
 					if (!disposed) {
@@ -467,6 +612,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 			disposed = true;
 			window.removeEventListener('message', handleMessage);
 			unsubRemoteVideo?.();
+			unsubPrivateVoice?.();
 			for (const ctrl of inFlightNetControllers.values()) {
 				ctrl.abort();
 			}
@@ -475,7 +621,11 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 			cachedWebAppDataExpiresAtMs = 0;
 			inFlightHostSession = null;
 			remoteVideoSubs.clear();
+			voiceSessionSubs.clear();
 			audioMeterSubs.clear();
+			voiceControllerRef.current = null;
+			setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
+			voiceController?.dispose();
 			kvStore?.close();
 			wasmRunner?.terminate();
 			renderer.destroy();
@@ -539,6 +689,37 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				srcDoc={sandboxSrcDoc}
 				className="hidden"
 			/>
+			{privateVoiceState.state === 'connected' ? (
+				<div
+					data-testid="capp-private-voice-bar"
+					className="mb-2 flex items-center justify-between gap-2 rounded-md border border-theme-primary bg-theme-surface px-3 py-1.5 text-xs"
+				>
+					<div className="flex items-center gap-2">
+						<span className="font-medium">Private Capp Voice</span>
+						<span className="opacity-75">({Math.max(1, privateVoiceState.participants.length)} in room)</span>
+						{privateVoiceState.localCameraEnabled ? <span className="opacity-75">· Cam On</span> : null}
+						{privateVoiceState.localScreenEnabled ? <span className="opacity-75">· Screen On</span> : null}
+					</div>
+					<div className="flex items-center gap-1.5">
+						<button
+							type="button"
+							aria-label="Private Voice Mute"
+							onClick={() => void voiceControllerRef.current?.setMicrophoneEnabled(!privateVoiceState.localMicEnabled)}
+							className="rounded px-2 py-0.5 border border-theme-primary"
+						>
+							{privateVoiceState.localMicEnabled ? 'Mute' : 'Unmute'}
+						</button>
+						<button
+							type="button"
+							aria-label="Leave Private Voice"
+							onClick={() => void voiceControllerRef.current?.leave()}
+							className="rounded px-2 py-0.5 border border-red-500 text-red-500"
+						>
+							Leave
+						</button>
+					</div>
+				</div>
+			) : null}
 			<div ref={mountRef} className="w-full h-full" />
 		</div>
 	);
