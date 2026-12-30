@@ -1,5 +1,6 @@
 import type { InvitePeopleTarget } from '@mezon/store';
 import { selectCurrentClan, selectMembersClanCount } from '@mezon/store';
+import { toQrUrl } from '@mezon/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -72,7 +73,7 @@ const InvitesChannel = ({ target }: { target: InvitePeopleTarget }) => {
 			{!expired && url && (
 				<div className="flex flex-col items-center rounded-xl gap-4 bg-theme-setting-nav p-5 sm:p-6">
 					<div className="rounded-xl bg-white p-6 max-w-full">
-						<DottedQrCode value={url} size={204} label={t('invitation:modal.clanInvite')} />
+						<DottedQrCode value={toQrUrl(url)} size={204} label={t('invitation:modal.clanInvite')} />
 					</div>
 					{caption && <p className="text-sm text-theme-secondary">{t('invitation:modal.expiresAt', { time: caption })}</p>}
 					<div className="flex flex-wrap justify-center gap-3 text-sm font-medium">

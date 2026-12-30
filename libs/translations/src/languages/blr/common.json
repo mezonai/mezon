@@ -181,6 +181,13 @@
   "appearance": "Знешні выгляд",
   "theme": "Тэма",
   "todayAt": "Сёння а",
+  "datePicker": {
+    "date": "Дата",
+    "calendar": "Каляндар",
+    "previous": "Папярэдні",
+    "next": "Наступны",
+    "clear": "Ачысціць усё"
+  },
   "today": "Сёння",
   "yesterdayAt": "Учора а",
   "todayAtTime": "Сёння а {{time}}",

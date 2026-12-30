@@ -1,15 +1,11 @@
 import type { ChannelTimelineAttachment } from '@mezon/store';
 import { channelMediaActions, useAppDispatch } from '@mezon/store';
 import { handleUploadFile, useMezon } from '@mezon/transport';
-import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
+import { DatePicker, MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import { generateE2eId, isImageFileType, isVideoFileType, useLastCallback } from '@mezon/utils';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MediaImage } from './MediaImage';
-
-const DatePickerWrapper = lazy(() => import('../ChannelList/EventChannelModal/ModalCreate/DatePickerWrapper'));
-
-const DatePickerPlaceholder = () => <div className="w-full h-[42px] bg-input-theme animate-pulse rounded-lg" />;
 
 const isUploaded = (att: ChannelTimelineAttachment) => att.file_url?.startsWith('https');
 
@@ -221,15 +217,7 @@ export function CreateMilestoneModal({ channelId, clanId, onClose }: CreateMiles
 
 					<div data-e2e={generateE2eId('timeline.modal.input.date')}>
 						<label className="block text-sm font-medium text-theme-primary mb-1.5">{t('fields.createMilestone.dateLabel')}</label>
-						<Suspense fallback={<DatePickerPlaceholder />}>
-							<DatePickerWrapper
-								className="w-full px-3 py-2.5 bg-input-theme border-theme-primary rounded-lg text-theme-primary focus:outline-none focus:border-buttonPrimary transition-colors"
-								wrapperClassName="w-full"
-								selected={selectedDate}
-								onChange={(date: Date) => setSelectedDate(date)}
-								dateFormat="dd/MM/yyyy"
-							/>
-						</Suspense>
+						<DatePicker label={t('fields.createMilestone.dateLabel')} selected={selectedDate} onChange={setSelectedDate} />
 					</div>
 
 					<div>

@@ -1,19 +1,24 @@
-import { useAuth, useDirect, useOnClickOutside, usePermissionChecker, useSendInviteMessage } from '@mezon/core';
+import { useAuth, useDirect, useEnsureClanMember, useOnClickOutside, usePermissionChecker, useSendInviteMessage } from '@mezon/core';
 import {
 	appActions,
+	getStore,
 	giveCoffeeActions,
+	selectCurrentClanId,
+	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectVoiceContextMenu,
+	selectVoiceInfo,
 	selectVoiceUserVolume,
 	selectWalletDetail,
 	toastActions,
 	useAppDispatch,
 	useAppSelector,
+	usersClanActions,
 	voiceActions
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
-import { EPermission, TypeMessage, compareBigInt, generateE2eId } from '@mezon/utils';
+import { EPermission, TypeMessage, compareBigInt, generateE2eId, isRealClanId } from '@mezon/utils';
 import { ChannelStreamMode, type ApiTokenSentEvent } from 'mezon-js';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,8 +53,13 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 	const [isKicking, setIsKicking] = useState(false);
 
 	const participantId = contextMenu?.openedParticipantId;
+	const voiceInfo = useAppSelector(selectVoiceInfo);
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const clanId = voiceInfo?.clanId || currentClanId || '';
 	const volume = useAppSelector((state) => selectVoiceUserVolume(state, participantId ?? ''));
-	const member = useAppSelector((state) => (participantId ? selectMemberClanByUserId(state, participantId) : undefined));
+	const ensuredMember = useEnsureClanMember(clanId, participantId, Boolean(contextMenu && participantId));
+	const fallbackMember = useAppSelector((state) => (participantId ? selectMemberClanByUserId(state, participantId) : undefined));
+	const member = ensuredMember ?? fallbackMember;
 
 	useOnClickOutside(menuRef, () => {
 		if (contextMenu) dispatch(voiceActions.closeVoiceContextMenu());
@@ -128,6 +138,16 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 				return;
 			}
 
+			let resolvedMember = member;
+			if (!resolvedMember && isRealClanId(clanId)) {
+				try {
+					const fetched = await dispatch(usersClanActions.fetchClanUserById({ clanId, userId: receiverId })).unwrap();
+					resolvedMember = fetched?.member ?? selectMemberByIdAndClanId(getStore().getState(), clanId, receiverId) ?? undefined;
+				} catch {
+					// proceed with fallback identity
+				}
+			}
+
 			flowerCooldownUntilRef.current = Date.now() + FLOWER_COOLDOWN_MS;
 
 			const tokenEvent: ApiTokenSentEvent = {
@@ -142,7 +162,7 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 				giveCoffeeActions.sendToken({
 					tokenEvent: {
 						...tokenEvent,
-						receiver_name: member?.user?.username || ''
+						receiver_name: resolvedMember?.user?.username || ''
 					}
 				})
 			).unwrap();
@@ -150,9 +170,9 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 
 			const response = await createDirectMessageWithUser(
 				receiverId,
-				member?.user?.display_name || '',
-				member?.user?.username || '',
-				member?.user?.avatar_url
+				resolvedMember?.user?.display_name || '',
+				resolvedMember?.user?.username || '',
+				resolvedMember?.user?.avatar_url
 			);
 			if (response?.channel_id) {
 				const channelMode = ChannelStreamMode.STREAM_MODE_DM;
@@ -167,12 +187,10 @@ export const SfuVoiceContextMenu = ({ onParticipantAction }: SfuVoiceContextMenu
 			console.error('Failed to send flower:', error);
 		}
 	}, [
+		clanId,
 		createDirectMessageWithUser,
 		dispatch,
-		member?.user?.avatar_url,
-		member?.user?.display_name,
-		member?.user?.id,
-		member?.user?.username,
+		member,
 		mmnRef,
 		myProfile.userId,
 		myProfile?.userProfile?.user?.username,

@@ -1,6 +1,9 @@
+/** @jest-environment jsdom */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { AttachmentEntity } from '@mezon/store';
 import type { ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import MessageModalImage from './index';
 
 type TestInstance = { type: unknown; props: Record<string, unknown> };
@@ -30,7 +33,8 @@ jest.mock(
 	() => ({
 		useAppParams: () => ({ directId: mockDirectId }),
 		useAttachments: () => ({ setOpenModalAttachment: jest.fn() }),
-		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' })
+		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' }),
+		useEnsureClanMember: () => undefined
 	}),
 	{ virtual: true }
 );
@@ -136,7 +140,6 @@ beforeEach(() => {
 	mockMessages = {};
 	mockJumpToMessage.mockClear();
 	mockJumpToInboxTopic.mockClear();
-	Object.assign(globalThis, { window: { addEventListener: () => undefined, removeEventListener: () => undefined } });
 });
 
 describe('MessageModalImage video detection', () => {
@@ -183,15 +186,49 @@ describe('MessageModalImage jump to message', () => {
 		act(() => {
 			renderer = create(<MessageModalImage />);
 		});
-		const button = renderer.root
-			.findAllByType('button')
-			.find((item) => (item.props.children as { props?: { children?: string } })?.props?.children === 'jumpTo');
+		const button = renderer.root.findAllByType('button').find((item) => item.props['aria-label'] === 'jumpToMessage');
 		act(() => {
 			(button?.props.onClick as (event: unknown) => void)({ stopPropagation: () => undefined });
 		});
 		renderer.unmount();
 		return mockJumpToMessage.mock.calls[0]?.[0];
 	};
+
+	it('jumps to the message of the currently selected attachment', () => {
+		expect(jump({ message_id: 'm2', channelId: 'c1' })).toMatchObject({ channelId: 'c1', messageId: 'm2' });
+	});
+
+	it('leaves Space available to activate Jump while viewing a video', () => {
+		mockCurrentAttachment = { id: 'a3', url: 'https://cdn.mezon.ai/1/clip.mp4', filetype: 'video/mp4', message_id: 'm3' };
+		const container = document.body.appendChild(document.createElement('div'));
+		const root = createRoot(container);
+		const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+		try {
+			flushSync(() => root.render(<MessageModalImage />));
+			const button = container.querySelector<HTMLButtonElement>('button[aria-label="jumpToMessage"]');
+			if (!button) throw new Error('Missing Jump to Message button');
+			button.focus();
+			const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+			button.dispatchEvent(space);
+			expect(space.defaultPrevented).toBe(false);
+			button.click();
+			expect(mockJumpToMessage).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'm3', channelId: 'c1' }));
+		} finally {
+			root.unmount();
+			container.remove();
+			pause.mockRestore();
+		}
+	});
+
+	it.each([undefined, '0'])('does not offer a jump when the selected attachment has message id %s', (message_id) => {
+		mockCurrentAttachment = { id: 'a2', url: 'https://cdn.mezon.ai/1/photo.png', filetype: 'image/png', message_id };
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		expect(renderer.root.findAllByType('button').some((item) => item.props['aria-label'] === 'jumpToMessage')).toBe(false);
+		act(() => renderer.unmount());
+	});
 
 	it('opens the channel of a search hit, not a message with the same id in the open channel', () => {
 		mockMessages = { 'c1/m1': { id: 'm1', channel_id: 'c1', clan_id: 'clan' } };

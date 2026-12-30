@@ -181,6 +181,13 @@
 	"appearance": "외관",
 	"theme": "테마",
 	"todayAt": "오늘",
+	"datePicker": {
+		"date": "날짜",
+		"calendar": "달력",
+		"previous": "이전",
+		"next": "다음",
+		"clear": "모두 지우기"
+	},
 	"today": "오늘",
 	"yesterdayAt": "어제",
 	"todayAtTime": "오늘 {{time}}",

@@ -1,5 +1,5 @@
-import { ColorRoleProvider, useEscapeKeyClose } from '@mezon/core';
-import { selectAllAccount, selectMemberClanByUserId, useAppSelector } from '@mezon/store';
+import { ColorRoleProvider, useEnsureClanMember, useEscapeKeyClose } from '@mezon/core';
+import { selectAllAccount, selectCurrentClanId, selectMemberClanByUserId, useAppSelector } from '@mezon/store';
 import type { IMessageWithUser } from '@mezon/utils';
 import { KEY_KEYBOARD, generateE2eId, isImageFileType } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
@@ -23,7 +23,10 @@ type ModalAddPinMessProps = {
 export const ModalAddPinMess = (props: ModalAddPinMessProps) => {
 	const { mess, channelLabel, closeModal, handlePinMessage, mode } = props;
 	const { t } = useTranslation('pinMessage');
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const isDM = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
 	const userId = useSelector(selectAllAccount)?.user?.id;
+	useEnsureClanMember(currentClanId, userId, !isDM);
 	const currentClanUser = useAppSelector((state) => selectMemberClanByUserId(state, userId as string));
 	const { previewMessage, remainingImageCount } = useMemo(() => {
 		const attachments = mess.attachments ?? [];
@@ -37,8 +40,6 @@ export const ModalAddPinMess = (props: ModalAddPinMessProps) => {
 			remainingImageCount: imageAttachments.length - 1
 		};
 	}, [mess]);
-
-	const isDM = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
 
 	const descriptionText = useMemo(() => {
 		if (isDM) {

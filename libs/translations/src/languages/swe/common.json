@@ -181,6 +181,13 @@
 	"appearance": "Utseende",
 	"theme": "Tema",
 	"todayAt": "Idag vid",
+	"datePicker": {
+		"date": "Datum",
+		"calendar": "Kalender",
+		"previous": "Föregående",
+		"next": "Nästa",
+		"clear": "Rensa allt"
+	},
 	"today": "Idag",
 	"yesterdayAt": "Igår vid",
 	"todayAtTime": "Idag vid {{time}}",

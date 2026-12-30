@@ -38,7 +38,13 @@ jest.mock('../decorations/decorations.slice', () => ({
 	fetchClanUserDecorations: jest.fn((clanId: string) => ({ type: 'decorations/fetchClanUserDecorations', payload: clanId }))
 }));
 jest.mock('../wallet/wallet.slice', () => ({ walletActions: {} }));
-jest.mock('../direct/status.slice', () => ({ convertStatusClan: jest.fn(), selectStatusEntities: jest.fn(), statusActions: {} }));
+jest.mock('../direct/status.slice', () => ({
+	convertStatusClan: jest.fn(),
+	selectStatusEntities: jest.fn(),
+	statusActions: {
+		upsertCustomStatuses: jest.fn((payload: unknown) => ({ type: 'status/upsertCustomStatuses', payload }))
+	}
+}));
 jest.mock('../helpers', () => ({
 	getMezonCtx: () => ({}),
 	ensureSession: jest.fn(),
@@ -482,10 +488,10 @@ describe('peer profile bio preservation and clan decoration fetch', () => {
 	});
 
 	it('dispatches fetchClanUserDecorations after fetchClanMembersWithStatus loads and skips on member fetch error', async () => {
+		const listClanUsersStatus = jest.fn().mockResolvedValue({ clan_user_statuses: [{ user_id: PEER_PRO, user_status: 'Busy' }] });
 		jest.mocked(ensureSocket).mockResolvedValue({
 			client: {
-				listUserOnline: jest.fn().mockResolvedValue({ users: [] }),
-				listClanUsersStatus: jest.fn().mockResolvedValue({ clan_user_statuses: [] })
+				listClanUsersStatus
 			},
 			session: { token: 't' }
 		} as never);
@@ -501,6 +507,11 @@ describe('peer profile bio preservation and clan decoration fetch', () => {
 		const getState = () => ({ [USERS_CLANS_FEATURE_KEY]: usersClanReducer(undefined, { type: 'init' }) });
 
 		await fetchClanMembersWithStatus({ clanId: CLAN_1 })(dispatch as never, getState, undefined);
+		expect(listClanUsersStatus).toHaveBeenCalledWith({ token: 't' }, CLAN_1);
+		expect(dispatched).toContainEqual({
+			type: 'status/upsertCustomStatuses',
+			payload: [{ user_id: PEER_PRO, user_status: 'Busy' }]
+		});
 		expect(dispatched).toContainEqual({ type: 'decorations/fetchClanUserDecorations', payload: CLAN_1 });
 
 		dispatched.length = 0;

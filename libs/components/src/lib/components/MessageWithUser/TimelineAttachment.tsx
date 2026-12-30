@@ -241,6 +241,7 @@ const TimelineAttachment = memo(({ message, maxThumbnails = 3, mode }: TimelineA
 							channelId={message.channel_id}
 							topicId={message.topic_id}
 							messageId={message.id}
+							senderName={message.clan_nick || message.display_name || message.username}
 						/>
 					))}
 		</div>

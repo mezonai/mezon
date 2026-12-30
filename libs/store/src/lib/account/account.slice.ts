@@ -22,6 +22,7 @@ import { fetchUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
+import { personalRemindersActions } from '../personalReminders/personalReminders.slice';
 import type { RootState } from '../store';
 import { walletActions } from '../wallet/wallet.slice';
 import { profileBannerUpdated } from './profileBanner.actions';
@@ -149,9 +150,13 @@ export const isFailedPreconditionError = (error: unknown): boolean => {
 export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		const deletedUserId = (thunkAPI.getState() as RootState)?.account?.userProfile?.user?.id || '';
 
 		const response = await mezon.client.deleteAccount(mezon.session);
 		thunkAPI.dispatch(authActions.setLogout());
+		if (deletedUserId) {
+			thunkAPI.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: deletedUserId }));
+		}
 		thunkAPI.dispatch(walletActions.setLogout());
 		clearApiCallTracker();
 		return response;
@@ -577,10 +582,12 @@ export const selectProfileBannerByUserId = createSelector(
 		if (!userId || userId === '0') return undefined;
 		if (account?.user?.id === userId) return account.banner ?? account.user.banner;
 		if (profileBanners?.[userId] !== undefined) return profileBanners[userId];
-		const currentClanBanner = currentClanId ? clans?.[currentClanId]?.entities.entities[userId]?.user?.banner : undefined;
+		const currentClanBanner = currentClanId
+			? (clans?.[currentClanId]?.entities?.entities?.[userId]?.user?.banner ?? clans?.[currentClanId]?.profileCache?.[userId]?.user?.banner)
+			: undefined;
 		if (currentClanBanner !== undefined) return currentClanBanner;
 		for (const clan of Object.values(clans ?? {})) {
-			const banner = clan.entities.entities[userId]?.user?.banner;
+			const banner = clan?.entities?.entities?.[userId]?.user?.banner ?? clan?.profileCache?.[userId]?.user?.banner;
 			if (banner !== undefined) return banner;
 		}
 		const suppliedBanner = profileUser?.id === userId ? profileUser.banner : undefined;

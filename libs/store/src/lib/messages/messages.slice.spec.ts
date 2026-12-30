@@ -417,6 +417,27 @@ it.each([undefined, 'topic'])('inserts a placeholder before session or presign r
 	expect(store.getState().messages.channelMessages[key].entities['900'].isSending).toBe(false);
 });
 
+it('keeps the real avatar off an anonymous message so a reply cannot quote it', async () => {
+	const acknowledgement = deferred<{ message_id: string }>();
+	const { store, client } = setup();
+	client.writeChatMessage.mockReturnValue(acknowledgement.promise);
+	const request = store.dispatch(
+		sendMessage({ ...payload, clanId: '1', content: { t: 'hi' }, attachments: [], avatar: 'https://cdn.example/real.png', anonymous: true })
+	);
+	const [id] = store.getState().messages.channelMessages.channel.ids;
+	expect(store.getState().messages.channelMessages.channel.entities[id].clan_avatar).toBeUndefined();
+	await new Promise(setImmediate);
+	const persona = { username: 'hoicham', avatar: 'https://cdn.example/persona.webp' };
+	store.dispatch(
+		messagesActions.newMessage({ id: '900', channel_id: 'channel', code: 0, content: { t: 'hi' }, create_time_seconds: 1, ...persona } as any)
+	);
+	acknowledgement.resolve({ message_id: '900' });
+	await request.unwrap();
+	const message = store.getState().messages.channelMessages.channel.entities['900'];
+	expect(message).toMatchObject(persona);
+	expect(message.clan_avatar).toBeUndefined();
+});
+
 it('keeps a topic placeholder throughout upload and sends the real channel and topic IDs', async () => {
 	const upload = deferred<string[]>();
 	jest.mocked(getWebUploadedAttachments).mockReturnValue(upload.promise);
@@ -2934,5 +2955,93 @@ describe('reply updates on edit and delete (ASTRA-F1-07)', () => {
 			title: 'Họp',
 			start: 1797904800
 		});
+	});
+
+	it('preserves and updates sender_name and sender_avatar in updateMessageReactions', () => {
+		const initState = messagesReducer(undefined, { type: '@@INIT' });
+		const baseState = messagesReducer(
+			initState,
+			messagesActions.addOneMessage({
+				id: 'msg-react-1',
+				channel_id: 'channel-react',
+				code: TypeMessage.Chat,
+				content: { t: 'hello' },
+				reactions: []
+			} as never)
+		);
+
+		const afterFirst = messagesReducer(
+			baseState,
+			messagesActions.updateMessageReactions({
+				id: 'r-1',
+				channel_id: 'channel-react',
+				message_id: 'msg-react-1',
+				emoji_id: 'emoji-1',
+				emoji: ':+1:',
+				sender_id: 'user-1',
+				sender_name: 'Alice',
+				sender_avatar: 'https://cdn.example/a1.png',
+				count: 1,
+				action: false
+			} as never)
+		);
+
+		expect(afterFirst.channelMessages['channel-react'].entities['msg-react-1']?.reactions).toEqual([
+			expect.objectContaining({
+				emoji_id: 'emoji-1',
+				sender_id: 'user-1',
+				sender_name: 'Alice',
+				sender_avatar: 'https://cdn.example/a1.png',
+				count: 1
+			})
+		]);
+
+		const afterRepeat = messagesReducer(
+			afterFirst,
+			messagesActions.updateMessageReactions({
+				id: 'r-1',
+				channel_id: 'channel-react',
+				message_id: 'msg-react-1',
+				emoji_id: 'emoji-1',
+				emoji: ':+1:',
+				sender_id: 'user-1',
+				sender_name: 'Alice Updated',
+				sender_avatar: 'https://cdn.example/a2.png',
+				count: 1,
+				action: false
+			} as never)
+		);
+
+		expect(afterRepeat.channelMessages['channel-react'].entities['msg-react-1']?.reactions).toEqual([
+			expect.objectContaining({
+				emoji_id: 'emoji-1',
+				sender_id: 'user-1',
+				sender_name: 'Alice Updated',
+				sender_avatar: 'https://cdn.example/a2.png',
+				count: 2
+			})
+		]);
+
+		const afterRemove = messagesReducer(
+			afterRepeat,
+			messagesActions.updateMessageReactions({
+				id: 'r-1',
+				channel_id: 'channel-react',
+				message_id: 'msg-react-1',
+				emoji_id: 'emoji-1',
+				emoji: ':+1:',
+				sender_id: 'user-1',
+				count: 0,
+				action: true
+			} as never)
+		);
+
+		expect(afterRemove.channelMessages['channel-react'].entities['msg-react-1']?.reactions).toEqual([
+			expect.objectContaining({
+				emoji_id: 'emoji-1',
+				sender_id: 'user-1',
+				count: 0
+			})
+		]);
 	});
 });

@@ -19,18 +19,38 @@ type TestRenderer = {
 
 const { act, create } = jest.requireActual<{
 	act: (callback: () => void) => void;
-	create: (element: ReactElement) => TestRenderer;
+	create: (element: ReactElement, options?: { createNodeMock?: (element: ReactElement) => unknown }) => TestRenderer;
 }>('react-test-renderer');
 
 let mockMembers: UsersClanEntity[] = [];
 let mockCreatorId = 'owner-1';
+let mockRemoteUsers: Array<{
+	id?: string;
+	username?: string;
+	display_name?: string;
+	avatar_url?: string;
+	clan_nick?: string;
+	clan_avatar?: string;
+}> = [];
+let mockRemotePending = false;
+
+let mockHasMore = false;
+let mockPaginationLoading = false;
+const mockDispatch = jest.fn(() => Promise.resolve());
 
 jest.mock(
 	'@mezon/store',
 	() => ({
+		getStore: () => ({ getState: () => ({}) }),
 		selectAllUserClans: () => mockMembers,
+		selectClanMembersHasMore: () => mockHasMore,
+		selectClanMembersPaginationLoading: () => mockPaginationLoading,
 		selectCurrentClanCreatorId: () => mockCreatorId,
-		selectTheme: () => 'dark'
+		selectCurrentClanId: () => 'clan-1',
+		selectTheme: () => 'dark',
+		useAppDispatch: () => mockDispatch,
+		useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
+		usersClanActions: { fetchMoreUsersClan: jest.fn((payload: unknown) => ({ type: 'usersClan/fetchMoreUsersClan', payload })) }
 	}),
 	{ virtual: true }
 );
@@ -68,6 +88,17 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+
+jest.mock('../../ChannelSetting/Component/useRemoteClanMembers', () => {
+	const actual = jest.requireActual<typeof import('../../ChannelSetting/Component/useRemoteClanMembers')>(
+		'../../ChannelSetting/Component/useRemoteClanMembers'
+	);
+	return {
+		clanUserFromMentionUser: actual.clanUserFromMentionUser,
+		memberNames: actual.memberNames,
+		useRemoteClanMembers: () => ({ users: mockRemoteUsers, pending: mockRemotePending, profilesOf: () => ({}) })
+	};
+});
 
 jest.mock('../../AvatarImage/AvatarImage', () => ({
 	AvatarImage: () => null
@@ -126,6 +157,12 @@ const getRowTexts = (rows: TestInstance[]) =>
 describe('TransferOwnership settings page', () => {
 	beforeEach(() => {
 		mockCreatorId = 'owner-1';
+		mockRemoteUsers = [];
+		mockRemotePending = false;
+		mockHasMore = false;
+		mockPaginationLoading = false;
+		mockDispatch.mockClear();
+		mockDispatch.mockImplementation(() => Promise.resolve());
 		mockMembers = [
 			makeMember('owner-1', 'owner_user', 'Owner Display', 'Owner Nick'),
 			makeMember('user-2', 'alice_handle', 'Alice Display', 'Alice Nick'),
@@ -207,5 +244,89 @@ describe('TransferOwnership settings page', () => {
 		expect(modals).toHaveLength(1);
 		expect(modals[0].props.member).toEqual(mockMembers[2]);
 		r.unmount();
+	});
+
+	it('merges remote server search results outside page 1, deduplicates local hits, and excludes the owner', () => {
+		mockRemoteUsers = [
+			{ id: 'owner-1', username: 'owner_user', display_name: 'Owner Display' },
+			{ id: 'user-2', username: 'alice_handle', display_name: 'Alice Display', clan_nick: 'Alice Nick' },
+			{ id: 'user-999', username: 'early_joiner', display_name: 'Alice Early', clan_nick: 'Alice Legacy' }
+		];
+
+		const r = renderPage();
+		const searchInput = r.root.findAllByType('input')[0];
+		act(() => {
+			(searchInput.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'alice' } });
+		});
+
+		const rows = r.root.findAll((node) => node.type === 'div' && node.props['data-testid'] === 'transfer-ownership-member-row');
+		expect(rows).toHaveLength(2);
+		const texts = getRowTexts(rows);
+		expect(texts).toContain('alice_handle');
+		expect(texts).toContain('early_joiner');
+		expect(texts).not.toContain('owner_user');
+		r.unmount();
+	});
+
+	it('resets scroll-fetch guard when fetchMoreUsersClan settles even if paginationLoading remained false', async () => {
+		mockHasMore = true;
+		mockPaginationLoading = false;
+		let resolveFirst!: () => void;
+		mockDispatch.mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveFirst = resolve;
+				})
+		);
+
+		const scrollEl = { scrollTop: 950, scrollHeight: 1000, clientHeight: 40 };
+		const prevRaf = globalThis.requestAnimationFrame;
+		const prevCancelRaf = globalThis.cancelAnimationFrame;
+		let pendingRaf: FrameRequestCallback | null = null;
+		globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+			pendingRaf = cb;
+			return 1;
+		}) as typeof requestAnimationFrame;
+		globalThis.cancelAnimationFrame = jest.fn(() => {
+			pendingRaf = null;
+		}) as unknown as typeof cancelAnimationFrame;
+
+		try {
+			let r!: TestRenderer;
+			act(() => {
+				r = create(<TransferOwnership />, {
+					createNodeMock: (el) => ((el.props as Record<string, unknown>)?.onScroll ? scrollEl : null)
+				});
+			});
+			const scrollContainer = r.root.findAll((node) => node.type === 'div' && typeof node.props.onScroll === 'function')[0];
+			const onScroll = scrollContainer.props.onScroll as () => void;
+			const triggerScroll = () => {
+				onScroll();
+				const cb = pendingRaf;
+				pendingRaf = null;
+				cb?.(0);
+			};
+
+			triggerScroll();
+			expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+			// Second scroll while first dispatch is in flight must be ignored.
+			triggerScroll();
+			expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+			await act(async () => {
+				resolveFirst();
+				await Promise.resolve();
+				await Promise.resolve();
+			});
+
+			// Once the dispatch settles, paginationLoading is still false, yet scrolling again triggers the next fetch.
+			triggerScroll();
+			expect(mockDispatch).toHaveBeenCalledTimes(2);
+			r.unmount();
+		} finally {
+			globalThis.requestAnimationFrame = prevRaf;
+			globalThis.cancelAnimationFrame = prevCancelRaf;
+		}
 	});
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ERepeatType } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import ModalCreate from './index';
@@ -58,6 +58,7 @@ jest.mock(
 jest.mock(
 	'@mezon/ui',
 	() => ({
+		DatePicker: ({ selected }: { selected: Date }) => <div data-testid="date-picker" data-date={selected.getTime()} />,
 		TextArea: ({ value, onChange, maxLength }: { value?: string; onChange?: (e: unknown) => void; maxLength?: number }) => (
 			<textarea value={value} onChange={onChange} maxLength={maxLength} />
 		),
@@ -114,11 +115,6 @@ jest.mock('./reviewModal', () => ({
 	)
 }));
 
-jest.mock('./DatePickerWrapper', () => ({
-	__esModule: true,
-	default: ({ selected }: { selected: Date }) => <div data-testid="date-picker" data-date={selected.getTime()} />
-}));
-
 jest.mock('../../../ModalValidateFile/ModalOverData', () => ({
 	ModalErrorTypeUpload: () => null,
 	ModalOverData: () => null
@@ -127,6 +123,11 @@ jest.mock('../../../ModalValidateFile/ModalOverData', () => ({
 describe('ModalCreate prefill', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
+		jest.useFakeTimers({ now: new Date(2026, 11, 25, 12) });
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
 	});
 
 	it('sanitizes topic, truncates description to 255 chars, skips mount time reset, clamps cross-midnight end, and resets weekend EVERY_WEEKDAY', async () => {
@@ -180,9 +181,11 @@ describe('ModalCreate prefill', () => {
 		expect(freqSelect.props.value).toBe(ERepeatType.DOES_NOT_REPEAT);
 
 		// Start time preserved at 23:30 (not reset to getDefaultCreateEventTimes), end time clamped on same day to 23:45 (> 23:30)
+		const datePicker = renderer.root.findAll((node) => node.props['data-testid'] === 'date-picker')[0];
 		const startPicker = renderer.root.findAll((node) => node.props['data-testid'] === 'time-picker-timeStart')[0];
 		const endPicker = renderer.root.findAll((node) => node.props['data-testid'] === 'time-picker-timeEnd')[0];
 		const satMidnightMs = new Date(2026, 11, 26, 0, 0, 0, 0).getTime();
+		expect(datePicker.props['data-date']).toBe(satMidnightMs);
 		expect(startPicker.props['data-value']).toBe(satMidnightMs + (23 * 60 + 30) * 60 * 1000);
 		expect(endPicker.props['data-value']).toBe(satMidnightMs + (23 * 60 + 45) * 60 * 1000);
 

@@ -24,6 +24,7 @@ import { ChannelType } from 'mezon-js';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
 import ChannelTopbar from '.';
+import { AudioPlayerBar } from '../AudioPlayer/AudioPlayerBar';
 
 export type ChannelTopbarProps = {
 	readonly channel?: Readonly<IChannel> | null;
@@ -124,24 +125,27 @@ const Topbar = memo(({ isHidden = false, children }: { isHidden?: boolean; child
 					: 'none';
 
 	return (
-		<div
-			ref={topbarRef}
-			data-side-panel={sidePanelType}
-			data-tight={isLiquidGlass && topbarTightMode ? topbarTightMode : undefined}
-			className={`mz-topbar-float ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 h-heightTopBar p-3 min-w-0 items-center ${
-				isSidePanelOpen
-					? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
-					: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`
-			} max-sbm:w-full max-sbm:h-[50px] max-sbm:right-0 flex-shrink fixed z-10 border-b-theme-nav text-theme-primary`}
-		>
+		<>
+			<AudioPlayerBar sidePanel={sidePanelType} />
 			<div
-				aria-hidden="true"
-				className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
-			/>
-			<ChannelTopbar isSidePanelOpen={isLiquidGlass && isSidePanelOpen} isCompact={isLiquidGlass && (isSidePanelOpen || isTightTopbar)}>
-				{children}
-			</ChannelTopbar>
-		</div>
+				ref={topbarRef}
+				data-side-panel={sidePanelType}
+				data-tight={isLiquidGlass && topbarTightMode ? topbarTightMode : undefined}
+				className={`mz-topbar-float mt-[var(--mz-audio-bar-shift,0px)] ${isTopbarHidden ? 'hidden' : 'flex'} border-b-theme-primary bg-theme-chat max-sbm:bg-transparent max-sbm:z-20 h-heightTopBar p-3 min-w-0 items-center ${
+					isSidePanelOpen
+						? `sbm:left-[344px] ${isTopicPanelOpen ? 'sbm:right-[500px]' : 'sbm:right-[510px]'} sbm:w-auto`
+						: `sbm:right-0 sbm:w-widthThumnailAttachment ${isStreamChatOpen ? 'xl:left-[344px] xl:right-[500px] xl:w-auto' : ''}`
+				} max-sbm:w-full max-sbm:h-[50px] max-sbm:right-0 flex-shrink fixed z-10 border-b-theme-nav text-theme-primary`}
+			>
+				<div
+					aria-hidden="true"
+					className="mz-topbar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
+				/>
+				<ChannelTopbar isSidePanelOpen={isLiquidGlass && isSidePanelOpen} isCompact={isLiquidGlass && (isSidePanelOpen || isTightTopbar)}>
+					{children}
+				</ChannelTopbar>
+			</div>
+		</>
 	);
 });
 

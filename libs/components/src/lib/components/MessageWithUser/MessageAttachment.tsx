@@ -297,6 +297,7 @@ const Attachments: React.FC<{
 							channelId={message.channel_id}
 							topicId={message.topic_id}
 							messageId={message.id}
+							senderName={message.clan_nick || message.display_name || message.username}
 							isPresignPending={message.isSending || isPresignPendingForUrl(audioItem.url)}
 							quickReaction={quickReactionTarget === 'audio' && index === audio.length - 1 ? quickReaction : undefined}
 						/>

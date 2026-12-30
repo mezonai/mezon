@@ -1,5 +1,5 @@
 /**
- * Mezon Grammar Client (JavaScript / TypeScript / Electron / React Native)
+ * Mezon Grammar Client (JavaScript / TypeScript / React Native)
  * 100% Client-side, zero-dependency Vietnamese grammar corrector & next-word suggester.
  * Does not expose or require any server/API.
  */

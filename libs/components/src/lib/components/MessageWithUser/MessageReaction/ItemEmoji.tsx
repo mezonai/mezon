@@ -60,7 +60,7 @@ function ItemEmoji({ emoji, message, isTopic }: EmojiItemProps) {
 	}
 
 	return (
-		<Tooltip overlay={<UserReactionPanel message={message} emojiShowPanel={emoji} isTopic={isTopic} />} placement="top">
+		<Tooltip overlay={<UserReactionPanel message={message} emojiShowPanel={emoji} isTopic={isTopic} />} placement="top" destroyTooltipOnHide>
 			<div
 				ref={chipRef}
 				className={`mz-reaction-pill relative h-6 rounded-md w-fit min-w-12 px-1.5 gap-1.5 flex flex-row noselect

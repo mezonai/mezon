@@ -1,43 +1,42 @@
 import type { RootState } from '@mezon/store';
 import {
+	selectAudioBarTrack,
 	selectAudioPlayerTrack,
-	selectCurrentChannelId,
-	selectCurrentClanId,
-	selectDmGroupCurrentId,
 	selectGroupCallJoined,
 	selectIsInCall,
 	selectIsJoin,
+	selectIsLiveActive,
 	selectJoinedCall,
 	selectVoiceJoined,
 	useAppSelector
 } from '@mezon/store';
-import { isRealClanId } from '@mezon/utils';
-import { useEffect, useRef } from 'react';
-import { getCurrentAudioTrackId, pauseAudioForCall, resumeAudioAfterCall, stopAudioPlayer } from './audioPlayer';
+import { useEffect } from 'react';
+import { finishAudioTrack, getCurrentAudioTrackId, pauseAudioForCall, resumeAudioAfterCall, stopAudioPlayer, unmuteAudio } from './audioPlayer';
 
-const selectOpenConversationId = (state: RootState) =>
-	(!isRealClanId(selectCurrentClanId(state)) ? selectDmGroupCurrentId(state) : selectCurrentChannelId(state)) || '';
-
-const selectInCall = (state: RootState) =>
-	!!(selectVoiceJoined(state) || selectGroupCallJoined(state) || selectIsJoin(state) || selectJoinedCall(state) || selectIsInCall(state));
+export const selectInCall = (state: RootState) =>
+	!!(
+		selectVoiceJoined(state) ||
+		selectGroupCallJoined(state) ||
+		selectIsJoin(state) ||
+		selectIsLiveActive(state) ||
+		selectJoinedCall(state) ||
+		selectIsInCall(state)
+	);
 
 export function AudioPlayerSession() {
 	const track = useAppSelector(selectAudioPlayerTrack);
-	const openConversationId = useAppSelector(selectOpenConversationId);
+	const barTrack = useAppSelector(selectAudioBarTrack);
 	const inCall = useAppSelector(selectInCall);
-	const openedRef = useRef(openConversationId);
 
 	useEffect(() => () => stopAudioPlayer(), []);
 
 	useEffect(() => {
-		if (openedRef.current === openConversationId) return;
-		openedRef.current = openConversationId;
-		stopAudioPlayer();
-	}, [openConversationId]);
+		if (!track && getCurrentAudioTrackId()) finishAudioTrack();
+	}, [track]);
 
 	useEffect(() => {
-		if (!track && getCurrentAudioTrackId()) stopAudioPlayer();
-	}, [track]);
+		if (!barTrack) unmuteAudio();
+	}, [barTrack]);
 
 	useEffect(() => {
 		if (inCall) pauseAudioForCall();

@@ -33,6 +33,10 @@ import { SfuRaisingHandControl } from './RaisingHandControl';
 import { ScreenDrawControl } from './ScreenDrawControl';
 import { ScreenShareControl } from './ScreenShareControl';
 import { SFU_CONTROL_BUTTON_CLASS } from './controlStyles';
+import { foldTools, recordingNeedsOwnRow, type FoldableTool } from './toolbarFold';
+import { useStayInRoom } from './useStayInRoom';
+
+const STACKED_BAR_BELOW_WIDTH = 768;
 
 interface SfuControlBarProps {
 	joinRole: 'speaker' | 'audience';
@@ -173,22 +177,33 @@ export const SfuControlBar = ({
 	const { t } = useTranslation('channelVoice');
 	const [moreOpen, setMoreOpen] = useState(false);
 	const [moreMaxHeight, setMoreMaxHeight] = useState<number>();
-	const [compact, setCompact] = useState(false);
+	const [barWidth, setBarWidth] = useState(Number.POSITIVE_INFINITY);
+	const [stackedBar, setStackedBar] = useState(false);
 	const footerRef = useRef<HTMLElement>(null);
 	const moreRef = useRef<HTMLDivElement>(null);
+	const morePanelRef = useRef<HTMLDivElement>(null);
+	useStayInRoom(morePanelRef);
 	const agentToggle = useSfuAgentToggle(isExternalCalling, roomId, agentActive, onDismissAgentHint);
 	const breakoutRoom = useSelector(selectBreakoutRoom);
 	const voiceInfo = useSelector(selectVoiceInfo);
 	const inBreakoutRoom = Boolean(breakoutRoom && voiceInfo?.channelId === breakoutRoom.roomId);
 	const hostedBreakout = useSelector((state: RootState) => selectHostedBreakoutByChannelId(state, voiceInfo?.channelId || ''));
-	const [hasManageClanPermission] = usePermissionChecker([EPermission.manageClan]);
+	const [hasManageClanPermission, hasManageChannelPermission] = usePermissionChecker([EPermission.manageClan, EPermission.manageChannel]);
 	const recording = useSelector(selectVoiceRecording);
 	const canRecord = useMemo(() => detectRecorderCapabilities().supported, []);
+	const canShareScreen = useMemo(() => typeof navigator.mediaDevices?.getDisplayMedia === 'function', []);
 	useEffect(() => {
 		const footer = footerRef.current;
 		if (!footer || typeof ResizeObserver === 'undefined') return;
-		const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 720));
-		observer.observe(footer);
+		const observer = new ResizeObserver(([entry]) => {
+			setBarWidth(entry.contentRect.width);
+			setStackedBar(window.innerWidth < STACKED_BAR_BELOW_WIDTH);
+			const room = footer.parentElement;
+			if (!room) return;
+			const barSpace = room.getBoundingClientRect().bottom - footer.getBoundingClientRect().top;
+			room.parentElement?.style.setProperty('--mz-sfu-bar-space', `${barSpace}px`);
+		});
+		observer.observe(footer, { box: 'border-box' });
 		return () => observer.disconnect();
 	}, []);
 	useEffect(() => {
@@ -206,7 +221,25 @@ export const SfuControlBar = ({
 	const showRecordingBadge = recording.status !== 'idle' && recording.status !== 'starting' && recording.status !== 'error';
 	const hostingBreakout = Boolean(hostedBreakout && hostedBreakout.roomIds.length > 0);
 	const showComment = !isExternalCalling && !isFullScreen && !!onToggleComment;
-	const showCompactCommentDot = compact && showComment && commentsHidden && hasUnseenComments;
+	const showBreakoutReturn = inBreakoutRoom && !isExternalCalling && !!onToggleBreakoutModal;
+	const availableTools: Record<FoldableTool, boolean> = {
+		reactions: !isExternalCalling,
+		comment: showComment,
+		agent: hasManageChannelPermission || !!isExternalCalling,
+		raiseHand: !isExternalCalling,
+		draw: !!screenDrawMode && !!onScreenDrawToggle,
+		popout: showPopout,
+		fullscreen: showFullScreen
+	};
+	const tools = (Object.keys(availableTools) as FoldableTool[]).filter((tool) => availableTools[tool]);
+	const fixedButtonCount = (joinRole === 'speaker' ? 3 : 1) + (showBreakoutReturn ? 1 : 0) + 2;
+	const foldedTools = stackedBar ? tools : foldTools(barWidth, fixedButtonCount, tools);
+	const recordingOnOwnRow = showRecordingBadge && (stackedBar || recordingNeedsOwnRow(barWidth, fixedButtonCount, tools));
+	const recordingOnBar = showRecordingBadge && !recordingOnOwnRow;
+	const isFolded = (tool: FoldableTool) => foldedTools.includes(tool);
+	const isOnBar = (tool: FoldableTool) => availableTools[tool] && !isFolded(tool);
+	const hasSideTools = recordingOnBar || (['reactions', 'comment', 'draw', 'popout', 'fullscreen'] as const).some(isOnBar);
+	const showMoreCommentDot = isFolded('comment') && commentsHidden && hasUnseenComments;
 	const toggleMore = () => {
 		const anchor = moreRef.current;
 		const room = footerRef.current?.parentElement;
@@ -221,8 +254,7 @@ export const SfuControlBar = ({
 	);
 	const menuSections = [
 		[
-			compact &&
-				!isExternalCalling &&
+			isFolded('raiseHand') &&
 				menuItem(
 					'raise-hand',
 					<MezonIcon icon={MzIcons20.mzHandRaise} className="size-4" />,
@@ -230,7 +262,7 @@ export const SfuControlBar = ({
 					raisingHand.onToggle,
 					raisingHand.active ? 'mz-sfu-more-item-active' : ''
 				),
-			compact && (
+			isFolded('agent') && (
 				<SfuAgentControl
 					key="agent"
 					asMenuItem
@@ -242,16 +274,14 @@ export const SfuControlBar = ({
 			)
 		],
 		[
-			compact &&
-				!isExternalCalling &&
+			isFolded('reactions') &&
 				menuItem('reactions', <MezonIcon icon={MzIcons20.mzEmoji} className="size-4" />, t('reactions'), () => onEmojiPanelChange(true)),
-			compact &&
-				showComment &&
+			isFolded('comment') &&
 				menuItem(
 					'comment',
 					<span className="relative flex">
 						<MezonIcon icon={MzIcons20.mzMessageAdd} className="size-4" />
-						{showCompactCommentDot && <span className="btn-primary absolute -right-1 -top-1 size-2 rounded-full" />}
+						{showMoreCommentDot && <span className="btn-primary absolute -right-1 -top-1 size-2 rounded-full" />}
 					</span>,
 					commentsHidden ? t('comment.show') : t('comment.button'),
 					() => onToggleComment?.()
@@ -287,8 +317,7 @@ export const SfuControlBar = ({
 				)
 		],
 		[
-			compact &&
-				screenDrawMode &&
+			isFolded('draw') &&
 				onScreenDrawToggle &&
 				menuItem(
 					'draw',
@@ -297,8 +326,7 @@ export const SfuControlBar = ({
 					onScreenDrawToggle,
 					screenDrawActive ? 'mz-sfu-more-item-active' : ''
 				),
-			compact &&
-				showPopout &&
+			isFolded('popout') &&
 				menuItem(
 					'popout',
 					<MezonIcon icon={MzIcons20.mzExternalLink} className="size-4" />,
@@ -306,8 +334,7 @@ export const SfuControlBar = ({
 					onTogglePopout,
 					isPopoutOpen ? 'mz-sfu-more-item-active' : ''
 				),
-			compact &&
-				showFullScreen &&
+			isFolded('fullscreen') &&
 				menuItem(
 					'fullscreen',
 					<MezonIcon icon={isFullScreen ? MzIcons20.mzFullscreenExit : MzIcons20.mzFullscreen} className="size-4" />,
@@ -325,18 +352,19 @@ export const SfuControlBar = ({
 	return (
 		<footer
 			ref={footerRef}
-			className="mz-sfu-control-bar relative z-20 flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-theme-setting-nav px-4 h-[70px] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2"
+			className="mz-sfu-control-bar relative z-20 flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-theme-setting-nav px-4 pt-[var(--mz-sfu-recording-row,0px)] h-[calc(70px_+_var(--mz-sfu-recording-row,0px))] max-md:h-auto max-md:flex max-md:flex-col max-md:justify-center max-md:gap-3 max-md:px-2 max-md:py-2"
 		>
 			<div
 				aria-hidden="true"
 				className="mz-sfu-control-bar-glass-bg mz-glass-surface mz-glass-bar pointer-events-none absolute inset-0 rounded-[inherit]"
 			/>
-			<div
-				className={`flex flex-1 basis-0 min-w-max items-center justify-start gap-3 ${
-					showRecordingBadge ? 'max-md:flex-none max-md:basis-auto max-md:justify-center' : 'max-md:hidden'
-				}`}
-			>
-				{!compact && !isExternalCalling && (
+			{recordingOnOwnRow && (
+				<div className="mz-sfu-recording-row !absolute inset-x-0 top-2.5 flex justify-center max-md:!relative max-md:top-0">
+					<RecordingControl channelLabel={channelLabel} showToggle={false} />
+				</div>
+			)}
+			<div className={`flex flex-1 basis-0 min-w-max items-center justify-start gap-3 max-md:hidden ${hasSideTools ? '' : 'hidden'}`}>
+				{isOnBar('reactions') && (
 					<div className="max-md:hidden">
 						<EmojiReactionControl
 							isGridView={isGridView}
@@ -346,15 +374,15 @@ export const SfuControlBar = ({
 						/>
 					</div>
 				)}
-				{!compact && showComment && (
+				{isOnBar('comment') && onToggleComment && (
 					<div className="max-md:hidden">
 						<CommentControl active={showCommentInput} hidden={commentsHidden} hasUnseen={hasUnseenComments} onToggle={onToggleComment} />
 					</div>
 				)}
-				<RecordingControl channelLabel={channelLabel} showToggle={false} />
+				{recordingOnBar && <RecordingControl channelLabel={channelLabel} showToggle={false} />}
 			</div>
 			<div
-				className="flex shrink-0 items-center justify-center gap-3 max-md:gap-2"
+				className="flex shrink-0 md:mx-auto items-center justify-center gap-3 max-md:gap-2 max-md:flex-wrap"
 				data-e2e={generateE2eId('clan_page.screen.voice_room.control_bar')}
 			>
 				{joinRole === 'audience' && (
@@ -418,7 +446,7 @@ export const SfuControlBar = ({
 					/>
 				)}
 				{joinRole === 'speaker' && (
-					<div className="max-md:hidden">
+					<div className={canShareScreen ? '' : 'max-md:hidden'}>
 						<ScreenShareControl
 							active={screenSharing}
 							onToggle={onScreenShareToggle}
@@ -428,7 +456,7 @@ export const SfuControlBar = ({
 						/>
 					</div>
 				)}
-				{!compact && (
+				{isOnBar('agent') && (
 					<SfuAgentControl
 						isExternalCalling={isExternalCalling}
 						active={agentActive}
@@ -438,8 +466,8 @@ export const SfuControlBar = ({
 						onDismissHint={onDismissAgentHint}
 					/>
 				)}
-				{!compact && !isExternalCalling && <SfuRaisingHandControl active={raisingHand.active} onToggle={raisingHand.onToggle} />}
-				{inBreakoutRoom && onToggleBreakoutModal && (
+				{isOnBar('raiseHand') && <SfuRaisingHandControl active={raisingHand.active} onToggle={raisingHand.onToggle} />}
+				{showBreakoutReturn && (
 					<BreakoutControl isExternalCalling={isExternalCalling} isOpen={showBreakoutModal} onToggleModal={onToggleBreakoutModal} />
 				)}
 				<div ref={moreRef} className="relative">
@@ -467,7 +495,7 @@ export const SfuControlBar = ({
 								align={{ offset: [0, -12] }}
 								trigger={['click']}
 								overlayClassName="w-auto"
-								visible={compact && showEmojiPanel}
+								visible={isFolded('reactions') && showEmojiPanel}
 								onVisibleChange={(visible) => !visible && onEmojiPanelChange(false)}
 								overlay={
 									<EmojiSuggestionProvider>
@@ -491,9 +519,7 @@ export const SfuControlBar = ({
 									onClick={toggleMore}
 								>
 									<MezonIcon icon={MzIcons24.mzMore} className="text-white" />
-									{showCompactCommentDot && !moreOpen && (
-										<span className="btn-primary absolute right-1 top-1 size-2 rounded-full" />
-									)}
+									{showMoreCommentDot && !moreOpen && <span className="btn-primary absolute right-1 top-1 size-2 rounded-full" />}
 								</button>
 							</Tooltip>
 						</div>
@@ -501,7 +527,8 @@ export const SfuControlBar = ({
 					{moreOpen && menuSections.length > 0 && (
 						<div
 							role="menu"
-							className={`mz-sfu-more-panel ${compact ? 'mz-sfu-more-panel-end' : ''}`}
+							ref={morePanelRef}
+							className="mz-sfu-more-panel"
 							style={{ maxHeight: moreMaxHeight }}
 							onClick={(event) => (event.target as HTMLElement).closest('button') && setMoreOpen(false)}
 						>
@@ -515,12 +542,12 @@ export const SfuControlBar = ({
 				</div>
 				<LeaveButton onLeave={onLeaveRoom} />
 			</div>
-			<div className="flex flex-1 basis-0 min-w-max items-center justify-end gap-1 max-md:hidden">
-				{!compact && screenDrawMode && onScreenDrawToggle && (
+			<div className={`flex flex-1 basis-0 min-w-max items-center justify-end gap-1 max-md:hidden ${hasSideTools ? '' : 'hidden'}`}>
+				{isOnBar('draw') && screenDrawMode && onScreenDrawToggle && (
 					<ScreenDrawControl mode={screenDrawMode} active={screenDrawActive} onToggle={onScreenDrawToggle} />
 				)}
-				{!compact && showPopout && <PopoutControl active={isPopoutOpen} label={popoutLabel} onToggle={onTogglePopout} />}
-				{!compact && showFullScreen && <FullscreenControl active={isFullScreen} onToggle={onFullScreen} />}
+				{isOnBar('popout') && <PopoutControl active={isPopoutOpen} label={popoutLabel} onToggle={onTogglePopout} />}
+				{isOnBar('fullscreen') && <FullscreenControl active={isFullScreen} onToggle={onFullScreen} />}
 			</div>
 		</footer>
 	);

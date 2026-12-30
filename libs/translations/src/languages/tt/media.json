@@ -17,6 +17,7 @@
 		"finishing": "Тәмамлау..."
 	},
 	"audioPlayer": {
+		"voiceMessage": "Тавышлы хәбәр",
 		"play": "Уйнату",
 		"pause": "Туктату",
 		"retry": "Кабат тырышу",
