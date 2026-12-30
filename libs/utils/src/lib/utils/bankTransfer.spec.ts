@@ -121,7 +121,7 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('tcb 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('acb stk 482913')).toEqual({ bin: '970416', acc: '482913' });
-		expect(detectBankTransferInText('stk: 1028984042, ck 25000000 qua tcb')).toEqual({ bin: '970407', acc: '1028984042' });
+		expect(detectBankTransferInText('tcb stk: 1028984042, ck 25000000')).toEqual({ bin: '970407', acc: '1028984042' });
 	});
 
 	it('allows only bank names between the account label and the number, and never a round amount after them', () => {
@@ -144,7 +144,8 @@ describe('bankTransfer utilities', () => {
 	});
 
 	it('reads one to five digits before MB as a file size even next to an account label', () => {
-		expect(detectBankTransferInText('VCB nhé, bill nặng 12 MB, stk: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('bill nặng 12 MB, VCB stk: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('VCB nhé, bill nặng 12 MB, stk: 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('bill nặng 12.5 MB, stk: 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('stk 1028 984 042 MB')).toEqual({ bin: '970422', acc: '1028984042' });
 		expect(detectBankTransferInText('phòng 302\nMB stk 1028984042')).toEqual({ bin: '970422', acc: '1028984042' });
@@ -222,12 +223,24 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('anh Tú VCB stk 1028984042')).toEqual(vcb);
 	});
 
+	it('pairs an account only with a bank that stands right beside it', () => {
+		const vcb = { bin: '970436', acc: '1028984042' };
+		expect(detectBankTransferInText('mở app VCB chuyển vào stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('VCB lỗi rồi, gửi vào stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('gửi vào stk 1028984042 nhé, VCB lỗi rồi')).toBeUndefined();
+		expect(detectBankTransferInText('stk 1028984042 (VCB)')).toEqual(vcb);
+		expect(detectBankTransferInText('STK: 1028984042\nNH: VCB')).toEqual(vcb);
+		expect(detectBankTransferInText('STK: 1028984042\nChủ TK: Nguyễn Văn A\nNgân hàng: VCB')).toEqual(vcb);
+		expect(detectBankTransferInText('Ngân hàng thụ hưởng: VCB\nTên người thụ hưởng: Nguyễn Văn A\nSTK: 1028984042')).toEqual(vcb);
+		expect(detectBankTransferInText('Ngân hàng TMCP Ngoại thương Việt Nam\nSTK: 1028984042')).toEqual(vcb);
+	});
+
 	it('does not read a holder name as a bank', () => {
 		const vcb = { bin: '970436', acc: '1028984042' };
 		expect(detectBankTransferInText('VCB, Chủ TK: NGUYỄN AN BÌNH, STK: 1028984042')).toEqual(vcb);
 		expect(detectBankTransferInText('VCB, Chủ TK: TRẦN TIẾN PHONG, STK: 1028984042')).toEqual(vcb);
 		expect(detectBankTransferInText('VCB stk 1028984042 TRAN AN BINH')).toEqual(vcb);
-		expect(detectBankTransferInText('STK 1028984042 NGUYEN AN BINH VCB')).toEqual(vcb);
+		expect(detectBankTransferInText('STK 1028984042 NGUYEN AN BINH VCB')).toBeUndefined();
 		expect(detectBankTransferInText('Chủ TK: NGUYỄN AN BÌNH, STK: 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('NGUYEN AN BINH STK 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('Ngân hàng: Tiên Phong\nChủ TK: Nguyễn An Bình\nSTK: 1028984042')).toEqual({
@@ -244,7 +257,7 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('Khách hàng: An Bình, STK: 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('tôi An Bình stk 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('VCB, người nhận: An Bình, STK: 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
-		expect(detectBankTransferInText('VCB\nNguyễn An Bình\nstk 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('VCB\nNguyễn An Bình\nstk 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('Ngân hàng thụ hưởng: Quân đội\nSTK: 0987654321')).toEqual(mb);
 	});
 

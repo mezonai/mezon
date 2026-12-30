@@ -319,9 +319,7 @@ export function useChatSending({ mode, channelOrDirect, fromTopic = false }: Use
 				t: content.t?.trim()
 			};
 			addChannelLinkDetails(trimContent);
-			if (!isAttachmentFieldUpdate || attachments.length === 0) {
-				trimContent = applyTextBankTransfer(trimContent, mentions);
-			}
+			trimContent = applyTextBankTransfer(trimContent, mentions);
 			const hasBankTransfer = Boolean((trimContent as Record<string, unknown>)?.bk);
 			const canDetectCalendarOnEdit =
 				!existingMessage ||

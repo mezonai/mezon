@@ -156,6 +156,28 @@ describe('useChatSending calendar intent integration', () => {
 		unmount();
 	});
 
+	it('drops a bk read from an image when an attachment is removed, and keeps only the one from the text', async () => {
+		const imageBk = { bin: '970407', acc: '19035883770012', name: 'DANG QUOC VIET' };
+		const remainingAttachments = [{ url: 'https://cdn.example/photo.jpg', filetype: 'image/jpeg' }];
+		mockExistingMessage = {
+			id: 'msg-photos',
+			code: TypeMessage.Chat,
+			content: { t: 'quét mã này nhé', is_qr: 'true', bk: imageBk },
+			attachments: [{ url: 'https://cdn.example/vietqr.jpg', filetype: 'image/jpeg' }, ...remainingAttachments]
+		};
+		const { hook, unmount } = renderUseChatSending();
+
+		await hook.editSendMessage({ t: 'quét mã này nhé', is_qr: 'true', bk: imageBk }, 'msg-photos', [], remainingAttachments, true);
+		const withoutTextAccount = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(withoutTextAccount.bk).toBeUndefined();
+
+		await hook.editSendMessage({ t: 'vcb stk 1028984042', is_qr: 'true', bk: imageBk }, 'msg-photos', [], remainingAttachments, true);
+		const withTextAccount = JSON.parse(mockUpdateChannelMessage.mock.calls[1][6]);
+		expect(withTextAccount.bk).toEqual({ bin: '970436', acc: '1028984042' });
+
+		unmount();
+	});
+
 	it('strips stale cal and re-runs detection on editSendMessage', async () => {
 		mockExistingMessage = {
 			id: 'msg-1',

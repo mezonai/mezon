@@ -16,7 +16,6 @@ const NAPAS_GUID = 'A000000727';
 const MAX_ACCOUNT_LENGTH = 19;
 const MAX_AMOUNT_LENGTH = 13;
 const MAX_INSPECTABLE_UTF8_BYTES = 1200;
-const MAX_PAIR_CHAR_DISTANCE = 90;
 const ACCOUNT_LABEL_WINDOW = 40;
 
 export const VIETNAM_BANKS: readonly VietnamBankEntry[] = [
@@ -335,10 +334,17 @@ const buildNextAccountRegex = (separators: string) =>
 	new RegExp(`^(?:[${separators}]*|[\\s,:-]*\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')})\\b[\\s:-]*)(?=\\d{9}|${SPLIT_ACCOUNT})`);
 const NEXT_ACCOUNT_REGEX = buildNextAccountRegex(' \\t:-');
 const NEXT_ACCOUNT_AFTER_COMMA_REGEX = buildNextAccountRegex(' \\t:,-');
-const BANK_MARKER_BEFORE_REGEX = /\b(?:(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan)[\s:-]*$/;
+const BANK_MARKERS = '(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan';
+const BANK_MARKER_BEFORE_REGEX = new RegExp(`\\b(?:${BANK_MARKERS})[\\s:-]*$`);
 const BANK_MARKER_AFTER_REGEX = /^ bank\b/;
 const SOURCE_BANK_BEFORE_REGEX = /\b(?:tu|bang|from)(?: (?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))* +$/;
-const HOLDER_NAME_BEFORE_REGEX = /\b(?:chu tk|chu tai khoan|chu the|ctk|ten|nguoi nhan|nguoi huong|thu huong)\b[\s:-]*[^\n,;.!?\d]*$/;
+const HOLDER_LABELS = 'chu tk|chu tai khoan|chu the|ctk|ho ten|ho va ten|ten|nguoi nhan|nguoi huong|nguoi thu huong|thu huong';
+const HOLDER_NAME_BEFORE_REGEX = new RegExp(`\\b(?:${HOLDER_LABELS})\\b[\\s:-]*[^\\n,;.!?\\d]*$`);
+const HOLDER_FIELD_REGEX = new RegExp(`\\b(?:${HOLDER_LABELS})(?: (?:${HOLDER_LABELS}|tai khoan|tk))*\\s*[:-]\\s*[^\\n,;:.!?\\d-]*`, 'g');
+const PAIR_LABEL_WORDS_REGEX = new RegExp(
+	`\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')}|${BANK_MARKERS}|bank|va phat trien nong thon|viet nam)\\b`,
+	'g'
+);
 const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
@@ -912,9 +918,9 @@ function isSourceBank(folded: string, bank: BankMatch, account: AccountCandidate
 	return SOURCE_BANK_BEFORE_REGEX.test(folded.slice(0, bank.start)) && !isLinkedToAccount(folded, bank, account);
 }
 
-function isNearAccount(folded: string, bank: BankMatch, account: AccountCandidate): boolean {
-	const between = textBetween(folded, bank, account);
-	return between.length <= MAX_PAIR_CHAR_DISTANCE && between.split('\n').length <= 3;
+function isAdjacentTo(folded: string, bank: BankMatch, account: AccountCandidate): boolean {
+	const between = textBetween(folded, bank, account).replace(HOLDER_FIELD_REGEX, ' ').replace(PAIR_LABEL_WORDS_REGEX, ' ');
+	return !LETTER_OR_NUMBER_REGEX.test(between);
 }
 
 function isPhraseLinkedBeforeAccount(folded: string, phrase: BankMatch, account: AccountCandidate): boolean {
@@ -942,7 +948,7 @@ function findOnlyBank(folded: string, account: AccountCandidate, bankMatches: re
 	const banks = [...bankNames, ...bankPhrases];
 	if (new Set(banks.map((match) => match.bank.bin)).size !== 1) return undefined;
 	return banks.find(
-		(match) => isNearAccount(folded, match, account) && !belongsToAnotherAccount(folded, match, account) && !isSourceBank(folded, match, account)
+		(match) => isAdjacentTo(folded, match, account) && !belongsToAnotherAccount(folded, match, account) && !isSourceBank(folded, match, account)
 	);
 }
 
