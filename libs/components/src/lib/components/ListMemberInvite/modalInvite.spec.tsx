@@ -15,12 +15,11 @@ type MockInviteResponse = {
 
 const mockWriteText = jest.fn(async (_url: string) => undefined);
 const mockProfile = { user: { id: '123', username: 'alice', display_name: 'Alice' }, short_url: '' };
-const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png', total_members: 128 };
+const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png' };
 const mockCreateInvite = jest.fn<() => Promise<MockInviteResponse>>(async () => ({ invite_link: 'abc-123' }));
 const mockDispatch = jest.fn();
 const mockSetOgpData = jest.fn();
-let mockRosterCapped = false;
-let mockMembersCount = 0;
+let mockMembersCount = 128;
 let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean } | null = null;
 
 jest.mock(
@@ -47,7 +46,6 @@ jest.mock(
 		getStore: () => ({ getState: () => ({}) }),
 		selectCurrentClan: () => mockClan,
 		selectCurrentClanId: () => mockClan.id,
-		selectClanRosterCapped: (_state: unknown, clanId: string) => clanId === mockClan.id && mockRosterCapped,
 		selectMembersClanCount: () => mockMembersCount,
 		referencesActions: { setOgpData: (...args: unknown[]) => mockSetOgpData(...args) }
 	}),
@@ -111,8 +109,7 @@ describe('Profile and clan QR sharing', () => {
 		mockDispatch.mockClear();
 		mockSetOgpData.mockClear();
 		mockListMemberInviteProps = null;
-		mockRosterCapped = false;
-		mockMembersCount = 0;
+		mockMembersCount = 128;
 	});
 
 	it('copies the profile QR URL without offering logo customization', async () => {
@@ -201,7 +198,7 @@ describe('Profile and clan QR sharing', () => {
 			url: `${window.location.origin}/invite/priv-code`,
 			image: mockClan.logo,
 			banner: '',
-			member_count: 0,
+			member_count: 128,
 			clan_id: '123',
 			is_community: undefined,
 			type: 'invite',
@@ -277,17 +274,13 @@ describe('Profile and clan QR sharing', () => {
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
 	});
 
-	it.each([
-		{ rosterCapped: false, expected: 127 },
-		{ rosterCapped: true, expected: mockClan.total_members }
-	])('sends $expected members when rosterCapped is $rosterCapped', async ({ rosterCapped, expected }) => {
-		mockRosterCapped = rosterCapped;
+	it('sends the roster total as the member count', async () => {
 		mockMembersCount = 127;
 		render(<ModalInvite open onClose={jest.fn()} />);
 
 		await screen.findByDisplayValue(`${window.location.origin}/invite/abc-123`);
-		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: expected }));
-		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: expected }));
+		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: 127 }));
+		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: 127 }));
 	});
 
 	it('keeps clan and private-channel invites isolated even when preparedInvite is mismatched or channelId is invalid', async () => {
