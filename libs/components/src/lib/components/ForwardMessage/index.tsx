@@ -30,6 +30,7 @@ import {
 	ModeResponsive,
 	TypeSearch,
 	addAttributesSearchList,
+	createImgproxyUrl,
 	filterListByName,
 	forwardableServerChannels,
 	generateE2eId,
@@ -609,10 +610,12 @@ const ForwardMessageModal = () => {
 			: undefined
 	);
 	const previewMessage = previewOwnerMessage ?? selectedMessage;
-	const previewUrl = previewAttachment?.attachment.url;
+	const previewUrl = previewAttachment?.isVideo ? previewAttachment.attachment.thumbnail : previewAttachment?.attachment.url;
 	const { signCdnUrl, isAwaitingSignature } = useCdnUrlSigner([previewUrl], previewMessage?.channel_id || previewChannelId);
 	const previewSrc =
-		isAttachmentPresignPendingForMessage(previewUrl, previewMessage) || isAwaitingSignature(previewUrl) ? undefined : signCdnUrl(previewUrl);
+		!previewUrl || isAttachmentPresignPendingForMessage(previewAttachment?.attachment.url, previewMessage) || isAwaitingSignature(previewUrl)
+			? undefined
+			: createImgproxyUrl(signCdnUrl(previewUrl), { width: 160, height: 160, resizeType: 'fill' });
 
 	return (
 		<ModalLayout onClose={handleCloseModal}>
@@ -721,21 +724,19 @@ const ForwardMessageModal = () => {
 						</div>
 						{previewAttachment && (
 							<div className="relative w-20 h-20 rounded overflow-hidden bg-theme-input flex-shrink-0">
-								{!previewSrc ? (
-									<div className="w-full h-full" />
-								) : previewAttachment.isVideo ? (
-									<>
-										<video src={previewSrc} className="w-full h-full object-cover" />
-										<div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
-											<MezonIcon icon={MzIcons32.mzPlay} className="text-white" />
-										</div>
-									</>
-								) : (
+								{previewSrc ? (
 									<img
 										src={previewSrc}
 										alt={previewAttachment.attachment.filename || 'attachment'}
 										className="w-full h-full object-cover"
 									/>
+								) : (
+									<div className="w-full h-full" />
+								)}
+								{previewAttachment.isVideo && (
+									<div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
+										<MezonIcon icon={MzIcons32.mzPlay} className="text-white" />
+									</div>
 								)}
 								{allForwardAttachments.length > 1 && (
 									<div className="absolute bottom-1 right-1 bg-black/70 rounded-full w-6 h-6 flex items-center justify-center text-[10px] text-white font-semibold">
