@@ -321,7 +321,7 @@ describe('Admin Full-Stack Refresh Token & Multi-Tab Chaos Integration', () => {
 			const persistedOuter = JSON.parse(memoryLocal.get('persist:auth') ?? '{}');
 			expect(persistedOuter.isLogin).toBe('true');
 			expect(JSON.parse(persistedOuter.session).token).toBe(renewedJwt);
-			expect(JSON.parse(persistedOuter.session).user_id).toBe(UID);
+			expect(JSON.parse(persistedOuter.session).user_id).toBeUndefined();
 		} finally {
 			await runtime.cleanup();
 		}
@@ -406,12 +406,14 @@ describe('Admin Full-Stack Refresh Token & Multi-Tab Chaos Integration', () => {
 		}
 	});
 
-	it('clears persist:auth synchronously and emits 0 error toasts when refresh succeeds but replay still returns 401 (including room statistics)', async () => {
+	it('keeps the renewed session alive and surfaces the error when Dashboard still returns 401 right after a successful renewal, while expiring on Mezon API 401', async () => {
 		const nowSec = Math.floor(Date.now() / 1000);
 		const initialJwt = makeRealJwt(UID, 'tok-1', nowSec + 500);
 		const initialRefresh = makeRealJwt(UID, 'rt-1', nowSec + 86400);
 		const rotatedJwt = makeRealJwt(UID, 'tok-2', nowSec + 600);
 		const rotatedRefresh = makeRealJwt(UID, 'rt-2', nowSec + 86400);
+		const rotatedJwt2 = makeRealJwt(UID, 'tok-3', nowSec + 700);
+		const rotatedRefresh2 = makeRealJwt(UID, 'rt-3', nowSec + 86400);
 
 		memoryLocal.set(
 			'persist:auth',
@@ -428,28 +430,41 @@ describe('Admin Full-Stack Refresh Token & Multi-Tab Chaos Integration', () => {
 			})
 		);
 
+		let refreshCall = 0;
 		fetchMock.mockImplementation(async (url: string) => {
 			if (url.endsWith('/mezon.api.Mezon/SessionRefresh')) {
-				return protoResponse(200, encodeSessionProto(rotatedJwt, rotatedRefresh));
+				refreshCall += 1;
+				return refreshCall === 1
+					? protoResponse(200, encodeSessionProto(rotatedJwt, rotatedRefresh))
+					: protoResponse(200, encodeSessionProto(rotatedJwt2, rotatedRefresh2));
+			}
+			if (url.endsWith('/mezon.api.Mezon/ListApps')) {
+				return protoResponse(401, new Uint8Array());
 			}
 			return jsonResponse(401, 'invalid token');
 		});
 
 		const runtime = await createRealAdminRuntime();
 		try {
-			const action = await runtime.store.dispatch(fetchRoomStatisticsByRoomId({ roomId: 'room-42' }));
-			expect(fetchRoomStatisticsByRoomId.rejected.match(action)).toBe(true);
+			// 1. Dashboard 401 after a successful renewal MUST NOT sign the user out of Admin or Chat, and MUST surface the error.
+			const dashAction = await runtime.store.dispatch(fetchRoomStatisticsByRoomId({ roomId: 'room-42' }));
+			expect(fetchRoomStatisticsByRoomId.rejected.match(dashAction)).toBe(true);
+			expect(runtime.store.getState().auth.isLogin).toBe(true);
+			expect(runtime.store.getState().auth.session?.token).toBe(rotatedJwt);
+			expect(readStoredSession()?.token).toBe(rotatedJwt);
+			expect(runtime.store.getState().dashboard.transcriptRoomDetailsById['room-42']?.statisticsError).toBe('invalid token');
+			expect(runtime.store.getState()[TOASTS_FEATURE_KEY].toastErrors.length).toBe(1);
 
-			// Session must be completely cleared in Redux, localStorage, AND sessionBridge so /login or remounts never resurrect it!
+			// 2. Core Mezon API 401 after renewal still clears persist:auth synchronously with 0 additional auth-token error toasts.
+			const appsAction = await runtime.store.dispatch(fetchApplications({}));
+			expect(fetchApplications.rejected.match(appsAction)).toBe(true);
 			expect(runtime.store.getState().auth.session).toBeNull();
 			expect(runtime.store.getState().auth.isLogin).toBe(false);
 			expect(readStoredSession()).toBeNull();
 			expect(getLastSessionSnapshot()?.session).toBeNull();
 			expect(JSON.parse(memoryLocal.get('persist:auth') ?? '{}').session).toBe('null');
 			expect(JSON.parse(memoryLocal.get('persist:auth') ?? '{}').isLogin).toBe('false');
-
-			// Error listener must NOT emit any toast for AdminSessionExpiredError even when stringified in room detail rejection.
-			expect(runtime.store.getState()[TOASTS_FEATURE_KEY].toastErrors).toEqual([]);
+			expect(runtime.store.getState()[TOASTS_FEATURE_KEY].toastErrors.length).toBe(1);
 		} finally {
 			setAuthPersistPaused(true);
 			await runtime.cleanup();
@@ -694,7 +709,7 @@ describe('Admin Full-Stack Refresh Token & Multi-Tab Chaos Integration', () => {
 			documentListeners.get('visibilitychange')?.forEach((cb) => cb());
 			expect(chatTab.store.getState().auth.session?.token).toBe(adminRotatedJwt);
 			expect(chatTab.store.getState().auth.session?.refresh_token).toBe(adminRotatedRt);
-			expect(chatTab.store.getState().auth.session?.user_id).toBe(UID);
+			expect(chatTab.store.getState().auth.session?.user_id).toBeUndefined();
 		} finally {
 			await chatTab.cleanup();
 		}
@@ -747,6 +762,8 @@ describe('Admin Full-Stack Refresh Token & Multi-Tab Chaos Integration', () => {
 
 			const dashResult = await runtime.store.dispatch(fetchAllClansMetrics({ start: '2026-12-20', end: '2026-12-29' }));
 			expect(fetchAllClansMetrics.rejected.match(dashResult)).toBe(true);
+			// Dashboard 403 must NOT trigger a second SessionRefresh on the shared session.
+			expect(refreshCalls).toBe(1);
 
 			// User's valid session MUST remain intact (persistent 403 is RBAC denial, not invalid session!).
 			expect(runtime.store.getState().auth.isLogin).toBe(true);
@@ -836,7 +853,7 @@ describe('Admin Full-Stack Refresh Token & Multi-Tab Chaos Integration', () => {
 			expect(seenAuthHeader).toBe(`Bearer ${freshSubJwt}`);
 			expect(runtime.store.getState().auth.session?.token).toBe(freshSubJwt);
 			expect(runtime.store.getState().auth.session?.refresh_token).toBe(freshSubRt);
-			expect(runtime.store.getState().auth.session?.user_id).toBe(UID);
+			expect(runtime.store.getState().auth.session?.user_id).toBeUndefined();
 		} finally {
 			await runtime.cleanup();
 		}

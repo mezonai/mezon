@@ -107,9 +107,9 @@ describe('dashboard.slice 401/403 token refresh recovery', () => {
 		delete (globalThis as { localStorage?: unknown }).localStorage;
 	});
 
-	it.each([401, 403])('refreshes and replays GET dashboard requests when server rejects token with HTTP %i', async (status) => {
+	it('refreshes and replays GET dashboard requests when server rejects token with HTTP 401', async () => {
 		const store = makeStore();
-		fetchMock.mockResolvedValueOnce(jsonResponse(status, 'invalid token')).mockResolvedValueOnce(
+		fetchMock.mockResolvedValueOnce(jsonResponse(401, 'invalid token')).mockResolvedValueOnce(
 			jsonResponse(200, {
 				success: true,
 				data: { labels: ['2026-12-28'], active_users: ['10'], active_channels: ['4'], total_messages: ['99'] }
@@ -125,6 +125,21 @@ describe('dashboard.slice 401/403 token refresh recovery', () => {
 		expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${token('fresh-access')}`);
 		expect(store.getState().auth.session?.token).toBe(token('fresh-access'));
 		expect(publishSessionUpdate).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not renew the shared session when dashboard returns HTTP 403 permission denial', async () => {
+		const store = makeStore();
+		fetchMock.mockResolvedValueOnce(jsonResponse(403, 'forbidden: insufficient dashboard permission'));
+
+		const action = await store.dispatch(fetchAllClansMetrics({ start: '2026-12-21', end: '2026-12-28', rangeType: 'daily' }));
+
+		expect(fetchAllClansMetrics.rejected.match(action)).toBe(true);
+		expect(fetchSessionRefresh).not.toHaveBeenCalled();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(store.getState().auth.isLogin).toBe(true);
+		expect(store.getState().auth.session?.token).toBe(token('stale-access'));
+		expect(store.getState().dashboard.error).toBe('forbidden: insufficient dashboard permission');
+		expect(publishSessionUpdate).not.toHaveBeenCalled();
 	});
 
 	it('preserves POST JSON headers and body when replaying CSV export after 401 invalid token', async () => {
@@ -175,18 +190,40 @@ describe('dashboard.slice 401/403 token refresh recovery', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(6);
 	});
 
-	it('expires and clears the Redux session for AdminGate redirect when replay also returns 401', async () => {
+	it('keeps the renewed session and surfaces the dashboard error when replay after a successful renewal still returns 401', async () => {
 		const store = makeStore();
-		fetchMock.mockResolvedValue(jsonResponse(401, 'invalid token'));
+		fetchMock.mockResolvedValue(jsonResponse(401, 'dashboard unauthorized'));
 
 		const action = await store.dispatch(fetchRooms({ page: 1, limit: 10 }));
 
 		expect(fetchRooms.rejected.match(action)).toBe(true);
-		expect((action.payload as Error)?.name).toBe('AdminSessionExpiredError');
+		expect(action.payload).toBe('dashboard unauthorized');
 		expect(fetchSessionRefresh).toHaveBeenCalledTimes(1);
 		expect(fetchMock).toHaveBeenCalledTimes(2);
-		expect(store.getState().auth.session).toBeNull();
-		expect(store.getState().auth.isLogin).toBe(false);
+		expect(store.getState().auth.isLogin).toBe(true);
+		expect(store.getState().auth.session?.token).toBe(token('fresh-access'));
+		expect(store.getState().dashboard.error).toBe('dashboard unauthorized');
+	});
+
+	it('expires and clears the Redux session for AdminGate redirect when dashboard returns 401 and SessionRefresh refuses the refresh token', async () => {
+		jest.useFakeTimers();
+		try {
+			const store = makeStore();
+			fetchMock.mockResolvedValueOnce(jsonResponse(401, 'invalid token'));
+			jest.mocked(fetchSessionRefresh).mockResolvedValue({ status: 401, tokens: null });
+
+			const dispatchPromise = store.dispatch(fetchRooms({ page: 1, limit: 10 }));
+			await jest.advanceTimersByTimeAsync(1100);
+			const action = await dispatchPromise;
+
+			expect(fetchRooms.rejected.match(action)).toBe(true);
+			expect((action.payload as Error)?.name).toBe('AdminSessionExpiredError');
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			expect(store.getState().auth.session).toBeNull();
+			expect(store.getState().auth.isLogin).toBe(false);
+		} finally {
+			jest.useRealTimers();
+		}
 	});
 
 	it('refreshes and replays across all remaining clan/channel/user/CSV/transcript room detail endpoints on 401', async () => {

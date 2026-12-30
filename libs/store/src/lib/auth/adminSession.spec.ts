@@ -375,6 +375,22 @@ describe('getAdminSession', () => {
 		expect(result.token).toBe(token('third-try-access'));
 	});
 
+	it('does not inject user_id onto a renewed sign-in session that had none so fcm.slice keeps notifications active', async () => {
+		const { user_id: _omitted, ...signInSessionWithoutUserId } = baseSession;
+		storeSession(signInSessionWithoutUserId);
+		const tokens = { token: token('fresh-access-no-uid-field'), refresh_token: token('fresh-refresh-no-uid-field') };
+		jest.mocked(isJwtExpired).mockImplementation((value) => value === signInSessionWithoutUserId.token);
+		jest.mocked(fetchSessionRefresh).mockResolvedValueOnce({ status: 200, tokens });
+
+		const ctx = makeContext({ ...signInSessionWithoutUserId });
+		const renewed = await getAdminSession(ctx as never);
+
+		expect('user_id' in renewed).toBe(false);
+		expect(renewed.user_id).toBeUndefined();
+		expect('user_id' in (readStoredSession() ?? {})).toBe(false);
+		expect('user_id' in (ctx.getState().auth.session ?? {})).toBe(false);
+	});
+
 	it('evicts oldest entries cleanly after 40+ rejected tokens while keeping recent rejections blocked', async () => {
 		jest.mocked(isJwtExpired).mockReturnValue(false);
 		let counter = 0;

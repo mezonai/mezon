@@ -287,7 +287,6 @@ export type RenewedTokens = {
 	refresh_token: string;
 	api_url?: string;
 	id_token?: string;
-	user_id?: string;
 };
 export type SessionRefreshResponse = { status: number; tokens: RenewedTokens | null };
 
@@ -330,13 +329,11 @@ export async function fetchSessionRefresh(
 					return { status: response.status, tokens: null };
 				}
 				const nextRefreshToken = session.refresh_token?.trim() || cleanRefreshToken;
-				const nextUserId = session.user_id?.trim();
 				const renewed: RenewedTokens = {
 					token: nextToken,
 					refresh_token: nextRefreshToken,
 					...(session.api_url?.trim() ? { api_url: session.api_url.trim() } : {}),
-					...(session.id_token?.trim() ? { id_token: session.id_token.trim() } : {}),
-					...(nextUserId && nextUserId !== '0' ? { user_id: nextUserId } : {})
+					...(session.id_token?.trim() ? { id_token: session.id_token.trim() } : {})
 				};
 				return { status: response.status, tokens: renewed };
 			}

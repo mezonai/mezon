@@ -1,7 +1,6 @@
 import {
 	clearServerIssuedToken,
 	fetchSessionRefresh,
-	getSessionUserId,
 	isAllowedHost,
 	isExplicitlyLoggedOutInStorage,
 	isJwtExpired,
@@ -172,22 +171,13 @@ function hasFreshToken(context: AdminSessionContext, session: ISession): boolean
 
 function mergeRenewedAdminSession(
 	current: ISession,
-	tokens: { token: string; refresh_token: string; api_url?: string; id_token?: string; user_id?: string }
+	tokens: { token: string; refresh_token: string; api_url?: string; id_token?: string }
 ): ISession {
 	const safeApiUrl = isTrustedApiUrl(tokens.api_url) ?? current.api_url;
-	const cleanRenewedUserId = tokens.user_id?.trim() && tokens.user_id.trim() !== '0' ? tokens.user_id.trim() : undefined;
-	const cleanCurrentUserId = current.user_id?.trim() && current.user_id.trim() !== '0' ? current.user_id.trim() : undefined;
-	const derivedUserId =
-		cleanRenewedUserId ??
-		cleanCurrentUserId ??
-		(typeof getSessionUserId === 'function'
-			? (getSessionUserId({ token: tokens.token, refresh_token: tokens.refresh_token }) ?? undefined)
-			: undefined);
 	return {
 		...current,
 		...tokens,
-		api_url: safeApiUrl,
-		...(derivedUserId ? { user_id: derivedUserId } : {})
+		api_url: safeApiUrl
 	};
 }
 
@@ -273,7 +263,7 @@ export async function getAdminSession(context: AdminSessionContext, { rejectedSe
 
 	const commitRenewedSession = (
 		current: ISession,
-		tokens: { token: string; refresh_token: string; api_url?: string; id_token?: string; user_id?: string }
+		tokens: { token: string; refresh_token: string; api_url?: string; id_token?: string }
 	): ISession => {
 		const nextSession = mergeRenewedAdminSession(current, tokens);
 		if (!isSameAdminSession(nextSession, session)) throw createSessionChangedError();

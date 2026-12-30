@@ -1,7 +1,7 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { AdminSessionContext } from '../auth/adminSession';
-import { expireAdminSession, getAdminSession } from '../auth/adminSession';
+import { getAdminSession } from '../auth/adminSession';
 
 import type { RootState } from '../store';
 
@@ -408,18 +408,9 @@ export async function fetchDashboardWithAuth(
 		});
 
 	let res = await doFetch(session.token);
-	if (res.status === 401 || res.status === 403) {
+	if (res.status === 401) {
 		session = await getAdminSession(thunkAPI, { rejectedSession: session });
 		res = await doFetch(session.token);
-	}
-	if (res.status === 401) {
-		let path = url;
-		try {
-			path = new URL(url).pathname;
-		} catch {
-			// Keep raw URL path if relative.
-		}
-		expireAdminSession(thunkAPI, session, `HTTP ${path} 401`);
 	}
 	return res;
 }

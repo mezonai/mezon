@@ -93,7 +93,7 @@ describe('fetchSessionRefresh', () => {
 		jest.restoreAllMocks();
 	});
 
-	it('preserves non-empty api_url, id_token, and user_id metadata while trimming tokens', async () => {
+	it('preserves non-empty api_url and id_token while omitting user_id so fcm session comparison stays intact', async () => {
 		const fetchMock = jest.mocked(globalThis.fetch);
 		const encoded = Session.encode(
 			Session.fromPartial({
@@ -118,10 +118,10 @@ describe('fetchSessionRefresh', () => {
 				token: 'new-jwt',
 				refresh_token: 'new-rt',
 				api_url: 'https://api2.mezon.ai',
-				id_token: 'id-tok-2',
-				user_id: '1767478432163199777'
+				id_token: 'id-tok-2'
 			}
 		});
+		expect('user_id' in (res.tokens ?? {})).toBe(false);
 	});
 
 	it('returns HTTP 200 with null tokens instead of status 0 when a proxy returns non-protobuf HTML', async () => {

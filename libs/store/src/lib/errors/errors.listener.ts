@@ -193,7 +193,6 @@ errorListenerMiddleware.startListening({
 							lowerToastMessage === 'empty session' ||
 							lowerToastMessage.includes('adminsessionexpirederror') ||
 							lowerToastMessage.includes('auth token') ||
-							lowerToastMessage.includes('invalid token') ||
 							lowerToastMessage.includes('malformed') ||
 							lowerToastMessage.includes('token expired') ||
 							lowerToastMessage.includes('session has expired'))
