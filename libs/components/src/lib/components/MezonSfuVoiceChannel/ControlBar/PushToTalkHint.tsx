@@ -1,5 +1,7 @@
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStayInRoom } from './useStayInRoom';
 
 interface PushToTalkHintProps {
 	active: boolean;
@@ -9,9 +11,14 @@ interface PushToTalkHintProps {
 export const PushToTalkHint = ({ active, onDismiss }: PushToTalkHintProps) => {
 	const { t } = useTranslation('channelVoice');
 	const accent = active ? 'text-green-400' : 'text-yellow-400';
+	const hintRef = useRef<HTMLDivElement>(null);
+	useStayInRoom(hintRef);
 
 	return (
-		<div className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-[7px] w-80 max-md:hidden">
+		<div
+			ref={hintRef}
+			className="pointer-events-none absolute bottom-full left-[-16px] z-30 mb-[calc(7px_+_var(--mz-sfu-recording-row,0px))] w-80 max-md:hidden"
+		>
 			<div className="pointer-events-auto relative rounded-lg border border-white/10 bg-zinc-800 p-4 text-left shadow-xl">
 				<div className="flex items-center gap-2">
 					<MezonIcon icon={MzIcons20.mzPtt} className={`shrink-0 ${accent}`} />
@@ -30,6 +37,7 @@ export const PushToTalkHint = ({ active, onDismiss }: PushToTalkHintProps) => {
 				<p className="mt-2 text-xs text-white/70">{t('pushToTalk.hintBody')}</p>
 				<span
 					aria-hidden="true"
+					style={{ marginLeft: 'calc(-1 * var(--mz-room-shift, 0px))' }}
 					className="absolute -bottom-[5px] left-[34px] h-2 w-2 rotate-45 border-b border-r border-white/10 bg-zinc-800"
 				/>
 			</div>

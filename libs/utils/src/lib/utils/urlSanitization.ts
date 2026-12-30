@@ -62,8 +62,14 @@ export const MEZON_CDN_DOMAINS = [...(process.env.NX_MEZON_CDN_URL ? [process.en
 
 export const CLOUDFLARE_CDN_DOMAINS = [...(process.env.NX_CLOUDFLARE_CDN_URL ? [process.env.NX_CLOUDFLARE_CDN_URL] : ['https://cdn.komu.vn'])];
 
+export const US_CDN_DOMAINS = [...(process.env.NX_US_CDN_URL ? [process.env.NX_US_CDN_URL.replace(/\/+$/, '')] : [])];
+
 export function isMezonCdnUrl(url: string | undefined): boolean {
-	return isFromAllowedDomain(url, MEZON_CDN_DOMAINS) || isCloudflareCdnUrl(url);
+	return isFromAllowedDomain(url, MEZON_CDN_DOMAINS) || isCloudflareCdnUrl(url) || isUsCdnUrl(url);
+}
+
+export function isUsCdnUrl(url: string | undefined): boolean {
+	return isFromAllowedDomain(url, US_CDN_DOMAINS);
 }
 
 export function isCloudflareCdnUrl(url: string | undefined): boolean {
@@ -139,10 +145,17 @@ export function isHttpOrHttpsUrl(url: string | undefined): url is string {
 	}
 }
 
+const MEZON_SHORT_LINK_HOST = /^(https?:\/\/)(?:s\.mezon\.ai|mzlk\.me)(?=[/?#]|$)/i;
+
 export function safeShareUrl(value?: string): string {
 	if (!isHttpOrHttpsUrl(value) || /[\r\n\t]/.test(value)) return '';
 	const url = new URL(value);
-	return url.username || url.password ? '' : value.trim();
+	if (url.username || url.password) return '';
+	return value.trim().replace(MEZON_SHORT_LINK_HOST, '$1s.mezon.ai');
+}
+
+export function toQrUrl(url: string): string {
+	return url.replace(MEZON_SHORT_LINK_HOST, '$1mzlk.me');
 }
 
 export function meetingShareUrl(room?: { short_url?: string; external_link?: string } | null, origin?: string): string {

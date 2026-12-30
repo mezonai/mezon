@@ -182,8 +182,6 @@ const SettingItem = ({ onItemClick, initSetting }: { onItemClick?: (settingName:
 					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Language</button>
 					<br />
 					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Streamer Mode</button>
-					<br />
-					<button className="p-2 text-[16px] font-medium w-[170px] rounded-[5px] text-left mt-1 ml-[-8px] ">Advanced</button>
 				</div>
 				<hr className="border-t-theme-primary mt-4" />
 				<br />

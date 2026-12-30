@@ -415,7 +415,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm">
 					{isMicMuted && <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" />}
 					<span className="truncate">{label}</span>
-					<ProNameBadge userId={tileUserId} />
+					<ProNameBadge userId={tileUserId} onDark />
 				</div>
 				{mode !== 'pip' && (
 					<div className="absolute top-2 left-2 rounded-md bg-black/60 p-1.5 text-white opacity-0 transition-opacity duration-200 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">

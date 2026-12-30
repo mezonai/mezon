@@ -64,11 +64,12 @@ export type ProNameBadgeProps = {
 	badge?: string;
 	large?: boolean;
 	className?: string;
+	onDark?: boolean;
 };
 
-type BadgeProps = Pick<ProNameBadgeProps, 'large' | 'className'>;
+type BadgeProps = Pick<ProNameBadgeProps, 'large' | 'className' | 'onDark'>;
 
-const ProBadge = memo(({ large, className }: BadgeProps) => {
+const ProBadge = memo(({ large, className }: Pick<ProNameBadgeProps, 'large' | 'className'>) => {
 	const { t } = useTranslation('userProfile');
 	const proLabel = t('badges.mezonPro');
 
@@ -79,7 +80,7 @@ const ProBadge = memo(({ large, className }: BadgeProps) => {
 	);
 });
 
-const WornClanBadge = memo(({ badge, className }: { badge: string; className?: string }) => {
+const WornClanBadge = memo(({ badge, className, onDark }: { badge: string; className?: string; onDark?: boolean }) => {
 	const parsed = useMemo(() => parseClanBadgeRef(badge), [badge]);
 	const clanId = parsed?.clanId;
 	const badgeId = parsed?.badgeId;
@@ -89,14 +90,14 @@ const WornClanBadge = memo(({ badge, className }: { badge: string; className?: s
 	);
 	useClanBadgesInView(clanIds);
 
-	return <ClanBadgeChip badge={clanBadge} className={className} />;
+	return <ClanBadgeChip badge={clanBadge} className={className} onDark={onDark} />;
 });
 
-const NameBadge = ({ badge, ...props }: BadgeProps & { badge: string }) => {
+const NameBadge = ({ badge, large, className, onDark }: BadgeProps & { badge: string }) => {
 	if (badge === NAME_BADGE_PRO) {
-		return <ProBadge {...props} />;
+		return <ProBadge large={large} className={className} />;
 	}
-	return badge ? <WornClanBadge badge={badge} className={props.className} /> : null;
+	return badge ? <WornClanBadge badge={badge} className={className} onDark={onDark} /> : null;
 };
 
 const UserNameBadge = ({ userId, anonymous, ...props }: Omit<ProNameBadgeProps, 'badge'>) => {
