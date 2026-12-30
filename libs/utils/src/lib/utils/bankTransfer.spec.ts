@@ -182,9 +182,14 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('VCB\nstk 1028984042\nMB\nstk 1234567890')).toBeUndefined();
 		expect(detectBankTransferInText('stk 1028984042 ngân hàng VCB, tk 1234567890 ngân hàng MB')).toBeUndefined();
 		expect(detectBankTransferInText('STK: 1028984042, MB 1234567890')).toBeUndefined();
+		expect(detectBankTransferInText('STK: 1028984042, MB 1234 567 890')).toBeUndefined();
+		expect(detectBankTransferInText('STK: 1028984042, MB 0987 654321')).toBeUndefined();
+		expect(detectBankTransferInText('STK: 1028984042, MB, 1234567890')).toBeUndefined();
 		expect(detectBankTransferInText('STK: 1028984042, MB STK: 1903588377 0012')).toBeUndefined();
 		expect(detectBankTransferInText('VCB stk 1028984042, nhắc lại stk 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('STK 1028984042 VCB\n0987654321')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('STK 1028984042 VCB, 0987654321')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('STK 1028984042 VCB 500.000.000')).toEqual({ bin: '970436', acc: '1028984042' });
 	});
 
 	it('sends bk only when the message has exactly one bank', () => {
@@ -196,6 +201,9 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('chuyển vào Quân đội, stk 1234567890 từ VCB nhé')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển tới Quân đội - stk 1234567890 từ VCB nhé')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển vào Quân đội\nstk 1234567890 từ VCB nhé')).toBeUndefined();
+		expect(detectBankTransferInText('Quân đội stk 1234567890 VCB')).toBeUndefined();
+		expect(detectBankTransferInText('Quân đội, stk 1234567890 VCB')).toBeUndefined();
+		expect(detectBankTransferInText('VCB stk 1028984042 An Bình')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('Vietcombank (VCB) stk 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
 	});
 
@@ -205,6 +213,11 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('chuyển từ VCB sang stk 1028984042 nhé')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển vào stk 1028984042 từ tài khoản VCB nhé')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển từ ngân hàng Quân đội sang stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển từ app VCB sang stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển từ ví VCB sang stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển bằng VCB vào stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển vào stk 1028984042 bằng app VCB nhé')).toBeUndefined();
+		expect(detectBankTransferInText('transfer from VCB to stk 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển vào VCB, stk 1028984042 từ VCB nhé')).toEqual(vcb);
 		expect(detectBankTransferInText('anh Tú VCB stk 1028984042')).toEqual(vcb);
 	});
@@ -253,6 +266,9 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('VCB stk 1028984042 500 nghìn')).toEqual(vcb);
 		expect(detectBankTransferInText('VCB stk 1028984042 500 ngàn')).toEqual(vcb);
 		expect(detectBankTransferInText('VCB stk 1028984042 500000 đồng')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500 k')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500 đồng')).toEqual(vcb);
+		expect(detectBankTransferInText('VCB stk 1028984042 500000 d')).toEqual(vcb);
 		expect(detectBankTransferInText('VCB stk 1028984042 2 củ')).toEqual(vcb);
 		expect(detectBankTransferInText('VCB stk 1028984042 đóng quỹ')).toEqual(vcb);
 	});
@@ -266,6 +282,9 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('tcb stk 19035883 770000 đóng quỹ')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 19035883 770012 cũ')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 19035883 770012 k?')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903588377 123 k?')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903588377 012 k')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903588377 123 đồng ý')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 19035883 770012 ngân hàng Techcombank')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 19035883 770012 Triệu Văn A')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 1903588377 00-12')).toBeUndefined();

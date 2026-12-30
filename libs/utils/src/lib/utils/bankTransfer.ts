@@ -313,9 +313,10 @@ const MASKED_MARKDOWN_TYPES = new Set(['pre', 'c', 'code', 'lk', 'lk_yt', 'lk_fb
 const URL_REGEX = /https?:\/\/[^\s<>"]+/gi;
 const GROUPED_AMOUNT = '[1-9]\\d{0,2}(?:[.,]\\d{3})+(?!\\d)';
 const ATTACHED_MULTIPLIED_AMOUNT = '[1-9]\\d{0,3}(?:[.,]\\d+)?(?:k|cu|ngan|nghin|trieu|tr)';
-const SPACED_MULTIPLIED_AMOUNT = '[1-9]\\d{0,2}(?:[.,]\\d+)? (?:nghin|trieu|tr)';
+const SPACED_MULTIPLIED_AMOUNT = '[1-9]\\d{0,2}(?:[.,]\\d+)? (?:nghin|trieu|tr|k(?! ?\\?))';
 const WHOLE_AMOUNT = '[1-9]\\d*(?:[.,]\\d+)?(?:dong|d| ?(?:vnd|usd|\\$))';
-const AMOUNT_WITH_CURRENCY = `(?:${ATTACHED_MULTIPLIED_AMOUNT}|${SPACED_MULTIPLIED_AMOUNT}|${WHOLE_AMOUNT})\\d{0,3}(?![a-z0-9])`;
+const ROUND_AMOUNT = '[1-9]\\d*000 d';
+const AMOUNT_WITH_CURRENCY = `(?:${ATTACHED_MULTIPLIED_AMOUNT}|${SPACED_MULTIPLIED_AMOUNT}|${WHOLE_AMOUNT}|${ROUND_AMOUNT})\\d{0,3}(?![a-z0-9])`;
 const DASHED_DATE = '(?<= )(?:0?[1-9]|[12]\\d|3[01])-(?:0?[1-9]|1[0-2])(?:-\\d{4})?(?![.-]?\\d)';
 const CLOCK_TIME = '\\d{1,2}h(?:\\d{2})?(?![a-z0-9])';
 const DATE_OR_TIME = `(?:\\d{1,2}[/:]\\d|${DASHED_DATE}|${CLOCK_TIME})`;
@@ -328,10 +329,15 @@ const ACCOUNT_CANDIDATE_REGEX = new RegExp(
 	'g'
 );
 const BANK_ACCOUNT_LINK_REGEX = /^(?:[ \t:]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
-const NEXT_ACCOUNT_REGEX = /^(?:[ \t:-]*|[\s,:-]*\b(?:so tai khoan|tai khoan|so tk|stk|tk)\b[\s:-]*)(?=\d{9})/;
+const BANK_PHRASE_LINK_REGEX = /^(?:[\s:,-]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
+const SPLIT_ACCOUNT = `(?!${GROUPED_AMOUNT})(?=(?:\\d[ .-]?){9})(?:\\d{3,5}[ .-]\\d{5,9}|\\d{1,4}([ .-])\\d{1,4}(?:\\1\\d{1,4}){1,3})`;
+const buildNextAccountRegex = (separators: string) =>
+	new RegExp(`^(?:[${separators}]*|[\\s,:-]*\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')})\\b[\\s:-]*)(?=\\d{9}|${SPLIT_ACCOUNT})`);
+const NEXT_ACCOUNT_REGEX = buildNextAccountRegex(' \\t:-');
+const NEXT_ACCOUNT_AFTER_COMMA_REGEX = buildNextAccountRegex(' \\t:,-');
 const BANK_MARKER_BEFORE_REGEX = /\b(?:(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan)[\s:-]*$/;
 const BANK_MARKER_AFTER_REGEX = /^ bank\b/;
-const SOURCE_BANK_BEFORE_REGEX = /\btu(?: (?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))* +$/;
+const SOURCE_BANK_BEFORE_REGEX = /\b(?:tu|bang|from)(?: (?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))* +$/;
 const HOLDER_NAME_BEFORE_REGEX = /\b(?:chu tk|chu tai khoan|chu the|ctk|ten|nguoi nhan|nguoi huong|thu huong)\b[\s:-]*[^\n,;.!?\d]*$/;
 const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
@@ -354,6 +360,7 @@ function clarifyCurrencyWords(text: string): string {
 	return text
 		.normalize('NFC')
 		.replace(/(000 ?)(?:đồng|đ)(?!\p{L})/giu, '$1vnd')
+		.replace(/(?<!\d)([1-9]\d{0,2} )(?:đồng|đ)(?!\p{L}| (?:ý|nghiệp))/gu, '$1vnd')
 		.replace(/(\d ?)ngàn(?!\p{L})/giu, '$1nghin')
 		.replace(/(\d ?)củ(?!\p{L})/giu, '$1trieu');
 }
@@ -910,8 +917,13 @@ function isNearAccount(folded: string, bank: BankMatch, account: AccountCandidat
 	return between.length <= MAX_PAIR_CHAR_DISTANCE && between.split('\n').length <= 3;
 }
 
+function isPhraseLinkedBeforeAccount(folded: string, phrase: BankMatch, account: AccountCandidate): boolean {
+	return phrase.end <= account.start && BANK_PHRASE_LINK_REGEX.test(folded.slice(phrase.end, account.start));
+}
+
 function belongsToAnotherAccount(folded: string, bank: BankMatch, account: AccountCandidate): boolean {
-	const gap = NEXT_ACCOUNT_REGEX.exec(folded.slice(bank.end));
+	const nextAccountRegex = isLinkedToAccount(folded, bank, account) ? NEXT_ACCOUNT_REGEX : NEXT_ACCOUNT_AFTER_COMMA_REGEX;
+	const gap = nextAccountRegex.exec(folded.slice(bank.end));
 	return gap !== null && bank.end + gap[0].length !== account.start;
 }
 
@@ -920,7 +932,12 @@ function findOnlyBank(folded: string, account: AccountCandidate, bankMatches: re
 	const bankNames = separateMatches.filter((match) => !match.isEverydayPhrase);
 	const isBankNameLinked = bankNames.some((name) => isLinkedToAccount(folded, name, account));
 	const isBankPhrase = bankNames.length ? isPossibleBankPhrase : isClearBankPhrase;
-	const bankPhrases = isBankNameLinked ? [] : separateMatches.filter((match) => match.isEverydayPhrase && isBankPhrase(folded, match.start));
+	const bankPhrases = separateMatches.filter(
+		(match) =>
+			match.isEverydayPhrase &&
+			isBankPhrase(folded, match.start) &&
+			(!isBankNameLinked || isPhraseLinkedBeforeAccount(folded, match, account))
+	);
 
 	const banks = [...bankNames, ...bankPhrases];
 	if (new Set(banks.map((match) => match.bank.bin)).size !== 1) return undefined;
