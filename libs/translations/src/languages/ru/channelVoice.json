@@ -213,9 +213,9 @@
 		"undo": "Отменить",
 		"redo": "Повторить",
 		"clear": "Стереть все рисунки",
-		"textPlaceholder": "Введите заметку, Enter — разместить",
-		"commit": "Разместить (Enter)",
-		"cancel": "Отмена (Esc)"
+		"textPlaceholder": "Введите заметку, Esc или {{shortcut}} — завершить",
+		"commit": "Разместить (Esc, {{shortcut}})",
+		"cancel": "Отмена"
 	},
 	"breakout": {
 		"title": "Сессионные залы",

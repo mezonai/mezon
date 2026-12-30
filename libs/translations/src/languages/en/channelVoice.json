@@ -220,9 +220,9 @@
 		"undo": "Undo",
 		"redo": "Redo",
 		"clear": "Clear all drawings",
-		"textPlaceholder": "Type a note, Enter to place",
-		"commit": "Place (Enter)",
-		"cancel": "Cancel (Esc)"
+		"textPlaceholder": "Type a note, Esc or {{shortcut}} to finish",
+		"commit": "Place (Esc, {{shortcut}})",
+		"cancel": "Cancel"
 	},
 	"breakout": {
 		"title": "Breakout rooms",

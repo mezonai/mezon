@@ -213,9 +213,9 @@
 		"undo": "Rückgängig",
 		"redo": "Wiederholen",
 		"clear": "Alle Zeichnungen löschen",
-		"textPlaceholder": "Notiz eingeben, Enter zum Platzieren",
-		"commit": "Platzieren (Enter)",
-		"cancel": "Abbrechen (Esc)"
+		"textPlaceholder": "Notiz eingeben, Esc oder {{shortcut}} zum Beenden",
+		"commit": "Platzieren (Esc, {{shortcut}})",
+		"cancel": "Abbrechen"
 	},
 	"breakout": {
 		"title": "Breakout-Räume",
