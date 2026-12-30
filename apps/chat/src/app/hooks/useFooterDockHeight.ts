@@ -34,14 +34,12 @@ export const useIsLiquidGlassDesktop = () => {
 };
 
 export const useFooterDockHeight = (footerId = 'clan-footer') => {
-	const isActive = useIsLiquidGlassDesktop();
-
 	useEffect(() => {
 		if (typeof document === 'undefined') {
 			return;
 		}
 		const rootStyle = document.documentElement?.style;
-		if (!isActive || typeof ResizeObserver === 'undefined') {
+		if (typeof ResizeObserver === 'undefined') {
 			rootStyle?.removeProperty(FOOTER_DOCK_VAR);
 			return;
 		}
@@ -74,7 +72,5 @@ export const useFooterDockHeight = (footerId = 'clan-footer') => {
 			observer.disconnect();
 			rootStyle?.removeProperty(FOOTER_DOCK_VAR);
 		};
-	}, [isActive, footerId]);
-
-	return isActive;
+	}, [footerId]);
 };

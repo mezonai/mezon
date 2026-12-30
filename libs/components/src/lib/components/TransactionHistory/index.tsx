@@ -1,3 +1,4 @@
+import { useEscapeKeyClose } from '@mezon/core';
 import {
 	fetchLoadMoreTransaction,
 	fetchTransactionDetail,
@@ -46,6 +47,8 @@ const TransactionHistory = ({ onClose }: IProps) => {
 	const [isLoadingMore, setIsLoadingMore] = useState(false);
 	const [isDetailLoading, setIsDetailLoading] = useState(false);
 	const scrollContainerRef = useRef<HTMLDivElement>(null);
+	const modalRef = useRef<HTMLDivElement>(null);
+	useEscapeKeyClose(modalRef, onClose);
 
 	const currentData = walletLedger || [];
 	const hasData = currentData.length > 0;
@@ -200,6 +203,7 @@ const TransactionHistory = ({ onClose }: IProps) => {
 
 	const handleFilterChange = (filter: FilterType) => {
 		if (activeFilter !== filter) {
+			modalRef.current?.focus();
 			setActiveFilter(filter);
 		}
 	};
@@ -221,10 +225,15 @@ const TransactionHistory = ({ onClose }: IProps) => {
 	);
 
 	return (
-		<div className="outline-none justify-center flex overflow-x-hidden items-center overflow-y-auto fixed inset-0 z-30 focus:outline-none bg-black bg-opacity-80 dark:text-white text-black hide-scrollbar overflow-hidden">
-			<div className="relative w-full sm:h-auto rounded-xl max-w-[800px] mx-4 transition-all duration-300">
-				<div className="dark:bg-bgPrimary bg-bgLightMode rounded-t-xl border-b dark:border-gray-700 border-gray-200">
-					<div className="flex items-center justify-between p-6 bg-theme-surface rounded-t-lg">
+		<div
+			ref={modalRef}
+			tabIndex={-1}
+			data-mz-portal-modal="true"
+			className="outline-none justify-center flex overflow-x-hidden items-center overflow-y-auto fixed inset-0 z-30 focus:outline-none bg-black bg-opacity-80 bg-modal-overlay dark:text-white text-black hide-scrollbar overflow-hidden"
+		>
+			<div className="mz-glass-modal mz-glass-modal-dense bg-theme-surface relative w-full sm:h-auto rounded-xl max-w-[800px] mx-4 overflow-hidden transition-all duration-300">
+				<div className="border-b border-color-theme">
+					<div className="flex items-center justify-between p-6">
 						<div className="flex items-center gap-3">
 							<div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 dark:from-blue-600 dark:to-purple-700 flex items-center justify-center shadow-lg">
 								<MezonIcon icon={MzIcons40.mzHistory} className="text-white" />
@@ -235,14 +244,17 @@ const TransactionHistory = ({ onClose }: IProps) => {
 							</div>
 						</div>
 						<div className="flex items-center gap-2 text-theme-primary">
-							<button onClick={refreshData} className="p-2 rounded-lg bg-item-theme-hover transition-colors mz-hover">
+							<button
+								onClick={refreshData}
+								className="flex size-9 items-center justify-center rounded-lg bg-item-theme-hover transition-colors mz-hover"
+							>
 								<span className={`inline-flex ${isLoading ? 'animate-spin' : ''}`}>
 									<MezonIcon icon={MzIcons20.mzRefresh} className="text-[var(--mz-icon)]" />
 								</span>
 							</button>
 							<button
 								onClick={onClose}
-								className="p-2 rounded-lg  bg-item-theme-hover transition-colors"
+								className="flex size-9 items-center justify-center rounded-lg bg-item-theme-hover transition-colors"
 								data-e2e={generateE2eId('send_token.modal.transaction_history.item.button.close_transaction')}
 							>
 								<MezonIcon icon={MzIcons20.mzClose} className="text-[var(--mz-icon)]" />
@@ -251,9 +263,9 @@ const TransactionHistory = ({ onClose }: IProps) => {
 					</div>
 				</div>
 
-				<div className="rounded-b-xl bg-theme-surface">
-					<div className="px-6 pt-4 bg-theme-surface">
-						<div className="flex gap-2 mb-4 border-b dark:border-gray-700 border-gray-200 pb-4">
+				<div>
+					<div className="px-6 pt-4">
+						<div className="flex gap-2 mb-4 border-b border-color-theme pb-4">
 							{[
 								{ type: TRANSACTION_FILTERS.ALL, label: TAB_LABELS.ALL, color: 'blue' },
 								{ type: TRANSACTION_FILTERS.SENT, label: TAB_LABELS.SENT, color: 'red' },
@@ -263,7 +275,7 @@ const TransactionHistory = ({ onClose }: IProps) => {
 									key={tab.type}
 									onClick={() => handleFilterChange(tab.type as FilterType)}
 									disabled={isLoading}
-									className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+									className={`flex-1 min-w-0 px-1 sm:flex-none sm:px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
 										activeFilter === tab.type
 											? `bg-${tab.color}-100 text-${tab.color}-700 dark:bg-${tab.color}-900/30 dark:text-${tab.color}-400 shadow-sm`
 											: 'text-theme-primary bg-item-theme-hover'
@@ -276,7 +288,10 @@ const TransactionHistory = ({ onClose }: IProps) => {
 						</div>
 					</div>
 
-					<div ref={scrollContainerRef} className="px-6 pb-6 space-y-4 h-[450px] overflow-y-auto thread-scroll relative">
+					<div
+						ref={scrollContainerRef}
+						className="px-6 pb-6 space-y-4 h-[450px] max-h-[calc(100dvh-330px)] overflow-y-auto thread-scroll relative"
+					>
 						{!hasData && isLoading ? (
 							renderSkeletons()
 						) : hasData ? (
@@ -291,11 +306,11 @@ const TransactionHistory = ({ onClose }: IProps) => {
 									>
 										<div className="p-4">
 											<div className="flex items-center justify-between">
-												<div className="grid grid-cols-[225px_1fr] items-center w-full gap-4">
+												<div className="grid grid-cols-1 sm:grid-cols-[225px_1fr] items-center w-full gap-2 sm:gap-4">
 													<div className="flex items-center">
 														{renderAmount(item.value, item.hash ?? '', item.from_address ?? '')}
 													</div>
-													<div className="flex flex-col items-start">
+													<div className="flex flex-col items-start pl-10 sm:pl-0">
 														<div className="flex items-center gap-2">
 															<p className="text-theme-primary font-medium text-sm">
 																{t(TRANSACTION_ITEM.ID_PREFIX)}
@@ -346,7 +361,7 @@ const TransactionHistory = ({ onClose }: IProps) => {
 						)}
 					</div>
 
-					<div className="px-6 py-3 bg-theme-surface border-t dark:border-gray-700 border-gray-200 rounded-b-xl">
+					<div className="px-6 py-3 border-t border-color-theme">
 						<div className="flex justify-center items-center text-xs dark:text-gray-400 text-gray-500 h-[40px]">
 							{isLoading || isLoadingMore ? (
 								<div className="flex items-center gap-2">

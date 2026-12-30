@@ -862,6 +862,11 @@ export const blankReferenceObj: ApiMessageRef = {
 	channel_label: ''
 };
 
+export const getPanelProfileTopStyle = (top = 0) => ({
+	top: `${top}px`,
+	translate: `0 clamp(${-top}px, calc(100dvh - 100% - ${top + 8}px), 0px)`
+});
+
 export const handleShowShortProfile = (
 	ref: React.RefObject<HTMLElement>,
 	WIDTH_PANEL_PROFILE: number,

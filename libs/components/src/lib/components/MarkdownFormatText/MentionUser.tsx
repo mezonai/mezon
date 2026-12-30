@@ -1,26 +1,22 @@
 /* eslint-disable @nx/enforce-module-boundaries */
 import { useEnsureClanMember } from '@mezon/core';
 import {
-	getStore,
 	selectChannelMemberByUserIds,
 	selectCurrentChannelId,
 	selectCurrentChannelType,
 	selectCurrentClanId,
-	selectCurrentUserId,
 	selectDmGroupCurrentId,
 	selectMemberByUsername,
 	useAppSelector
 } from '@mezon/store';
 import {
-	HEIGHT_PANEL_PROFILE,
-	HEIGHT_PANEL_PROFILE_DM,
-	HEIGHT_PANEL_PROFILE_DM_PEER,
 	TITLE_MENTION_HERE,
 	WIDTH_CHANNEL_LIST_BOX,
 	WIDTH_CLAN_SIDE_BAR,
 	WIDTH_PANEL_PROFILE,
 	generateE2eId,
-	getNameForPrioritize
+	getNameForPrioritize,
+	getPanelProfileTopStyle
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { ReactNode, RefObject } from 'react';
@@ -129,37 +125,19 @@ const MentionUser = ({
 			}
 			onCloseTooltip?.();
 			const screenX = window.innerWidth;
-			const heightPanel =
-				mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
-					? HEIGHT_PANEL_PROFILE
-					: tagUserId === selectCurrentUserId(getStore().getState())
-						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
-						: HEIGHT_PANEL_PROFILE_DM_PEER;
-			if (window.innerHeight - e.clientY > heightPanel) {
-				setPositionShortUser({
-					top: e.clientY,
-					left:
-						e.clientX < WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + WIDTH_PANEL_PROFILE
-							? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + e.currentTarget.offsetWidth + 24
-							: screenX < e.clientX + WIDTH_PANEL_PROFILE
-								? screenX - WIDTH_PANEL_PROFILE
-								: e.clientX
-				});
-			} else {
-				setPositionShortUser({
-					top: window.innerHeight - heightPanel,
-					left:
-						e.clientX < WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + WIDTH_PANEL_PROFILE
-							? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + e.currentTarget.offsetWidth + 24
-							: screenX < e.clientX + WIDTH_PANEL_PROFILE
-								? screenX - WIDTH_PANEL_PROFILE
-								: e.clientX
-				});
-			}
+			setPositionShortUser({
+				top: e.clientY,
+				left:
+					e.clientX < WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + WIDTH_PANEL_PROFILE
+						? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX + e.currentTarget.offsetWidth + 24
+						: screenX < e.clientX + WIDTH_PANEL_PROFILE
+							? screenX - WIDTH_PANEL_PROFILE
+							: e.clientX
+			});
 			setIsShowPanelChannel(!showProfileUser);
 			openProfileItem();
 		},
-		[checkAnonymous, mode, tagUserId, onCloseTooltip, openProfileItem, showProfileUser]
+		[checkAnonymous, onCloseTooltip, openProfileItem, showProfileUser]
 	);
 
 	const renderPerLine = (render: (line: string) => ReactNode) =>
@@ -246,7 +224,7 @@ const UserProfilePopup = ({ username, userID, channelId, mode, isDm, positionSho
 		<div
 			className={`mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9 bg-outside-footer w-[300px] max-w-[89vw] rounded-xl flex flex-col duration-300 ease-in-out animate-fly_in`}
 			style={{
-				top: `${positionShortUser?.top}px`,
+				...getPanelProfileTopStyle(positionShortUser?.top),
 				...positionStyle
 			}}
 		>

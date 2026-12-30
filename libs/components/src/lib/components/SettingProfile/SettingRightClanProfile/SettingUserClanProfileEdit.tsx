@@ -19,12 +19,13 @@ import { processImage } from '../helper';
 import { SettingUserClanProfileSave } from './SettingUserClanProfileSave';
 
 interface SettingUserClanProfileEditProps {
+	children?: React.ReactNode;
 	flagOption: boolean;
 	setFlagOption: (flagOption: boolean) => void;
 	clanId: string;
 }
 
-const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({ flagOption, clanId, setFlagOption }) => {
+const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({ children, flagOption, clanId, setFlagOption }) => {
 	const { userProfile } = useAuth();
 	const { sessionRef, clientRef } = useMezon();
 	const { t } = useTranslation('profileSetting');
@@ -200,8 +201,9 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 
 	return (
 		<>
-			<div className="flex-1 flex mt-[10px] gap-x-8 sbm:flex-row flex-col">
-				<div className="flex-1 ">
+			<div className="flex gap-8 md:flex-row flex-col">
+				<div className="mz-clan-profile-form flex-1 min-w-0">
+					{children}
 					<div className="mt-[20px]">
 						<label htmlFor="inputField" className=" font-bold tracking-wide text-sm">
 							{t('clanNickname')}
@@ -220,8 +222,8 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 						{checkValidate && <p className="text-[#e44141] text-xs italic font-thin">{t('nickNameExistsError')}</p>}
 					</div>
 					<div className="mt-[20px]">
-						<p className="font-bold tracking-wide text-sm">{t('avatar')}</p>
-						<div className="flex mt-[10px] gap-x-5">
+						<p className="font-bold tracking-wide text-sm uppercase">{t('avatar')}</p>
+						<div className="flex flex-wrap mt-[10px] gap-x-5 gap-y-2">
 							<label data-e2e={generateE2eId(`user_setting.profile.clan_profile.button_change_avatar`)}>
 								<div className="text-[14px] font-medium btn-primary btn-primary-hover rounded-lg p-[8px] pr-[10px] pl-[10px] cursor-pointer ">
 									{t('changeAvatar')}
@@ -238,12 +240,13 @@ const SettingUserClanProfileEdit: React.FC<SettingUserClanProfileEditProps> = ({
 						</div>
 					</div>
 				</div>
-				<div className="flex-1">
-					<p className="mt-[20px] font-bold tracking-wide text-sm">{t('preview')}</p>
+				<div className="flex-1 min-w-0 flex flex-col gap-2">
+					<p className="font-bold tracking-wide text-sm">{t('preview')}</p>
 					<PreviewSetting
 						profiles={editProfile}
 						currentDisplayName={!displayName ? userProfile?.user?.display_name : ''}
 						isLoading={isLoading}
+						draftProfileClanBadges={[]}
 					/>
 				</div>
 			</div>
