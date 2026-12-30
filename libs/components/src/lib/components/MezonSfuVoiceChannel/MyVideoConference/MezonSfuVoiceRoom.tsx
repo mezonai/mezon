@@ -2572,6 +2572,7 @@ export function MezonSfuVoiceRoom({
 					room: roomId,
 					token: sessionToken,
 					role: joinRole,
+					device_type: 'desktop',
 					screen_codec: SCREEN_CODEC.toLowerCase(),
 					media_pool_version: SFU_MEDIA_POOL_VERSION
 				};
