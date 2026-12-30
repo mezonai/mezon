@@ -213,9 +213,9 @@
 		"undo": "Annuler",
 		"redo": "Rétablir",
 		"clear": "Effacer tous les dessins",
-		"textPlaceholder": "Saisissez une note, Entrée pour la placer",
-		"commit": "Placer (Entrée)",
-		"cancel": "Annuler (Échap)"
+		"textPlaceholder": "Saisissez une note, Échap ou {{shortcut}} pour terminer",
+		"commit": "Placer (Échap, {{shortcut}})",
+		"cancel": "Annuler"
 	},
 	"breakout": {
 		"title": "Salles de sous-groupes",

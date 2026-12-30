@@ -152,7 +152,6 @@ export type {
 } from './components/BenefitModal';
 export * from './components/ButtonSwitchCustom';
 export { default as ButtonCopy } from './components/ButtonSwitchCustom/CopyButtonComponent';
-export { default as CustomCookieConsent } from './components/CustomCookieConsent';
 export * from './components/DmCall';
 export { DmCallManager } from './components/DmCall/DmCallManager';
 export { default as FirstSetupUsername } from './components/FirstJoinPopup/FirstSetupUsername';
@@ -162,6 +161,7 @@ export { MediaPermissionPrompt } from './components/MediaPermissionPrompt';
 export { default as ModalLayout } from './components/Modal';
 export { default as ModalEditGroup } from './components/ModalEditGroup';
 export { OtpConfirm } from './components/OtpConfirm/index';
+export { default as PlanLimitModal } from './components/PlanLimitModal';
 export { default as SettingChat } from './components/SettingChat';
 export { default as Spelling } from './components/Spelling';
 export { default as TransferOwnerModal } from './components/TransferOwnerModal';

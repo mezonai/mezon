@@ -1,5 +1,1 @@
-import * as LegacyIcons from './icons';
-
-export const Icons = {
-	...LegacyIcons
-};
+export * as Icons from './icons';

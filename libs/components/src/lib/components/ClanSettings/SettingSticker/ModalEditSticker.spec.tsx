@@ -1,0 +1,237 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import type * as ReactTypes from 'react';
+import type { ReactElement } from 'react';
+import ModalSticker, { EGraphicType } from './ModalEditSticker';
+
+type Node = {
+	props: Record<string, unknown>;
+};
+
+type RenderResult = {
+	root: { findByType: (type: unknown) => Node; findAllByType: (type: string) => Node[] };
+	unmount: () => void;
+};
+
+const { CLAN_UPLOAD_LIMITS_FREE } = jest.requireActual<{ CLAN_UPLOAD_LIMITS_FREE: { stickers: number } }>(
+	'../../../../../../utils/src/lib/utils/planLimits'
+);
+
+const { act, create } = jest.requireActual<{
+	act: (fn: () => Promise<void> | void) => Promise<void>;
+	create: (element: ReactElement, options?: { createNodeMock?: (el: ReactElement) => unknown }) => RenderResult;
+}>('react-test-renderer');
+
+const mockDispatch = jest.fn();
+const mockUploadEmoticon = jest.fn<() => Promise<{ url: string }>>();
+const mockCreateEmojiRejected = jest.fn();
+
+let mockEmojis: Array<{ id: string; is_for_sale?: boolean }> = [];
+let mockStickers: Array<{ id: string; is_for_sale?: boolean }> = [];
+let mockIsClanPro = false;
+let mockIsForSale = false;
+
+jest.mock('@mezon/core', () => ({ useEscapeKeyClose: jest.fn() }), { virtual: true });
+
+jest.mock(
+	'@mezon/store',
+	() => ({
+		createSticker: Object.assign(jest.fn(), { rejected: { match: () => false } }),
+		emojiSuggestionActions: {
+			createEmojiSetting: Object.assign(
+				jest.fn((payload: unknown) => ({ type: 'settingClanEmoji/createEmoji', payload })),
+				{ rejected: { match: (res: unknown) => mockCreateEmojiRejected(res) } }
+			),
+			fetchEmoji: jest.fn((payload: unknown) => ({ type: 'emoji/fetchEmoji', payload })),
+			updateEmojiSetting: jest.fn()
+		},
+		planLimitActions: { show: (payload: unknown) => ({ type: 'planLimit/show', payload }) },
+		selectCurrentClanId: () => 'clan-1',
+		selectCurrentClanProPlan: () => mockIsClanPro,
+		selectEmojiByClanId: () => mockEmojis,
+		selectStickersByClanIdSelector: () => mockStickers,
+		settingClanStickerActions: { fetchStickerByUserId: jest.fn() },
+		updateSticker: jest.fn(),
+		useAppDispatch: () => mockDispatch,
+		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/transport',
+	() => ({
+		handleUploadEmoticon: (...args: unknown[]) => mockUploadEmoticon(...(args as [])),
+		useMezon: () => ({ sessionRef: { current: { token: 's' } }, clientRef: { current: {} } })
+	}),
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/ui',
+	() => {
+		const React = jest.requireActual<typeof ReactTypes>('react');
+		return {
+			Button: (props: Record<string, unknown>) => React.createElement('button', props),
+			ButtonLoading: (props: Record<string, unknown>) => React.createElement('button', { ...props, 'data-testid': 'upload-btn' }),
+			Checkbox: React.forwardRef((props: Record<string, unknown>, ref: unknown) => React.createElement('input', { ...props, ref })),
+			InputField: (props: Record<string, unknown>) => React.createElement('input', { ...props, 'data-testid': 'name-input' }),
+			MezonIcon: () => null,
+			MzIcons20: { mzClose: 'close' },
+			MzIcons48: { mzCamera: 'camera' }
+		};
+	},
+	{ virtual: true }
+);
+
+jest.mock(
+	'@mezon/utils',
+	() => ({
+		...jest.requireActual<Record<string, unknown>>('../../../../../../utils/src/lib/utils/planLimits'),
+		LIMIT_SIZE_UPLOAD_IMG: 1024 * 1024,
+		createImgproxyUrl: (url: string) => url,
+		fileTypeImage: ['image/png', 'image/jpeg', 'image/gif'],
+		generateE2eId: (id: string) => id,
+		getIdSaleItemFromSource: () => 'emoji-new',
+		getSrcEmoji: (id: string) => id,
+		getSrcSticker: (id: string) => id,
+		resizeFileImage: async (file: unknown) => file,
+		sanitizeUrlSecure: (url: string) => url
+	}),
+	{ virtual: true }
+);
+
+jest.mock('@theinternetfolks/snowflake', () => ({ Snowflake: { generate: () => 'sf-1' } }));
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
+jest.mock('../../ModalValidateFile', () => ({ ELimitSize: { KB_512: '512 KB', KB_256: '256 KB' } }));
+jest.mock('../../ModalValidateFile/ModalOverData', () => ({ ModalErrorTypeUpload: () => null, ModalOverData: () => null }));
+
+const fillAndSubmit = async (handleCloseModal: jest.Mock, type: EGraphicType = EGraphicType.EMOJI) => {
+	let renderer!: RenderResult;
+	await act(async () => {
+		renderer = create(<ModalSticker graphic={null} handleCloseModal={handleCloseModal} type={type} />, {
+			createNodeMock: (el) => ((el.props as { id?: string }).id === 'sale_item' ? { checked: mockIsForSale } : { value: '' })
+		});
+	});
+	const fileInput = renderer.root.findAllByType('input').find((n) => n.props.type === 'file');
+	const nameInput = renderer.root.findAllByType('input').find((n) => n.props['data-testid'] === 'name-input');
+	const uploadBtn = renderer.root.findAllByType('button').find((n) => n.props['data-testid'] === 'upload-btn');
+	await act(async () => {
+		(fileInput?.props.onChange as (e: unknown) => void)({ target: { files: [{ type: 'image/png', size: 128, name: 'cat.png' }] } });
+	});
+	await act(async () => {
+		(nameInput?.props.onChange as (e: unknown) => void)({ target: { value: 'cat_hug' } });
+	});
+	await act(async () => {
+		await (uploadBtn?.props.onClick as () => Promise<void>)();
+	});
+	return renderer;
+};
+
+let createObjectUrlSpy: jest.SpiedFunction<typeof URL.createObjectURL>;
+
+beforeEach(() => {
+	jest.clearAllMocks();
+	mockDispatch.mockReset();
+	mockEmojis = [];
+	mockStickers = [];
+	mockIsClanPro = false;
+	mockIsForSale = false;
+	mockCreateEmojiRejected.mockReturnValue(false);
+	mockUploadEmoticon.mockResolvedValue({ url: 'https://cdn.mezon.ai/emojis/1.webp' });
+	createObjectUrlSpy = jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+});
+
+afterEach(() => createObjectUrlSpy.mockRestore());
+
+describe('ModalEditSticker emoji plan limit', () => {
+	it('blocks upload when clan is full and shows popup', async () => {
+		mockEmojis = Array.from({ length: 100 }, (_, i) => ({ id: `e-${i}`, is_for_sale: false }));
+		const handleCloseModal = jest.fn();
+		const r = await fillAndSubmit(handleCloseModal);
+		expect(mockDispatch).toHaveBeenCalledWith({ type: 'planLimit/show', payload: 'emoji' });
+		expect(mockUploadEmoticon).not.toHaveBeenCalled();
+		expect(handleCloseModal).not.toHaveBeenCalled();
+		r.unmount();
+	});
+
+	it('allows for-sale emoji even when clan is full', async () => {
+		mockEmojis = Array.from({ length: 100 }, (_, i) => ({ id: `e-${i}`, is_for_sale: false }));
+		mockIsForSale = true;
+		const origImage = (globalThis as { Image?: unknown }).Image;
+		const origDocument = (globalThis as { document?: unknown }).document;
+		(globalThis as { Image?: unknown }).Image = class {
+			width = 10;
+			height = 10;
+			onload: (() => void) | null = null;
+			set src(_: string) {
+				queueMicrotask(() => this.onload?.());
+			}
+		};
+		(globalThis as { document?: unknown }).document = {
+			createElement: () => ({
+				width: 0,
+				height: 0,
+				getContext: () => ({
+					drawImage: jest.fn(),
+					save: jest.fn(),
+					translate: jest.fn(),
+					rotate: jest.fn(),
+					fillText: jest.fn(),
+					restore: jest.fn()
+				}),
+				toBlob: (cb: (b: Blob) => void) => cb(new Blob(['x'], { type: 'image/png' }))
+			})
+		};
+		const handleCloseModal = jest.fn();
+		const r = await fillAndSubmit(handleCloseModal);
+		expect(mockUploadEmoticon).toHaveBeenCalled();
+		expect(
+			jest.requireMock<{ emojiSuggestionActions: { createEmojiSetting: jest.Mock } }>('@mezon/store').emojiSuggestionActions.createEmojiSetting
+		).toHaveBeenCalled();
+		expect(handleCloseModal).toHaveBeenCalled();
+		(globalThis as { Image?: unknown }).Image = origImage;
+		(globalThis as { document?: unknown }).document = origDocument;
+		r.unmount();
+	});
+
+	it('keeps the form when the server says the clan is full', async () => {
+		mockCreateEmojiRejected.mockReturnValue(true);
+		mockDispatch.mockImplementation((action: unknown) => {
+			if ((action as { type?: string }).type === 'settingClanEmoji/createEmoji') return { payload: { code: 11 } };
+			return action;
+		});
+		const handleCloseModal = jest.fn();
+		const r = await fillAndSubmit(handleCloseModal);
+		expect(mockUploadEmoticon).toHaveBeenCalled();
+		expect(
+			jest.requireMock<{ emojiSuggestionActions: { fetchEmoji: jest.Mock } }>('@mezon/store').emojiSuggestionActions.fetchEmoji
+		).not.toHaveBeenCalled();
+		expect(handleCloseModal).not.toHaveBeenCalled();
+		r.unmount();
+	});
+});
+
+describe('ModalEditSticker sticker plan limit', () => {
+	it.each([
+		['blocks upload when Free clan is at the sticker limit', false],
+		['uploads when Pro clan has the Free sticker limit count', true]
+	])('%s', async (_, clanPro) => {
+		mockIsClanPro = clanPro;
+		mockStickers = Array.from({ length: CLAN_UPLOAD_LIMITS_FREE.stickers }, (_, i) => ({ id: `s-${i}`, is_for_sale: false }));
+		const handleCloseModal = jest.fn();
+		const r = await fillAndSubmit(handleCloseModal, EGraphicType.STICKER);
+		if (clanPro) {
+			expect(mockDispatch).not.toHaveBeenCalledWith({ type: 'planLimit/show', payload: 'sticker' });
+			expect(mockUploadEmoticon).toHaveBeenCalled();
+			expect(jest.requireMock<{ createSticker: jest.Mock }>('@mezon/store').createSticker).toHaveBeenCalled();
+			expect(handleCloseModal).toHaveBeenCalled();
+		} else {
+			expect(mockDispatch).toHaveBeenCalledWith({ type: 'planLimit/show', payload: 'sticker' });
+			expect(mockUploadEmoticon).not.toHaveBeenCalled();
+			expect(jest.requireMock<{ createSticker: jest.Mock }>('@mezon/store').createSticker).not.toHaveBeenCalled();
+			expect(handleCloseModal).not.toHaveBeenCalled();
+		}
+		r.unmount();
+	});
+});

@@ -5,7 +5,10 @@ import { BreakoutRoomsModal } from './BreakoutRoomsModal';
 
 const mockUseEnsureClanMembers = jest.fn();
 let mockVoiceClan: { entities?: { entities?: Record<string, unknown> }; profileCache?: Record<string, unknown> } | undefined;
-let mockVoiceRooms: Record<string, Record<string, { ids: string[] }>> = {};
+let mockVoiceRooms: Record<
+	string,
+	Record<string, { ids: string[]; entities?: Record<string, { user_id: string; user_name?: string; user_avatar?: string }> }>
+> = {};
 
 jest.mock(
 	'@mezon/core',
@@ -45,7 +48,7 @@ jest.mock(
 			clanId: 'voice-clan',
 			parentChannelId: 'main-voice',
 			roomIds: ['room-1'],
-			invitees: ['u-cached', 'u-missing', 'u-in-call']
+			invitees: ['u-cached', 'u-voice-only', 'u-missing', 'u-in-call']
 		}),
 		selectListVoiceMemberByClan: () => mockVoiceRooms,
 		selectVoiceJoined: () => true,
@@ -102,6 +105,39 @@ describe('BreakoutRoomsModal member resolution', () => {
 
 		expect(screen.getByText('Cached Nick')).toBeTruthy();
 		expect(screen.getByText('Still In Call')).toBeTruthy();
+		expect(mockUseEnsureClanMembers).toHaveBeenCalledWith('voice-clan', ['u-missing'], true);
+	});
+
+	it('prefers known clan member over stale voice member name and falls back to voice member name when unknown', () => {
+		mockVoiceRooms = {
+			'voice-clan': {
+				'room-1': {
+					ids: ['u-cached', 'u-voice-only', 'u-missing'],
+					entities: {
+						'u-cached': { user_id: 'u-cached', user_name: 'Stale Voice Name', user_avatar: 'https://cdn/stale.png' },
+						'u-voice-only': { user_id: 'u-voice-only', user_name: 'Server Voice Name', user_avatar: 'https://cdn/server.png' }
+					}
+				}
+			}
+		};
+		mockVoiceClan = {
+			entities: { entities: {} },
+			profileCache: {
+				'u-cached': {
+					id: 'u-cached',
+					clan_nick: 'Fresh Cached Nick',
+					user: { id: 'u-cached', display_name: 'Cached User', username: 'cached' }
+				}
+			}
+		};
+
+		render(
+			<BreakoutRoomsModal clanId="voice-clan" parentChannelId="main-voice" currentUserId="host-1" callParticipants={[]} onClose={jest.fn()} />
+		);
+
+		expect(screen.getByText('Fresh Cached Nick')).toBeTruthy();
+		expect(screen.queryByText('Stale Voice Name')).toBeNull();
+		expect(screen.getByText('Server Voice Name')).toBeTruthy();
 		expect(mockUseEnsureClanMembers).toHaveBeenCalledWith('voice-clan', ['u-missing'], true);
 	});
 });

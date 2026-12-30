@@ -28,6 +28,7 @@ const { act, create } = jest.requireActual<{
 
 const mockDispatch = jest.fn();
 const mockFetchClanBadges = jest.fn();
+let mockRoleIcon: string | undefined;
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }), { virtual: true });
 jest.mock('@mezon/transport', () => ({ isOnline: jest.fn(), socketState: {} }), { virtual: true });
@@ -71,7 +72,7 @@ jest.mock(
 	'@mezon/core',
 	() => ({
 		getShowName: (clanNick: string, displayName: string, username: string) => clanNick || displayName || username,
-		useColorsRoleById: () => ({ highestPermissionRoleColor: undefined, highestPermissionRoleIcon: undefined })
+		useColorsRoleById: () => ({ highestPermissionRoleColor: undefined, highestPermissionRoleIcon: mockRoleIcon })
 	}),
 	{ virtual: true }
 );
@@ -164,6 +165,7 @@ describe('MessageHead clan badge', () => {
 		process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID = 'anonymous';
 		mockDispatch.mockClear();
 		mockFetchClanBadges.mockClear();
+		mockRoleIcon = undefined;
 	});
 
 	afterEach(() => {
@@ -317,6 +319,34 @@ describe('MessageHead clan badge', () => {
 			expect(onClick).toHaveBeenCalledTimes(1);
 			renderer.unmount();
 		}
+	});
+
+	it('puts the badge after the role icon', async () => {
+		mockRoleIcon = 'role.png';
+		const store = createTestStore();
+		store.dispatch(
+			decorationsActions.receiveDecorationUpdated({
+				userId: 'user-1',
+				frame: 0,
+				pro_plan: false,
+				clan_badge: { clan_id: 'clan-1', badge_id: 'b-1' }
+			})
+		);
+		store.dispatch(clanBadgesActions.receiveClanBadgesUpdated({ clanId: 'clan-1', badges: [{ id: 'b-1', name: 'KOMU', icon: 18, color: 1 }] }));
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(
+				<Provider store={store}>
+					<MessageHead message={buildMessage()} mode={2} />
+				</Provider>
+			);
+		});
+		const order = renderer.root
+			.findAll(({ type, props }) => (type === 'img' && props.src === 'role.png') || (type === 'span' && Boolean(props.title)))
+			.map(({ props }) => props.src || props.title);
+		expect(order).toEqual(['role.png', 'KOMU']);
+		renderer.unmount();
 	});
 
 	it('shows the same badge in search results and none for anonymous or system senders', async () => {

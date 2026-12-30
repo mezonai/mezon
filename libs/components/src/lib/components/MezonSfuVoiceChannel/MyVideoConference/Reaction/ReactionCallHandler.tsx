@@ -15,6 +15,7 @@ import type { VoiceReactionSend } from 'mezon-js';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { isStreamCommentToken, subscribeVoiceReaction } from '../../../LiveComments';
+import { ProNameBadge, UserAvatarFrame } from '../../../ProfileBadges';
 import { soundReactionsService } from './soundReactionsService';
 import type { DisplayedEmoji, DisplayedHand } from './types';
 
@@ -393,29 +394,32 @@ export const ReactionCallHandler = memo((props: ReactionCallHandlerProps = {}) =
 							))}
 					</div>
 					{!!visibleRaisingList.length && (
-						<div className="absolute z-30 flex items-center justify-center w-fit right-0">
-							<div className="absolute w-80 right-2 top-[50px] flex flex-col gap-1 items-end">
-								{visibleRaisingList.map((item) => (
-									<div
-										className="w-40 h-9 bg-white rounded-full flex gap-2 items-center justify-center p-1 hover:w-fit"
-										key={item.id}
-									>
+						<div className="absolute z-30 inset-x-2 top-[var(--mz-raised-hands-top,70px)] flex flex-col gap-1 items-end pointer-events-none">
+							{visibleRaisingList.map((item) => (
+								<div
+									className="min-w-40 max-w-full h-10 bg-white rounded-full flex gap-2 items-center pl-1 pr-2.5 pointer-events-auto"
+									key={item.id}
+								>
+									<UserAvatarFrame userId={item.id}>
 										{item.avatar ? (
 											<img
 												src={createImgproxyUrl(item.avatar, { width: 100, height: 100, resizeType: 'fill-down' })}
-												className="w-8 h-8 rounded-full"
+												className="w-8 h-8 shrink-0 rounded-full"
 												alt={item.name}
 											/>
 										) : (
-											<div className="size-8 rounded-full bg-bgDisable flex items-center justify-center">
+											<div className="size-8 shrink-0 rounded-full bg-bgDisable flex items-center justify-center">
 												<MezonIcon icon={MzIcons20.mzUser} className="text-[var(--mz-icon)]" />
 											</div>
 										)}
-										<div className="text-sm text-black flex-1 truncate font-semibold">{item.name}</div>
-										<MezonIcon icon={MzIcons24.mzHandRaise} className="text-[#efbc39] drop-shadow-lg" />
+									</UserAvatarFrame>
+									<div className="flex flex-auto min-w-0 items-center">
+										<div className="text-sm text-black truncate font-semibold">{item.name}</div>
+										<ProNameBadge userId={item.id} className="ml-1" onDark />
 									</div>
-								))}
-							</div>
+									<MezonIcon icon={MzIcons24.mzHandRaise} className="shrink-0 text-[#efbc39] drop-shadow-lg" />
+								</div>
+							))}
 						</div>
 					)}
 				</>

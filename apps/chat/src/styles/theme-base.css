@@ -528,6 +528,45 @@ html.mz-audio-bar-open {
 	display: none;
 }
 
+@media (min-width: 768px) {
+	.mz-sfu-room-root:has(.mz-sfu-recording-row) {
+		--mz-sfu-recording-row: 34px;
+	}
+}
+
+.mz-sfu-room-root:has(.mz-voice-recording) {
+	--mz-raised-hands-top: 108px;
+}
+
+.mz-sfu-room-root:has(.mz-voice-waiting) {
+	--mz-raised-hands-top: 128px;
+}
+
+.mz-sfu-room-root:has(.mz-voice-waiting > :nth-child(2)) {
+	--mz-raised-hands-top: 254px;
+}
+
+@media (max-width: 1279.98px) {
+	.mz-sfu-room-root ~ :is(.mz-voice-chat-panel, .mz-meeting-chat) {
+		top: 50px;
+		bottom: var(--mz-sfu-bar-space, 70px);
+		height: auto;
+	}
+
+	.mz-sfu-room-root:has(~ :is(.mz-voice-chat-panel, .mz-meeting-chat)) > :is(.mz-sfu-header, .mz-sfu-control-bar) {
+		z-index: 50;
+	}
+}
+
+@media (min-width: 768px) and (max-width: 1279.98px) {
+	html[data-mz-material='liquid-glass']
+		:is(.mz-voice-stage-island, .mz-meeting-stage)
+		.mz-sfu-room-root
+		~ :is(.mz-voice-chat-panel, .mz-meeting-chat) {
+		top: 62px;
+	}
+}
+
 .mz-sfu-more-panel {
 	position: absolute;
 	bottom: calc(100% + 4px);
@@ -543,11 +582,6 @@ html.mz-audio-bar-open {
 	border: 1px solid var(--border-primary);
 	background: var(--theme-setting-primary);
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-
-.mz-sfu-more-panel-end {
-	left: auto;
-	right: 0;
 }
 
 .mz-sfu-more-section {

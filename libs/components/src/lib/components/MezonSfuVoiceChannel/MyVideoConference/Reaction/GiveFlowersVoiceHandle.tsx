@@ -66,7 +66,7 @@ export const GiveFlowersVoiceHandle = memo(
 				<canvas ref={canvasRef} className="h-full w-full" />
 
 				{currentSender && (
-					<div className="pointer-events-none absolute left-1/2 bottom-[70px] z-[41] -translate-x-1/2">
+					<div className="pointer-events-none absolute left-1/2 bottom-[calc(70px_+_var(--mz-sfu-recording-row,0px))] z-[41] -translate-x-1/2">
 						<div
 							className="
 						rounded-full
