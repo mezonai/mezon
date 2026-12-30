@@ -25,7 +25,7 @@ export type propProfilesform = {
 const SettingUserClanProfileCard = (props: propProfilesform) => {
 	const { userProfile } = useAuth();
 	const { profiles, currentDisplayName } = props;
-	const checkUrl = profiles.urlImage === undefined || profiles.urlImage === '';
+	const avatarUrl = profiles.urlImage || userProfile?.user?.avatar_url || '';
 	const userStatusProfile = useSelector(selectAccountCustomStatus);
 	const isPro = useSelector(selectAccountProPlan);
 	const [color, setColor] = useState<string>('#323232');
@@ -33,19 +33,19 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 
 	useEffect(() => {
 		const getColor = async () => {
-			if (!checkUrl) {
-				const colorImg = await getColorAverageFromURL(profiles.urlImage);
+			if (avatarUrl) {
+				const colorImg = await getColorAverageFromURL(avatarUrl);
 				if (colorImg) setColor(colorImg);
 			}
 		};
 
 		getColor();
-	}, [checkUrl, profiles.urlImage]);
+	}, [avatarUrl]);
 
 	return (
 		<div className="mz-profile-panel bg-theme-setting-nav border-theme-primary rounded-lg flex flex-col relative">
 			{props.isLoading && (
-				<div className="absolute w-[78px] h-[78px] top-[61px] left-[22px] z-20 flex items-center justify-center">
+				<div className="absolute w-[78px] h-[78px] top-[88px] left-[22px] z-20 flex items-center justify-center">
 					<div className="absolute w-full h-full bg-white rounded-full opacity-30"></div>
 					<SpinningIcon icon={MzIcons20.mzSpinner} />
 				</div>
@@ -55,10 +55,10 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 				data-e2e={generateE2eId('user_setting.profile.user_profile.preview.cover_photo')}
 				banner={profiles.banner ?? userProfile?.banner ?? userProfile?.user?.banner}
 				color={color}
-				className="h-[105px] rounded-tr-[10px] rounded-tl-[10px]"
+				className="h-[132px] rounded-t-[inherit]"
 			/>
 			<AvatarProfile
-				avatar={profiles.urlImage || userProfile?.user?.avatar_url || ''}
+				avatar={avatarUrl}
 				username={userProfile?.user?.username}
 				userToDisplay={true}
 				customStatus={userStatusProfile}
@@ -79,9 +79,9 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 							>
 								{profiles.displayName || currentDisplayName || userProfile?.user?.username}
 							</p>
-							<ProNameBadge badge={props.draftNameBadge} userId={userProfile?.user?.id} className="ml-1" />
+							<ProNameBadge badge={props.draftNameBadge} userId={userProfile?.user?.id} className="ml-1 !shrink-0" />
 						</div>
-						<p className="font-medium tracking-wide text-sm">{userProfile?.user?.username}</p>
+						<p className="font-medium tracking-wide text-sm truncate">{userProfile?.user?.username}</p>
 						{props.draftProfileClanBadges !== undefined ? (
 							props.draftProfileClanBadges.length > 0 ? (
 								<div className="flex flex-wrap items-center gap-1 mt-1.5">

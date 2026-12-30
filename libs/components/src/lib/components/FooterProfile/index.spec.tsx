@@ -106,6 +106,7 @@ jest.mock('../ModalUserProfile/StatusProfile/ModalSendToken', () => ({
 }));
 jest.mock('../StreamInfo', () => ({ __esModule: true, default: () => null }));
 jest.mock('../StreamPlayer', () => ({ LiveInfo: () => null }));
+jest.mock('../TransactionHistory', () => ({ __esModule: true, default: () => null }));
 jest.mock('./ModalFooterProfile', () => ({ __esModule: true, default: () => null }));
 
 const { default: ModalSendTokenMock } = jest.requireMock<{ default: () => null }>('../ModalUserProfile/StatusProfile/ModalSendToken');

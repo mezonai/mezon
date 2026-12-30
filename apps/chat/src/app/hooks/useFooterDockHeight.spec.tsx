@@ -138,17 +138,8 @@ describe('useFooterDockHeight', () => {
 		delete globalObj.ResizeObserver;
 	});
 
-	it('creates zero ResizeObservers in Standard mode', () => {
-		act(() => {
-			renderer = create(<FooterDockProbe />);
-		});
-
-		expect(MockResizeObserver.instances).toHaveLength(0);
-		expect(styleProps.has('--mz-footer-dock-h')).toBe(false);
-	});
-
-	it('tracks footer height in Liquid Glass desktop mode and updates when voice connects', () => {
-		materialAttr = 'liquid-glass';
+	it.each([null, 'liquid-glass'])('%s: tracks footer height in every surface mode and updates when voice connects', (material) => {
+		materialAttr = material;
 
 		act(() => {
 			renderer = create(<FooterDockProbe />);
@@ -168,36 +159,24 @@ describe('useFooterDockHeight', () => {
 		expect(styleProps.get('--mz-footer-dock-h')).toBe('58px');
 	});
 
-	it('disconnects observer and removes CSS var when leaving Liquid Glass mode or entering mobile width', () => {
-		materialAttr = 'liquid-glass';
-
+	it('keeps one observer across material and width changes and cleans up on unmount', () => {
 		act(() => {
 			renderer = create(<FooterDockProbe />);
 		});
 
-		const firstObserver = MockResizeObserver.instances[0];
-		expect(firstObserver.disconnected).toBe(false);
-		expect(styleProps.get('--mz-footer-dock-h')).toBe('58px');
-
-		act(() => {
-			setMaterial(null);
-		});
-
-		expect(firstObserver.disconnected).toBe(true);
-		expect(styleProps.has('--mz-footer-dock-h')).toBe(false);
-
 		act(() => {
 			setMaterial('liquid-glass');
-		});
-
-		expect(MockResizeObserver.instances).toHaveLength(2);
-		expect(styleProps.get('--mz-footer-dock-h')).toBe('58px');
-
-		act(() => {
 			setViewportWidth(390);
 		});
 
-		expect(MockResizeObserver.instances[1].disconnected).toBe(true);
+		expect(MockResizeObserver.instances).toHaveLength(1);
+		expect(styleProps.get('--mz-footer-dock-h')).toBe('58px');
+
+		act(() => {
+			renderer?.unmount();
+		});
+
+		expect(MockResizeObserver.instances[0].disconnected).toBe(true);
 		expect(styleProps.has('--mz-footer-dock-h')).toBe(false);
 	});
 });

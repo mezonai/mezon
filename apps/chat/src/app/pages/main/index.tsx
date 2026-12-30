@@ -49,9 +49,6 @@ import {
 	selectDirectMessageIds,
 	selectDirectsUnreadlist,
 	selectHasKeyE2ee,
-	selectIsInCall,
-	selectIsJoin,
-	selectIsLiveActive,
 	selectIsShowChatStream,
 	selectIsShowPopupQuickMess,
 	selectOnboardingMode,
@@ -62,7 +59,6 @@ import {
 	selectStatusMenu,
 	selectTheme,
 	selectToastErrors,
-	selectVoiceJoined,
 	settingActions,
 	useAppDispatch
 } from '@mezon/store';
@@ -74,7 +70,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useDispatch, useSelector } from 'react-redux';
-import { useFooterDockHeight, useIsLiquidGlassDesktop } from '../../hooks/useFooterDockHeight';
+import { useFooterDockHeight } from '../../hooks/useFooterDockHeight';
 import ChannelStream from '../channel/ChannelStream';
 import { OpenChannelInAppButton } from '../channel/OpenChannelInAppButton';
 import { ClanRailSections } from './ClanRailSections';
@@ -322,12 +318,6 @@ const SidebarMenu = memo(
 		const { setCloseMenu, setStatusMenu } = useMenu();
 		const [isAtTop, setIsAtTop] = useState(true);
 		const clanRailScrollRef = useRef<HTMLDivElement>(null);
-		const isVoiceJoined = useSelector(selectVoiceJoined);
-		const isInCall = useSelector(selectIsInCall);
-		const isJoin = useSelector(selectIsJoin);
-		const isLiveActive = useSelector(selectIsLiveActive);
-		const isFooterExpanded = Boolean(isVoiceJoined || isInCall || isJoin || isLiveActive);
-		const isLiquidGlassDesktop = useIsLiquidGlassDesktop();
 
 		useEffect(() => {
 			const handleSizeWidth = () => {
@@ -378,14 +368,14 @@ const SidebarMenu = memo(
 
 		return (
 			<div
-				className={`contain-strict h-dvh fixed z-10 left-0 top-0 w-[72px] ${closeMenu ? (statusMenu ? '' : 'max-sm:hidden') : ''}`}
+				className={`contain-strict h-[calc(100dvh-var(--mz-footer-dock-h,58px)-20px)] fixed z-10 left-0 top-0 w-[72px] ${closeMenu ? (statusMenu ? '' : 'max-sm:hidden') : ''}`}
 				onClick={() => handleMenu}
 				id="menu"
 			>
 				<div className="relative h-full w-full overflow-hidden">
 					<div
 						ref={clanRailScrollRef}
-						className={`mz-clan-rail-scroll top-0 left-0 right-0 flex flex-col items-center pt-0 ${isFooterExpanded ? 'pb-[196px]' : 'pb-[92px]'} overflow-y-auto hide-scrollbar h-full `}
+						className="mz-clan-rail-scroll top-0 left-0 right-0 flex flex-col items-center pt-0 pb-3 overflow-y-auto hide-scrollbar h-full"
 						onScroll={(e) => setIsAtTop(e.currentTarget.scrollTop === 0)}
 					>
 						<div className={`flex flex-col items-center sticky top-0 z-50 bg-theme-primary w-full ${isAtTop ? 'pt-3' : 'py-3'}`}>
@@ -425,10 +415,7 @@ const SidebarMenu = memo(
 							</div>
 						</div>
 					</div>
-					<ClanRailUnreadFloatButton
-						scrollContainerRef={clanRailScrollRef}
-						bottomReservePx={isLiquidGlassDesktop ? 12 : isFooterExpanded ? 196 : 92}
-					/>
+					<ClanRailUnreadFloatButton scrollContainerRef={clanRailScrollRef} bottomReservePx={12} />
 				</div>
 			</div>
 		);

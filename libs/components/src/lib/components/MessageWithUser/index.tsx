@@ -7,7 +7,6 @@ import {
 	hasE2EEContent,
 	hasSpoilerMarkup,
 	selectBanMeInChannel,
-	selectCurrentUserId,
 	selectDirectById,
 	selectMessageTranslationById,
 	useAppDispatch,
@@ -16,9 +15,6 @@ import {
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { IExtendedMessage, IMentionOnMessage, ObserveFn, UsersClanEntity } from '@mezon/utils';
 import {
-	HEIGHT_PANEL_PROFILE,
-	HEIGHT_PANEL_PROFILE_DM,
-	HEIGHT_PANEL_PROFILE_DM_PEER,
 	ID_MENTION_HERE,
 	TOPIC_MAX_WIDTH,
 	TypeMessage,
@@ -30,6 +26,7 @@ import {
 	convertTimeHour,
 	convertTimestampToTimeRemainingI18n,
 	generateE2eId,
+	getPanelProfileTopStyle,
 	parseLocationFromMessage
 } from '@mezon/utils';
 import classNames from 'classnames';
@@ -305,29 +302,13 @@ function MessageWithUser({
 			if (!allowDisplayShortProfile) return;
 			setIsAnonymousOnModal(isClickOnReply);
 			shortUserId.current = userId;
-			const heightPanel =
-				mode === ChannelStreamMode.STREAM_MODE_CHANNEL || mode === ChannelStreamMode.STREAM_MODE_THREAD
-					? HEIGHT_PANEL_PROFILE
-					: userId === selectCurrentUserId(getStore().getState())
-						? Math.min(HEIGHT_PANEL_PROFILE_DM, window.innerHeight)
-						: HEIGHT_PANEL_PROFILE_DM_PEER;
 			const messageRowLeft =
 				e.currentTarget.closest<HTMLElement>('.fullBoxText')?.getBoundingClientRect().left ?? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX;
 			const left = Math.min(messageRowLeft + e.currentTarget.offsetWidth + 24, window.innerWidth - WIDTH_PANEL_PROFILE);
-			if (window.innerHeight - e.clientY > heightPanel) {
-				positionShortUser.current = {
-					top: e.clientY,
-					left
-				};
-			} else {
-				positionShortUser.current = {
-					top: window.innerHeight - heightPanel,
-					left
-				};
-			}
+			positionShortUser.current = { top: e.clientY, left };
 			openProfileItem();
 		},
-		[mode, allowDisplayShortProfile]
+		[allowDisplayShortProfile]
 	);
 
 	const handleLeaveComment = useCallback(() => {
@@ -344,7 +325,7 @@ function MessageWithUser({
 			<div
 				className={`mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9  w-[300px] max-w-[89vw] rounded-xl flex flex-col duration-300 ease-in-out animate-fly_in border-theme-primary bg-outside-footer `}
 				style={{
-					top: `${positionShortUser.current?.top}px`,
+					...getPanelProfileTopStyle(positionShortUser.current?.top),
 					left: `${positionShortUser.current?.left}px`
 				}}
 			>

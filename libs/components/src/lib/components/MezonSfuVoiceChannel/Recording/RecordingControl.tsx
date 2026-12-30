@@ -12,7 +12,8 @@ const RecordGlyph = ({ active }: { active: boolean }) => <MezonIcon icon={active
 
 const StalledGlyph = () => <MezonIcon icon={MzIcons16.mzWarning} />;
 
-const PauseGlyph = ({ paused }: { paused: boolean }) => <MezonIcon icon={paused ? MzIcons20.mzPlay : MzIcons20.mzPause} />;
+const BADGE_BUTTON_CLASS =
+	'flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/10 dark:hover:bg-white/[0.12]';
 
 function formatClock(ms: number): string {
 	const total = Math.max(0, Math.floor(ms / 1000));
@@ -124,37 +125,46 @@ export const RecordingControl = memo(({ channelLabel, showToggle = true }: Recor
 				</div>
 			)}
 
-			{canPause && (
-				<div
-					role="button"
-					tabIndex={0}
-					aria-label={pauseLabel}
-					title={pauseLabel}
-					aria-pressed={isPaused}
-					onClick={handlePauseToggle}
-					className="flex items-center cursor-pointer transition-colors text-[var(--mz-icon)] hover:text-[var(--mz-icon-selected)]"
-					data-e2e={generateE2eId('clan_page.screen.voice_room.button.pause_record')}
-				>
-					<PauseGlyph paused={isPaused} />
-				</div>
-			)}
-
 			{showBadge && (
 				<div
-					role="status"
-					title={isPaused ? t('recording.paused') : undefined}
-					className={`flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-semibold select-none whitespace-nowrap ${
+					className={`flex items-center gap-1 h-8 pl-3 ${canPause ? 'pr-1' : 'pr-3'} rounded-full border text-xs font-semibold select-none whitespace-nowrap ${
 						isPaused
 							? 'border-[#9a6700] bg-[#efbc3926] text-[#9a6700] dark:border-[#efbc39] dark:text-[#efbc39]'
 							: 'border-[#da373c] bg-[#c4362b26] text-[#da373c]'
 					}`}
 				>
-					{isPaused ? <MezonIcon icon={MzIcons16.mzPause} /> : <span className="h-2 w-2 rounded-full bg-current" />}
-					<RecordingClock startedAt={recording.startedAt} pausedAt={recording.pausedAt} pausedMs={recording.pausedMs} />
+					<div role="status" title={isPaused ? t('recording.paused') : undefined} className="flex items-center gap-1.5">
+						{isPaused ? <MezonIcon icon={MzIcons16.mzPause} /> : <span className="h-2 w-2 rounded-full bg-current" />}
+						<RecordingClock startedAt={recording.startedAt} pausedAt={recording.pausedAt} pausedMs={recording.pausedMs} />
+					</div>
 					{!!notes.length && (
 						<span className="flex items-center text-[#efbc39]" aria-label={notes.join(' ')}>
 							<StalledGlyph />
 						</span>
+					)}
+					{canPause && (
+						<>
+							<button
+								type="button"
+								aria-label={pauseLabel}
+								title={pauseLabel}
+								onClick={handlePauseToggle}
+								className={BADGE_BUTTON_CLASS}
+								data-e2e={generateE2eId('clan_page.screen.voice_room.button.pause_record')}
+							>
+								<MezonIcon icon={isPaused ? MzIcons16.mzPlay : MzIcons16.mzPause} />
+							</button>
+							<button
+								type="button"
+								aria-label={t('recording.stop')}
+								title={t('recording.stop')}
+								onClick={handleToggle}
+								className={BADGE_BUTTON_CLASS}
+								data-e2e={generateE2eId('clan_page.screen.voice_room.button.stop_record')}
+							>
+								<MezonIcon icon={MzIcons16.mzStop} />
+							</button>
+						</>
 					)}
 				</div>
 			)}
