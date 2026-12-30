@@ -17,11 +17,22 @@ interface LayerLayout {
 
 const EDITOR_RESERVED_WIDTH = 360;
 
+const drawCursor = (outline: string, detail: string, hotspot: string) => {
+	const svg = [
+		'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-4 -4 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">',
+		`<path d="${outline}" stroke="#fff" stroke-width="5"/>`,
+		`<path d="${outline}" fill="#fff" stroke="#18181b" stroke-width="2"/>`,
+		`<path d="${detail}" stroke="#18181b" stroke-width="2"/>`,
+		'</svg>'
+	].join('');
+	return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hotspot}, crosshair`;
+};
+
 const TOOL_CURSORS: Record<DrawTool, string> = {
 	pointer: 'default',
-	pen: 'crosshair',
+	pen: drawCursor('M17 3a2.83 2.83 0 1 1 4 4L8 20L2 22l2-6z', 'M15 5l4 4', '6 26'),
 	text: 'text',
-	eraser: 'crosshair'
+	eraser: drawCursor('M7 21L3 17c-1-1-1-3.1 0-4l9-9c1-1 3.1-1 4 0l5 5c1 1 1 3.1 0 4l-8 8z', 'M5 11l9 9', '9 23')
 };
 
 const isTypingTarget = (target: EventTarget | null) =>
