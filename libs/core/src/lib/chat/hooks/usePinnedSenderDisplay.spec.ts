@@ -10,12 +10,20 @@ const mockMembers = [
 	{ id: 'no-avatar', user: { avatar_url: '' } }
 ];
 
+const mockChannelMembers = {
+	'channel-only': { clan_nick: 'Channel Nick', clan_avatar: 'channel-clan.jpg' },
+	other: { clan_nick: 'Stale Channel Nick', clan_avatar: 'stale-channel.jpg' },
+	anonymous: { clan_nick: 'Hidden Nick', clan_avatar: 'hidden-clan.jpg' }
+};
+
 jest.mock(
 	'@mezon/store',
 	() => ({
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
 		selectMemberByGroupId: (_state: unknown, channelId: string) => (channelId === 'chat' ? mockMembers : undefined),
-		selectMemberClanByUserId: (_state: unknown, senderId: string) => (senderId === 'other' ? { clan_avatar: 'current-clan.jpg' } : undefined)
+		selectMemberClanByUserId: (_state: unknown, senderId: string) =>
+			senderId === 'other' ? { clan_nick: 'Current Clan Nick', clan_avatar: 'current-clan.jpg' } : undefined,
+		selectChannelMemberEntitiesByChannelId: (_state: unknown, channelId: string) => (channelId === 'chat' ? mockChannelMembers : undefined)
 	}),
 	{ virtual: true }
 );
@@ -76,5 +84,93 @@ describe('usePinnedSenderDisplay', () => {
 		const message = { clan_avatar: 'clan.jpg', avatar: 'user.jpg' };
 		expect(renderPin({ mode, message, pinAvatar: 'pin.jpg' }).displayAvatar).toBe('clan.jpg');
 		expect(renderPin({ mode, senderId: 'other', pinAvatar: 'pin.jpg' }).displayAvatar).toBe('current-clan.jpg');
+	});
+
+	it.each([ChannelStreamMode.STREAM_MODE_CHANNEL, ChannelStreamMode.STREAM_MODE_THREAD, undefined])(
+		'uses channel member clan profile when clan member is missing for mode %s',
+		(mode) => {
+			expect(
+				renderPin({
+					mode,
+					senderId: 'channel-only',
+					pinAvatar: 'pin.jpg',
+					pinUsername: 'pin-name'
+				})
+			).toMatchObject({
+				displayName: 'Channel Nick',
+				displayAvatar: 'channel-clan.jpg'
+			});
+		}
+	);
+
+	it('prefers loaded clan member profile over channel member entity', () => {
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'other',
+				pinAvatar: 'pin.jpg',
+				pinUsername: 'pin-name'
+			})
+		).toMatchObject({
+			displayName: 'Current Clan Nick',
+			displayAvatar: 'current-clan.jpg'
+		});
+	});
+
+	it('never uses channel member profile for anonymous pins', () => {
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'channel-only',
+				isAnonymous: true,
+				pinAvatar: 'pin.jpg',
+				pinUsername: 'pin-name'
+			})
+		).toMatchObject({
+			displayName: 'pin-name',
+			displayAvatar: ''
+		});
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'anonymous',
+				pinAvatar: 'pin.jpg',
+				pinUsername: 'pin-name'
+			})
+		).toMatchObject({
+			displayName: 'Anonymous',
+			displayAvatar: ''
+		});
+	});
+
+	it.each([ChannelStreamMode.STREAM_MODE_DM, ChannelStreamMode.STREAM_MODE_GROUP])(
+		'does not use channel member profile in direct mode %i',
+		(mode) => {
+			expect(
+				renderPin({
+					mode,
+					senderId: 'channel-only',
+					pinAvatar: 'pin.jpg',
+					pinUsername: 'pin-name'
+				})
+			).toMatchObject({
+				displayName: 'pin-name',
+				displayAvatar: 'pin.jpg'
+			});
+		}
+	);
+
+	it('falls back to pin profile when sender is missing from both clan and channel members', () => {
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'left-channel',
+				pinAvatar: 'pin.jpg',
+				pinUsername: 'pin-name'
+			})
+		).toMatchObject({
+			displayName: 'pin-name',
+			displayAvatar: 'pin.jpg'
+		});
 	});
 });

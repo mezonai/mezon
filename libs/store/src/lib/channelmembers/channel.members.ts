@@ -817,11 +817,12 @@ export const selectMemberByUsername = createSelector(
 			const channel = state.channels?.byClans[currentClanId as string]?.entities?.entities?.[channelId];
 			const isPrivate = channel?.channel_private;
 			const parentId = channel?.parent_id;
-			return `${channelId},${isPrivate},${parentId},${username}`;
+			return `${channelId},${isPrivate},${parentId},${username || ''}`;
 		}
 	],
 	(channelMembers, channelEntities, usersClanEntities, payload) => {
 		const [channelId, isPrivate, parentId, username] = payload.split(',');
+		if (!username) return null;
 		const isChannelScoped = isPrivate === '1' || (parentId !== '0' && parentId !== '');
 		const ids = isChannelScoped ? channelMembers : Object.keys(usersClanEntities);
 		if (!ids?.length) return null;

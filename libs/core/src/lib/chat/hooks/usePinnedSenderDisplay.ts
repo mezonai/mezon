@@ -1,4 +1,4 @@
-import { selectMemberByGroupId, useAppSelector } from '@mezon/store';
+import { selectChannelMemberEntitiesByChannelId, selectMemberByGroupId, useAppSelector } from '@mezon/store';
 import { NX_CHAT_APP_ANNONYMOUS_USER_ID } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import { useMemo } from 'react';
@@ -42,6 +42,13 @@ export function usePinnedSenderDisplay({
 	const directName = directUser?.display_name || directUser?.username || '';
 	const groupAvatar = isGroup ? directUser?.avatar_url : undefined;
 
+	const channelMemberEntities = useAppSelector((state) =>
+		!isDirectMode && !isAnonymous && channelId ? selectChannelMemberEntitiesByChannelId(state, channelId) : undefined
+	);
+	const channelMember = senderId ? channelMemberEntities?.[senderId] : undefined;
+	const channelMemberName = channelMember?.clan_nick || '';
+	const channelMemberAvatar = channelMember?.clan_avatar || '';
+
 	const displayName = useMemo(() => {
 		const nameFromMessage = getShowName(message?.clan_nick ?? '', message?.display_name ?? '', message?.username ?? '', senderId) || '';
 
@@ -49,8 +56,18 @@ export function usePinnedSenderDisplay({
 			return nameFromMessage || directName || namePriority || pinUsername || '';
 		}
 
-		return nameFromMessage || namePriority || pinUsername || '';
-	}, [message?.clan_nick, message?.display_name, message?.username, senderId, isDirectMode, directName, namePriority, pinUsername]);
+		return nameFromMessage || namePriority || channelMemberName || pinUsername || '';
+	}, [
+		message?.clan_nick,
+		message?.display_name,
+		message?.username,
+		senderId,
+		isDirectMode,
+		directName,
+		namePriority,
+		channelMemberName,
+		pinUsername
+	]);
 
 	const displayAvatar = useMemo(() => {
 		if (isAnonymous) {
@@ -59,8 +76,8 @@ export function usePinnedSenderDisplay({
 		if (isDirectMode) {
 			return groupAvatar || priorityAvatar || message?.avatar || pinAvatar || '';
 		}
-		return priorityAvatar || message?.clan_avatar || message?.avatar || pinAvatar || '';
-	}, [isAnonymous, isDirectMode, groupAvatar, message?.avatar, message?.clan_avatar, pinAvatar, priorityAvatar]);
+		return priorityAvatar || channelMemberAvatar || message?.clan_avatar || message?.avatar || pinAvatar || '';
+	}, [isAnonymous, isDirectMode, groupAvatar, message?.avatar, message?.clan_avatar, pinAvatar, priorityAvatar, channelMemberAvatar]);
 
 	return {
 		displayName,
