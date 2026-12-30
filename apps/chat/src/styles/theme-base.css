@@ -526,6 +526,18 @@ html.mz-audio-bar-open {
 	}
 }
 
+.mz-sfu-room-root:has(.mz-voice-recording) {
+	--mz-raised-hands-top: 108px;
+}
+
+.mz-sfu-room-root:has(.mz-voice-waiting) {
+	--mz-raised-hands-top: 128px;
+}
+
+.mz-sfu-room-root:has(.mz-voice-waiting > :nth-child(2)) {
+	--mz-raised-hands-top: 254px;
+}
+
 @media (max-width: 1279.98px) {
 	.mz-sfu-room-root ~ :is(.mz-voice-chat-panel, .mz-meeting-chat) {
 		top: 50px;
