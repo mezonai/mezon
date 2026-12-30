@@ -9,6 +9,10 @@ import type { CapId as CapIdMap, CapStatus as CapStatusMap, ControlMsgType as Co
 
 let mockTheme = 'light';
 let mockUserId = 'user-1';
+let mockGenerateAppUserHash = jest.fn((..._args: unknown[]) => ({ type: 'channelApp/generateAppUserHash' }));
+let mockDispatchImpl = jest.fn((..._args: unknown[]) => ({
+	unwrap: async () => ({ web_app_data: '' })
+}));
 const mockStateListeners = new Set<() => void>();
 const notifyStateListeners = () => {
 	mockStateListeners.forEach((fn) => fn());
@@ -34,11 +38,11 @@ let clearInMemoryCappKvForTests: () => void;
 jest.mock(
 	'@mezon/store',
 	() => ({
-		channelAppActions: { generateAppUserHash: jest.fn() },
+		channelAppActions: { generateAppUserHash: (...args: unknown[]) => mockGenerateAppUserHash(...args) },
 		selectCurrentUserId: () => mockUserId,
 		selectSession: () => (mockUserId ? { user_id: mockUserId } : null),
 		selectTheme: () => mockTheme,
-		useAppDispatch: () => jest.fn()
+		useAppDispatch: () => mockDispatchImpl
 	}),
 	{ virtual: true }
 );
@@ -235,6 +239,10 @@ describe('CappHostView', () => {
 	beforeEach(() => {
 		mockTheme = 'light';
 		mockUserId = 'user-1';
+		mockGenerateAppUserHash = jest.fn((..._args: unknown[]) => ({ type: 'channelApp/generateAppUserHash' }));
+		mockDispatchImpl = jest.fn((..._args: unknown[]) => ({
+			unwrap: async () => ({ web_app_data: '' })
+		}));
 		mockStateListeners.clear();
 		clearInMemoryCappKvForTests();
 	});
@@ -613,5 +621,120 @@ describe('CappHostView', () => {
 			clearCappRemoteVideoState();
 			Object.defineProperty(globalThis, 'MediaStream', { value: originalMediaStream, configurable: true });
 		}
+	});
+
+	it('serves CapId.AUTH method 2 HostSessionAssertion with cache + forceRefresh and enforces auth_audiences', async () => {
+		let hashCallCount = 0;
+		mockDispatchImpl = jest.fn(() => ({
+			unwrap: async () => {
+				hashCallCount += 1;
+				return {
+					web_app_data: `query_id=q-${hashCallCount}&user=%7B%22id%22%3A%22user-1%22%2C%22username%22%3A%22alice%22%2C%22display_name%22%3A%22Alice%22%7D&auth_date=176700000${hashCallCount}&signature=c2ln&hash=h${hashCallCount}`
+				};
+			}
+		}));
+
+		const mzaAllowed = makeTestMza('console.log("auth-ok");', 0, {
+			auth_audiences: ['https://chess.example.com']
+		});
+		const mzaDenied = makeTestMza('console.log("auth-denied");', 0, {
+			auth_audiences: []
+		});
+		let currentMza = mzaAllowed;
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => currentMza.buffer.slice(currentMza.byteOffset, currentMza.byteOffset + currentMza.byteLength)
+		})) as unknown as typeof fetch;
+
+		const appChannel = { app_id: 'app-auth', channel_id: 'chan-auth', app_url: 'https://cdn.mezon.ai/apps/auth.mza' };
+		const first = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/auth.mza" />);
+		await waitFor(() => {
+			expect(first.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
+		});
+		const iframe1 = first.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
+		const sent1: Array<{ type: string; payload: Uint8Array }> = [];
+		Object.defineProperty(iframe1.contentWindow, 'postMessage', {
+			value: (msg: { type: string; payload: Uint8Array }) => sent1.push(msg),
+			configurable: true
+		});
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe1.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(1, CapId.AUTH, 2, {}) }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 1)).toBe(true);
+		});
+		const res1 = decodeCapResult(sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 1)!.payload);
+		expect(res1.status).toBe(CapStatus.OK);
+		expect((res1.payload as { queryId: string; user: { id: string; displayName: string } }).queryId).toBe('q-1');
+		expect((res1.payload as { user: { id: string; displayName: string } }).user).toEqual({
+			id: 'user-1',
+			username: 'alice',
+			displayName: 'Alice'
+		});
+		expect(hashCallCount).toBe(1);
+
+		// Subsequent call with forceRefresh=false hits the in-memory host cache without a second RPC.
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe1.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(2, CapId.AUTH, 2, { forceRefresh: false }) }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 2)).toBe(true);
+		});
+		expect(hashCallCount).toBe(1);
+
+		// forceRefresh=true bypasses cache and re-fetches via GenerateHashChannelApps.
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe1.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(3, CapId.AUTH, 2, { forceRefresh: true }) }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 3)).toBe(true);
+		});
+		const res3 = decodeCapResult(sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 3)!.payload);
+		expect((res3.payload as { queryId: string }).queryId).toBe('q-2');
+		expect(hashCallCount).toBe(2);
+		first.unmount();
+
+		// Empty auth_audiences rejects CapId.AUTH with PERMISSION_DENIED.
+		currentMza = mzaDenied;
+		const second = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/auth-denied.mza" />);
+		await waitFor(() => {
+			expect(second.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
+		});
+		const iframe2 = second.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
+		const sent2: Array<{ type: string; payload: Uint8Array }> = [];
+		Object.defineProperty(iframe2.contentWindow, 'postMessage', {
+			value: (msg: { type: string; payload: Uint8Array }) => sent2.push(msg),
+			configurable: true
+		});
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe2.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(4, CapId.AUTH, 2, {}) }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(sent2.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 4)).toBe(true);
+		});
+		const res4 = decodeCapResult(sent2.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 4)!.payload);
+		expect(res4.status).toBe(CapStatus.PERMISSION_DENIED);
 	});
 });

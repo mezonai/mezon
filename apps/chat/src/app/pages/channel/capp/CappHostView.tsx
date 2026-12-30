@@ -23,6 +23,7 @@ import {
 	executeCappNetFetch,
 	hasMzaMagic,
 	loadAndValidateMzaBundle,
+	parseMezonWebAppDataAssertion,
 	resolveCappFetchUrl,
 	resolveCappWireLimits,
 	resolveRetainedSandboxBootstrapUrl
@@ -31,6 +32,7 @@ import { CappShadowRenderer } from './cappShadowRenderer';
 
 const webViewStageManager = new CappWebViewStageManager();
 const DEFAULT_WASM_TIMEOUT_MS = 5000;
+const HOST_SESSION_TTL_MS = 240_000;
 
 function base64ToBytes(b64: string): Uint8Array {
 	const bin = atob(b64);
@@ -164,6 +166,35 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 		const sfuRemoteVideoEnabled = Boolean(bundle.manifest.capabilities.sfu_remote_video);
 		let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
 		let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
+		let cachedWebAppData = '';
+		let cachedWebAppDataExpiresAtMs = 0;
+		let inFlightHostSession: Promise<string> | null = null;
+
+		const resolveHostWebAppData = async (forceRefresh: boolean): Promise<string> => {
+			if (!forceRefresh && cachedWebAppData && Date.now() < cachedWebAppDataExpiresAtMs) {
+				return cachedWebAppData;
+			}
+			if (!inFlightHostSession || forceRefresh) {
+				const pending = (async () => {
+					const resp = await dispatch(
+						channelAppActions.generateAppUserHash({ appId: String(appChannel.app_id ?? bundle.manifest.id) })
+					).unwrap();
+					const rawData = typeof resp?.web_app_data === 'string' ? resp.web_app_data : '';
+					if (!rawData) {
+						throw Object.assign(new Error('Host session data unavailable'), { code: CapStatus.HOST_ERROR, isCappCapError: true });
+					}
+					cachedWebAppData = rawData;
+					cachedWebAppDataExpiresAtMs = Date.now() + HOST_SESSION_TTL_MS;
+					return rawData;
+				})();
+				inFlightHostSession = pending.finally(() => {
+					if (inFlightHostSession === pending) {
+						inFlightHostSession = null;
+					}
+				});
+			}
+			return inFlightHostSession;
+		};
 
 		const wasmRunner = wasmBytes
 			? new CappWasmComputeRunner({
@@ -315,14 +346,26 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 							throw Object.assign(new Error(`Unsupported KV method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
 						}
 					} else if (call.capId === CapId.AUTH) {
-						const aud = String(call.payload.audience ?? '');
-						if (!bundle.manifest.capabilities.auth_audiences.includes(aud)) {
-							throw Object.assign(new Error('Audience not allowlisted'), { code: CapStatus.PERMISSION_DENIED });
+						if (!bundle.manifest.capabilities.auth_audiences.length) {
+							throw Object.assign(new Error('Host auth disabled for app without auth_audiences'), {
+								code: CapStatus.PERMISSION_DENIED
+							});
 						}
-						const resp = await dispatch(
-							channelAppActions.generateAppUserHash({ appId: String(appChannel.app_id ?? bundle.manifest.id) })
-						).unwrap();
-						result = resp.web_app_data;
+						const aud = String(call.payload.audience ?? '');
+						if (call.methodId === 1) {
+							if (!bundle.manifest.capabilities.auth_audiences.includes(aud)) {
+								throw Object.assign(new Error('Audience not allowlisted'), { code: CapStatus.PERMISSION_DENIED });
+							}
+							result = await resolveHostWebAppData(Boolean(call.payload.forceRefresh));
+						} else if (call.methodId === 2) {
+							if (aud && !bundle.manifest.capabilities.auth_audiences.includes(aud)) {
+								throw Object.assign(new Error('Audience not allowlisted'), { code: CapStatus.PERMISSION_DENIED });
+							}
+							const webAppData = await resolveHostWebAppData(Boolean(call.payload.forceRefresh));
+							result = parseMezonWebAppDataAssertion(webAppData, { id: currentUserId });
+						} else {
+							throw Object.assign(new Error(`Unsupported AUTH method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
+						}
 					} else if (call.capId === CapId.NET) {
 						if (inFlightNetControllers.size >= MAX_IN_FLIGHT_NET_REQS) {
 							throw Object.assign(new Error('Too many concurrent network requests'), { code: CapStatus.RATE_LIMITED });
@@ -428,6 +471,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(({ appChanne
 				ctrl.abort();
 			}
 			inFlightNetControllers.clear();
+			cachedWebAppData = '';
+			cachedWebAppDataExpiresAtMs = 0;
+			inFlightHostSession = null;
 			remoteVideoSubs.clear();
 			audioMeterSubs.clear();
 			kvStore?.close();

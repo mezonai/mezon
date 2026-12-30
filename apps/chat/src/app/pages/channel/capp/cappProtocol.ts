@@ -2750,3 +2750,100 @@ export async function executeCappNetFetch(
 		opts.signal?.removeEventListener('abort', onExternalAbort);
 	}
 }
+
+export interface HostSessionUser {
+	id: string;
+	username: string;
+	displayName: string;
+	avatarUrl?: string;
+}
+
+export interface HostSessionAssertion {
+	webAppData: string;
+	queryId: string;
+	authDate: number;
+	expiresAtMs: number;
+	user: HostSessionUser;
+}
+
+function decodeFormComponent(raw: string): string {
+	try {
+		return decodeURIComponent(raw.replace(/\+/g, ' '));
+	} catch {
+		return raw;
+	}
+}
+
+export function parseMezonWebAppDataAssertion(
+	webAppData: string,
+	fallbackUser?: { id?: string; username?: string; displayName?: string; avatarUrl?: string },
+	ttlMs = 240_000,
+	nowMs = Date.now()
+): HostSessionAssertion {
+	if (typeof webAppData !== 'string' || !webAppData.trim()) {
+		throw new Error('webAppData must be a non-empty string');
+	}
+	let queryId = '';
+	let authDate = 0;
+	let parsedUser: Partial<HostSessionUser> = {};
+
+	for (const rawPart of webAppData.split('&')) {
+		if (!rawPart) continue;
+		const eqIdx = rawPart.indexOf('=');
+		const key = decodeFormComponent(eqIdx >= 0 ? rawPart.slice(0, eqIdx) : rawPart);
+		const val = decodeFormComponent(eqIdx >= 0 ? rawPart.slice(eqIdx + 1) : '');
+		if (key === 'query_id') {
+			queryId = val;
+		} else if (key === 'auth_date') {
+			const parsed = Number.parseInt(val, 10);
+			authDate = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+		} else if (key === 'user') {
+			try {
+				const obj = JSON.parse(val) as Record<string, unknown>;
+				if (obj && typeof obj === 'object') {
+					const id = typeof obj.id === 'number' || typeof obj.id === 'string' ? String(obj.id) : '';
+					const username = typeof obj.username === 'string' ? obj.username : '';
+					const displayName =
+						typeof obj.display_name === 'string'
+							? obj.display_name
+							: typeof obj.displayName === 'string'
+								? obj.displayName
+								: '';
+					const avatarUrl =
+						typeof obj.avatar_url === 'string'
+							? obj.avatar_url
+							: typeof obj.avatarUrl === 'string'
+								? obj.avatarUrl
+								: '';
+					parsedUser = {
+						id,
+						username,
+						displayName,
+						...(avatarUrl ? { avatarUrl } : {})
+					};
+				}
+			} catch {
+				// Ignore malformed user JSON; backend HMAC check validates integrity.
+			}
+		}
+	}
+
+	const id = parsedUser.id || fallbackUser?.id || '';
+	const username = parsedUser.username || fallbackUser?.username || '';
+	const displayName = parsedUser.displayName || fallbackUser?.displayName || username || id || 'Mezon User';
+	const avatarUrl = parsedUser.avatarUrl || fallbackUser?.avatarUrl;
+	const expiresAtMs = authDate > 0 ? authDate * 1000 + ttlMs : nowMs + ttlMs;
+
+	return {
+		webAppData,
+		queryId,
+		authDate,
+		expiresAtMs,
+		user: {
+			id,
+			username,
+			displayName,
+			...(avatarUrl ? { avatarUrl } : {})
+		}
+	};
+}

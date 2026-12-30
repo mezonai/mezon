@@ -43,6 +43,7 @@ import {
 	isCappBundleUrl,
 	loadAndValidateMzaBundle,
 	normalizeHttpsOrigin,
+	parseMezonWebAppDataAssertion,
 	parseMzaArchive,
 	resolveCappFetchUrl,
 	resolveCappWireLimits,
@@ -1358,6 +1359,25 @@ describe('mezon-capp Web host protocol', () => {
 		expect(seenInit?.redirect).toBe('manual');
 		expect(seenInit?.headers).toEqual({ Authorization: 'Bearer tok' });
 		expect(okRes).toEqual({ status: 200, headers: { 'content-type': 'application/json' }, body: '{"ok":true}' });
+
+		const parsedAssertion = parseMezonWebAppDataAssertion(
+			'query_id=q-web&user=%7B%22id%22%3A%2242%22%2C%22username%22%3A%22alice%22%2C%22display_name%22%3A%22Alice+W%22%7D&auth_date=1767000000&signature=c2ln&hash=abcd',
+			{ id: 'fallback' },
+			240_000,
+			1_767_000_000_000
+		);
+		expect(parsedAssertion).toEqual({
+			webAppData:
+				'query_id=q-web&user=%7B%22id%22%3A%2242%22%2C%22username%22%3A%22alice%22%2C%22display_name%22%3A%22Alice+W%22%7D&auth_date=1767000000&signature=c2ln&hash=abcd',
+			queryId: 'q-web',
+			authDate: 1767000000,
+			expiresAtMs: 1767000240000,
+			user: {
+				id: '42',
+				username: 'alice',
+				displayName: 'Alice W'
+			}
+		});
 
 		await expect(
 			executeCappNetFetch(
