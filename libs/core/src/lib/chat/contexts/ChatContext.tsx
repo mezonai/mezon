@@ -107,6 +107,7 @@ import {
 	selectMemberByIdAndClanId,
 	selectMessageByMessageId,
 	selectNumberMemberVoiceChannel,
+	selectOpenModalAttachment,
 	selectShowScrollDownButton,
 	selectThreadCurrentChannel,
 	selectUserCallId,
@@ -3548,6 +3549,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 			if (document.querySelector('.mz-glass-settings-shell')) return false;
 
 			const state = getStore().getState() as unknown as RootState;
+			if (selectOpenModalAttachment(state)) return false;
+
 			const channelType = selectChannelById(state, channelId)?.type;
 			const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE;
 			const isStream = channelType === ChannelType.CHANNEL_TYPE_STREAMING;
