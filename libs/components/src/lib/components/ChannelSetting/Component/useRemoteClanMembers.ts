@@ -42,13 +42,12 @@ export const listingProfileOf = (user: ApiMentionUser): AddedChannelUserProfile 
  * Members the server finds for `query` in a clan larger than the roster ListClanUsers returns (it stops at 1000), so a
  * channel picker can offer someone who joined before the newest 1000. Clans the roster holds whole send no request.
  */
-export const useRemoteClanMembers = (query: string, options?: { hasLocalMatch?: boolean }) => {
+export const useRemoteClanMembers = (query: string) => {
 	const clanId = useSelector(selectCurrentClanId) ?? '';
 	const dispatch = useAppDispatch();
 	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, clanId));
 	const enabled = rosterCapped && isRealClanId(clanId);
-	const hasLocalMatch = Boolean(options?.hasLocalMatch);
-	const { searchMembers, cancelSearch, isSearching, lateAnswers } = useRemoteMentionSearch({ clanId, channelId: CLAN_SCOPE, enabled });
+	const { searchMembers, isSearching, lateAnswers } = useRemoteMentionSearch({ clanId, channelId: CLAN_SCOPE, enabled });
 	const [answer, setAnswer] = useState<ServerAnswer<ApiMentionUser>>(NO_ANSWER);
 	const [pending, setPending] = useState(false);
 	// Everyone the server listed while the picker is open: a member picked under one query keeps their identity after the
@@ -57,8 +56,7 @@ export const useRemoteClanMembers = (query: string, options?: { hasLocalMatch?: 
 	const needle = searchNeedle(query);
 
 	useEffect(() => {
-		if (!enabled || hasLocalMatch || Array.from(needle).length < MIN_QUERY_CHARS) {
-			cancelSearch();
+		if (!enabled || Array.from(needle).length < MIN_QUERY_CHARS) {
 			setAnswer(NO_ANSWER);
 			setPending(false);
 			return;
@@ -76,7 +74,7 @@ export const useRemoteClanMembers = (query: string, options?: { hasLocalMatch?: 
 		return () => {
 			cancelled = true;
 		};
-	}, [enabled, hasLocalMatch, needle, lateAnswers, searchMembers, cancelSearch, isSearching]);
+	}, [enabled, needle, lateAnswers, searchMembers, isSearching]);
 
 	const users = useMemo(() => serverRowsFor(answer, needle), [answer, needle]);
 

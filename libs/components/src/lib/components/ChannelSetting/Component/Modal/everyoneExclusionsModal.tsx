@@ -34,11 +34,25 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 	const [query, setQuery] = useState('');
 	const roles = useAppSelector(selectAllRolesClan);
 	const memberEntities = useAppSelector(selectClanMemberPointEntities);
+	const remote = useRemoteClanMembers(kind === 'users' ? query : '');
+	useEscapeKeyClose(modalRef, onCancel);
+	useEffect(() => {
+		searchRef.current?.focus();
+	}, []);
+
 	const needle = searchNeedle(query);
-	const localMemberRows = useMemo(() => {
+	const roleRows = useMemo(() => {
+		const candidates = roles.filter((role) => role.creator_id !== '0' && role.slug !== `everyone-${clanId}`);
+		const named = candidates.map((role) => ({ ...role, display_name: role.title || '' }));
+		return rankByMatch(serverRowsFor({ needle: '', users: named }, needle), needle, (role) => [role.title]);
+	}, [roles, clanId, needle]);
+	const memberRows = useMemo(() => {
 		const rows = new Map<string, UsersClanEntity>();
 		for (const member of Object.values(memberEntities)) {
 			if (member?.id && member.id !== '0') rows.set(member.id, member);
+		}
+		for (const user of remote.users) {
+			if (user.id && user.id !== '0' && !rows.has(user.id)) rows.set(user.id, clanUserFromMentionUser(user));
 		}
 		for (const userId of userIds) {
 			if (!rows.has(userId)) {
@@ -49,45 +63,13 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 				});
 			}
 		}
-		return [...rows.values()].map((member) => ({
+		const named = [...rows.values()].map((member) => ({
 			...member,
 			display_name: member.user?.display_name,
 			username: member.user?.username
 		}));
-	}, [memberEntities, userIds, profiles]);
-	const localMatchedMembers = useMemo(
-		() => (needle ? serverRowsFor({ needle: '', users: localMemberRows }, needle) : localMemberRows),
-		[localMemberRows, needle]
-	);
-	const remote = useRemoteClanMembers(kind === 'users' ? query : '', {
-		hasLocalMatch: kind === 'users' && Boolean(needle) && localMatchedMembers.length > 0
-	});
-	useEscapeKeyClose(modalRef, onCancel);
-	useEffect(() => {
-		searchRef.current?.focus();
-	}, []);
-
-	const roleRows = useMemo(() => {
-		const candidates = roles.filter((role) => role.creator_id !== '0' && role.slug !== `everyone-${clanId}`);
-		const named = candidates.map((role) => ({ ...role, display_name: role.title || '' }));
-		return rankByMatch(serverRowsFor({ needle: '', users: named }, needle), needle, (role) => [role.title]);
-	}, [roles, clanId, needle]);
-	const memberRows = useMemo(() => {
-		if (!needle || localMatchedMembers.length > 0) {
-			return rankByMatch(localMatchedMembers, needle, memberNames);
-		}
-		const remoteNamed = remote.users
-			.filter((user) => Boolean(user.id) && user.id !== '0')
-			.map((user) => {
-				const entity = clanUserFromMentionUser(user);
-				return {
-					...entity,
-					display_name: entity.user?.display_name,
-					username: entity.user?.username
-				};
-			});
-		return rankByMatch(remoteNamed, needle, memberNames);
-	}, [localMatchedMembers, remote.users, needle]);
+		return rankByMatch(serverRowsFor({ needle: '', users: named }, needle), needle, memberNames);
+	}, [memberEntities, remote.users, userIds, profiles, needle]);
 
 	const changeKind = (next: EveryoneExcludeKind) => {
 		if (next === kind) return;

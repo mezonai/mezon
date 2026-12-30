@@ -231,18 +231,8 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 	const applySearch = useDebouncedCallback((value: string) => {
 		setAppliedSearch(value);
 	}, PERMISSION_SEARCH_DEBOUNCE_MS);
-	const searchNeedleValue = searchNeedle(search);
-	const hasLocalMatch = useMemo(() => {
-		if (!searchNeedleValue) return false;
-		const named = listUsersNotInChannel.map((user) => ({
-			...user,
-			display_name: user.user?.display_name,
-			username: user.user?.username
-		}));
-		return serverRowsFor({ needle: '', users: named }, searchNeedleValue).length > 0;
-	}, [listUsersNotInChannel, searchNeedleValue]);
-	// The roster stops at the newest 1000 members: the server finds the rest when no local member matches.
-	const { users: remoteUsers, pending: remotePending, profilesOf, saveSelectedUsers } = useRemoteClanMembers(search, { hasLocalMatch });
+	// The roster stops at the newest 1000 members: the server finds the rest, ranked with the local matches.
+	const { users: remoteUsers, pending: remotePending, profilesOf, saveSelectedUsers } = useRemoteClanMembers(search);
 	const channelUserIds = useAppSelector((state) => selectUserChannelIds(state, channelIdInStore ?? ''));
 	const addRole = useCallback(
 		async (roleId: string) => {
@@ -305,12 +295,9 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 		return serverRowsFor({ needle: '', users: named }, appliedNeedle);
 	}, [appliedNeedle, listUsersNotInChannel]);
 	const listMemberCanAdd = useMemo(() => {
-		if (!appliedNeedle || localMemberCanAdd.length > 0) {
-			return rankByMatch(localMemberCanAdd, appliedNeedle, memberNames);
-		}
-		const skipped = new Set(channelUserIds);
+		const skipped = new Set([...localMemberCanAdd.map((user) => user.id), ...channelUserIds]);
 		const remote = remoteUsers.filter((user) => !!user.id && !skipped.has(user.id)).map(clanUserFromMentionUser);
-		return rankByMatch(remote, appliedNeedle, memberNames);
+		return rankByMatch([...localMemberCanAdd, ...remote], appliedNeedle, memberNames);
 	}, [localMemberCanAdd, remoteUsers, channelUserIds, appliedNeedle]);
 
 	// Only the button opens the panel: the whole header used to, so a click on the label alone popped it up.

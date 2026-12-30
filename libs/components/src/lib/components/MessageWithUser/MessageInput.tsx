@@ -33,7 +33,6 @@ import MentionsInput, { type FormattedText, type MentionsInputHandle } from '../
 import SuggestItem from '../../components/MessageBox/ReactionMentionInput/SuggestItem';
 import {
 	appendRemoteMembers,
-	hasLocalUserMentionMatch,
 	mentionScopeChannelId,
 	useRemoteMentionSearch
 } from '../../components/MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
@@ -74,7 +73,6 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 	const {
 		searchMembers: searchRemoteMembers,
 		getRemoteMember,
-		cancelSearch: cancelRemoteMentionSearch,
 		isSearching: isSearchingRemoteMembers,
 		lateAnswers: remoteMentionAnswers
 	} = useRemoteMentionSearch({
@@ -229,15 +227,8 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 	);
 
 	const handleSearchUserMention = useCallback(
-		async (search: string): Promise<MentionData[]> => {
-			const localMentions = searchLocalUserMentions(search);
-			if (!search.trim() || hasLocalUserMentionMatch(localMentions)) {
-				cancelRemoteMentionSearch();
-				return localMentions;
-			}
-			return appendRemoteMembers(localMentions, await searchRemoteMembers(search));
-		},
-		[searchLocalUserMentions, cancelRemoteMentionSearch, searchRemoteMembers]
+		async (search: string): Promise<MentionData[]> => appendRemoteMembers(searchLocalUserMentions(search), await searchRemoteMembers(search)),
+		[searchLocalUserMentions, searchRemoteMembers]
 	);
 
 	const handleMentionUserAdd = useCallback(

@@ -1,6 +1,6 @@
 import type { ChannelsEntity } from '@mezon/store';
 import { searchMentionUsers, useAppDispatch } from '@mezon/store';
-import { ID_MENTION_HERE, TITLE_MENTION_HERE, getNameForPrioritize, normalizeString, sleep } from '@mezon/utils';
+import { getNameForPrioritize, normalizeString, sleep } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MentionData } from '../Mention';
@@ -87,9 +87,6 @@ const lookup = (session: SearchSession, key: string): Answer | undefined => {
 // The channel whose members a picker in `channel` lists: a thread lists its parent's.
 export const mentionScopeChannelId = (channel?: Pick<ChannelsEntity, 'id' | 'parent_id'> | null) =>
 	channel?.parent_id && channel.parent_id !== '0' ? channel.parent_id : (channel?.id ?? '0');
-
-export const hasLocalUserMentionMatch = (mentions: MentionData[]): boolean =>
-	mentions.some((item) => !item.isRole && item.id !== ID_MENTION_HERE && item.display !== TITLE_MENTION_HERE);
 
 // The server matches after the local ones, minus members the local list already shows.
 export const appendRemoteMembers = (local: MentionData[], users: ApiMentionUser[], skipUserId?: string): MentionData[] => {
@@ -268,10 +265,5 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 
 	const getRemoteMember = useCallback((userId: string) => session.members.get(userId), [session]);
 
-	const cancelSearch = useCallback(() => {
-		session.latest = '';
-		session.slow = null;
-	}, [session]);
-
-	return { searchMembers, isRemoteMember, getRemoteMember, cancelSearch, isSearching, lateAnswers };
+	return { searchMembers, isRemoteMember, getRemoteMember, isSearching, lateAnswers };
 };

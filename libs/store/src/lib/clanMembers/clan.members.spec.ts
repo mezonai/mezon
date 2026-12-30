@@ -1382,19 +1382,19 @@ describe('upsertMentionUsers and partialProfileIds', () => {
 		expect(afterZero.byClans[CLAN].entities.ids).toEqual(['u-1']);
 	});
 
-	it('merges name and avatar fields into an existing full member without overwriting role_id, ban_list, or pro_plan', () => {
+	it('leaves an existing clan member completely untouched even when search result carries older or empty fields', () => {
 		const fullMember = {
 			id: 'u-full',
 			clan_id: CLAN,
-			clan_nick: 'OldNick',
-			clan_avatar: 'https://cdn/old-ca.png',
+			clan_nick: 'UpdatedNick',
+			clan_avatar: 'https://cdn/new-ca.png',
 			role_id: ['role-1'],
 			ban_list: { [CHANNEL]: { banner_id: 'mod' } },
 			user: {
 				id: 'u-full',
 				username: 'orig_user',
-				display_name: 'Old Display',
-				avatar_url: 'https://cdn/old-av.png',
+				display_name: 'Updated Display',
+				avatar_url: 'https://cdn/new-av.png',
 				about_me: 'keep bio',
 				pro_plan: true
 			}
@@ -1408,50 +1408,66 @@ describe('upsertMentionUsers and partialProfileIds', () => {
 				users: [
 					{
 						id: 'u-full',
-						username: '',
-						display_name: 'New Display',
-						clan_nick: 'NewNick',
-						avatar_url: '',
-						clan_avatar: 'https://cdn/new-ca.png'
+						username: 'stale_user',
+						display_name: 'Stale Display',
+						clan_nick: '',
+						avatar_url: 'https://cdn/old-av.png',
+						clan_avatar: 'https://cdn/old-ca.png'
 					}
 				]
 			})
 		);
 
-		const updated = next.byClans[CLAN].entities.entities['u-full'] as UsersClanEntity & { user: { about_me?: string; pro_plan?: boolean } };
-		expect(updated.clan_nick).toBe('NewNick');
-		expect(updated.clan_avatar).toBe('https://cdn/new-ca.png');
-		expect(updated.user.username).toBe('orig_user');
-		expect(updated.user.display_name).toBe('New Display');
-		expect(updated.user.avatar_url).toBe('https://cdn/old-av.png');
-		expect(updated.role_id).toEqual(['role-1']);
-		expect(updated.ban_list).toEqual({ [CHANNEL]: { banner_id: 'mod' } });
-		expect(updated.user.about_me).toBe('keep bio');
-		expect(updated.user.pro_plan).toBe(true);
+		expect(next).toBe(initial);
+		expect(next.byClans[CLAN].entities.entities['u-full']).toBe(fullMember);
 		expect(next.byClans[CLAN].partialProfileIds).toBeUndefined();
 	});
 
-	it('promotes and merges a profileCache entry into entities and clears profileCache without marking partialProfileIds', () => {
+	it('leaves an existing partial member untouched when picked again with stale or empty fields', () => {
+		const state = usersClanReducer(
+			withMembers([]),
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [{ id: 'u-part', username: 'part_u', display_name: 'Part Current', clan_nick: 'CurrentNick' }]
+			})
+		);
+
+		const next = usersClanReducer(
+			state,
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [{ id: 'u-part', username: 'part_u', display_name: 'Old Display', clan_nick: '' }]
+			})
+		);
+
+		expect(next).toBe(state);
+		expect(next.byClans[CLAN].entities.entities['u-part']?.clan_nick).toBe('CurrentNick');
+		expect(next.byClans[CLAN].entities.entities['u-part']?.user?.display_name).toBe('Part Current');
+		expect(next.byClans[CLAN].partialProfileIds).toEqual({ 'u-part': true });
+	});
+
+	it('promotes a profileCache entry into entities as-is and clears profileCache without marking partialProfileIds', () => {
+		const cachedMember = {
+			id: 'u-cached',
+			clan_id: CLAN,
+			clan_nick: 'CurrentCached',
+			clan_avatar: 'https://cdn/ca-1.png',
+			role_id: ['role-2'],
+			user: {
+				id: 'u-cached',
+				username: 'cached_u',
+				display_name: 'Current Cached',
+				avatar_url: 'https://cdn/av-1.png',
+				about_me: 'keep'
+			}
+		} as UsersClanEntity;
 		const initial: UsersClanState = {
 			...initialUsersClanState,
 			byClans: {
 				[CLAN]: {
 					entities: UsersClanAdapter.getInitialState(),
 					profileCache: {
-						'u-cached': {
-							id: 'u-cached',
-							clan_id: CLAN,
-							clan_nick: 'OldCached',
-							clan_avatar: 'https://cdn/ca-1.png',
-							role_id: ['role-2'],
-							user: {
-								id: 'u-cached',
-								username: 'cached_u',
-								display_name: 'Old Cached',
-								avatar_url: 'https://cdn/av-1.png',
-								about_me: 'keep'
-							}
-						}
+						'u-cached': cachedMember
 					},
 					profileCacheOrder: ['u-cached']
 				}
@@ -1465,23 +1481,18 @@ describe('upsertMentionUsers and partialProfileIds', () => {
 				users: [
 					{
 						id: 'u-cached',
-						username: 'cached_u',
-						display_name: 'Updated Cached',
-						clan_nick: 'NewCached',
+						username: 'stale_cached',
+						display_name: 'Stale Cached',
+						clan_nick: '',
 						avatar_url: 'https://cdn/av-2.png',
-						clan_avatar: ''
+						clan_avatar: 'https://cdn/ca-2.png'
 					}
 				]
 			})
 		);
 
 		const promoted = next.byClans[CLAN].entities.entities['u-cached'];
-		expect(promoted?.clan_nick).toBe('NewCached');
-		expect(promoted?.clan_avatar).toBe('https://cdn/ca-1.png');
-		expect(promoted?.user?.display_name).toBe('Updated Cached');
-		expect(promoted?.user?.avatar_url).toBe('https://cdn/av-2.png');
-		expect(promoted?.role_id).toEqual(['role-2']);
-		expect(promoted?.user?.about_me).toBe('keep');
+		expect(promoted).toEqual(cachedMember);
 		expect(next.byClans[CLAN].profileCache).toBeUndefined();
 		expect(next.byClans[CLAN].profileCacheOrder).toBeUndefined();
 		expect(next.byClans[CLAN].partialProfileIds).toBeUndefined();

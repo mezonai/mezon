@@ -41,6 +41,9 @@ export const useEnsureClanMember = (clanId?: string | null, userId?: string | nu
 	const dispatch = useAppDispatch();
 	const valid = Boolean(enabled && isRealClanId(clanId) && userId && userId !== '0');
 	const member = useAppSelector((state) => (valid ? selectMemberByIdAndClanId(state, clanId as string, userId as string) : null));
+	const isPartial = useAppSelector((state) =>
+		valid ? Boolean(state?.usersClan?.byClans?.[clanId as string]?.partialProfileIds?.[userId as string]) : false
+	);
 	const notFound = useAppSelector((state) => (valid ? isProfileNotFoundFreshInClan(state, clanId as string, userId as string) : false));
 	const cacheEpochKey = useAppSelector((state) => {
 		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
@@ -49,9 +52,9 @@ export const useEnsureClanMember = (clanId?: string | null, userId?: string | nu
 	});
 
 	useEffect(() => {
-		if (!valid || member || notFound) return;
+		if (!valid || (member && !isPartial) || notFound) return;
 		dispatch(usersClanActions.fetchClanUserById({ clanId: clanId as string, userId: userId as string }));
-	}, [dispatch, valid, clanId, userId, member, notFound, cacheEpochKey]);
+	}, [dispatch, valid, clanId, userId, member, isPartial, notFound, cacheEpochKey]);
 
 	return member;
 };

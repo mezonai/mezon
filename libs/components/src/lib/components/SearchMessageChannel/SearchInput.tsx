@@ -9,12 +9,7 @@ import type { MentionsInputProps } from 'react-mentions';
 import { Mention as MentionComponent, MentionsInput as MentionsInputComponent } from 'react-mentions';
 import { rankByMatch, serverRowsFor } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import type { MentionData } from '../MessageBox/ReactionMentionInput/Mention';
-import {
-	appendRemoteMembers,
-	hasLocalUserMentionMatch,
-	mentionScopeChannelId,
-	useRemoteMentionSearch
-} from '../MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
+import { appendRemoteMembers, mentionScopeChannelId, useRemoteMentionSearch } from '../MessageBox/ReactionMentionInput/hooks/useRemoteMentionSearch';
 import { UserMentionList } from '../UserMentionList';
 import SelectGroup from './SelectGroup';
 import SelectItemUser from './SelectItemUser';
@@ -60,7 +55,7 @@ const SearchInput = ({
 	const channel = useAppSelector((state) => selectChannelById(state, channelId));
 	const dispatch = useAppDispatch();
 	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, currentClanId ?? ''));
-	const { searchMembers, getRemoteMember, cancelSearch, lateAnswers } = useRemoteMentionSearch({
+	const { searchMembers, getRemoteMember, lateAnswers } = useRemoteMentionSearch({
 		clanId: currentClanId ?? '',
 		channelId: mentionScopeChannelId(channel),
 		enabled: mode === ChannelStreamMode.STREAM_MODE_CHANNEL && rosterCapped
@@ -97,12 +92,6 @@ const SearchInput = ({
 	const searchUsers = useCallback(
 		(search: string, callback: (users: MentionData[]) => void) => {
 			const localUsers = searchMentionsHashtag(search, userListData) as MentionData[];
-			if (!search.trim() || hasLocalUserMentionMatch(localUsers)) {
-				cancelSearch();
-				askServerRef.current = null;
-				callback(localUsers);
-				return;
-			}
 			const withFound = (found: ApiMentionUser[]) => {
 				const users = appendRemoteMembers(localUsers, found);
 				return users.length === localUsers.length
@@ -130,7 +119,7 @@ const SearchInput = ({
 			askServerRef.current = askServer;
 			askServer();
 		},
-		[userListData, cancelSearch, searchMembers]
+		[userListData, searchMembers]
 	);
 
 	const handleAddUserFilter = useCallback(

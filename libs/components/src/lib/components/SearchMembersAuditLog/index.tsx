@@ -95,20 +95,17 @@ const SearchMemberAuditLogModal = ({
 				.filter(Boolean)
 		);
 	}, [usersClan, searchNeedleValue]);
-	const hasLocalMemberMatch = Boolean(localMatchedIds && localMatchedIds.size > 0);
-	const { users: remoteUsers, saveSelectedUsers } = useRemoteClanMembers(searchTerm, { hasLocalMatch: hasLocalMemberMatch });
+	const { users: remoteUsers, saveSelectedUsers } = useRemoteClanMembers(searchTerm);
 
 	const { users, remoteUserIds } = useMemo(() => {
 		const mergedMembers = [...usersClan];
 		const localIds = new Set(usersClan.map((item) => item?.id || item?.user?.id || '').filter(Boolean));
 		const remoteIds = new Set<string>();
-		if (!hasLocalMemberMatch) {
-			for (const remoteUser of remoteUsers) {
-				if (remoteUser.id && !localIds.has(remoteUser.id)) {
-					localIds.add(remoteUser.id);
-					remoteIds.add(remoteUser.id);
-					mergedMembers.push(clanUserFromMentionUser(remoteUser));
-				}
+		for (const remoteUser of remoteUsers) {
+			if (remoteUser.id && !localIds.has(remoteUser.id)) {
+				localIds.add(remoteUser.id);
+				remoteIds.add(remoteUser.id);
+				mergedMembers.push(clanUserFromMentionUser(remoteUser));
 			}
 		}
 		return {
@@ -126,7 +123,7 @@ const SearchMemberAuditLogModal = ({
 			] as Users[],
 			remoteUserIds: remoteIds
 		};
-	}, [usersClan, remoteUsers, hasLocalMemberMatch, t, selectedUser]);
+	}, [usersClan, remoteUsers, t, selectedUser]);
 
 	const handleMemberClick = (user: Users) => {
 		if (user?.userId) {

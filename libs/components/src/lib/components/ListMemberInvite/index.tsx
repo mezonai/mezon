@@ -28,36 +28,28 @@ const ListMemberInvite = (props: ModalParam) => {
 	const [sendIds, setSendIds] = useState<Record<string, boolean>>({});
 	const blockedUsers = useSelector(selectBlockedUsers);
 	const { userId } = useAuth();
-	const searchNeedleValue = searchNeedle(searchTerm);
-	const hasLocalUserMatch = useMemo(() => {
-		if (!props.includeClanMembers || !searchNeedleValue) return false;
-		const skippedIds = new Set([userId, ...(blockedUsers ?? []).map((user) => user.id)]);
-		const localUsers = (listDMInvite ?? [])
-			.filter((dm) => dm.type !== ChannelType.CHANNEL_TYPE_GROUP && !skippedIds.has(dm.user_ids?.[0] || dm.id))
-			.map((dm) => ({
-				display_name: dm.channel_label,
-				username: dm.usernames?.toString()
-			}));
-		return serverRowsFor({ needle: '', users: localUsers }, searchNeedleValue).length > 0;
-	}, [props.includeClanMembers, searchNeedleValue, listDMInvite, blockedUsers, userId]);
-	const { users: remoteUsers, saveSelectedUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '', {
-		hasLocalMatch: hasLocalUserMatch
-	});
+	const { users: remoteUsers, saveSelectedUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '');
 
 	const [filteredListDMBySearch, setFilterListSearch] = useState<DirectEntity[] | undefined>(listDMInvite);
 
 	const handleFilterListSearch = useCallback(() => {
-		if (!searchTerm.trim()) {
+		const needle = searchNeedle(searchTerm);
+		if (!needle || !listDMInvite) {
 			setFilterListSearch(listDMInvite);
 			return;
 		}
 
-		const listSearch = listDMInvite?.filter((dmGroup: any) => {
-			if (dmGroup.usernames?.toString()?.toLowerCase().includes(searchTerm.toLowerCase())) {
-				return dmGroup.usernames?.toString()?.toLowerCase().includes(searchTerm.toLowerCase());
-			}
-			return dmGroup.channel_label?.toLowerCase().includes(searchTerm.toLowerCase());
-		});
+		const listSearch = serverRowsFor(
+			{
+				needle: '',
+				users: listDMInvite.map((dmGroup) => ({
+					dmGroup,
+					display_name: dmGroup.channel_label,
+					username: dmGroup.usernames?.toString()
+				}))
+			},
+			needle
+		).map((entry) => entry.dmGroup);
 		setFilterListSearch(listSearch);
 	}, [searchTerm, listDMInvite]);
 
@@ -89,7 +81,7 @@ const ListMemberInvite = (props: ModalParam) => {
 			)
 			.filter((dm) => !shownIds.has(dm.id));
 		if (!foundRows.length) return filteredListDMBySearch;
-		return rankByMatch([...shownRows, ...foundRows], searchTerm, (dm) => [dm.channel_label, dm.usernames?.toString()]);
+		return rankByMatch([...shownRows, ...foundRows], searchNeedle(searchTerm), (dm) => [dm.channel_label, dm.usernames?.toString()]);
 	}, [filteredListDMBySearch, listDMInvite, remoteUsers, blockedUsers, userId, searchTerm]);
 
 	const throttledSetSearchTerm = useThrottledCallback(handleFilterListSearch, 300);

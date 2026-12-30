@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, cleanup, render } from '@testing-library/react';
-import { Component, type ReactNode } from 'react';
+import type { Component, ReactNode } from 'react';
 import SearchInput from './SearchInput';
 
 type Row = { id: string; display: string };
@@ -126,42 +126,39 @@ describe('people filters of the message search', () => {
 		mockEnter.mockClear();
 		mockCapped = true;
 		mockChannel = { id: 'channel-1', parent_id: '0' };
-		mockAnswer = async () => [{ id: 'far', username: 'olga', display_name: 'Olga Far' }];
+		mockAnswer = async () => [
+			{ id: 'near', username: 'rolf', display_name: 'Rolf Local' },
+			{ id: 'far', username: 'olga', display_name: 'Olga Far' }
+		];
 	});
 	afterEach(() => {
 		cleanup();
 		jest.useRealTimers();
 	});
 
-	it.each(['>', '~'])('skips server search when a local user matches (%s)', async (trigger) => {
-		show();
-		const lists = type(trigger, 'ol');
-		expect(lists).toEqual([['near']]);
-		await wait(3000);
-		expect(mockRequests).toEqual([]);
-		expect(lists).toEqual([['near']]);
-		mockOnAdd[trigger]('near', 'Rolf Local');
-		expect(mockUpserts).toEqual([]);
-	});
-
-	it.each(['>', '~'])('searches remotely when no local user matches and saves only selected remote user (%s)', async (trigger) => {
-		show();
-		const lists = type(trigger, 'ga');
-		expect(lists).toEqual([[]]);
-		await wait(0);
-		expect(lists).toEqual([[], ['far']]);
-		expect(mockRequests).toEqual([{ clanId: 'clan-1', channelId: 'channel-1', text: 'ga' }]);
-		expect(mockUpserts).toEqual([]);
-		mockOnAdd[trigger]('far', 'Olga Far');
-		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [{ id: 'far', username: 'olga', display_name: 'Olga Far' }] }]);
-	});
+	it.each(['>', '~'])(
+		'shows the loaded people at once, then a member only the server knows, and saves only selected remote user (%s)',
+		async (trigger) => {
+			show();
+			const lists = type(trigger, 'ol');
+			expect(lists).toEqual([['near']]);
+			await wait(0);
+			expect(lists).toEqual([['near'], ['far', 'near']]);
+			expect(mockRequests).toEqual([{ clanId: 'clan-1', channelId: 'channel-1', text: 'ol' }]);
+			expect(mockUpserts).toEqual([]);
+			mockOnAdd[trigger]('other', 'Someone');
+			expect(mockUpserts).toEqual([]);
+			mockOnAdd[trigger]('far', 'Olga Far');
+			expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [{ id: 'far', username: 'olga', display_name: 'Olga Far' }] }]);
+		}
+	);
 
 	it.each(['>', '~'])('starts asking once the member list turns out to be partial (%s)', async (trigger) => {
 		mockCapped = false;
 		const { rerender } = show();
 		mockCapped = true;
 		rerender(input(2, 'other text'));
-		type(trigger, 'ga');
+		type(trigger, 'ol');
 		await wait(0);
 		expect(mockRequests).toHaveLength(1);
 	});
@@ -169,15 +166,15 @@ describe('people filters of the message search', () => {
 	it('searches the parent channel from a thread', async () => {
 		mockChannel = { id: 'channel-1', parent_id: 'parent-1' };
 		show();
-		type('>', 'ga');
+		type('>', 'ol');
 		await wait(0);
 		expect(mockRequests.map((request) => request.channelId)).toEqual(['parent-1']);
 	});
 
 	it.each([
-		['the whole clan is loaded', () => (mockCapped = false), 2, 'olg'],
-		['it is a direct message', () => undefined, 4, 'olg'],
-		['one letter is typed', () => undefined, 2, 'z']
+		['the whole clan is loaded', () => (mockCapped = false), 2, 'ol'],
+		['it is a direct message', () => undefined, 4, 'ol'],
+		['one letter is typed', () => undefined, 2, 'o']
 	])('does not ask the server when %s', async (_case, prepare, mode, search) => {
 		prepare();
 		show(mode);
@@ -198,33 +195,24 @@ describe('people filters of the message search', () => {
 	});
 
 	it('keeps the people the server found on screen while more letters are typed', async () => {
-		const page = Array.from({ length: 49 }, (_, index) => ({ id: `qz-${index}`, username: `qz${index}` }));
-		mockAnswer = async () => [...page, { id: 'far', username: 'qza' }];
+		const page = Array.from({ length: 49 }, (_, index) => ({ id: `olz-${index}`, username: `olz${index}` }));
+		mockAnswer = async () => [...page, { id: 'far', username: 'olga' }];
 		show();
-		type('>', 'qz');
+		type('>', 'ol');
 		await wait(0);
 		mockAnswer = async () => [
-			{ id: 'new', username: 'qzart' },
-			{ id: 'far', username: 'qza' }
+			{ id: 'new', username: 'olgert' },
+			{ id: 'far', username: 'olga' }
 		];
-		const lists = type('>', 'qza');
+		const lists = type('>', 'olg');
 		expect(lists).toEqual([['far']]);
 		await wait(1000);
 		expect(lists).toEqual([['far'], ['far', 'new']]);
 	});
 
 	it('leaves the highlight on the person it was on when a better match moves in above', async () => {
-		mockAnswer = async (text) =>
-			text === 'mx'
-				? [{ id: 'far', username: 'mxqz', display_name: 'Mx Qz' }]
-				: [
-						{ id: 'top', username: 'qztop', display_name: 'Qztop' },
-						{ id: 'far', username: 'mxqz', display_name: 'Mx Qz' }
-					];
 		show();
-		type('>', 'mx');
-		await wait(0);
-		type('>', 'qz');
+		type('>', 'ol');
 		await wait(0);
 		expect(mockPicker.state.focusIndex).toBe(1);
 	});
@@ -232,7 +220,7 @@ describe('people filters of the message search', () => {
 	it('highlights the first row of the next list when the answer finds the picker closed', async () => {
 		show();
 		act(() => mockPicker.setState({ suggestions: {} }));
-		type('>', 'ga');
+		type('>', 'ol');
 		await wait(0);
 		expect(mockPicker.state.focusIndex).toBe(0);
 	});
@@ -241,35 +229,35 @@ describe('people filters of the message search', () => {
 		['the picker moved on to another filter', () => mockPicker._queryId++],
 		['the box was cleared', (rerender: (ui: ReturnType<typeof input>) => void) => rerender(input(2, ''))]
 	])('drops the answer when %s', async (_case, leave) => {
-		const { rerender } = render(input(2, '>olg'));
-		const lists = type('>', 'olg');
+		const { rerender } = render(input(2, '>ol'));
+		const lists = type('>', 'ol');
 		act(() => mockPicker.setState({ focusIndex: 1 }));
 		act(() => {
 			leave(rerender);
 		});
 		await wait(3000);
-		expect(lists).toEqual([[]]);
+		expect(lists).toEqual([['near']]);
 		expect(mockPicker.state.focusIndex).toBe(1);
 	});
 
 	it('forgets the people of the channel it leaves', async () => {
 		const { rerender } = show();
-		type('>', 'ga');
+		type('>', 'ol');
 		await wait(0);
 		mockChannel = { id: 'channel-2', parent_id: '0' };
 		rerender(input(2, 'other text'));
-		expect(type('>', 'ga')[0]).toEqual([]);
+		expect(type('>', 'olg')[0]).toEqual([]);
 	});
 
 	it('drops an answer for the channel it left', async () => {
 		mockAnswer = () => new Promise((resolve) => setTimeout(() => resolve([{ id: 'far', username: 'olga' }]), 500));
 		const { rerender } = show();
-		const lists = type('>', 'ga');
+		const lists = type('>', 'ol');
 		await wait(100);
 		mockChannel = { id: 'channel-2', parent_id: '0' };
 		rerender(input(2, 'other text'));
 		await wait(3000);
-		expect(lists).toEqual([[]]);
+		expect(lists).toEqual([['near']]);
 	});
 
 	it('does not open the list again once Enter has run the search', async () => {
@@ -288,25 +276,25 @@ describe('people filters of the message search', () => {
 		rerender(input(2, '>olg'));
 		mockKeyDown({ key: 'Shift' });
 		await wait(3000);
-		expect(lists).toEqual([[], ['far']]);
+		expect(lists).toEqual([[], ['far', 'near']]);
 	});
 
 	it('adds an answer that comes after the picker stopped waiting', async () => {
 		mockAnswer = () => new Promise((resolve) => setTimeout(() => resolve([{ id: 'far', username: 'olga' }]), 2500));
 		show();
-		const lists = type('>', 'olg');
+		const lists = type('>', 'ol');
 		await wait(2000);
-		expect(lists).toEqual([[]]);
+		expect(lists).toEqual([['near']]);
 		await wait(1000);
-		expect(lists[lists.length - 1]).toEqual(['far']);
+		expect(lists[lists.length - 1]).toEqual(['far', 'near']);
 		expect(mockRequests).toHaveLength(1);
 	});
 
-	it('keeps empty results when the server fails without local matches', async () => {
+	it('keeps the loaded people when the server fails', async () => {
 		mockAnswer = async () => [];
 		show();
-		const lists = type('>', 'olg');
+		const lists = type('>', 'ol');
 		await wait(3000);
-		expect(lists).toEqual([[]]);
+		expect(lists).toEqual([['near']]);
 	});
 });

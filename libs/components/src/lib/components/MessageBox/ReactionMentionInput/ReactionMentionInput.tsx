@@ -88,7 +88,6 @@ import SuggestItem from './SuggestItem';
 import { ChatBoxToolbarWrapper } from './components';
 import {
 	appendRemoteMembers,
-	hasLocalUserMentionMatch,
 	mentionScopeChannelId,
 	useClickUpToEditMessage,
 	useEmojiPicker,
@@ -280,7 +279,6 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 		searchMembers: searchRemoteMembers,
 		isRemoteMember,
 		getRemoteMember,
-		cancelSearch: cancelRemoteMentionSearch,
 		isSearching: isSearchingRemoteMembers,
 		lateAnswers: remoteMentionAnswers
 	} = useRemoteMentionSearch({
@@ -1056,10 +1054,6 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			}
 
 			const localMentions = searchLocalUserMentions(search);
-			if (!search.trim() || hasLocalUserMentionMatch(localMentions)) {
-				cancelRemoteMentionSearch();
-				return localMentions;
-			}
 			return appendRemoteMembers(localMentions, await searchRemoteMembers(search), isEphemeralMode ? userProfile?.user?.id : undefined);
 		},
 		[
@@ -1069,7 +1063,6 @@ export const MentionReactBase = memo((props: MentionReactBaseProps): ReactElemen
 			props.currentChannelId,
 			dispatch,
 			searchLocalUserMentions,
-			cancelRemoteMentionSearch,
 			searchRemoteMembers,
 			isEphemeralMode,
 			userProfile?.user?.id

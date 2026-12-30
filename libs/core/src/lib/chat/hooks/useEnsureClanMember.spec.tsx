@@ -45,6 +45,7 @@ type EpochState = {
 			entities: { entities: Record<string, unknown> };
 			profileCache: Record<string, unknown>;
 			profileNotFound: Record<string, number>;
+			partialProfileIds?: Record<string, true>;
 			profileCacheEpoch: number;
 		}
 	>;
@@ -61,8 +62,34 @@ const createEpochStore = () =>
 						'clan-2': { entities: { entities: {} }, profileCache: {}, profileNotFound: {}, profileCacheEpoch: 0 }
 					}
 				},
-				action: { type: string; clanId?: string }
+				action: { type: string; clanId?: string; userId?: string; member?: unknown; partial?: boolean }
 			) => {
+				if (action.type === 'test/setMember' && action.clanId && action.userId) {
+					const target = state.byClans[action.clanId];
+					if (!target) return state;
+					const nextPartial = { ...(target.partialProfileIds ?? {}) };
+					if (action.partial) {
+						nextPartial[action.userId] = true;
+					} else {
+						delete nextPartial[action.userId];
+					}
+					return {
+						...state,
+						byClans: {
+							...state.byClans,
+							[action.clanId]: {
+								...target,
+								entities: {
+									entities: {
+										...target.entities.entities,
+										[action.userId]: action.member
+									}
+								},
+								partialProfileIds: Object.keys(nextPartial).length > 0 ? nextPartial : undefined
+							}
+						}
+					};
+				}
 				if (action.type === 'test/reconnect') {
 					return {
 						...state,
@@ -349,5 +376,54 @@ describe('useEnsureClanMember hooks', () => {
 			await Promise.resolve();
 		});
 		expect(mockDispatch).toHaveBeenCalledTimes(3);
+	});
+
+	it('fetches full profile for partialProfileIds entries and stops once partial flag is cleared', () => {
+		const store = createEpochStore();
+		const partialMember = { id: 'u-partial', user: { id: 'u-partial', username: 'part' } };
+		const fullMember = { id: 'u-full', role_id: ['r-1'], user: { id: 'u-full', username: 'full', about_me: 'bio' } };
+		store.dispatch({ type: 'test/setMember', clanId: 'clan-1', userId: 'u-partial', member: partialMember, partial: true });
+		store.dispatch({ type: 'test/setMember', clanId: 'clan-1', userId: 'u-full', member: fullMember, partial: false });
+
+		let capturedPartial: unknown;
+		let capturedFull: unknown;
+		const Harness = () => {
+			capturedPartial = useEnsureClanMember('clan-1', 'u-partial');
+			capturedFull = useEnsureClanMember('clan-1', 'u-full');
+			return null;
+		};
+
+		let renderer!: ReturnType<typeof create>;
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness />
+				</Provider>
+			);
+		});
+
+		expect(capturedPartial).toEqual(partialMember);
+		expect(capturedFull).toEqual(fullMember);
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'usersClan/fetchClanUserById',
+			payload: { clanId: 'clan-1', userId: 'u-partial' }
+		});
+
+		mockDispatch.mockClear();
+		act(() => {
+			store.dispatch({
+				type: 'test/setMember',
+				clanId: 'clan-1',
+				userId: 'u-partial',
+				member: { ...partialMember, role_id: ['r-2'] },
+				partial: false
+			});
+		});
+		expect(mockDispatch).not.toHaveBeenCalled();
+
+		act(() => {
+			renderer.unmount();
+		});
 	});
 });

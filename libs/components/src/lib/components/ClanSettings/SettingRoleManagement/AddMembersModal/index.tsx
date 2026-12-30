@@ -61,30 +61,22 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 		return usersClan.filter((user) => !userIdsInSelectedRole[user.id]);
 	}, [usersClan, userIdsInSelectedRole]);
 
-	const needle = searchNeedle(searchTerm);
-	const localMatches = useMemo(() => {
+	const { users: remoteUsers, pending: remotePending, profilesOf, saveSelectedUsers } = useRemoteClanMembers(isOpen ? searchTerm : '');
+
+	const displayUsers = useMemo(() => {
+		const needle = searchNeedle(searchTerm);
 		const namedLocal = usersNotInSelectedRole.map((member) => ({
 			...member,
 			display_name: member.user?.display_name,
 			username: member.user?.username
 		}));
-		return needle ? serverRowsFor({ needle: '', users: namedLocal }, needle) : usersNotInSelectedRole;
-	}, [usersNotInSelectedRole, needle]);
-	const hasLocalMatch = Boolean(needle) && localMatches.length > 0;
-	const {
-		users: remoteUsers,
-		pending: remotePending,
-		profilesOf,
-		saveSelectedUsers
-	} = useRemoteClanMembers(isOpen ? searchTerm : '', { hasLocalMatch });
-
-	const displayUsers = useMemo(() => {
-		const remoteMatches =
-			needle && !hasLocalMatch
-				? remoteUsers.filter((user) => Boolean(user.id) && !userIdsInSelectedRole?.[user.id!]).map(clanUserFromMentionUser)
-				: [];
+		const localMatches = needle ? serverRowsFor({ needle: '', users: namedLocal }, needle) : usersNotInSelectedRole;
+		const seen = new Set(localMatches.map((user) => user.id));
+		const remoteMatches = needle
+			? remoteUsers.filter((user) => Boolean(user.id) && !userIdsInSelectedRole?.[user.id!] && !seen.has(user.id!)).map(clanUserFromMentionUser)
+			: [];
 		return rankByMatch([...localMatches, ...remoteMatches], needle, memberNames);
-	}, [needle, hasLocalMatch, localMatches, remoteUsers, userIdsInSelectedRole]);
+	}, [searchTerm, usersNotInSelectedRole, remoteUsers, userIdsInSelectedRole]);
 
 	const handleUserToggle = useCallback((id: string, checked: boolean) => {
 		setSelectedUserIds((userIds) => {

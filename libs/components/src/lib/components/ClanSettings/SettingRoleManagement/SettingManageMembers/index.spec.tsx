@@ -116,7 +116,6 @@ jest.mock('../../../ProfileBadges', () => ({
 	UserAvatarFrame: ({ children }: { children?: unknown }) => children ?? null
 }));
 
-const mockRemoteUsersDefault: Array<{ id?: string }> = [];
 const mockSaveSelectedUsers = jest.fn();
 
 jest.mock('../../../ChannelSetting/Component/useRemoteClanMembers', () => ({
@@ -139,8 +138,8 @@ jest.mock('../../../ChannelSetting/Component/useRemoteClanMembers', () => ({
 		}
 	}),
 	memberNames: (member: UsersClanEntity) => [member.clan_nick, member.user?.display_name, member.user?.username],
-	useRemoteClanMembers: (_query: string, opts?: { hasLocalMatch?: boolean }) => ({
-		users: opts?.hasLocalMatch ? mockRemoteUsersDefault : mockRemoteUsers,
+	useRemoteClanMembers: () => ({
+		users: mockRemoteUsers,
 		pending: mockRemotePending,
 		profilesOf: (userIds: string[]) => {
 			const out: Record<string, { username: string; display_name: string; avatar: string }> = {};

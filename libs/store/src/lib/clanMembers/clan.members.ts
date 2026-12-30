@@ -803,15 +803,6 @@ const deletePartialProfileId = (clan: UsersClanState['byClans'][string] | undefi
 	}
 };
 
-const mergeMentionUserFields = (base: UsersClanEntity, mentionUser: ApiMentionUser) => {
-	const clanNick = mentionUser.clan_nick !== undefined ? mentionUser.clan_nick : base.clan_nick;
-	const clanAvatar = mentionUser.clan_avatar || base.clan_avatar;
-	const username = mentionUser.username || base.user?.username;
-	const displayName = mentionUser.display_name !== undefined ? mentionUser.display_name : base.user?.display_name;
-	const avatarUrl = mentionUser.avatar_url || base.user?.avatar_url;
-	return { clanNick, clanAvatar, username, displayName, avatarUrl };
-};
-
 const deleteProfileCacheEntry = (clan: UsersClanState['byClans'][string], userId: string) => {
 	if (clan.profileCache?.[userId]) {
 		delete clan.profileCache[userId];
@@ -1111,55 +1102,17 @@ export const UsersClanSlice = createSlice({
 			for (const mentionUser of users) {
 				const userId = mentionUser?.id;
 				if (!userId || userId === '0') continue;
+				if (clan.entities.entities[userId]) {
+					continue;
+				}
 				if (clan.removedUserIds?.[userId]) {
 					delete clan.removedUserIds[userId];
 				}
 				deleteProfileNotFoundEntry(clan, userId);
 
-				const existing = clan.entities.entities[userId];
-				if (existing) {
-					const merged = mergeMentionUserFields(existing, mentionUser);
-					if (
-						merged.clanNick === existing.clan_nick &&
-						merged.clanAvatar === existing.clan_avatar &&
-						merged.username === existing.user?.username &&
-						merged.displayName === existing.user?.display_name &&
-						merged.avatarUrl === existing.user?.avatar_url
-					) {
-						continue;
-					}
-					UsersClanAdapter.updateOne(clan.entities, {
-						id: userId,
-						changes: {
-							clan_nick: merged.clanNick,
-							clan_avatar: merged.clanAvatar,
-							user: {
-								...existing.user,
-								id: userId,
-								username: merged.username,
-								display_name: merged.displayName,
-								avatar_url: merged.avatarUrl
-							}
-						}
-					});
-					continue;
-				}
-
 				const cached = clan.profileCache?.[userId];
 				if (cached) {
-					const merged = mergeMentionUserFields(cached, mentionUser);
-					UsersClanAdapter.upsertOne(clan.entities, {
-						...cached,
-						clan_nick: merged.clanNick,
-						clan_avatar: merged.clanAvatar,
-						user: {
-							...cached.user,
-							id: userId,
-							username: merged.username,
-							display_name: merged.displayName,
-							avatar_url: merged.avatarUrl
-						}
-					});
+					UsersClanAdapter.upsertOne(clan.entities, cached);
 					deleteProfileCacheEntry(clan, userId);
 					deletePartialProfileId(clan, userId);
 					continue;

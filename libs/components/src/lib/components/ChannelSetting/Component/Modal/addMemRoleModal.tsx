@@ -100,18 +100,8 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 
 	// The search the member list is filtered by, once typing pauses.
 	const [appliedNeedle, setAppliedNeedle] = useState('');
-	const valueNeedle = searchNeedle(valueSearch);
-	const hasLocalMemberMatch = useMemo(() => {
-		if (!valueNeedle) return false;
-		const named = listUserInvite.map((member) => ({
-			...member,
-			display_name: member.user?.display_name,
-			username: member.user?.username
-		}));
-		return serverRowsFor({ needle: '', users: named }, valueNeedle).length > 0;
-	}, [listUserInvite, valueNeedle]);
-	// The roster stops at the newest 1000 members: the server finds the rest when no local member matches.
-	const { users: remoteUsers, profilesOf, saveSelectedUsers } = useRemoteClanMembers(valueSearch, { hasLocalMatch: hasLocalMemberMatch });
+	// The roster stops at the newest 1000 members: the server finds the rest, ranked with the local matches.
+	const { users: remoteUsers, profilesOf, saveSelectedUsers } = useRemoteClanMembers(valueSearch);
 	const memberRows = useMemo(() => {
 		const skipped = new Set(filterItem.listMembersNotInChannel.map((member) => member.id));
 		if (isPrivateChannel) {
@@ -120,21 +110,9 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 			selectUserIds.forEach((userId) => skipped.add(userId));
 			if (userProfile?.user?.id) skipped.add(userProfile.user.id);
 		}
-		const remote =
-			hasLocalMemberMatch || !appliedNeedle
-				? []
-				: remoteUsers.filter((user) => !!user.id && !skipped.has(user.id)).map(clanUserFromMentionUser);
+		const remote = remoteUsers.filter((user) => !!user.id && !skipped.has(user.id)).map(clanUserFromMentionUser);
 		return rankByMatch([...filterItem.listMembersNotInChannel, ...remote], appliedNeedle, memberNames);
-	}, [
-		filterItem.listMembersNotInChannel,
-		hasLocalMemberMatch,
-		remoteUsers,
-		isPrivateChannel,
-		userChannelIds,
-		selectUserIds,
-		userProfile?.user?.id,
-		appliedNeedle
-	]);
+	}, [filterItem.listMembersNotInChannel, remoteUsers, isPrivateChannel, userChannelIds, selectUserIds, userProfile?.user?.id, appliedNeedle]);
 
 	const handleCheckboxUserChange = (event: React.ChangeEvent<HTMLInputElement>, userId: string) => {
 		const isChecked = event.target.checked;

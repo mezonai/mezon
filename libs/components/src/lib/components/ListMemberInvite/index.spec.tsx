@@ -11,6 +11,7 @@ const mockUpserts: unknown[] = [];
 let mockCapped = true;
 let mockAnswer: Found[] = [];
 const mockFound: Found[] = [
+	{ id: 'near', username: 'rolf', display_name: 'Rolf Local' },
 	{ id: 'me', username: 'olme' },
 	{ id: 'blocked', username: 'olblocked' },
 	{ id: 'dm-peer', username: 'peer', clan_nick: 'Ol Peer' },
@@ -19,13 +20,15 @@ const mockFound: Found[] = [
 	{ id: 'plain', username: 'olplain', avatar_url: '' },
 	{ id: 'far', username: 'olga', display_name: 'Olga', clan_nick: 'Olga Far', clan_avatar: 'far.png' }
 ];
+type MockInvite = { id: string; type: number; user_ids: string[]; usernames: string[]; channel_label: string; avatars?: string[] };
 const mockRows = new Map<string, Row>();
-const mockInvites = [
+const defaultInvites: MockInvite[] = [
 	{ id: 'dm-1', type: 3, user_ids: ['dm-peer'], usernames: ['peer'], channel_label: 'Peer' },
-	{ id: 'near', type: 3, user_ids: ['near'], usernames: ['carl'], channel_label: 'Carl Local' },
+	{ id: 'near', type: 3, user_ids: ['near'], usernames: ['rolf'], channel_label: 'Rolf Local' },
 	{ id: 'group', type: 2, user_ids: ['far', 'x'], usernames: ['far', 'x'], channel_label: 'Old group' }
 ];
-const mockMembers = [{ id: 'near', user: { id: 'near', username: 'carl', display_name: 'Carl Local' } }];
+let mockInvites: MockInvite[] = [...defaultInvites];
+const mockMembers = [{ id: 'near', user: { id: 'near', username: 'rolf', display_name: 'Rolf Local' } }];
 const mockBlocked = [{ id: 'blocked' }];
 
 jest.mock('./ListMemberInviteItem', () => (props: Row & { onSend?: (dmGroup: Row['dmGroup']) => void }) => {
@@ -98,6 +101,7 @@ describe('people offered while inviting', () => {
 		mockUpserts.length = 0;
 		mockRows.clear();
 		mockCapped = true;
+		mockInvites = [...defaultInvites];
 		mockAnswer = mockFound;
 	});
 	afterEach(() => {
@@ -105,11 +109,11 @@ describe('people offered while inviting', () => {
 		jest.useRealTimers();
 	});
 
-	it('finds a member who is not loaded when no local user matches and saves only when selected', async () => {
-		render(<ListMemberInvite url="link" includeClanMembers />);
+	it('merges remote hits with local matches, saves on select, and keeps remaining server rows visible', async () => {
+		const { rerender } = render(<ListMemberInvite url="link" includeClanMembers />);
 		expect(listed()).toEqual(['dm-1', 'near', 'group']);
 		await type('ol');
-		expect(listed()).toEqual(['group', 'far', 'plain', 'named', 'dm-1']);
+		expect(listed()).toEqual(['group', 'far', 'plain', 'named', 'near', 'dm-1']);
 		expect(mockRequests).toEqual(['ol']);
 		expect(mockUpserts).toEqual([]);
 		expect(mockRows.get('far')?.dmGroup).toMatchObject({
@@ -122,32 +126,40 @@ describe('people offered while inviting', () => {
 		expect(mockRows.get('plain')?.dmGroup).toMatchObject({ channel_label: 'olplain', avatars: [''] });
 		fireEvent.click(screen.getByText('far'));
 		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [expect.objectContaining({ id: 'far', username: 'olga', clan_nick: 'Olga Far' })] }]);
+
+		// Once the selected remote user becomes a local clan member, the remaining server rows stay visible.
+		mockInvites = [
+			...defaultInvites,
+			{ id: 'far', type: 3, user_ids: ['far'], usernames: ['olga'], channel_label: 'Olga Far', avatars: ['far.png'] }
+		];
+		rerender(<ListMemberInvite url="link" includeClanMembers />);
+		expect(listed()).toEqual(['group', 'far', 'plain', 'named', 'near', 'dm-1']);
+
 		await type('');
-		expect(listed()).toEqual(['dm-1', 'near', 'group']);
+		expect(listed()).toEqual(['dm-1', 'near', 'group', 'far']);
 	});
 
-	it('skips server search when a local user matches', async () => {
+	it('uses the same accent-folding match for loaded and server members', async () => {
+		mockInvites = [{ id: 'hoang-local', type: 3, user_ids: ['hoang-local'], usernames: ['other_user'], channel_label: 'Hoàng' }];
+		mockAnswer = [{ id: 'hoang-remote', username: 'hoangm', display_name: 'Hoàng Minh' }];
 		render(<ListMemberInvite url="link" includeClanMembers />);
-		await type('ca');
-		expect(listed()).toEqual(['near']);
-		expect(mockRequests).toEqual([]);
+		await type('hoang');
+		expect(mockRequests).toEqual(['hoang']);
+		expect(listed()).toEqual(['hoang-local', 'hoang-remote']);
 	});
 
 	it('does not move a row when the server finds nobody new', async () => {
-		mockAnswer = [
-			{ id: 'me', username: 'olme' },
-			{ id: 'blocked', username: 'olblocked' }
-		];
+		mockAnswer = [{ id: 'near', username: 'rolf', display_name: 'Rolf Local' }];
 		render(<ListMemberInvite url="link" includeClanMembers />);
 		await type('ol');
-		expect(listed()).toEqual(['group']);
+		expect(listed()).toEqual(['near', 'group']);
 		expect(mockRequests).toEqual(['ol']);
 	});
 
 	it('never asks the server for a clan invite or a clan that is fully loaded', async () => {
 		render(<ListMemberInvite url="link" />);
 		await type('ol');
-		expect(listed()).toEqual(['group']);
+		expect(listed()).toEqual(['near', 'group']);
 		cleanup();
 		render(<ListMemberInvite url="link" isInviteExternalCalling />);
 		await type('ol');
@@ -155,7 +167,7 @@ describe('people offered while inviting', () => {
 		mockCapped = false;
 		render(<ListMemberInvite url="link" includeClanMembers />);
 		await type('ol');
-		expect(listed()).toEqual(['group']);
+		expect(listed()).toEqual(['near', 'group']);
 		expect(mockRequests).toEqual([]);
 	});
 });

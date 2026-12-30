@@ -92,7 +92,14 @@ describe('MemberProvider remote member search', () => {
 		jest.useRealTimers();
 	});
 
-	it('skips server search when at least one local member matches', async () => {
+	it('queries searchMentionUsers when roster is capped and merges remote members past page 1', async () => {
+		mockRemoteResult = {
+			users: [
+				{ id: 'u-local', username: 'alice_local', display_name: 'Alice Local', clan_nick: 'Alice Local' },
+				{ id: 'u-old', username: 'alice_old', display_name: 'Alice Legacy', clan_nick: 'Alice Older' }
+			]
+		};
+
 		let renderer!: TestRenderer;
 		act(() => {
 			renderer = create(
@@ -112,41 +119,12 @@ describe('MemberProvider remote member search', () => {
 			await Promise.resolve();
 		});
 
-		expect(mockSearchMentionUsers).not.toHaveBeenCalled();
-		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-local']);
-		renderer.unmount();
-	});
-
-	it('queries searchMentionUsers when roster is capped and no local member matches', async () => {
-		mockRemoteResult = {
-			users: [{ id: 'u-old', username: 'legacy_alice', display_name: 'Legacy User', clan_nick: 'Legacy Nick' }]
-		};
-
-		let renderer!: TestRenderer;
-		act(() => {
-			renderer = create(
-				<MemberProvider>
-					<Probe />
-				</MemberProvider>
-			);
-		});
-
-		act(() => {
-			latestCtx.setSearchQuery('legacy');
-		});
-
-		await act(async () => {
-			jest.advanceTimersByTime(250);
-			await Promise.resolve();
-			await Promise.resolve();
-		});
-
 		expect(mockSearchMentionUsers).toHaveBeenCalledWith({
 			clanId: 'clan-1',
 			channelId: '0',
-			text: 'legacy'
+			text: 'alice'
 		});
-		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-old']);
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-local', 'u-old']);
 		renderer.unmount();
 	});
 
