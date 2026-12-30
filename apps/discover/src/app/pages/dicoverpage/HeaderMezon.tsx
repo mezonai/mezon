@@ -28,6 +28,8 @@ const HeaderMezon = memo((props: HeaderProps) => {
 	const { t } = useTranslation('discover');
 	const { sideBarIsOpen, toggleSideBar, overlay = false } = props;
 	const refHeader = useRef<HTMLDivElement>(null);
+	const toggleSideBarRef = useRef(toggleSideBar);
+	toggleSideBarRef.current = toggleSideBar;
 	const [isScrolled, setIsScrolled] = useState(false);
 	const isLogin = getIsLogin();
 	const openMezonHref = `${process.env.NX_CHAT_APP_REDIRECT_URI}/mezon`;
@@ -54,8 +56,17 @@ const HeaderMezon = memo((props: HeaderProps) => {
 		if (sideBarIsOpen) {
 			const originalOverflow = document.body.style.overflow;
 			document.body.style.overflow = 'hidden';
+			let closed = false;
+			const handleResize = () => {
+				if (!closed && window.innerWidth >= 1280) {
+					closed = true;
+					toggleSideBarRef.current();
+				}
+			};
+			window.addEventListener('resize', handleResize);
 			return () => {
 				document.body.style.overflow = originalOverflow || '';
+				window.removeEventListener('resize', handleResize);
 			};
 		}
 		document.body.style.overflow = '';
@@ -79,7 +90,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 			>
 				<div
 					ref={refHeader}
-					className={`header fixed z-[${Z_INDEX.HEADER}] w-10/12 max-lg:w-full ${
+					className={`header fixed z-[${Z_INDEX.HEADER}] w-10/12 max-xl:w-full ${
 						isOverlay ? '' : 'max-md:border-b max-md:border-[var(--border-subtle)]'
 					}`}
 				>
@@ -92,7 +103,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 									className="h-6 md:h-7 xl:h-10 w-auto object-contain"
 								/>
 							</a>
-							<div className="hidden lg:flex items-center gap-[32px]">
+							<div className="hidden xl:flex items-center gap-[32px]">
 								{Object.entries(NAVIGATION_LINKS).map(([key, link]) =>
 									key === 'DISCOVER' ? (
 										<NavLink
@@ -123,12 +134,12 @@ const HeaderMezon = memo((props: HeaderProps) => {
 						<div className="w-fit flex items-center gap-2">
 							<a
 								href={openMezonHref}
-								className={`hidden lg:inline-flex items-center min-h-[40px] px-4 rounded-full text-sm font-semibold ${cta}`}
+								className={`hidden xl:inline-flex items-center min-h-[40px] px-4 rounded-full text-sm font-semibold ${cta}`}
 							>
 								{isLogin ? t('header.openMezon') : t('header.login')}
 							</a>
 							<button
-								className={`max-lg:block lg:hidden p-2 rounded-md transition-colors ${menuBtn}`}
+								className={`max-xl:block xl:hidden p-2 rounded-md transition-colors ${menuBtn}`}
 								onClick={toggleSideBar}
 								aria-label="Menu"
 							>
@@ -140,8 +151,11 @@ const HeaderMezon = memo((props: HeaderProps) => {
 
 				{sideBarIsOpen && (
 					<>
-						<div className="max-lg:block lg:hidden fixed top-[72px] left-0 right-0 bottom-0 bg-black/50 z-[99]" onClick={toggleSideBar} />
-						<div className="max-lg:block lg:hidden fixed top-[72px] left-0 right-0 bg-[var(--surface-elevated)] border-t border-[var(--border-subtle)] shadow-sm z-[100]">
+						<div
+							className="max-xl:block xl:hidden fixed top-[80px] max-md:top-[72px] left-0 right-0 bottom-0 bg-black/50 z-[99]"
+							onClick={toggleSideBar}
+						/>
+						<div className="max-xl:block xl:hidden fixed top-[80px] max-md:top-[72px] left-0 right-0 bg-[var(--surface-elevated)] border-t border-[var(--border-subtle)] shadow-sm z-[100]">
 							<div className="container mx-auto px-4 py-3">
 								<nav className="flex flex-col space-y-3">
 									{Object.entries(NAVIGATION_LINKS).map(([key, link]) =>
@@ -190,7 +204,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 						<img src={MEZON_LOGO.ON_LIGHT} alt="Mezon" className="h-6 xl:h-10 w-auto object-contain" />
 					</a>
 					<button
-						className="max-lg:block lg:hidden p-2 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-gray-100"
+						className="max-xl:block xl:hidden p-2 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-gray-100"
 						onClick={toggleSideBar}
 					>
 						<MezonIcon icon={MzIcons24.mzMenu} />
