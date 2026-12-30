@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { externalLoader } from './externalLoader';
 
 const mockGetUserProfile = jest.fn(() => ({ type: 'account/user' }));
-let mockStoredSession: { session_id?: string; token?: string } | null = null;
+let mockInMemorySession: { session_id?: string; token?: string } | null = null;
 let mockIsSocketConnected = false;
 
 jest.mock(
@@ -10,15 +10,21 @@ jest.mock(
 	() => ({
 		accountActions: {
 			getUserProfile: () => mockGetUserProfile()
-		}
+		},
+		getStore: () => ({
+			getState: () => ({ auth: { session: mockInMemorySession } })
+		}),
+		selectSession: (state: { auth?: { session?: { session_id?: string; token?: string } | null } }) => state.auth?.session ?? null
 	}),
 	{ virtual: true }
 );
 
+const mockReadStoredSession = jest.fn(() => null);
+
 jest.mock(
 	'@mezon/transport',
 	() => ({
-		readStoredSession: () => mockStoredSession,
+		readStoredSession: () => mockReadStoredSession(),
 		socketState: {
 			get isConnected() {
 				return mockIsSocketConnected;
@@ -31,7 +37,8 @@ jest.mock(
 describe('externalLoader', () => {
 	beforeEach(() => {
 		mockGetUserProfile.mockClear();
-		mockStoredSession = null;
+		mockReadStoredSession.mockClear();
+		mockInMemorySession = null;
 		mockIsSocketConnected = false;
 	});
 
@@ -49,7 +56,7 @@ describe('externalLoader', () => {
 	});
 
 	it('skips getUserProfile when socket is not connected on a cold external meeting tab', async () => {
-		mockStoredSession = { session_id: 'sid-1', token: 'jwt-1' };
+		mockInMemorySession = { session_id: 'sid-1', token: 'jwt-1' };
 		mockIsSocketConnected = false;
 		const dispatch = jest.fn();
 
@@ -63,8 +70,8 @@ describe('externalLoader', () => {
 		expect(dispatch).not.toHaveBeenCalled();
 	});
 
-	it('dispatches getUserProfile when both stored session and connected socket are present', async () => {
-		mockStoredSession = { session_id: 'sid-1', token: 'jwt-1' };
+	it('dispatches getUserProfile from in-memory Redux session right after LoginCallback before redux-persist writes localStorage', async () => {
+		mockInMemorySession = { token: 'fresh-login-jwt' };
 		mockIsSocketConnected = true;
 		const dispatch = jest.fn(async () => ({}));
 
@@ -75,6 +82,7 @@ describe('externalLoader', () => {
 		});
 
 		expect(result).toBe(true);
+		expect(mockReadStoredSession).not.toHaveBeenCalled();
 		expect(mockGetUserProfile).toHaveBeenCalledTimes(1);
 		expect(dispatch).toHaveBeenCalledTimes(1);
 	});

@@ -151,12 +151,49 @@ function adoptRecoveredSession(mezon: MezonValueContext, nextSession: ApiSession
 	}
 }
 
+function isStoredAccountCurrent(session: ApiSession, storedAtStart: ApiSession | null): boolean {
+	if (typeof transport.readStoredSession !== 'function') {
+		return true;
+	}
+	const stored = transport.readStoredSession();
+	return stored ? sameAccount(stored, session) : !storedAtStart;
+}
+
+function readLiveInMemorySession(mezon: MezonValueContext): { tracked: boolean; session: ApiSession | null } {
+	if (typeof mezon.getLatestSession === 'function') {
+		return { tracked: true, session: mezon.getLatestSession() ?? null };
+	}
+	if (mezon.sessionRef) {
+		return { tracked: true, session: mezon.sessionRef.current ?? null };
+	}
+	return { tracked: false, session: null };
+}
+
+function isSessionCurrent(mezon: MezonValueContext, session: ApiSession, storedAtStart: ApiSession | null): boolean {
+	if (!isStoredAccountCurrent(session, storedAtStart)) {
+		return false;
+	}
+	const live = readLiveInMemorySession(mezon);
+	return live.tracked ? sameAccount(live.session, session) : true;
+}
+
 type RefreshOutcome = { kind: 'renewed'; session: ApiSession } | { kind: 'refused' } | { kind: 'transient' } | { kind: 'unconfigured' };
 
-export async function refreshExternalCallSession(mezon: MezonValueContext, failedSession: ApiSession): Promise<RefreshOutcome> {
+export async function refreshExternalCallSession(
+	mezon: MezonValueContext,
+	failedSession: ApiSession,
+	storedAtStart?: ApiSession | null
+): Promise<RefreshOutcome> {
+	const canReadStorage = typeof transport.readStoredSession === 'function';
+	const initialStored = storedAtStart !== undefined ? storedAtStart : canReadStorage ? transport.readStoredSession() : null;
+	const canContinue = () => isSessionCurrent(mezon, failedSession, initialStored);
+
 	const outcome = await runWithRecoveryLock(async (): Promise<RefreshOutcome> => {
-		const stored = typeof transport.readStoredSession === 'function' ? transport.readStoredSession() : null;
-		const inMemory = mezon.getLatestSession?.() ?? mezon.sessionRef?.current ?? null;
+		if (!canContinue()) {
+			return { kind: 'refused' };
+		}
+		const stored = canReadStorage ? transport.readStoredSession() : null;
+		const inMemory = readLiveInMemorySession(mezon).session;
 		for (const candidate of [stored, inMemory]) {
 			if (
 				sameAccount(candidate, failedSession) &&
@@ -193,11 +230,14 @@ export async function refreshExternalCallSession(mezon: MezonValueContext, faile
 		};
 
 		let { status, tokens } = await callRefreshWithFallback(refreshToken, Boolean(latest.is_remember));
+		if (!canContinue()) {
+			return { kind: 'refused' };
+		}
 		let attemptedRefreshToken = refreshToken;
 		const checkRefused = (code: number) =>
 			typeof transport.isRefreshRefused === 'function' ? transport.isRefreshRefused(code) : code === 400 || code === 401 || code === 403;
 
-		if (!tokens && checkRefused(status) && !isExternalJwtExpired(refreshToken) && typeof transport.readStoredSession === 'function') {
+		if (!tokens && checkRefused(status) && !isExternalJwtExpired(refreshToken) && canReadStorage) {
 			const storedAfter = transport.readStoredSession();
 			if (sameAccount(storedAfter, failedSession)) {
 				if (storedAfter.token?.trim() && storedAfter.token !== latest.token && isExternalTokenFresh(storedAfter.token)) {
@@ -208,6 +248,9 @@ export async function refreshExternalCallSession(mezon: MezonValueContext, faile
 				if (rotatedRefresh && rotatedRefresh !== refreshToken) {
 					attemptedRefreshToken = rotatedRefresh;
 					({ status, tokens } = await callRefreshWithFallback(rotatedRefresh, Boolean(storedAfter.is_remember)));
+					if (!canContinue()) {
+						return { kind: 'refused' };
+					}
 				}
 			}
 		}
@@ -220,14 +263,18 @@ export async function refreshExternalCallSession(mezon: MezonValueContext, faile
 			return { kind: 'transient' };
 		}
 
-		const currentNow = mezon.getLatestSession?.() ?? mezon.sessionRef?.current ?? latest;
-		if (currentNow && !sameAccount(currentNow, failedSession)) {
+		if (!canContinue()) {
+			return { kind: 'refused' };
+		}
+		const live = readLiveInMemorySession(mezon);
+		const currentNow = live.tracked ? live.session : latest;
+		if (!sameAccount(currentNow, failedSession)) {
 			return { kind: 'refused' };
 		}
 		renewedExternalJwt = tokens.token;
 		renewedExternalJwtAt = Date.now();
 		// Keep existing session_id intact in storage so BootstrapGate never sees a missing session_id on reload.
-		const nextSession: ApiSession = { ...(currentNow ?? latest), ...tokens };
+		const nextSession: ApiSession = { ...currentNow, ...tokens };
 		adoptRecoveredSession(mezon, nextSession);
 		return { kind: 'renewed', session: nextSession };
 	});
@@ -237,11 +284,14 @@ export async function refreshExternalCallSession(mezon: MezonValueContext, faile
 	}
 
 	if (typeof mezon.askHealthyEndpoint === 'function') {
-		const verdict = await mezon.askHealthyEndpoint({ force: true }).catch(() => 'failed' as const);
-		if (verdict === 'rejected') {
+		if (!canContinue()) {
 			return { kind: 'refused' };
 		}
-		const latest = mezon.getLatestSession?.() ?? mezon.sessionRef?.current ?? null;
+		const verdict = await mezon.askHealthyEndpoint({ force: true }).catch(() => 'failed' as const);
+		if (!canContinue() || verdict === 'rejected') {
+			return { kind: 'refused' };
+		}
+		const latest = readLiveInMemorySession(mezon).session;
 		if (
 			latest &&
 			sameAccount(latest, failedSession) &&
@@ -282,6 +332,7 @@ async function prepareSessionBeforeExternalJoin(
 		return { session: rawSession ?? undefined, isGuest };
 	}
 
+	const storedAtStart = typeof transport.readStoredSession === 'function' ? transport.readStoredSession() : null;
 	const apiUrls = resolveCandidateApiUrls(rawSession);
 	const canProbe = Boolean(apiUrls.length > 0 && typeof transport.probeCredential === 'function');
 
@@ -291,6 +342,9 @@ async function prepareSessionBeforeExternalJoin(
 			return { session: rawSession, isGuest };
 		}
 		const sidProbe = await probeCredentialWithFallback(apiUrls, rawSid);
+		if (!isSessionCurrent(mezon, rawSession, storedAtStart)) {
+			return { session: undefined, isGuest: true };
+		}
 		if (sidProbe !== 'rejected') {
 			return { session: rawSession, isGuest };
 		}
@@ -299,14 +353,21 @@ async function prepareSessionBeforeExternalJoin(
 
 	// 2. session_id is absent or dead: check if the current JWT is still fresh and accepted.
 	if (rawToken && isExternalTokenFresh(rawToken)) {
-		if (!canProbe || (await probeCredentialWithFallback(apiUrls, rawToken)) !== 'rejected') {
+		if (!canProbe) {
+			return { session: { ...rawSession, session_id: '' }, isGuest };
+		}
+		const tokenProbe = await probeCredentialWithFallback(apiUrls, rawToken);
+		if (!isSessionCurrent(mezon, rawSession, storedAtStart)) {
+			return { session: undefined, isGuest: true };
+		}
+		if (tokenProbe !== 'rejected') {
 			return { session: { ...rawSession, session_id: '' }, isGuest };
 		}
 	}
 
 	// 3. Both session_id and JWT are unusable: refresh tokens before calling the gateway.
 	if (rawRefresh && !isExternalRefreshTokenRefused(rawRefresh)) {
-		const refreshOutcome = await refreshExternalCallSession(mezon, rawSession);
+		const refreshOutcome = await refreshExternalCallSession(mezon, rawSession, storedAtStart);
 		if (refreshOutcome.kind === 'renewed') {
 			const nextSid = refreshOutcome.session.session_id?.trim() || '';
 			const usableSession =

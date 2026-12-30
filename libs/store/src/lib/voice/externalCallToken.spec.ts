@@ -19,7 +19,6 @@ import {
 	selectExternalToken,
 	selectGuestAccessToken,
 	selectGuestUserId,
-	selectVoiceInfo,
 	voiceActions,
 	voiceReducer
 } from './voice.slice';
@@ -529,39 +528,181 @@ describe('external call pre-call session validation, SFU URL routing, and host a
 			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', isGuest: false, silent: true }));
 			expect(mockFetchSessionRefresh).toHaveBeenCalledTimes(2);
 		});
-	});
 
-	describe('host kickVoiceMember and muteVoiceMember in external calls', () => {
-		it('uses explicit external channel_id and clan_id without touching Clan Voice selectVoiceInfo', async () => {
-			const removeParticipant = jest.fn().mockResolvedValue({ message: 'kick-action-token' });
-			const muteParticipant = jest.fn().mockResolvedValue({ message: 'mute-action-token' });
-			const session = makeSession();
+		it('does not write the old session back to storage when another tab signs out and clears sessionRef while refresh runs', async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			const initialSession = makeSession({
+				session_id: 'evicted-sid',
+				token: buildJwt({ uid: '101', exp: nowSec - 300 })
+			});
+			const sessionRef: { current: ApiSession | null } = { current: initialSession };
+			let storedSession: ApiSession | null = initialSession;
+			mockReadStoredSession.mockImplementation(() => storedSession);
+			mockProbeCredential.mockResolvedValue('rejected');
+			mockFetchSessionRefresh.mockImplementation(async () => {
+				// User signs out in another tab while SessionRefresh is in flight; storage and sessionRef both become null.
+				storedSession = null;
+				sessionRef.current = null;
+				return {
+					status: 200,
+					tokens: {
+						token: buildJwt({ uid: '101', exp: nowSec + 600 }),
+						refresh_token: buildJwt({ uid: '101', exp: nowSec + 86_400 })
+					}
+				};
+			});
 
+			const generate = jest.fn().mockResolvedValue({ token: '', guest_user_id: 'guest-after-logout' });
 			ensureClientAsyncMock.mockResolvedValue({
-				client: {
-					removeMezonMeetParticipant: removeParticipant,
-					muteMezonMeetParticipant: muteParticipant
-				},
-				session
+				client: { generateMeetTokenExternal: generate },
+				session: initialSession,
+				sessionRef,
+				getLatestSession: () => sessionRef.current
 			});
 
 			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
-			expect(selectVoiceInfo(store.getState() as never)).toBeNull();
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', metadata: 'alice;', isGuest: false }));
 
-			await store.dispatch(voiceActions.kickVoiceMember({ user_id: 'guest-99', clan_id: '0', channel_id: '42' }));
-			await store.dispatch(voiceActions.muteVoiceMember({ user_id: 'guest-99', clan_id: '0', channel_id: '42' }));
+			expect(sessionRef.current).toBeNull();
+			expect(mockPersistSessionTokens).not.toHaveBeenCalled();
+			expect(mockPublishSessionUpdate).not.toHaveBeenCalled();
+			expect(generate).toHaveBeenCalledWith('room-1', 'alice', 'alice;', true, undefined);
+		});
 
-			expect(removeParticipant).toHaveBeenCalledWith(session, {
-				clan_id: '0',
-				channel_id: '42',
-				user_id: 'guest-99'
+		it('re-reads readStoredSession first so a cross-tab sign-out before storage event delivery cannot be overwritten', async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			const initialSession = makeSession({
+				session_id: 'evicted-sid',
+				token: buildJwt({ uid: '101', exp: nowSec - 300 })
 			});
-			expect(muteParticipant).toHaveBeenCalledWith(session, {
-				clan_id: '0',
-				channel_id: '42',
-				user_id: 'guest-99'
+			const sessionRef: { current: ApiSession | null } = { current: initialSession };
+			let storedSession: ApiSession | null = initialSession;
+			mockReadStoredSession.mockImplementation(() => storedSession);
+			mockProbeCredential.mockImplementation(async () => {
+				// Another tab clears localStorage during probeCredential BEFORE the storage event clears sessionRef.current!
+				storedSession = null;
+				return 'rejected';
 			});
-			expect(selectVoiceInfo(store.getState() as never)).toBeNull();
+			mockFetchSessionRefresh.mockResolvedValue({
+				status: 200,
+				tokens: {
+					token: buildJwt({ uid: '101', exp: nowSec + 600 }),
+					refresh_token: buildJwt({ uid: '101', exp: nowSec + 86_400 })
+				}
+			});
+
+			const generate = jest.fn().mockResolvedValue({ token: '', guest_user_id: 'guest-after-cross-tab-logout' });
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session: initialSession,
+				sessionRef,
+				getLatestSession: () => sessionRef.current
+			});
+
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', metadata: 'alice;', isGuest: false }));
+
+			expect(mockPersistSessionTokens).not.toHaveBeenCalled();
+			expect(mockPublishSessionUpdate).not.toHaveBeenCalled();
+			expect(mockFetchSessionRefresh).not.toHaveBeenCalled();
+			expect(generate).toHaveBeenCalledWith('room-1', 'alice', 'alice;', true, undefined);
+		});
+
+		it('does not overwrite another account in storage when a sibling tab switches accounts while SessionRefresh runs', async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			const accountASession = makeSession({
+				session_id: 'evicted-sid-a',
+				token: buildJwt({ uid: '101', exp: nowSec - 300 }),
+				refresh_token: buildJwt({ uid: '101', exp: nowSec + 86_400 })
+			});
+			const accountBSession = makeSession({
+				session_id: 'live-sid-b',
+				token: buildJwt({ uid: '202', exp: nowSec + 600 }),
+				refresh_token: buildJwt({ uid: '202', exp: nowSec + 86_400 })
+			});
+			const sessionRef: { current: ApiSession | null } = { current: accountASession };
+			let storedSession: ApiSession | null = accountASession;
+			mockReadStoredSession.mockImplementation(() => storedSession);
+			mockProbeCredential.mockResolvedValue('rejected');
+			mockFetchSessionRefresh.mockImplementation(async () => {
+				// Sibling tab signs in as Account B before storage event reaches this tab's sessionRef!
+				storedSession = accountBSession;
+				return {
+					status: 200,
+					tokens: {
+						token: buildJwt({ uid: '101', exp: nowSec + 600 }),
+						refresh_token: buildJwt({ uid: '101', exp: nowSec + 86_400 })
+					}
+				};
+			});
+
+			const generate = jest.fn().mockResolvedValue({ token: '', guest_user_id: 'guest-fallback' });
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session: accountASession,
+				sessionRef,
+				getLatestSession: () => sessionRef.current
+			});
+
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', metadata: 'alice;', isGuest: false }));
+
+			expect(mockPersistSessionTokens).not.toHaveBeenCalled();
+			expect(mockPublishSessionUpdate).not.toHaveBeenCalled();
+			expect(storedSession).toBe(accountBSession);
+		});
+
+		it('allows refresh when redux-persist has not flushed persist:auth yet, unless sessionRef becomes null before completion', async () => {
+			const nowSec = Math.floor(Date.now() / 1000);
+			const prePersistSession = makeSession({
+				session_id: 'evicted-sid',
+				token: buildJwt({ uid: '101', exp: nowSec - 300 })
+			});
+			const freshJwt = buildJwt({ uid: '101', exp: nowSec + 600 });
+			const freshRt = buildJwt({ uid: '101', exp: nowSec + 86_400 });
+
+			// Case 1: storedAtStart is null (not yet flushed), sessionRef.current stays live -> succeeds
+			mockReadStoredSession.mockReturnValue(null);
+			mockProbeCredential.mockImplementation(async (_url, cred) => (cred === 'evicted-sid' ? 'rejected' : 'alive'));
+			mockFetchSessionRefresh.mockResolvedValueOnce({
+				status: 200,
+				tokens: { token: freshJwt, refresh_token: freshRt }
+			});
+			const liveRef: { current: ApiSession | null } = { current: prePersistSession };
+			const generate = jest.fn().mockResolvedValue({ token: 'host-admitted', guest_user_id: '0' });
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session: prePersistSession,
+				sessionRef: liveRef,
+				getLatestSession: () => liveRef.current
+			});
+
+			const store = configureStore({ reducer: { [VOICE_FEATURE_KEY]: voiceReducer } });
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', isGuest: false }));
+			expect(mockPersistSessionTokens).toHaveBeenCalledTimes(1);
+			expect(liveRef.current?.token).toBe(freshJwt);
+
+			// Case 2: storedAtStart is null, and user signs out (sessionRef.current = null) during refresh -> must NOT write to storage!
+			jest.clearAllMocks();
+			resetExternalSessionIdHold();
+			mockReadStoredSession.mockReturnValue(null);
+			mockProbeCredential.mockResolvedValue('rejected');
+			const clearedRef: { current: ApiSession | null } = { current: prePersistSession };
+			mockFetchSessionRefresh.mockImplementationOnce(async () => {
+				clearedRef.current = null;
+				return { status: 200, tokens: { token: freshJwt, refresh_token: freshRt } };
+			});
+			ensureClientAsyncMock.mockResolvedValue({
+				client: { generateMeetTokenExternal: generate },
+				session: prePersistSession,
+				sessionRef: clearedRef,
+				getLatestSession: () => clearedRef.current
+			});
+
+			await store.dispatch(generateMeetTokenExternal({ token: 'room-1', username: 'alice', isGuest: false }));
+			expect(clearedRef.current).toBeNull();
+			expect(mockPersistSessionTokens).not.toHaveBeenCalled();
+			expect(mockPublishSessionUpdate).not.toHaveBeenCalled();
 		});
 	});
 });

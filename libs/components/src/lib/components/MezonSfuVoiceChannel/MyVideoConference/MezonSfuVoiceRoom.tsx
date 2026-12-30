@@ -3551,12 +3551,8 @@ export function MezonSfuVoiceRoom({
 
 	const handleParticipantAction = useCallback(
 		async (action: 'mute' | 'kick', participantId: string) => {
-			const externalTarget = isExternalCalling ? { clan_id: '0', channel_id: meetingId || roomId } : {};
 			const response = await dispatch(
-				(action === 'mute' ? voiceActions.muteVoiceMember : voiceActions.kickVoiceMember)({
-					user_id: participantId,
-					...externalTarget
-				})
+				(action === 'mute' ? voiceActions.muteVoiceMember : voiceActions.kickVoiceMember)({ user_id: participantId })
 			).unwrap();
 			const message = response?.message;
 			const actionToken =
@@ -3573,7 +3569,7 @@ export function MezonSfuVoiceRoom({
 			if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error('SFU signaling is not connected');
 			ws.send(JSON.stringify({ type: 'participant_action', token: actionToken }));
 		},
-		[dispatch, isExternalCalling, meetingId, roomId]
+		[dispatch]
 	);
 	const handleParticipantContextMenu = useCallback(
 		(event: ReactMouseEvent<HTMLElement>, participantUserId?: string) => {
