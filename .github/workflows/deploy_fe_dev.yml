@@ -14,6 +14,7 @@ on:
           - homepage
           - discover
           - admin
+          - all
 
 jobs:
   build:
@@ -49,7 +50,7 @@ jobs:
       #     yarn nx reset
 
       - name: Build
-        if: inputs.target == 'chat'
+        if: inputs.target == 'chat' || inputs.target == 'all'
         env:
           NODE_ENV: 'production'
         run: |
@@ -65,12 +66,14 @@ jobs:
         if: inputs.target != 'chat'
         env:
           NODE_ENV: 'production'
-          APP: ${{ inputs.target }}
+          APPS: ${{ inputs.target == 'all' && 'homepage discover admin' || inputs.target }}
         run: |
           export PATH="$HOME/.nvm/versions/node/v24.5.0/bin:$HOME/.yarn/bin:$HOME/.config/yarn/global/node_modules/.bin:$PATH"
-          cp "apps/$APP/.env.development" "apps/$APP/.env"
-          yarn "build:$APP"
-          test -f "dist/apps/$APP/index.html"
+          for app in $APPS; do
+            cp apps/$app/.env.development apps/$app/.env
+            yarn build:$app
+            test -f dist/apps/$app/index.html
+          done
 
   deploy:
     runs-on: mezone-fe-dev
@@ -80,26 +83,26 @@ jobs:
       - build
     steps:
       - name: Clear www folder
-        if: inputs.target == 'chat'
+        if: inputs.target == 'chat' || inputs.target == 'all'
         run: |
           echo "Clearing /var/www/mezon/"
           rm -rf /var/www/mezon/*
 
       - name: Copy files to www
-        if: inputs.target == 'chat'
+        if: inputs.target == 'chat' || inputs.target == 'all'
         run: |
           echo "Copying files to /var/www/mezon/"
           cp -r ./dist/apps/chat/* /var/www/mezon/
 
       - name: Deploy homepage
-        if: inputs.target == 'homepage'
+        if: inputs.target == 'homepage' || inputs.target == 'all'
         run: |
           test -f ./dist/apps/homepage/index.html
           find /var/www/homepage -mindepth 1 -delete
           cp -r ./dist/apps/homepage/* /var/www/homepage/
 
       - name: Deploy discover
-        if: inputs.target == 'discover'
+        if: inputs.target == 'discover' || inputs.target == 'all'
         run: |
           test -f ./dist/apps/discover/index.html
           curl -sf https://dev-mezon.nccsoft.vn/ | grep -q '"/homepage/'
@@ -107,7 +110,7 @@ jobs:
           cp -r ./dist/apps/discover/* /var/www/discover/
 
       - name: Deploy admin
-        if: inputs.target == 'admin'
+        if: inputs.target == 'admin' || inputs.target == 'all'
         run: |
           test -f ./dist/apps/admin/index.html
           find /var/www/developers-nccsoft-vn -maxdepth 1 -type f \( -name '*.js' -o -name '*.css' -o -name '*.map' \) -delete
