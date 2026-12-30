@@ -1,3 +1,5 @@
+import { useEnsureClanMembers } from '@mezon/core';
+import { selectCurrentClanId, useAppSelector } from '@mezon/store';
 import type { IUsersClan } from '@mezon/utils';
 import React, { useMemo } from 'react';
 import TableMemberHeader from './TableMemberHeader';
@@ -10,11 +12,26 @@ interface ITableMemberProps {
 }
 
 const TableMember: React.FC<ITableMemberProps> = ({ currentPage, pageSize, dataMember }) => {
+	const currentClanId = useAppSelector(selectCurrentClanId);
+	const partialProfileIds = useAppSelector((state) => (currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.partialProfileIds : undefined));
+
 	const displayUsersClan = useMemo(() => {
 		const start = (currentPage - 1) * pageSize;
 		const end = Math.min(start + pageSize, dataMember.length);
 		return dataMember.slice(start, end);
 	}, [currentPage, pageSize, dataMember]);
+
+	const ensureMemberIds = useMemo(() => {
+		const ids = displayUsersClan.map((user) => user.id);
+		if (partialProfileIds) {
+			for (const id of Object.keys(partialProfileIds)) {
+				ids.push(id);
+			}
+		}
+		return ids;
+	}, [displayUsersClan, partialProfileIds]);
+
+	useEnsureClanMembers(currentClanId, ensureMemberIds);
 
 	return (
 		<div className="flex flex-col gap-2 flex-1 min-h-[48px]">

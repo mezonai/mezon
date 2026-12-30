@@ -17,6 +17,7 @@ let mockRosterCapped = true;
 let mockTotalCount = 150;
 let mockLocalMembers: UsersClanEntity[] = [];
 let mockRemoteResult: Record<string, unknown> = { users: [] };
+let mockProfileCache: Record<string, UsersClanEntity> | undefined;
 
 const mockSearchMentionUsers = jest.fn((payload: unknown) => ({ type: 'UsersClan/searchMentionUsers', payload }));
 const mockDispatch = jest.fn(async (action: unknown) => ({
@@ -38,7 +39,12 @@ jest.mock(
 		selectClanRosterCapped: () => mockRosterCapped,
 		selectCurrentClanId: () => mockClanId,
 		useAppDispatch: () => mockDispatch,
-		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
+		useAppSelector: (selector: (state: unknown) => unknown) =>
+			selector({
+				usersClan: {
+					byClans: mockProfileCache ? { [mockClanId]: { profileCache: mockProfileCache } } : {}
+				}
+			})
 	}),
 	{ virtual: true }
 );
@@ -79,6 +85,7 @@ describe('MemberProvider remote member search', () => {
 		mockSearchMentionUsers.mockClear();
 		mockDispatch.mockClear();
 		mockRemoteResult = { users: [] };
+		mockProfileCache = undefined;
 		mockLocalMembers = [
 			{
 				id: 'u-local',
@@ -151,6 +158,51 @@ describe('MemberProvider remote member search', () => {
 
 		expect(mockSearchMentionUsers).not.toHaveBeenCalled();
 		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-local']);
+		renderer.unmount();
+	});
+
+	it('merges full join timestamps from profileCache for remote search hits', async () => {
+		mockProfileCache = {
+			'u-old': {
+				id: 'u-old',
+				clan_id: 'clan-1',
+				clan_nick: 'Alice Hydrated',
+				user: {
+					id: 'u-old',
+					username: 'alice_old',
+					display_name: 'Alice Legacy',
+					create_time_seconds: 1700000000,
+					join_time_seconds: 1700086400
+				}
+			}
+		};
+		mockRemoteResult = {
+			users: [{ id: 'u-old', username: 'alice_old', display_name: 'Alice Legacy', clan_nick: 'Alice Older' }]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('alice');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const remoteHit = latestCtx.filteredMembers.find((m) => m.id === 'u-old');
+		expect(remoteHit?.clan_nick).toBe('Alice Hydrated');
+		expect(remoteHit?.user?.create_time_seconds).toBe(1700000000);
+		expect(remoteHit?.user?.join_time_seconds).toBe(1700086400);
 		renderer.unmount();
 	});
 });

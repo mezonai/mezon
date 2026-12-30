@@ -1590,4 +1590,164 @@ describe('upsertMentionUsers and partialProfileIds', () => {
 		state = usersClanReducer(state, usersClanActions.remove({ clanId: CLAN, userId: 'u-p2' }));
 		expect(state.byClans[CLAN].partialProfileIds).toBeUndefined();
 	});
+
+	it('removes partial entry from entities on fetchClanUserById notFound while preserving complete entities', async () => {
+		const store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-complete')]),
+					page: 1,
+					totalCount: 150,
+					hasMore: true
+				}
+			}
+		});
+
+		store.dispatch(
+			usersClanActions.upsertMentionUsers({
+				clanId: CLAN,
+				users: [{ id: 'u-left', username: 'left_u', display_name: 'Left User' }]
+			})
+		);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].entities.entities['u-left']).toBeDefined();
+
+		const getClanUserById = jest.fn().mockResolvedValue({ clan_users: [] });
+		jest.mocked(ensureSession).mockResolvedValue({ client: { getClanUserById }, session: { token: 't-not-found' } } as never);
+
+		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'u-left' }) as never);
+		const clanAfterPartialNotFound = store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN];
+		expect(clanAfterPartialNotFound.entities.entities['u-left']).toBeUndefined();
+		expect(clanAfterPartialNotFound.partialProfileIds).toBeUndefined();
+		expect(clanAfterPartialNotFound.profileNotFound?.['u-left']).toEqual(expect.any(Number));
+
+		await store.dispatch(fetchClanUserById({ clanId: CLAN, userId: 'u-complete', force: true }) as never);
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].entities.entities['u-complete']).toBeDefined();
+	});
+
+	it('ignores partial entries in selectClanMemberInLoadedClans and prioritizes partial clans in fetchClanMemberAcrossClans', async () => {
+		const store = configureStore({
+			reducer: {
+				[USERS_CLANS_FEATURE_KEY]: usersClanReducer,
+				clans: () => ({
+					currentClanId: 'clan-other',
+					ids: ['clan-other', 'clan-1', 'clan-partial']
+				})
+			},
+			preloadedState: {
+				[USERS_CLANS_FEATURE_KEY]: {
+					...initialUsersClanState,
+					byClans: {
+						'clan-other': {
+							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-other')]),
+							hasMore: false,
+							rosterCapped: false,
+							page: 1,
+							totalCount: 1
+						},
+						'clan-1': {
+							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-1')]),
+							hasMore: true,
+							rosterCapped: true,
+							page: 1,
+							totalCount: 200
+						},
+						'clan-partial': {
+							entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-target')]),
+							partialProfileIds: { 'u-target': true },
+							hasMore: false,
+							rosterCapped: false,
+							page: 1,
+							totalCount: 1
+						}
+					}
+				}
+			}
+		});
+
+		expect(selectClanMemberInLoadedClans(store.getState() as unknown as RootState, 'u-target')).toBeUndefined();
+
+		const completeOtherClanState = {
+			...store.getState(),
+			[USERS_CLANS_FEATURE_KEY]: {
+				...store.getState()[USERS_CLANS_FEATURE_KEY],
+				byClans: {
+					...store.getState()[USERS_CLANS_FEATURE_KEY].byClans,
+					'clan-1': {
+						...store.getState()[USERS_CLANS_FEATURE_KEY].byClans['clan-1'],
+						entities: UsersClanAdapter.upsertOne(store.getState()[USERS_CLANS_FEATURE_KEY].byClans['clan-1'].entities, {
+							...makeMemberEntity('u-target'),
+							clan_id: CLAN
+						})
+					}
+				}
+			}
+		} as unknown as RootState;
+		expect(selectClanMemberInLoadedClans(completeOtherClanState, 'u-target')?.clan_id).toBe(CLAN);
+
+		const getClanUserById = jest.fn(async (_s: unknown, clanId: string, userId: string) => {
+			if (clanId === 'clan-partial' && userId === 'u-target') {
+				return {
+					clan_id: 'clan-partial',
+					clan_users: [
+						{
+							clan_id: 'clan-partial',
+							clan_nick: 'Target Full',
+							user: { id: 'u-target', username: 'target', display_name: 'Target Full', about_me: 'dm bio' }
+						}
+					]
+				};
+			}
+			return { clan_users: [] };
+		});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { getClanUserById }, session: { token: 't-across' } } as never);
+
+		await store.dispatch(fetchClanMemberAcrossClans({ userId: 'u-target' }) as never);
+		expect(getClanUserById).toHaveBeenCalledTimes(1);
+		expect(getClanUserById).toHaveBeenCalledWith(expect.anything(), 'clan-partial', 'u-target');
+		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans['clan-partial'].partialProfileIds).toBeUndefined();
+		expect(selectClanMemberInLoadedClans(store.getState() as unknown as RootState, 'u-target')?.user?.about_me).toBe('dm bio');
+	});
+
+	it('still fetches partialProfileIds entries via fetchMissingClanMembers even when roster is not capped', async () => {
+		const store = makeStore({
+			...initialUsersClanState,
+			byClans: {
+				[CLAN]: {
+					entities: UsersClanAdapter.setAll(UsersClanAdapter.getInitialState(), [makeMemberEntity('u-partial-full-roster')]),
+					partialProfileIds: { 'u-partial-full-roster': true },
+					hasMore: false,
+					rosterCapped: false,
+					page: 1,
+					totalCount: 1
+				}
+			}
+		});
+
+		const getClanUserById = jest.fn().mockResolvedValue({
+			clan_id: CLAN,
+			clan_users: [
+				{
+					clan_id: CLAN,
+					user: {
+						id: 'u-partial-full-roster',
+						username: 'hydrated',
+						display_name: 'Hydrated',
+						create_time_seconds: 1700000000,
+						join_time_seconds: 1700001000
+					}
+				}
+			]
+		});
+		jest.mocked(ensureSession).mockResolvedValue({ client: { getClanUserById }, session: { token: 't-missing' } } as never);
+
+		await store.dispatch(fetchMissingClanMembers({ clanId: CLAN, userIds: ['u-partial-full-roster', 'u-absent'] }) as never);
+		expect(getClanUserById).toHaveBeenCalledTimes(1);
+		expect(getClanUserById).toHaveBeenCalledWith(expect.anything(), CLAN, 'u-partial-full-roster');
+
+		const clan = store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN];
+		expect(clan.partialProfileIds).toBeUndefined();
+		expect(clan.entities.entities['u-partial-full-roster']?.user?.join_time_seconds).toBe(1700001000);
+		expect(clan.profileNotFound?.['u-absent']).toEqual(expect.any(Number));
+	});
 });

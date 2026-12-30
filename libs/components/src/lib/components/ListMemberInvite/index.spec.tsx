@@ -4,7 +4,11 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import ListMemberInvite from '.';
 
 type Found = { id?: string; username: string; display_name?: string; clan_nick?: string; clan_avatar?: string; avatar_url?: string };
-type Row = { dmGroup: { id: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] } };
+type Row = {
+	dmGroup: { id: string; channel_id?: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] };
+	isSent?: boolean;
+	onSend?: (dmGroup: Row['dmGroup']) => void;
+};
 
 const mockRequests: string[] = [];
 const mockUpserts: unknown[] = [];
@@ -31,10 +35,10 @@ let mockInvites: MockInvite[] = [...defaultInvites];
 const mockMembers = [{ id: 'near', user: { id: 'near', username: 'rolf', display_name: 'Rolf Local' } }];
 const mockBlocked = [{ id: 'blocked' }];
 
-jest.mock('./ListMemberInviteItem', () => (props: Row & { onSend?: (dmGroup: Row['dmGroup']) => void }) => {
+jest.mock('./ListMemberInviteItem', () => (props: Row) => {
 	mockRows.set(props.dmGroup.id, props);
 	return (
-		<button type="button" data-testid="row" onClick={() => props.onSend?.(props.dmGroup)}>
+		<button type="button" data-testid="row" data-sent={props.isSent ? 'true' : 'false'} onClick={() => props.onSend?.(props.dmGroup)}>
 			{props.dmGroup.id}
 		</button>
 	);
@@ -169,5 +173,26 @@ describe('people offered while inviting', () => {
 		await type('ol');
 		expect(listed()).toEqual(['near', 'group']);
 		expect(mockRequests).toEqual([]);
+	});
+
+	it('saves selected remote user and keeps the row marked sent when a new DM channel_id is created', async () => {
+		const { rerender } = render(<ListMemberInvite url="link" includeClanMembers />);
+		await type('ol');
+		const farRow = mockRows.get('far');
+		expect(farRow?.isSent).toBe(false);
+
+		act(() => {
+			farRow?.onSend?.({ ...farRow.dmGroup, channel_id: 'dm-created' });
+		});
+
+		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [expect.objectContaining({ id: 'far', username: 'olga', clan_nick: 'Olga Far' })] }]);
+		expect(mockRows.get('far')?.isSent).toBe(true);
+
+		mockInvites = [
+			...defaultInvites,
+			{ id: 'dm-created', type: 3, user_ids: ['far'], usernames: ['olga'], channel_label: 'Olga Far', avatars: ['far.png'] }
+		];
+		rerender(<ListMemberInvite url="link" includeClanMembers />);
+		expect(mockRows.get('dm-created')?.isSent).toBe(true);
 	});
 });

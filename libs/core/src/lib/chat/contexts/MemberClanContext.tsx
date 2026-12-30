@@ -89,6 +89,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	const usersClan = useSelector(selectAllUserClans);
 	const rosterCapped = useAppSelector((state) => (currentClanId ? selectClanRosterCapped(state, currentClanId) : false));
 	const totalClanMembers = useAppSelector((state) => selectClanMembersTotalCount(state, currentClanId));
+	const profileCache = useAppSelector((state) => (currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.profileCache : undefined));
 
 	const [searchQuery, setSearchQuery] = useState('');
 	const [sortField, setSortField] = useState<SortField | null>(null);
@@ -230,19 +231,35 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 					if (existing) {
 						appended.push(existing);
 					} else {
-						appended.push({
-							id: remoteUser.id,
-							clan_id: currentClanId ?? undefined,
-							clan_nick: remoteUser.clan_nick,
-							clan_avatar: remoteUser.clan_avatar,
-							user: {
+						const cached = profileCache?.[remoteUser.id];
+						if (cached) {
+							appended.push({
+								...cached,
+								prioritizeName: getNameForPrioritize(
+									cached.clan_nick ?? '',
+									cached.user?.display_name ?? '',
+									cached.user?.username ?? ''
+								)
+							});
+						} else {
+							appended.push({
 								id: remoteUser.id,
-								username: remoteUser.username,
-								display_name: remoteUser.display_name,
-								avatar_url: remoteUser.avatar_url
-							},
-							prioritizeName: getNameForPrioritize(remoteUser.clan_nick ?? '', remoteUser.display_name ?? '', remoteUser.username ?? '')
-						});
+								clan_id: currentClanId ?? undefined,
+								clan_nick: remoteUser.clan_nick,
+								clan_avatar: remoteUser.clan_avatar,
+								user: {
+									id: remoteUser.id,
+									username: remoteUser.username,
+									display_name: remoteUser.display_name,
+									avatar_url: remoteUser.avatar_url
+								},
+								prioritizeName: getNameForPrioritize(
+									remoteUser.clan_nick ?? '',
+									remoteUser.display_name ?? '',
+									remoteUser.username ?? ''
+								)
+							});
+						}
 					}
 				}
 				if (appended.length > 0) {
@@ -263,6 +280,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	}, [
 		usersWithPrioritizeName,
 		usersClanById,
+		profileCache,
 		trimmedQuery,
 		queryKey,
 		queryCharLen,

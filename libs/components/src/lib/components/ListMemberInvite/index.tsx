@@ -100,13 +100,12 @@ const ListMemberInvite = (props: ModalParam) => {
 				saveSelectedUsers?.(ids);
 			}
 		}
-		if (!dmGroup?.id) return;
-		setSendIds((ids) => {
-			return {
-				...ids,
-				[dmGroup.id]: true
-			};
-		});
+		if (!dmGroup?.id && !dmGroup?.channel_id) return;
+		setSendIds((ids) => ({
+			...ids,
+			...(dmGroup.id ? { [dmGroup.id]: true } : {}),
+			...(dmGroup.channel_id ? { [dmGroup.channel_id]: true } : {})
+		}));
 	};
 
 	useEffect(() => {
