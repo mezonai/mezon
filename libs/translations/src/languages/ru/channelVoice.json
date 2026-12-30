@@ -213,8 +213,8 @@
 		"undo": "Отменить",
 		"redo": "Повторить",
 		"clear": "Стереть все рисунки",
-		"textPlaceholder": "Введите заметку, Esc — завершить",
-		"commit": "Разместить (Esc)",
+		"textPlaceholder": "Введите заметку, Esc или {{shortcut}} — завершить",
+		"commit": "Разместить (Esc, {{shortcut}})",
 		"cancel": "Отмена"
 	},
 	"breakout": {

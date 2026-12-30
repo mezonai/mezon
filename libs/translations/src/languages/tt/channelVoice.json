@@ -213,8 +213,8 @@
 		"undo": "Кире кайтару",
 		"redo": "Кабатлау",
 		"clear": "Барлык рәсемнәрне бетерү",
-		"textPlaceholder": "Язма языгыз, тәмамлау өчен Esc",
-		"commit": "Урнаштыру (Esc)",
+		"textPlaceholder": "Язма языгыз, тәмамлау өчен Esc яки {{shortcut}}",
+		"commit": "Урнаштыру (Esc, {{shortcut}})",
 		"cancel": "Баш тарту"
 	},
 	"breakout": {

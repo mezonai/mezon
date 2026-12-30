@@ -220,8 +220,8 @@
 		"undo": "Undo",
 		"redo": "Redo",
 		"clear": "Clear all drawings",
-		"textPlaceholder": "Type a note, Esc to finish",
-		"commit": "Place (Esc)",
+		"textPlaceholder": "Type a note, Esc or {{shortcut}} to finish",
+		"commit": "Place (Esc, {{shortcut}})",
 		"cancel": "Cancel"
 	},
 	"breakout": {

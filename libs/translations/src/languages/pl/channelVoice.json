@@ -213,8 +213,8 @@
 		"undo": "Cofnij",
 		"redo": "Ponów",
 		"clear": "Wyczyść wszystkie rysunki",
-		"textPlaceholder": "Wpisz notatkę, Esc, aby zakończyć",
-		"commit": "Umieść (Esc)",
+		"textPlaceholder": "Wpisz notatkę, Esc lub {{shortcut}}, aby zakończyć",
+		"commit": "Umieść (Esc, {{shortcut}})",
 		"cancel": "Anuluj"
 	},
 	"breakout": {

@@ -10,7 +10,7 @@ export interface ContentViewport {
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-const ANNOTATION_FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const ANNOTATION_FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const SELECTION_COLOR = '#5865F2';
 const MIN_FRAME_SCALE = 0.25;
 const MAX_FRAME_SCALE = 8;

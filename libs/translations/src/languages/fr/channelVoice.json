@@ -213,8 +213,8 @@
 		"undo": "Annuler",
 		"redo": "Rétablir",
 		"clear": "Effacer tous les dessins",
-		"textPlaceholder": "Saisissez une note, Échap pour terminer",
-		"commit": "Placer (Échap)",
+		"textPlaceholder": "Saisissez une note, Échap ou {{shortcut}} pour terminer",
+		"commit": "Placer (Échap, {{shortcut}})",
 		"cancel": "Annuler"
 	},
 	"breakout": {

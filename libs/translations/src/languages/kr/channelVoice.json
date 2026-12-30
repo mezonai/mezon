@@ -213,8 +213,8 @@
 		"undo": "실행 취소",
 		"redo": "다시 실행",
 		"clear": "모든 그림 지우기",
-		"textPlaceholder": "메모를 입력하고 Esc로 완료",
-		"commit": "배치 (Esc)",
+		"textPlaceholder": "메모를 입력하고 Esc 또는 {{shortcut}}로 완료",
+		"commit": "배치 (Esc, {{shortcut}})",
 		"cancel": "취소"
 	},
 	"breakout": {

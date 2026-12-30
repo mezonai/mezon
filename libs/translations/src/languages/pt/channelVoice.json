@@ -213,8 +213,8 @@
 		"undo": "Desfazer",
 		"redo": "Refazer",
 		"clear": "Apagar todos os desenhos",
-		"textPlaceholder": "Digite uma nota, Esc para concluir",
-		"commit": "Posicionar (Esc)",
+		"textPlaceholder": "Digite uma nota, Esc ou {{shortcut}} para concluir",
+		"commit": "Posicionar (Esc, {{shortcut}})",
 		"cancel": "Cancelar"
 	},
 	"breakout": {

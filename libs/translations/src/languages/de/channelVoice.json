@@ -213,8 +213,8 @@
 		"undo": "Rückgängig",
 		"redo": "Wiederholen",
 		"clear": "Alle Zeichnungen löschen",
-		"textPlaceholder": "Notiz eingeben, Esc zum Beenden",
-		"commit": "Platzieren (Esc)",
+		"textPlaceholder": "Notiz eingeben, Esc oder {{shortcut}} zum Beenden",
+		"commit": "Platzieren (Esc, {{shortcut}})",
 		"cancel": "Abbrechen"
 	},
 	"breakout": {

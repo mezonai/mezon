@@ -213,8 +213,8 @@
 		"undo": "Адмяніць",
 		"redo": "Паўтарыць",
 		"clear": "Сцерці ўсе малюнкі",
-		"textPlaceholder": "Увядзіце нататку, Esc — скончыць",
-		"commit": "Размясціць (Esc)",
+		"textPlaceholder": "Увядзіце нататку, Esc або {{shortcut}} — скончыць",
+		"commit": "Размясціць (Esc, {{shortcut}})",
 		"cancel": "Скасаваць"
 	},
 	"breakout": {

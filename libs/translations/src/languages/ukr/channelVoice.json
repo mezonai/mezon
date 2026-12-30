@@ -213,8 +213,8 @@
 		"undo": "Скасувати",
 		"redo": "Повторити",
 		"clear": "Стерти всі малюнки",
-		"textPlaceholder": "Введіть нотатку, Esc — завершити",
-		"commit": "Розмістити (Esc)",
+		"textPlaceholder": "Введіть нотатку, Esc або {{shortcut}} — завершити",
+		"commit": "Розмістити (Esc, {{shortcut}})",
 		"cancel": "Скасувати"
 	},
 	"breakout": {

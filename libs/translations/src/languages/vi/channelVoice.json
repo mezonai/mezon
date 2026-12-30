@@ -220,8 +220,8 @@
 		"undo": "Hoàn tác",
 		"redo": "Làm lại",
 		"clear": "Xoá tất cả nét vẽ",
-		"textPlaceholder": "Nhập ghi chú, Esc để xong",
-		"commit": "Đặt chữ (Esc)",
+		"textPlaceholder": "Nhập ghi chú, Esc hoặc {{shortcut}} để xong",
+		"commit": "Đặt chữ (Esc, {{shortcut}})",
 		"cancel": "Huỷ"
 	},
 	"breakout": {

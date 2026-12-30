@@ -1,13 +1,14 @@
 import { WINDOW_EVENTS } from '@mezon/transport';
+import { IS_MAC_OS } from '@mezon/utils';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScreenDrawSession } from './ScreenDrawSession';
 import { ScreenDrawToolbar } from './ScreenDrawToolbar';
 import type { ContentViewport } from './paintScreenDraw';
-import { computeContentViewport, measureTextWidth, paintScreenDraw } from './paintScreenDraw';
+import { ANNOTATION_FONT_FAMILY, computeContentViewport, measureTextWidth, paintScreenDraw } from './paintScreenDraw';
 import type { DrawTool } from './screenDrawState';
-import { normalizedPoint } from './screenDrawState';
+import { TEXT_LINE_HEIGHT, normalizedPoint, textFontPx } from './screenDrawState';
 
 interface LayerLayout {
 	width: number;
@@ -15,7 +16,10 @@ interface LayerLayout {
 	viewport: ContentViewport;
 }
 
-const EDITOR_RESERVED_WIDTH = 360;
+const EDITOR_PADDING_X = 12;
+const EDITOR_PADDING_Y = 8;
+const EDITOR_BORDER = 2;
+const PLACE_SHORTCUT = IS_MAC_OS ? '⌘Enter' : 'Ctrl+Enter';
 
 const drawCursor = (outline: string, detail: string, hotspot: string) => {
 	const svg = [
@@ -40,26 +44,27 @@ const isTypingTarget = (target: EventTarget | null) =>
 
 const ScreenDrawTextEditor = ({
 	color,
+	fontSize,
 	value,
 	left,
 	top,
-	maxWidth,
 	onChange,
 	onCommit,
 	onCancel
 }: {
 	color: string;
+	fontSize: number;
 	value: string;
 	left: number;
 	top: number;
-	maxWidth: number;
 	onChange: (value: string) => void;
 	onCommit: () => void;
 	onCancel: () => void;
 }) => {
 	const { t } = useTranslation('channelVoice');
 	const inputRef = useRef<HTMLTextAreaElement>(null);
-	const placeholder = t('screenDraw.textPlaceholder');
+	const placeholder = t('screenDraw.textPlaceholder', { shortcut: PLACE_SHORTCUT });
+	const commitLabel = t('screenDraw.commit', { shortcut: PLACE_SHORTCUT });
 
 	useEffect(() => {
 		const frame = requestAnimationFrame(() => {
@@ -72,51 +77,65 @@ const ScreenDrawTextEditor = ({
 	}, []);
 
 	return (
-		<div
-			className="absolute z-20 flex items-center gap-2 rounded-lg border-2 bg-zinc-900/95 px-3 py-2 shadow-xl"
-			style={{ left, top, maxWidth, borderColor: color }}
-			onPointerDown={(event) => event.stopPropagation()}
-			onMouseDown={(event) => event.stopPropagation()}
-			onClick={(event) => event.stopPropagation()}
-		>
-			<div className="grid min-w-[180px] grid-cols-1 text-sm font-bold">
-				<span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre pr-1">
-					{`${value || placeholder} `}
-				</span>
-				<textarea
-					ref={inputRef}
-					rows={1}
-					value={value}
-					placeholder={placeholder}
-					className="col-start-1 row-start-1 w-full resize-none overflow-hidden whitespace-pre bg-transparent p-0 outline-none placeholder:text-zinc-500"
-					style={{ color }}
-					onChange={(event) => onChange(event.target.value)}
-					onKeyDown={(event) => {
-						if (event.nativeEvent.isComposing || event.key !== 'Escape') return;
-						event.preventDefault();
-						event.stopPropagation();
-						onCommit();
-					}}
-				/>
+		<div className="pointer-events-none absolute inset-0 z-20 flex overflow-hidden">
+			<div className="min-w-0" style={{ flex: `0 1 ${Math.max(left - EDITOR_PADDING_X - EDITOR_BORDER, 0)}px` }} />
+			<div className="flex h-full max-w-full shrink-0 flex-col">
+				<div className="min-h-0" style={{ flex: `0 1 ${Math.max(top - EDITOR_PADDING_Y - EDITOR_BORDER, 0)}px` }} />
+				<div
+					className="pointer-events-auto flex max-h-full shrink-0 items-center gap-2 rounded-lg bg-zinc-900/95 shadow-xl"
+					style={{ border: `${EDITOR_BORDER}px solid ${color}`, padding: `${EDITOR_PADDING_Y}px ${EDITOR_PADDING_X}px` }}
+					onPointerDown={(event) => event.stopPropagation()}
+					onMouseDown={(event) => event.stopPropagation()}
+					onClick={(event) => event.stopPropagation()}
+				>
+					<div
+						className="grid min-w-[180px] grid-cols-1 grid-rows-[minmax(0,1fr)] self-stretch font-bold"
+						style={{ fontFamily: ANNOTATION_FONT_FAMILY, fontSize, lineHeight: `${fontSize * TEXT_LINE_HEIGHT}px` }}
+					>
+						<span
+							aria-hidden
+							className={`invisible col-start-1 row-start-1 overflow-hidden whitespace-pre pr-1 ${value ? '' : 'text-[14px]'}`}
+						>
+							{`${value || placeholder} `}
+						</span>
+						<textarea
+							ref={inputRef}
+							rows={1}
+							cols={1}
+							value={value}
+							placeholder={placeholder}
+							className="col-start-1 row-start-1 w-full resize-none overflow-hidden whitespace-pre bg-transparent p-0 outline-none placeholder:text-[14px] placeholder:text-zinc-500"
+							style={{ color }}
+							onChange={(event) => onChange(event.target.value)}
+							onKeyDown={(event) => {
+								const places = event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey));
+								if (event.nativeEvent.isComposing || !places) return;
+								event.preventDefault();
+								event.stopPropagation();
+								onCommit();
+							}}
+						/>
+					</div>
+					<button
+						type="button"
+						title={commitLabel}
+						aria-label={commitLabel}
+						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#10B981] text-xs font-bold text-white hover:opacity-85"
+						onClick={onCommit}
+					>
+						✓
+					</button>
+					<button
+						type="button"
+						title={t('screenDraw.cancel')}
+						aria-label={t('screenDraw.cancel')}
+						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EF4444] text-xs font-bold text-white hover:opacity-85"
+						onClick={onCancel}
+					>
+						✕
+					</button>
+				</div>
 			</div>
-			<button
-				type="button"
-				title={t('screenDraw.commit')}
-				aria-label={t('screenDraw.commit')}
-				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#10B981] text-xs font-bold text-white hover:opacity-85"
-				onClick={onCommit}
-			>
-				✓
-			</button>
-			<button
-				type="button"
-				title={t('screenDraw.cancel')}
-				aria-label={t('screenDraw.cancel')}
-				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EF4444] text-xs font-bold text-white hover:opacity-85"
-				onClick={onCancel}
-			>
-				✕
-			</button>
 		</div>
 	);
 };
@@ -206,16 +225,11 @@ export const ScreenDrawLayer = ({ session, onClose }: { session: ScreenDrawSessi
 	};
 
 	const editing = state.isActive ? state.editingText() : undefined;
-	const editorLeft =
-		editing && layout
-			? Math.min(layout.viewport.offsetX + editing.position.x * layout.viewport.width, Math.max(0, layout.width - EDITOR_RESERVED_WIDTH))
-			: 0;
 	const editorPosition =
 		editing && layout
 			? {
-					left: editorLeft,
-					top: layout.viewport.offsetY + editing.position.y * layout.viewport.height,
-					maxWidth: layout.width - editorLeft
+					left: layout.viewport.offsetX + editing.position.x * layout.viewport.width,
+					top: layout.viewport.offsetY + editing.position.y * layout.viewport.height
 				}
 			: null;
 
@@ -235,9 +249,10 @@ export const ScreenDrawLayer = ({ session, onClose }: { session: ScreenDrawSessi
 				}}
 				onPointerMove={(event) => {
 					if (!state.isActive || !layout) return;
-					const point = toPoint(event, layout.viewport);
+					const { viewport } = layout;
+					const point = toPoint(event, viewport);
 					const pressed = (event.buttons & 1) === 1;
-					session.edit((draw) => draw.pointerMove(point, pressed));
+					session.edit((draw) => draw.pointerMove(point, [viewport.width, viewport.height], pressed, measureTextWidth));
 				}}
 				onPointerUp={() => {
 					if (state.isActive) session.edit((draw) => draw.pointerUp());
@@ -248,10 +263,10 @@ export const ScreenDrawLayer = ({ session, onClose }: { session: ScreenDrawSessi
 				<ScreenDrawTextEditor
 					key={editing.id}
 					color={editing.color}
+					fontSize={textFontPx(editing.fontSize)}
 					value={state.editingTextContent}
 					left={editorPosition.left}
 					top={editorPosition.top}
-					maxWidth={editorPosition.maxWidth}
 					onChange={(value) => session.edit((draw) => draw.setEditingTextContent(value))}
 					onCommit={() => session.edit((draw) => draw.commitEditingText())}
 					onCancel={() => session.edit((draw) => draw.cancelEditingText())}

@@ -213,8 +213,8 @@
 		"undo": "Annulla",
 		"redo": "Ripeti",
 		"clear": "Cancella tutti i disegni",
-		"textPlaceholder": "Scrivi una nota, Esc per terminare",
-		"commit": "Posiziona (Esc)",
+		"textPlaceholder": "Scrivi una nota, Esc o {{shortcut}} per terminare",
+		"commit": "Posiziona (Esc, {{shortcut}})",
 		"cancel": "Annulla"
 	},
 	"breakout": {
