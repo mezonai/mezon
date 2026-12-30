@@ -559,10 +559,7 @@ html.mz-audio-bar-open {
 }
 
 @media (min-width: 768px) and (max-width: 1279.98px) {
-	html[data-mz-material='liquid-glass']
-		:is(.mz-voice-stage-island, .mz-meeting-stage)
-		.mz-sfu-room-root
-		~ :is(.mz-voice-chat-panel, .mz-meeting-chat) {
+	html[data-mz-material='liquid-glass'] .mz-sfu-room-root ~ :is(.mz-voice-chat-panel, .mz-meeting-chat) {
 		top: 62px;
 	}
 }
