@@ -1,5 +1,5 @@
 import type { LoadingStatus } from '@mezon/utils';
-import type { EntityState } from '@reduxjs/toolkit';
+import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 
 import { captureSentryError } from '@mezon/logger';
@@ -107,6 +107,12 @@ export const fetchStickerByUserIdCached = async (getState: () => RootState, ensu
 	};
 };
 
+const withMediaType = (sticker: ClanStickerWithMediaType) => {
+	const isAudioFile = sticker.source && (sticker.source.endsWith('.mp3') || sticker.source.endsWith('.wav') || sticker.source.includes('/sounds/'));
+
+	return { ...sticker, media_type: sticker.media_type ?? (isAudioFile ? MediaType.AUDIO : MediaType.STICKER) };
+};
+
 export const fetchStickerByUserId = createAsyncThunk(
 	'settingClanSticker/fetchClanSticker',
 	async ({ noCache = false, clanId }: { noCache?: boolean; clanId: string }, thunkAPI) => {
@@ -118,17 +124,7 @@ export const fetchStickerByUserId = createAsyncThunk(
 			if (response) {
 				const stickersWithMediaType = response.stickers || [];
 
-				const processedStickers = stickersWithMediaType.map((sticker: ClanSticker & { media_type?: MediaType }) => {
-					const isAudioFile =
-						sticker.source && (sticker.source.endsWith('.mp3') || sticker.source.endsWith('.wav') || sticker.source.includes('/sounds/'));
-
-					const mediaType = sticker.media_type !== undefined ? sticker.media_type : isAudioFile ? MediaType.AUDIO : MediaType.STICKER;
-
-					return {
-						...sticker,
-						media_type: mediaType
-					};
-				});
+				const processedStickers = stickersWithMediaType.map(withMediaType);
 
 				return {
 					stickers: processedStickers || [],
@@ -289,7 +285,9 @@ export const settingClanStickerSlice = createSlice({
 	name: SETTING_CLAN_STICKER,
 	initialState: initialSettingClanStickerState,
 	reducers: {
-		add: stickerAdapter.addOne,
+		add: (state, action: PayloadAction<ClanSticker>) => {
+			stickerAdapter.addOne(state, withMediaType(action.payload));
+		},
 		remove: stickerAdapter.removeOne,
 		update: stickerAdapter.updateOne,
 		removeMany: stickerAdapter.removeMany,

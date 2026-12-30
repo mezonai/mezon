@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "LISTE DES ÉMOJIS",
+		"slotsAvailable": "{{left}} EMPLACEMENTS D'ÉMOJIS DISPONIBLES",
 		"delete": "Supprimer"
 	},
 	"image": "IMAGE",

@@ -24,6 +24,7 @@
 		"personalizeDescription": "Personalizza gli effetti sonori per il tuo clan!",
 		"uploadSound": "Carica audio",
 		"soundEffectList": "Elenco effetti sonori",
+		"slotsAvailable": "Sono disponibili {{left}} slot sticker audio",
 		"noSoundEffects": "Nessun effetto sonoro disponibile. Clicca su \"Carica audio\" per aggiungerne uno!"
 	},
 	"modal": {

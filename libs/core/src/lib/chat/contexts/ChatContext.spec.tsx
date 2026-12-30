@@ -46,6 +46,7 @@ jest.mock('@mezon/utils', () => ({
 	AMOUNT_TOKEN: { TEN_TOKENS: 10 },
 	TOKEN_TO_AMOUNT: { ONE_THOUNSAND: 1000 },
 	EMuteState: { UN_MUTE: 0 },
+	EEventAction: { CREATED: 1, UPDATE: 2, DELETE: 3 },
 	ChannelStatusEnum: { isPrivate: 1 },
 	notificationService: { setOnScreenResolver: (...args: unknown[]) => mockSetOnScreenResolver(...args) }
 }));
@@ -119,7 +120,7 @@ function mockStoreModule() {
 		rolesClanActions: actions('roles', 'updateRemoveUserRole'),
 		inviteActions: actions('invite', 'removeByClanId'),
 		stickerSettingActions: actions('sticker', 'removeStickersByClanId', 'invalidateCache'),
-		emojiSuggestionActions: actions('emoji', 'invalidateCache'),
+		emojiSuggestionActions: actions('emoji', 'add', 'invalidateCache'),
 		topicsActions: actions('topics', 'removeClanTopics'),
 		defaultNotificationCategoryActions: actions('category', 'unmuteCate'),
 		notificationSettingActions: actions('notifications', 'updateNotiState')
@@ -273,6 +274,17 @@ it('moves an emoji to the front of the recent list when the current user adds a 
 	await onmessagereaction({ ...reaction, sender_id: 'peer', action: false });
 	expect(dispatched('emojiRecent/addFirstEmojiRecent')).toEqual([{ emoji_id: '7', user_id: mockUserId }]);
 	expect(dispatched('messages/updateMessageReactions')).toHaveLength(3);
+});
+
+it('keeps the for-sale mark of an emoji somebody just uploaded', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const event = { action: 1, clan_id: '20', user_id: 'peer', source: 'emoji.webp' };
+	await mockClientRef.current.oneventemoji({ ...event, id: '1', is_for_sale: true });
+	await mockClientRef.current.oneventemoji({ ...event, id: '2', is_for_sale: false });
+	expect(dispatched('emoji/add').map(({ id, is_for_sale }) => [id, is_for_sale])).toEqual([
+		['1', true],
+		['2', false]
+	]);
 });
 
 it.each([

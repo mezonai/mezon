@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "LISTA DE EMOJIS",
+		"slotsAvailable": "Restam {{left}} VAGAS PARA EMOJIS",
 		"delete": "Excluir"
 	},
 	"image": "IMAGEM",

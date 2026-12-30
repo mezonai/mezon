@@ -24,6 +24,7 @@
 		"personalizeDescription": "Dostosuj efekty dźwiękowe dla swojego clanu!",
 		"uploadSound": "Prześlij dźwięk",
 		"soundEffectList": "Lista efektów dźwiękowych",
+		"slotsAvailable": "{{left}} WOLNYCH MIEJSC NA NAKLEJKI DŹWIĘKOWE",
 		"noSoundEffects": "Nie ma jeszcze efektów dźwiękowych. Kliknij \"Prześlij dźwięk\", aby dodać!"
 	},
 	"modal": {
