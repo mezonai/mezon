@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, cleanup, render } from '@testing-library/react';
-import { Component, type ReactNode } from 'react';
+import type { Component, ReactNode } from 'react';
 import SearchInput from './SearchInput';
 
 type Row = { id: string; display: string };

@@ -81,12 +81,12 @@ export const fileTypeImage = ['image/jpeg', 'image/png', 'image/gif', 'image/web
 
 export const isImageFileType = (filetype?: string): boolean => {
 	if (!filetype) return false;
-	return fileTypeImage.includes(filetype) || filetype.startsWith('image/') || filetype === 'sticker';
+	return filetype === 'image' || filetype.startsWith('image/') || filetype === 'sticker';
 };
 
 export const isVideoFileType = (filetype?: string): boolean => {
 	if (!filetype) return false;
-	return fileTypeVideo.includes(filetype) || filetype.startsWith('video/');
+	return filetype === 'video' || filetype.startsWith('video/');
 };
 
 export const isFileAttachment = (filetype?: string): boolean => {
