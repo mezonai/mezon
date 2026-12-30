@@ -305,6 +305,16 @@ describe('ModalUserProfile', () => {
 		removedRendered.unmount();
 	});
 
+	it('scrolls the profile details inside the card and never shrinks the cover or the avatar', async () => {
+		const { root } = await renderModal();
+		const [card] = root.findAll((node) => node.type === 'div' && String(node.props.className).startsWith('mz-profile-card'));
+		const [, avatar, details] = (card.props.children as Array<{ props: { className: string } }>).map((child) => child.props.className.split(' '));
+
+		expect(String(card.props.className).split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-col', 'min-h-0']));
+		expect(avatar).toContain('shrink-0');
+		expect(details).toEqual(expect.arrayContaining(['min-h-0', 'overflow-y-auto']));
+	});
+
 	it('triggers useEnsureClanMember when viewing a clan user profile modal', async () => {
 		mockUseEnsureClanMember.mockClear();
 		const clanRendered = await renderModal({ userID: 'author-1001', isDM: false });

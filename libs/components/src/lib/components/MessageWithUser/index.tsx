@@ -34,7 +34,7 @@ import {
 } from '@mezon/utils';
 import classNames from 'classnames';
 import { ChannelStreamMode, safeJSONParse } from 'mezon-js';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -42,6 +42,7 @@ import CallLogMessage from '../CallLogMessage/CallLogMessage';
 import { EmbedMessageWrap } from '../EmbedMessage/EmbedMessageWrap';
 import { MessageActionsPanel } from '../MessageActionsPanel';
 import ModalUserProfile from '../ModalUserProfile';
+import { placeProfile } from '../ModalUserProfile/placeProfile';
 import TokenTransactionMessage from '../TokenTransactionMsg/TokenTransactionMsg';
 import CalendarEventButton from './CalendarEventButton';
 import MessageAttachment from './MessageAttachment';
@@ -229,7 +230,7 @@ function MessageWithUser({
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
 	const userId = user?.user?.id as string;
-	const positionShortUser = useRef<{ top: number; left: number } | null>(null);
+	const positionShortUser = useRef<CSSProperties | null>(null);
 	const shortUserId = useRef('');
 	const isClickReply = useRef(false);
 	const checkAnonymous = message?.sender_id === NX_CHAT_APP_ANNONYMOUS_USER_ID;
@@ -314,17 +315,7 @@ function MessageWithUser({
 			const messageRowLeft =
 				e.currentTarget.closest<HTMLElement>('.fullBoxText')?.getBoundingClientRect().left ?? WIDTH_CLAN_SIDE_BAR + WIDTH_CHANNEL_LIST_BOX;
 			const left = Math.min(messageRowLeft + e.currentTarget.offsetWidth + 24, window.innerWidth - WIDTH_PANEL_PROFILE);
-			if (window.innerHeight - e.clientY > heightPanel) {
-				positionShortUser.current = {
-					top: e.clientY,
-					left
-				};
-			} else {
-				positionShortUser.current = {
-					top: window.innerHeight - heightPanel,
-					left
-				};
-			}
+			positionShortUser.current = { ...placeProfile(e.clientY, heightPanel), left };
 			openProfileItem();
 		},
 		[mode, allowDisplayShortProfile]
@@ -343,10 +334,7 @@ function MessageWithUser({
 		return (
 			<div
 				className={`mz-glass-elevated mz-profile-panel fixed z-50 max-[480px]:!left-16 max-[700px]:!left-9  w-[300px] max-w-[89vw] rounded-xl flex flex-col duration-300 ease-in-out animate-fly_in border-theme-primary bg-outside-footer `}
-				style={{
-					top: `${positionShortUser.current?.top}px`,
-					left: `${positionShortUser.current?.left}px`
-				}}
+				style={positionShortUser.current ?? undefined}
 			>
 				<ModalUserProfile
 					onClose={() => {

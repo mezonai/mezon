@@ -71,7 +71,7 @@ const ModalFooterProfile = ({ userId, avatar, name, isDM, userStatusProfile, roo
 			ref={modalRef}
 			tabIndex={-1}
 			onClick={(e) => e.stopPropagation()}
-			className="mz-footer-profile-popout mz-glass-elevated mz-profile-panel outline-none fixed sbm:left-[50px] left-5 bottom-[70px]  mt-[10px] w-[340px] max-w-[89vw] rounded-lg flex flex-col z-30 opacity-100 shadow-md shadow-bgTertiary-500/40 origin-bottom bg-outside-footer "
+			className="mz-footer-profile-popout mz-glass-elevated mz-profile-panel outline-none fixed sbm:left-[50px] left-5 bottom-[70px] max-h-[calc(100dvh_-_80px)] mt-[10px] w-[340px] max-w-[89vw] rounded-lg flex flex-col z-30 opacity-100 shadow-md shadow-bgTertiary-500/40 origin-bottom bg-outside-footer "
 		>
 			<ModalUserProfile
 				rootRef={rootRef}
