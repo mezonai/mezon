@@ -46,8 +46,8 @@ export function VoiceChannelUsers({ voiceChannelMembers, total }: VoiceChannelUs
 
 	return (
 		<div className="flex items-center gap-2">
-			{displayedMembers.map((user) => (
-				<div key={user.user_id} className="flex items-center">
+			{displayedMembers.map((user, index) => (
+				<div key={user.id ?? `${user.user_id}-${index}`} className="flex items-center">
 					<VoiceUserItem userId={user.user_id || ''} userAvatar={user.user_avatar} userName={user.user_name} />
 				</div>
 			))}

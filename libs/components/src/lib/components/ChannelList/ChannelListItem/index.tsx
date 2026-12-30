@@ -136,7 +136,12 @@ const CollapsedMemberList = ({ channelId, clanId, channelType }: ICollapsedMembe
 	return (
 		<AvatarGroup className={'px-6'}>
 			{[...channelMemberList].slice(0, 5).map((user, index) => (
-				<AvatarUserShort id={user.user_id || ''} key={(user.user_id || '') + index} name={user.user_name} avatar={user.user_avatar} />
+				<AvatarUserShort
+					id={user.user_id || ''}
+					key={'id' in user && user.id ? user.id : `${user.user_id || ''}-${index}`}
+					name={user.user_name}
+					avatar={user.user_avatar}
+				/>
 			))}
 			{hiddenMembers > 0 && <AvatarCount number={Math.min(hiddenMembers, 99)} />}
 		</AvatarGroup>
@@ -167,9 +172,17 @@ function UserListVoiceChannel({ channelId, channelType, clanId }: UserListVoiceC
 		<>
 			{channelMemberList.map((user, index) => {
 				const isPublisher = isStream && index === 0;
+				const key = isPublisher ? `publisher:${user.user_id}` : 'id' in user && user.id ? user.id : `${user.user_id}-${index}`;
 				return (
-					<div key={isPublisher ? `publisher:${user.user_id}` : user.user_id} className={'mt-[1px]'}>
-						<UserListItem id={user.user_id} user_name={user.user_name} user_avatar={user.user_avatar} showScreenShareIcon={!isStream} />
+					<div key={key} className={'mt-[1px]'}>
+						<UserListItem
+							id={user.user_id}
+							user_name={user.user_name}
+							user_avatar={user.user_avatar}
+							showScreenShareIcon={!isStream}
+							channelId={channelId}
+							isSharingScreen={'sharing_screen' in user ? user.sharing_screen : undefined}
+						/>
 					</div>
 				);
 			})}

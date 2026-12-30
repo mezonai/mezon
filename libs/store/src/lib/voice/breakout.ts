@@ -243,11 +243,35 @@ export function breakoutSignalFromEvent(
 }
 
 export function voiceMembersByChannelId(
-	clanVoiceRooms: Readonly<Record<string, { ids: ReadonlyArray<string | number> } | undefined>> | undefined
+	clanVoiceRooms:
+		| Readonly<
+				Record<
+					string,
+					| {
+							ids: ReadonlyArray<string | number>;
+							entities?: Readonly<Record<string, { user_id?: string } | undefined>>;
+					  }
+					| undefined
+				>
+		  >
+		| undefined
 ): Record<string, string[]> {
 	const out: Record<string, string[]> = {};
 	for (const [channelId, room] of Object.entries(clanVoiceRooms ?? {})) {
-		out[channelId] = (room?.ids ?? []).map(String);
+		if (room?.entities) {
+			const seen = new Set<string>();
+			const userIds: string[] = [];
+			for (const rawId of room.ids ?? []) {
+				const entity = room.entities[String(rawId)];
+				const uid = entity?.user_id ? String(entity.user_id) : String(rawId);
+				if (!uid || seen.has(uid)) continue;
+				seen.add(uid);
+				userIds.push(uid);
+			}
+			out[channelId] = userIds;
+		} else {
+			out[channelId] = (room?.ids ?? []).map(String);
+		}
 	}
 	return out;
 }

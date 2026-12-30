@@ -379,7 +379,7 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 				return { displayName: memberName, avatarUrl: member?.clan_avatar || member?.user?.avatar_url };
 			}
 			for (const room of Object.values(clanVoiceRooms ?? {})) {
-				const vm = room?.entities?.[uid];
+				const vm = room?.entities?.[uid] ?? Object.values(room?.entities ?? {}).find((m) => m?.user_id === uid && m.user_name?.trim());
 				if (vm?.user_name?.trim()) {
 					return { displayName: vm.user_name.trim(), avatarUrl: vm.user_avatar || undefined };
 				}
@@ -404,7 +404,8 @@ export const BreakoutRoomsModal: React.FC<BreakoutRoomsModalProps> = ({ clanId, 
 				return;
 			}
 			const label = roomEntity?.channel_label?.trim() || t('channelVoice:breakout.room', { number: idx + 1 });
-			const rawMemberIds = (clanVoiceRooms?.[roomId]?.ids ?? []).map(String);
+			const roomState = clanVoiceRooms?.[roomId];
+			const rawMemberIds = (roomState?.ids ?? []).map((rawId) => roomState?.entities?.[String(rawId)]?.user_id ?? String(rawId));
 			const seen = new Set<string>();
 			const members: Array<{ userId: string; displayName: string }> = [];
 			for (const uid of rawMemberIds) {
