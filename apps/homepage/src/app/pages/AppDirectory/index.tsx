@@ -59,7 +59,7 @@ const AppDirectory = () => {
 								<Image
 									src={isLightTheme ? mezonLogoOnLight : mezonLogoOnDark}
 									alt="Mezon"
-									className="h-6 lg:h-10 w-auto object-contain"
+									className="h-6 lg:h-8 w-auto object-contain"
 								/>
 								<div className="font-semibold">{t('appDirectory.title')}</div>
 							</div>
