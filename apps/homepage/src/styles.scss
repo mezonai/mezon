@@ -254,6 +254,12 @@ body {
 	width: auto;
 }
 
+@media (min-width: 1024px) {
+	.mz-hp-top .mz-hp-logo img {
+		height: 40px;
+	}
+}
+
 .mz-hp-top .mz-hp-nav {
 	display: flex;
 	flex: 1 1 0;
@@ -741,6 +747,12 @@ body {
 	height: 30px;
 	width: auto;
 	margin-bottom: 28px;
+}
+
+@media (min-width: 1024px) {
+	.mz-hp-foot .mz-hp-logo img {
+		height: 40px;
+	}
 }
 
 .mz-hp-foot h3 {

@@ -56,7 +56,11 @@ const AppDirectory = () => {
 					<div className="block1 flex gap-[48px] relative flex-1 max-lg:gap-0">
 						<div className="block1-left flex-1 flex flex-col gap-[30px]">
 							<div className="logo flex gap-[8px] items-center">
-								<Image src={isLightTheme ? mezonLogoOnLight : mezonLogoOnDark} alt="Mezon" className="h-6 w-auto object-contain" />
+								<Image
+									src={isLightTheme ? mezonLogoOnLight : mezonLogoOnDark}
+									alt="Mezon"
+									className="h-6 lg:h-10 w-auto object-contain"
+								/>
 								<div className="font-semibold">{t('appDirectory.title')}</div>
 							</div>
 							<div className="heading uppercase text-[44px] font-extrabold dark:text-textDarkTheme text-textLightTheme max-lg:text-center">
