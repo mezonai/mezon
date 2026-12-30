@@ -213,9 +213,9 @@
 		"undo": "元に戻す",
 		"redo": "やり直す",
 		"clear": "すべての描画を消去",
-		"textPlaceholder": "メモを入力し、Enterで配置",
-		"commit": "配置 (Enter)",
-		"cancel": "キャンセル (Esc)"
+		"textPlaceholder": "メモを入力し、Escで完了",
+		"commit": "配置 (Esc)",
+		"cancel": "キャンセル"
 	},
 	"breakout": {
 		"title": "ブレイクアウトルーム",

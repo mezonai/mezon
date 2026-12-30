@@ -80,16 +80,19 @@ const distanceSquared = (a: NormalizedPoint, b: NormalizedPoint) => (a.x - b.x) 
 
 export const textFontPx = (fontSize: number) => clamp(fontSize, TEXT_MIN_SIZE, TEXT_MAX_SIZE);
 
+export const textLines = (text: TextAnnotation) => text.content.split('\n');
+
 const textHitBox = (text: TextAnnotation, canvas: CanvasSize, textWidth: number): HitBox => {
 	const size = textFontPx(text.fontSize);
 	const x = text.position.x * canvas[0];
 	const y = text.position.y * canvas[1];
 	const width = Math.max(textWidth, size * 2);
+	const height = size * TEXT_LINE_HEIGHT * textLines(text).length;
 	return {
 		left: x - TEXT_PAD_X / 2,
 		top: y - TEXT_PAD_Y / 2,
 		right: x + width + TEXT_PAD_X / 2,
-		bottom: y + size * TEXT_LINE_HEIGHT + TEXT_PAD_Y / 2
+		bottom: y + height + TEXT_PAD_Y / 2
 	};
 };
 
@@ -131,8 +134,10 @@ const strokeIntersectsPoint = (points: NormalizedPoint[], point: NormalizedPoint
 };
 
 const textIntersectsPoint = (text: TextAnnotation, point: NormalizedPoint, radius: number) => {
-	const approxWidth = clamp(text.content.length * 0.012, 0.02, 0.4);
-	const approxHeight = clamp(text.fontSize / 600, 0.02, 0.08);
+	const lines = textLines(text);
+	const longestLine = Math.max(...lines.map((line) => line.length));
+	const approxWidth = clamp(longestLine * 0.012, 0.02, 0.4);
+	const approxHeight = clamp(text.fontSize / 600, 0.02, 0.08) * lines.length;
 	return (
 		point.x >= text.position.x - radius &&
 		point.x <= text.position.x + approxWidth + radius &&
@@ -321,9 +326,8 @@ export class ScreenDrawState {
 
 	setEditingTextContent(content: string) {
 		if (this.editingTextId === null) return;
-		const singleLine = content.replace(/[\r\n]/g, ' ');
-		this.updateText(this.editingTextId, { content: singleLine });
-		this.editingTextContent = singleLine;
+		this.updateText(this.editingTextId, { content });
+		this.editingTextContent = content;
 	}
 
 	commitEditingText() {
@@ -333,7 +337,7 @@ export class ScreenDrawState {
 		if (!this.editingTextContent.trim()) {
 			this.discardText(id);
 		} else {
-			this.updateText(id, { content: this.editingTextContent });
+			this.updateText(id, { content: this.editingTextContent.trimEnd() });
 			this.selected = id;
 		}
 		this.editingTextContent = '';

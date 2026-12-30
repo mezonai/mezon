@@ -213,9 +213,9 @@
 		"undo": "Адмяніць",
 		"redo": "Паўтарыць",
 		"clear": "Сцерці ўсе малюнкі",
-		"textPlaceholder": "Увядзіце нататку, Enter — размясціць",
-		"commit": "Размясціць (Enter)",
-		"cancel": "Скасаваць (Esc)"
+		"textPlaceholder": "Увядзіце нататку, Esc — скончыць",
+		"commit": "Размясціць (Esc)",
+		"cancel": "Скасаваць"
 	},
 	"breakout": {
 		"title": "Асобныя пакоі",

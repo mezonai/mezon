@@ -15,7 +15,7 @@ interface LayerLayout {
 	viewport: ContentViewport;
 }
 
-const EDITOR_MAX_WIDTH = 360;
+const EDITOR_RESERVED_WIDTH = 360;
 
 const TOOL_CURSORS: Record<DrawTool, string> = {
 	pointer: 'default',
@@ -32,6 +32,7 @@ const ScreenDrawTextEditor = ({
 	value,
 	left,
 	top,
+	maxWidth,
 	onChange,
 	onCommit,
 	onCancel
@@ -40,50 +41,58 @@ const ScreenDrawTextEditor = ({
 	value: string;
 	left: number;
 	top: number;
+	maxWidth: number;
 	onChange: (value: string) => void;
 	onCommit: () => void;
 	onCancel: () => void;
 }) => {
 	const { t } = useTranslation('channelVoice');
-	const inputRef = useRef<HTMLInputElement>(null);
+	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const placeholder = t('screenDraw.textPlaceholder');
 
 	useEffect(() => {
-		const frame = requestAnimationFrame(() => inputRef.current?.focus());
+		const frame = requestAnimationFrame(() => {
+			const input = inputRef.current;
+			if (!input) return;
+			input.focus();
+			input.setSelectionRange(input.value.length, input.value.length);
+		});
 		return () => cancelAnimationFrame(frame);
 	}, []);
 
 	return (
 		<div
 			className="absolute z-20 flex items-center gap-2 rounded-lg border-2 bg-zinc-900/95 px-3 py-2 shadow-xl"
-			style={{ left, top, borderColor: color }}
+			style={{ left, top, maxWidth, borderColor: color }}
 			onPointerDown={(event) => event.stopPropagation()}
 			onMouseDown={(event) => event.stopPropagation()}
 			onClick={(event) => event.stopPropagation()}
 		>
-			<input
-				ref={inputRef}
-				value={value}
-				placeholder={t('screenDraw.textPlaceholder')}
-				className="min-w-[180px] max-w-[320px] bg-transparent text-sm font-bold outline-none placeholder:text-zinc-500"
-				style={{ color }}
-				onChange={(event) => onChange(event.target.value)}
-				onKeyDown={(event) => {
-					if (event.nativeEvent.isComposing) return;
-					if (event.key === 'Enter') {
-						event.preventDefault();
-						onCommit();
-					} else if (event.key === 'Escape') {
+			<div className="grid min-w-[180px] grid-cols-1 text-sm font-bold">
+				<span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre pr-1">
+					{`${value || placeholder} `}
+				</span>
+				<textarea
+					ref={inputRef}
+					rows={1}
+					value={value}
+					placeholder={placeholder}
+					className="col-start-1 row-start-1 w-full resize-none overflow-hidden whitespace-pre bg-transparent p-0 outline-none placeholder:text-zinc-500"
+					style={{ color }}
+					onChange={(event) => onChange(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.nativeEvent.isComposing || event.key !== 'Escape') return;
 						event.preventDefault();
 						event.stopPropagation();
-						onCancel();
-					}
-				}}
-			/>
+						onCommit();
+					}}
+				/>
+			</div>
 			<button
 				type="button"
 				title={t('screenDraw.commit')}
 				aria-label={t('screenDraw.commit')}
-				className="flex h-6 w-6 items-center justify-center rounded-md bg-[#10B981] text-xs font-bold text-white hover:opacity-85"
+				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#10B981] text-xs font-bold text-white hover:opacity-85"
 				onClick={onCommit}
 			>
 				✓
@@ -92,7 +101,7 @@ const ScreenDrawTextEditor = ({
 				type="button"
 				title={t('screenDraw.cancel')}
 				aria-label={t('screenDraw.cancel')}
-				className="flex h-6 w-6 items-center justify-center rounded-md bg-[#EF4444] text-xs font-bold text-white hover:opacity-85"
+				className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EF4444] text-xs font-bold text-white hover:opacity-85"
 				onClick={onCancel}
 			>
 				✕
@@ -186,14 +195,16 @@ export const ScreenDrawLayer = ({ session, onClose }: { session: ScreenDrawSessi
 	};
 
 	const editing = state.isActive ? state.editingText() : undefined;
+	const editorLeft =
+		editing && layout
+			? Math.min(layout.viewport.offsetX + editing.position.x * layout.viewport.width, Math.max(0, layout.width - EDITOR_RESERVED_WIDTH))
+			: 0;
 	const editorPosition =
 		editing && layout
 			? {
-					left: Math.min(
-						layout.viewport.offsetX + editing.position.x * layout.viewport.width,
-						Math.max(0, layout.width - EDITOR_MAX_WIDTH)
-					),
-					top: layout.viewport.offsetY + editing.position.y * layout.viewport.height
+					left: editorLeft,
+					top: layout.viewport.offsetY + editing.position.y * layout.viewport.height,
+					maxWidth: layout.width - editorLeft
 				}
 			: null;
 
@@ -229,6 +240,7 @@ export const ScreenDrawLayer = ({ session, onClose }: { session: ScreenDrawSessi
 					value={state.editingTextContent}
 					left={editorPosition.left}
 					top={editorPosition.top}
+					maxWidth={editorPosition.maxWidth}
 					onChange={(value) => session.edit((draw) => draw.setEditingTextContent(value))}
 					onCommit={() => session.edit((draw) => draw.commitEditingText())}
 					onCancel={() => session.edit((draw) => draw.cancelEditingText())}

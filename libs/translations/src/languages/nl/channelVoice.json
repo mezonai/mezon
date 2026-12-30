@@ -213,9 +213,9 @@
 		"undo": "Ongedaan maken",
 		"redo": "Opnieuw",
 		"clear": "Alle tekeningen wissen",
-		"textPlaceholder": "Typ een notitie, Enter om te plaatsen",
-		"commit": "Plaatsen (Enter)",
-		"cancel": "Annuleren (Esc)"
+		"textPlaceholder": "Typ een notitie, Esc om te voltooien",
+		"commit": "Plaatsen (Esc)",
+		"cancel": "Annuleren"
 	},
 	"breakout": {
 		"title": "Subgroepen",

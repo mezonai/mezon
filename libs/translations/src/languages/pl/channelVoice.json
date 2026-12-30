@@ -213,9 +213,9 @@
 		"undo": "Cofnij",
 		"redo": "Ponów",
 		"clear": "Wyczyść wszystkie rysunki",
-		"textPlaceholder": "Wpisz notatkę, Enter, aby umieścić",
-		"commit": "Umieść (Enter)",
-		"cancel": "Anuluj (Esc)"
+		"textPlaceholder": "Wpisz notatkę, Esc, aby zakończyć",
+		"commit": "Umieść (Esc)",
+		"cancel": "Anuluj"
 	},
 	"breakout": {
 		"title": "Pokoje podgrup",

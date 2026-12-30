@@ -213,9 +213,9 @@
 		"undo": "Кире кайтару",
 		"redo": "Кабатлау",
 		"clear": "Барлык рәсемнәрне бетерү",
-		"textPlaceholder": "Язма языгыз, урнаштыру өчен Enter",
-		"commit": "Урнаштыру (Enter)",
-		"cancel": "Баш тарту (Esc)"
+		"textPlaceholder": "Язма языгыз, тәмамлау өчен Esc",
+		"commit": "Урнаштыру (Esc)",
+		"cancel": "Баш тарту"
 	},
 	"breakout": {
 		"title": "Аерым бүлмәләр",

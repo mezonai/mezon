@@ -213,9 +213,9 @@
 		"undo": "Скасувати",
 		"redo": "Повторити",
 		"clear": "Стерти всі малюнки",
-		"textPlaceholder": "Введіть нотатку, Enter — розмістити",
-		"commit": "Розмістити (Enter)",
-		"cancel": "Скасувати (Esc)"
+		"textPlaceholder": "Введіть нотатку, Esc — завершити",
+		"commit": "Розмістити (Esc)",
+		"cancel": "Скасувати"
 	},
 	"breakout": {
 		"title": "Окремі кімнати",

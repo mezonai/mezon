@@ -213,9 +213,9 @@
 		"undo": "Desfazer",
 		"redo": "Refazer",
 		"clear": "Apagar todos os desenhos",
-		"textPlaceholder": "Digite uma nota, Enter para posicionar",
-		"commit": "Posicionar (Enter)",
-		"cancel": "Cancelar (Esc)"
+		"textPlaceholder": "Digite uma nota, Esc para concluir",
+		"commit": "Posicionar (Esc)",
+		"cancel": "Cancelar"
 	},
 	"breakout": {
 		"title": "Salas simultâneas",
