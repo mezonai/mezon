@@ -159,8 +159,6 @@ export interface AppState {
 	isTimelineViewMode: boolean;
 	isMediaChannelViewMode: boolean;
 	isQuickReply: boolean;
-	quickReactionEmoji: { id: string; shortname: string } | null;
-	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
 	voiceCallEffects: VoiceCallEffects;
@@ -217,8 +215,6 @@ export const initialAppState: AppState = {
 	isTimelineViewMode: false,
 	isMediaChannelViewMode: false,
 	isQuickReply: false,
-	quickReactionEmoji: null,
-	isQuickReactionEnabled: true,
 	voiceUserVolumes: {},
 	voiceCallPipAutoOpen: 'never',
 	voiceCallEffects: DEFAULT_VOICE_CALL_EFFECTS,
@@ -526,12 +522,6 @@ export const appSlice = createSlice({
 		toggleIsQuickReply: (state) => {
 			state.isQuickReply = !state.isQuickReply;
 		},
-		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
-			state.quickReactionEmoji = action.payload;
-		},
-		toggleIsQuickReactionEnabled: (state) => {
-			state.isQuickReactionEnabled = !(state.isQuickReactionEnabled ?? true);
-		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
 			if (!userId) return;
@@ -612,8 +602,6 @@ export const selectTimelineViewMode = createSelector(getAppState, (state: AppSta
 export const selectMediaChannelViewMode = createSelector(getAppState, (state: AppState) => state.isMediaChannelViewMode);
 
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
-export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
-export const selectIsQuickReactionEnabled = createSelector(getAppState, (state: AppState) => state.isQuickReactionEnabled ?? true);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

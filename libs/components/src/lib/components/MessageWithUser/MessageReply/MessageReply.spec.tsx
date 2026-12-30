@@ -16,6 +16,7 @@ const { act, create } = jest.requireActual<{
 
 let messageLineRenderCount = 0;
 let latestMessageLineContent: unknown;
+let latestAvatarProps: { src?: string; srcImgProxy?: string } | undefined;
 const mockDispatch = jest.fn();
 const mockSafeJSONParse = jest.fn((raw: string) => JSON.parse(raw));
 
@@ -24,13 +25,13 @@ jest.mock('@mezon/assets', () => ({ mezonAppIcon: 'app-icon.png' }), { virtual: 
 jest.mock(
 	'@mezon/core',
 	() => ({
-		getShowName: (_nick: string, display: string, user: string) => display || user
+		getShowName: (nick: string, display: string, user: string) => nick || display || user
 	}),
 	{ virtual: true }
 );
 
-const mockSelectMemberClanByUserId = jest.fn((..._args: unknown[]) => undefined);
-const mockSelectMemberGroupByUserId = jest.fn((..._args: unknown[]) => undefined);
+const mockSelectMemberClanByUserId = jest.fn((..._args: unknown[]) => undefined as unknown);
+const mockSelectMemberGroupByUserId = jest.fn((..._args: unknown[]) => undefined as unknown);
 
 jest.mock(
 	'@mezon/store',
@@ -81,7 +82,10 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('../../AvatarImage/AvatarImage', () => ({
-	AvatarImage: () => null
+	AvatarImage: (props: { src?: string; srcImgProxy?: string }) => {
+		latestAvatarProps = props;
+		return null;
+	}
 }));
 
 jest.mock('../../ProfileBadges', () => ({
@@ -101,9 +105,10 @@ describe('MessageReply memoized parsed reference content', () => {
 	beforeEach(() => {
 		messageLineRenderCount = 0;
 		latestMessageLineContent = undefined;
+		latestAvatarProps = undefined;
 		mockSafeJSONParse.mockClear();
-		mockSelectMemberClanByUserId.mockClear();
-		mockSelectMemberGroupByUserId.mockClear();
+		mockSelectMemberClanByUserId.mockReset();
+		mockSelectMemberGroupByUserId.mockReset();
 	});
 
 	it('parses reference content once and avoids re-rendering MessageLine when raw content is unchanged', () => {
@@ -159,8 +164,18 @@ describe('MessageReply memoized parsed reference content', () => {
 		});
 	});
 
-	it('skips clan/group store selection when server reference sender name is provided', () => {
-		const message = {
+	it('prefers known clan member name and avatar over reference fields and falls back to reference when unknown', () => {
+		const findName = (renderer: TestRenderer) =>
+			(renderer as unknown as { root: { findByProps: (p: Record<string, string>) => { props: { children: string } } } }).root.findByProps({
+				'data-e2e': 'replied_message.username'
+			}).props.children;
+
+		mockSelectMemberClanByUserId.mockReturnValue({
+			clan_nick: 'Live Nick',
+			clan_avatar: 'https://cdn/live-clan.png',
+			user: { display_name: 'Live Display', username: 'alice', avatar_url: 'https://cdn/live-acc.png' }
+		});
+		const editedRefMessage = {
 			id: 'msg-2',
 			channel_id: 'chan-1',
 			clan_id: 'clan-1',
@@ -168,20 +183,52 @@ describe('MessageReply memoized parsed reference content', () => {
 				{
 					message_ref_id: 'ref-2',
 					message_sender_id: 'user-2',
-					message_sender_clan_nick: 'Server Nick',
-					message_sender_avatar: 'https://cdn/server-ref.png',
-					content: '{"t":"from server"}'
+					message_sender_username: 'alice',
+					message_sender_display_name: 'alice',
+					message_sender_clan_nick: '',
+					message_sender_avatar: '',
+					content: '{"t":"after edit"}'
 				}
 			]
 		} as unknown as IMessageWithUser;
 
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<MessageReply message={message} mode={2} onClick={jest.fn()} />);
+			renderer = create(<MessageReply message={editedRefMessage} mode={2} onClick={jest.fn()} />);
 		});
+		expect(mockSelectMemberClanByUserId).toHaveBeenCalledWith(expect.anything(), 'user-2');
+		expect(findName(renderer)).toBe('Live Nick');
+		expect(latestAvatarProps?.src).toBe('https://cdn/live-clan.png');
 
-		expect(mockSelectMemberClanByUserId).not.toHaveBeenCalled();
-		expect(mockSelectMemberGroupByUserId).not.toHaveBeenCalled();
+		mockSelectMemberClanByUserId.mockReturnValue({
+			clan_nick: '',
+			clan_avatar: '',
+			user: { display_name: 'Live Display', username: 'alice', avatar_url: 'https://cdn/live-acc.png' }
+		});
+		const staleNickRefMessage = {
+			...editedRefMessage,
+			references: [
+				{
+					message_ref_id: 'ref-2',
+					message_sender_id: 'user-2',
+					message_sender_clan_nick: 'Stale Server Nick',
+					message_sender_avatar: 'https://cdn/stale-ref.png',
+					content: '{"t":"stale ref"}'
+				}
+			]
+		} as unknown as IMessageWithUser;
+		act(() => {
+			renderer.update(<MessageReply message={staleNickRefMessage} mode={2} onClick={jest.fn()} />);
+		});
+		expect(findName(renderer)).toBe('Live Display');
+		expect(latestAvatarProps?.src).toBe('https://cdn/live-acc.png');
+
+		mockSelectMemberClanByUserId.mockReturnValue(undefined);
+		act(() => {
+			renderer.update(<MessageReply message={staleNickRefMessage} mode={2} onClick={jest.fn()} />);
+		});
+		expect(findName(renderer)).toBe('Stale Server Nick');
+		expect(latestAvatarProps?.src).toBe('https://cdn/stale-ref.png');
 
 		act(() => {
 			renderer.unmount();

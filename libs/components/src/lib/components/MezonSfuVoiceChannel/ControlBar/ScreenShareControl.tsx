@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { useTranslation } from 'react-i18next';
 import type { ScreenShareMode } from '../MyVideoConference/screenShareQuality';
 import { SFU_CONTROL_BUTTON_CLASS } from './controlStyles';
+import { useStayInRoom } from './useStayInRoom';
 
 interface ScreenShareControlProps {
 	active: boolean;
@@ -18,6 +19,8 @@ export const ScreenShareControl = ({ active, onToggle, mode, changingMode, onMod
 	const [isOpen, setIsOpen] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const menuButtonRef = useRef<HTMLButtonElement>(null);
+	const panelRef = useRef<HTMLFieldSetElement>(null);
+	useStayInRoom(panelRef);
 	const textLabel = tScreen('textMode', { defaultValue: 'Text' });
 	const videoLabel = tScreen('videoMode', { defaultValue: 'Video' });
 	const selectedLabel = mode === 'text' ? textLabel : videoLabel;
@@ -89,7 +92,8 @@ export const ScreenShareControl = ({ active, onToggle, mode, changingMode, onMod
 			</button>
 			{isOpen && (
 				<fieldset
-					className="mz-glass-elevated absolute bottom-[64px] right-0 z-50 w-64 rounded-xl border border-theme-primary bg-theme-contexify p-2.5 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
+					ref={panelRef}
+					className="mz-glass-elevated absolute bottom-[64px] right-0 z-50 w-64 min-w-0 rounded-xl border border-theme-primary bg-theme-contexify p-2.5 text-theme-primary [box-shadow:var(--mz-shadow-card,0_8px_24px_rgba(0,0,0,0.28))]"
 					aria-label={modeLabel}
 				>
 					<legend className="sr-only">{modeLabel}</legend>

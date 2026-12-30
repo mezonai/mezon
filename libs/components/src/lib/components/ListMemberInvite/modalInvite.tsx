@@ -2,15 +2,7 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
 import { useInvite } from '@mezon/core';
 import type { InvitePeopleTarget } from '@mezon/store';
-import {
-	getStore,
-	referencesActions,
-	selectClanRosterCapped,
-	selectCurrentClan,
-	selectCurrentClanId,
-	selectMembersClanCount,
-	useAppDispatch
-} from '@mezon/store';
+import { getStore, referencesActions, selectCurrentClan, selectCurrentClanId, selectMembersClanCount, useAppDispatch } from '@mezon/store';
 import { Button } from '@mezon/ui';
 import { generateE2eId, safeShareUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -100,7 +92,7 @@ export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFet
 					url: canonicalUrl || shareUrl,
 					image: currentClan?.logo || '',
 					banner: currentClan?.banner || '',
-					member_count: (selectClanRosterCapped(state, currentClanId) && currentClan?.total_members) || selectMembersClanCount(state),
+					member_count: selectMembersClanCount(state),
 					clan_id: currentClanId,
 					is_community: currentClan?.is_community,
 					type: 'invite',
@@ -238,7 +230,7 @@ const ModalInvite = (props: ModalParam) => {
 				value={urlInvite}
 				displayName={clan?.clan_name || 'Clan'}
 				avatarUrl={clan?.logo || ''}
-				memberCount={clan?.total_members || membersCount || (clan as { member_count?: number })?.member_count || 0}
+				memberCount={membersCount}
 				expiryTimeSeconds={inviteExpiryTimeSeconds}
 			/>
 		);

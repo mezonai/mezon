@@ -67,7 +67,7 @@ export const TEXT_HANDLE_SIZE = 10;
 
 const ERASER_RADIUS = 0.02;
 const MIN_POINT_SPACING_SQUARED = 0.000002;
-const TEXT_DEFAULT_SIZE = 16;
+const TEXT_DEFAULT_SIZE = 24;
 const TEXT_DRAG_THRESHOLD = 0.004;
 const STROKE_HIT_SLOP = 6;
 const UNDO_LIMIT = 50;
@@ -80,16 +80,19 @@ const distanceSquared = (a: NormalizedPoint, b: NormalizedPoint) => (a.x - b.x) 
 
 export const textFontPx = (fontSize: number) => clamp(fontSize, TEXT_MIN_SIZE, TEXT_MAX_SIZE);
 
+export const textLines = (text: TextAnnotation) => text.content.split('\n');
+
 const textHitBox = (text: TextAnnotation, canvas: CanvasSize, textWidth: number): HitBox => {
 	const size = textFontPx(text.fontSize);
 	const x = text.position.x * canvas[0];
 	const y = text.position.y * canvas[1];
 	const width = Math.max(textWidth, size * 2);
+	const height = size * TEXT_LINE_HEIGHT * textLines(text).length;
 	return {
 		left: x - TEXT_PAD_X / 2,
 		top: y - TEXT_PAD_Y / 2,
 		right: x + width + TEXT_PAD_X / 2,
-		bottom: y + size * TEXT_LINE_HEIGHT + TEXT_PAD_Y / 2
+		bottom: y + height + TEXT_PAD_Y / 2
 	};
 };
 
@@ -130,16 +133,11 @@ const strokeIntersectsPoint = (points: NormalizedPoint[], point: NormalizedPoint
 	return false;
 };
 
-const textIntersectsPoint = (text: TextAnnotation, point: NormalizedPoint, radius: number) => {
-	const approxWidth = clamp(text.content.length * 0.012, 0.02, 0.4);
-	const approxHeight = clamp(text.fontSize / 600, 0.02, 0.08);
-	return (
-		point.x >= text.position.x - radius &&
-		point.x <= text.position.x + approxWidth + radius &&
-		point.y >= text.position.y - radius &&
-		point.y <= text.position.y + approxHeight + radius
-	);
-};
+const eraserTouches = (box: HitBox, point: NormalizedPoint, canvas: CanvasSize) =>
+	(point.x + ERASER_RADIUS) * canvas[0] >= box.left &&
+	(point.x - ERASER_RADIUS) * canvas[0] <= box.right &&
+	(point.y + ERASER_RADIUS) * canvas[1] >= box.top &&
+	(point.y - ERASER_RADIUS) * canvas[1] <= box.bottom;
 
 const sameAnnotations = (a: DrawAnnotation[] | undefined, b: DrawAnnotation[]) =>
 	!!a && a.length === b.length && a.every((annotation, index) => annotation === b[index]);
@@ -221,7 +219,7 @@ export class ScreenDrawState {
 				};
 				return;
 			case 'eraser':
-				this.eraseAt(point);
+				this.eraseAt(point, canvas, measure);
 				return;
 			case 'text': {
 				const resize = this.resizeHandleAt(point, canvas, measure);
@@ -245,11 +243,11 @@ export class ScreenDrawState {
 		}
 	}
 
-	pointerMove(point: NormalizedPoint, pressed: boolean) {
+	pointerMove(point: NormalizedPoint, canvas: CanvasSize, pressed: boolean, measure: MeasureText) {
 		if (this.textResize) return this.resizeText(this.textResize, point);
 		if (this.drag) return this.dragAnnotation(this.drag, point);
 		if (this.activeTool === 'pen' && this.currentStroke) return this.addStrokePoint(this.currentStroke, point);
-		if (this.activeTool === 'eraser' && pressed) return this.eraseAt(point);
+		if (this.activeTool === 'eraser' && pressed) return this.eraseAt(point, canvas, measure);
 		return false;
 	}
 
@@ -321,9 +319,8 @@ export class ScreenDrawState {
 
 	setEditingTextContent(content: string) {
 		if (this.editingTextId === null) return;
-		const singleLine = content.replace(/[\r\n]/g, ' ');
-		this.updateText(this.editingTextId, { content: singleLine });
-		this.editingTextContent = singleLine;
+		this.updateText(this.editingTextId, { content });
+		this.editingTextContent = content;
 	}
 
 	commitEditingText() {
@@ -333,7 +330,7 @@ export class ScreenDrawState {
 		if (!this.editingTextContent.trim()) {
 			this.discardText(id);
 		} else {
-			this.updateText(id, { content: this.editingTextContent });
+			this.updateText(id, { content: this.editingTextContent.trimEnd() });
 			this.selected = id;
 		}
 		this.editingTextContent = '';
@@ -399,11 +396,11 @@ export class ScreenDrawState {
 		return true;
 	}
 
-	private eraseAt(point: NormalizedPoint) {
+	private eraseAt(point: NormalizedPoint, canvas: CanvasSize, measure: MeasureText) {
 		const hit = (annotation: DrawAnnotation) =>
 			annotation.kind === 'stroke'
 				? strokeIntersectsPoint(annotation.points, point, ERASER_RADIUS + Math.max(annotation.width / 1000, 0.005))
-				: textIntersectsPoint(annotation, point, ERASER_RADIUS + Math.max(annotation.fontSize / 1000, 0.015));
+				: eraserTouches(textHitBox(annotation, canvas, measure(annotation)), point, canvas);
 		if (!this.annotations.some(hit)) return false;
 		this.pushUndo();
 		this.annotations = this.annotations.filter((annotation) => !hit(annotation));

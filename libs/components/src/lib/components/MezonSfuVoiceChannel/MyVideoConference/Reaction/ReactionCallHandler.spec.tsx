@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { createElement } from 'react';
 import { ReactionCallHandler } from './ReactionCallHandler';
 import { soundReactionsService } from './soundReactionsService';
 
@@ -57,6 +58,10 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
+jest.mock('../../../ProfileBadges', () => ({
+	ProNameBadge: (props: Record<string, unknown>) => createElement('name-badge', props),
+	UserAvatarFrame: ({ userId, children }: { userId?: string; children: ReactNode }) => createElement('avatar-frame', { userId }, children)
+}));
 jest.mock('react-redux', () => ({ useSelector: (selector: () => unknown) => selector() }));
 jest.mock('../../../LiveComments', () => ({
 	isStreamCommentToken: jest.requireActual<{ isStreamCommentToken: (t?: string) => boolean }>('../../../LiveComments/liveCommentSender')
@@ -380,6 +385,21 @@ describe('ReactionCallHandler call effect settings', () => {
 		rerenderWith(rendered, { ...allCallEffectsOn }, 'c');
 		expect(raisedHandNames(rendered)).toHaveLength(0);
 
+		act(() => {
+			rendered.unmount();
+		});
+	});
+
+	it('shows the badge and the avatar frame of the person who raised a hand, readable on the white card', () => {
+		let rendered!: RenderResult;
+		act(() => {
+			rendered = create(<ReactionCallHandler />);
+		});
+
+		send(['raising-up:u1']);
+
+		expect(rendered.root.findAllByType('name-badge').map((node) => node.props)).toEqual([{ userId: 'u1', className: 'ml-1', onDark: true }]);
+		expect(rendered.root.findAllByType('avatar-frame').map((node) => node.props.userId)).toEqual(['u1']);
 		act(() => {
 			rendered.unmount();
 		});

@@ -6,15 +6,22 @@ import { memo } from 'react';
 import { AvatarImage } from '../../components';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
-type UserListItemViewProps = {
+function UserListItem({
+	id,
+	user_name,
+	user_avatar,
+	showScreenShareIcon = true,
+	children
+}: {
 	id: string;
-	name: string;
-	avatar: string;
-	showScreenShareIcon: boolean;
+	user_name: string;
+	user_avatar: string;
+	showScreenShareIcon?: boolean;
 	children?: ReactNode;
-};
-
-function UserListItemView({ id, name, avatar, showScreenShareIcon, children }: UserListItemViewProps) {
+}) {
+	const userStream = useAppSelector((state) => selectMemberClanByUserId(state, id ?? ''));
+	const name = getNameForPrioritize(userStream?.clan_nick, userStream?.user?.display_name, userStream?.user?.username) || user_name?.trim() || '';
+	const avatar = getAvatarForPrioritize(userStream?.clan_avatar, userStream?.user?.avatar_url) || user_avatar || '';
 	const invoiceStatus = useAppSelector((state) => selectStatusInVoice(state, id));
 	return (
 		<div
@@ -55,55 +62,6 @@ function UserListItemView({ id, name, avatar, showScreenShareIcon, children }: U
 			) : null}
 			{children}
 		</div>
-	);
-}
-
-function UserListItemFromStore({
-	id,
-	user_avatar,
-	showScreenShareIcon,
-	children
-}: {
-	id: string;
-	user_avatar: string;
-	showScreenShareIcon: boolean;
-	children?: ReactNode;
-}) {
-	const userStream = useAppSelector((state) => selectMemberClanByUserId(state, id ?? ''));
-	const name = getNameForPrioritize(userStream?.clan_nick, userStream?.user?.display_name, userStream?.user?.username) || '';
-	const avatar = getAvatarForPrioritize(userStream?.clan_avatar || user_avatar, userStream?.user?.avatar_url) || '';
-	return (
-		<UserListItemView id={id} name={name} avatar={avatar} showScreenShareIcon={showScreenShareIcon}>
-			{children}
-		</UserListItemView>
-	);
-}
-
-function UserListItem({
-	id,
-	user_name,
-	user_avatar,
-	showScreenShareIcon = true,
-	children
-}: {
-	id: string;
-	user_name: string;
-	user_avatar: string;
-	showScreenShareIcon?: boolean;
-	children?: ReactNode;
-}) {
-	const directName = user_name?.trim() || '';
-	if (directName) {
-		return (
-			<UserListItemView id={id} name={directName} avatar={user_avatar || ''} showScreenShareIcon={showScreenShareIcon}>
-				{children}
-			</UserListItemView>
-		);
-	}
-	return (
-		<UserListItemFromStore id={id} user_avatar={user_avatar} showScreenShareIcon={showScreenShareIcon}>
-			{children}
-		</UserListItemFromStore>
 	);
 }
 
