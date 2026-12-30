@@ -9,14 +9,14 @@ interface AppDirectoryItemProps {
 const AppDirectoryItem: React.FC<AppDirectoryItemProps> = ({ appDirectory }) => {
 	const { t } = useTranslation('clanSettings');
 	return (
-		<div className="p-4 h-[164px] flex-1 flex flex-col rounded-md dark:bg-[#2b2d31] bg-bgLightModeThird cursor-pointer dark:hover:bg-[#232428] hover:bg-bgLightModeButton">
+		<div className="p-4 h-[164px] max-sm:h-auto flex-1 max-sm:flex-none flex flex-col rounded-md dark:bg-[#2b2d31] bg-bgLightModeThird cursor-pointer dark:hover:bg-[#232428] hover:bg-bgLightModeButton">
 			<div className="h-12 flex gap-4">
 				<img
 					alt=""
 					className="h-full aspect-square rounded-full object-cover"
 					src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQJmekrSbFxQAfknxhfWeI0UGsECFiVM5_ng&s"
 				/>
-				<div className="h-full flex-1 flex flex-col justify-center">
+				<div className="h-full flex-1 max-sm:min-w-0 flex flex-col justify-center">
 					<p className="flex-1 text-base font-medium">{appDirectory.botName}</p>
 					<p className="flex-1 text-xs">{appDirectory.botCate}</p>
 				</div>

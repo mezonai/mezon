@@ -53,9 +53,9 @@ const AppDirectory = () => {
 			<ExitBtn />
 			<div className="w-[1024px] max-lg:w-full max-xl:p-6 py-[32px] flex flex-col gap-8">
 				<div className="top-part flex flex-col gap-[32px]">
-					<div className="block1 flex gap-[48px] relative flex-1 max-lg:gap-0">
-						<div className="block1-left flex-1 flex flex-col gap-[30px]">
-							<div className="logo flex gap-[8px] items-center">
+					<div className="block1 flex gap-[48px] relative flex-1 max-lg:gap-0 max-sm:flex-col">
+						<div className="block1-left flex-1 flex flex-col gap-[30px] max-sm:min-w-0">
+							<div className="logo flex gap-[8px] items-center max-sm:flex-wrap max-sm:pr-12">
 								<Image
 									src={isLightTheme ? mezonLogoOnLight : mezonLogoOnDark}
 									alt="Mezon"
@@ -63,7 +63,7 @@ const AppDirectory = () => {
 								/>
 								<div className="font-semibold">{t('appDirectory.title')}</div>
 							</div>
-							<div className="heading uppercase text-[44px] font-extrabold dark:text-textDarkTheme text-textLightTheme max-lg:text-center">
+							<div className="heading uppercase text-[44px] font-extrabold dark:text-textDarkTheme text-textLightTheme max-lg:text-center max-sm:text-[28px] max-sm:leading-tight max-sm:break-words">
 								{t('appDirectory.heading')}
 							</div>
 							<div className="search-bar relative w-full pr-[16px] flex dark:bg-[#1e1f22] bg-bgLightModeThird items-center rounded-md shadow-[0_3px_8px_rgba(0,0,0,0.24)]">
@@ -72,7 +72,7 @@ const AppDirectory = () => {
 									onChange={inputOnchange}
 									type="text"
 									placeholder={t('appDirectory.searchPlaceholder')}
-									className="dark:bg-[#1e1f22] bg-bgLightModeThird flex-1 dark:text-textDarkTheme text-textLightTheme p-[12px] text-[16px] outline-none rounded-l-md"
+									className="dark:bg-[#1e1f22] bg-bgLightModeThird flex-1 max-sm:min-w-0 dark:text-textDarkTheme text-textLightTheme p-[12px] text-[16px] outline-none rounded-l-md"
 								/>
 
 								<div className="w-fit">
@@ -91,7 +91,9 @@ const AppDirectory = () => {
 								</div>
 							</div>
 						</div>
-						<div className="text-blue-500 hover:underline cursor-pointer absolute right-8 top-0">{t('appDirectory.learnMore')}</div>
+						<div className="text-blue-500 hover:underline cursor-pointer absolute right-8 top-0 max-sm:static max-sm:mt-3">
+							{t('appDirectory.learnMore')}
+						</div>
 						<div className="block1-right w-fit flex flex-col justify-end">
 							<Image src={appDirectoryBanner} width={48} height={48} className="object-cover w-[310px] max-lg:hidden" />
 						</div>
@@ -130,15 +132,19 @@ const AppDirectory = () => {
 				<div className={'w-full max-w-screen-lg flex flex-col gap-8'}>
 					<AppDirectoryList />
 				</div>
-				<div className={'w-full dark:bg-[#2b2d31] bg-bgLightModeThird flex h-[76px] overflow-hidden rounded-md'}>
-					<div className="px-4 pt-3 h-16">
+				<div
+					className={
+						'w-full dark:bg-[#2b2d31] bg-bgLightModeThird flex h-[76px] overflow-hidden rounded-md max-sm:flex-col max-sm:h-auto max-sm:p-4 max-sm:gap-3'
+					}
+				>
+					<div className="px-4 pt-3 h-16 max-sm:p-0 max-sm:h-auto">
 						<Icons.AppDirectoryFooterRobot />
 					</div>
 					<div className="flex flex-col justify-center flex-1">
 						<p className="text-base font-semibold">{t('appDirectory.footer.title')}</p>
 						<p className="text-sm">{t('appDirectory.footer.description')}</p>
 					</div>
-					<div className="px-8 items-center flex">
+					<div className="px-8 items-center flex max-sm:px-0">
 						<Button>{t('appDirectory.learnMore')}</Button>
 					</div>
 				</div>
