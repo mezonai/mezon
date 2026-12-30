@@ -3,10 +3,9 @@ import { createImgproxyUrl } from '@mezon/utils';
 import React, { useRef } from 'react';
 
 export const IMAGE_PREVIEW_PROXY_OPTIONS = {
-	width: 1600,
-	height: 1600,
-	resizeType: 'fit',
-	enlarge: false
+	width: 0,
+	height: 0,
+	resizeType: 'force'
 };
 
 type ImagePreviewProps = {

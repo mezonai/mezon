@@ -30,7 +30,7 @@ jest.mock(
 );
 
 describe('ImagePreview', () => {
-	it('requests bounded 1600x1600 fit imgproxy options without enlarging', () => {
+	it('requests original size imgproxy options', () => {
 		const { createImgproxyUrl } = jest.requireMock('@mezon/utils') as { createImgproxyUrl: jest.Mock };
 		createImgproxyUrl.mockClear();
 		const imageUrl = 'https://cdn.mezon.ai/1/embed-large.png';
@@ -41,10 +41,9 @@ describe('ImagePreview', () => {
 		});
 
 		expect(createImgproxyUrl).toHaveBeenCalledWith(imageUrl, {
-			width: 1600,
-			height: 1600,
-			resizeType: 'fit',
-			enlarge: false
+			width: 0,
+			height: 0,
+			resizeType: 'force'
 		});
 		expect(renderer.root.findByType('img').props.src).toBe(`proxy:${imageUrl}`);
 		renderer.unmount();

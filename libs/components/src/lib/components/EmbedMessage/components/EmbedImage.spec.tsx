@@ -48,7 +48,12 @@ beforeEach(() => {
 });
 
 describe('EmbedImage', () => {
-	it('uses the same imgproxy URL in the embedded message and the opened ImagePreview', () => {
+	it('uses the same original-size imgproxy URL in the embedded message and the opened ImagePreview', () => {
+		expect(IMAGE_PREVIEW_PROXY_OPTIONS).toEqual({
+			width: 0,
+			height: 0,
+			resizeType: 'force'
+		});
 		const { createImgproxyUrl } = jest.requireMock('@mezon/utils') as { createImgproxyUrl: jest.Mock };
 		createImgproxyUrl.mockClear();
 		const imageUrl = 'https://cdn.mezon.ai/1/embed-large.png';
