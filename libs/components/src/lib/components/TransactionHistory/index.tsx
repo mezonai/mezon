@@ -203,6 +203,7 @@ const TransactionHistory = ({ onClose }: IProps) => {
 
 	const handleFilterChange = (filter: FilterType) => {
 		if (activeFilter !== filter) {
+			modalRef.current?.focus();
 			setActiveFilter(filter);
 		}
 	};

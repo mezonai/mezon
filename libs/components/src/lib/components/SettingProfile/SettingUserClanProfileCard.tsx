@@ -79,7 +79,7 @@ const SettingUserClanProfileCard = (props: propProfilesform) => {
 							>
 								{profiles.displayName || currentDisplayName || userProfile?.user?.username}
 							</p>
-							<ProNameBadge badge={props.draftNameBadge} userId={userProfile?.user?.id} className="ml-1 !shrink-0" />
+							<ProNameBadge badge={props.draftNameBadge} userId={userProfile?.user?.id} className="ml-1" />
 						</div>
 						<p className="font-medium tracking-wide text-sm truncate">{userProfile?.user?.username}</p>
 						{props.draftProfileClanBadges !== undefined ? (
