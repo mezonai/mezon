@@ -35,6 +35,8 @@ const mockRenderedRows: RenderedRowProps[] = [];
 let mockClanId: string | undefined = 'clan-1';
 let mockSearchQuery = '';
 let mockIsSearching = false;
+let mockSortField: 'name' | 'memberSince' | 'joinedMezon' | 'roles' | null = null;
+let mockSortDirection: 'asc' | 'desc' = 'asc';
 let mockListElement = { scrollTop: 0, scrollHeight: 0, clientHeight: 0 };
 const originalResizeObserver = (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
 
@@ -42,7 +44,12 @@ jest.mock(
 	'@mezon/core',
 	() => ({
 		useEnsureClanMembers: (...args: unknown[]) => mockUseEnsureClanMembers(...args),
-		useMemberContext: () => ({ searchQuery: mockSearchQuery, isSearching: mockIsSearching })
+		useMemberContext: () => ({
+			searchQuery: mockSearchQuery,
+			isSearching: mockIsSearching,
+			sortField: mockSortField,
+			sortDirection: mockSortDirection
+		})
 	}),
 	{ virtual: true }
 );
@@ -88,6 +95,8 @@ describe('TableMember', () => {
 		mockClanId = 'clan-1';
 		mockSearchQuery = '';
 		mockIsSearching = false;
+		mockSortField = null;
+		mockSortDirection = 'asc';
 		mockListElement = { scrollTop: 0, scrollHeight: 0, clientHeight: 0 };
 	});
 
@@ -368,6 +377,136 @@ describe('TableMember', () => {
 			mezonJoinTime: new Date(1700000000 * 1000).toISOString(),
 			clanJoinTime: new Date(1700086400 * 1000).toISOString()
 		});
+
+		act(() => renderer.unmount());
+	});
+
+	it('keeps visible hydration active without restarting search debounce when visible rows reorder in place', () => {
+		const members = makeMembers(15);
+		mockListElement = { scrollTop: 0, scrollHeight: 720, clientHeight: 720 };
+		mockSearchQuery = 'us';
+		mockIsSearching = false;
+		mockSortField = 'memberSince';
+		mockSortDirection = 'asc';
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TableMember currentPage={1} pageSize={50} dataMember={members} />, createOptions);
+		});
+
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', [], true, 10);
+
+		act(() => {
+			jest.advanceTimersByTime(400);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', [], true, 10);
+
+		const reorderedMembers = [...members.slice(5, 10), ...members.slice(0, 5), ...members.slice(10)];
+		act(() => {
+			renderer.update(<TableMember currentPage={1} pageSize={50} dataMember={reorderedMembers} />);
+		});
+
+		act(() => {
+			jest.advanceTimersByTime(100);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			reorderedMembers.map((m) => m.id),
+			true,
+			10
+		);
+
+		mockUseEnsureClanMembers.mockClear();
+		const reorderedAgain = [...members.slice(10), ...members.slice(0, 10)];
+		act(() => {
+			renderer.update(<TableMember currentPage={1} pageSize={50} dataMember={reorderedAgain} />);
+		});
+
+		const emptyCalls = mockUseEnsureClanMembers.mock.calls.filter((call) => Array.isArray(call[1]) && call[1].length === 0);
+		expect(emptyCalls).toHaveLength(0);
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			reorderedMembers.map((m) => m.id),
+			true,
+			10
+		);
+
+		act(() => renderer.unmount());
+	});
+
+	it('resets scrollTop and avoids requesting stale bottom rows when sortField or sortDirection changes', () => {
+		const members = makeMembers(50);
+		mockListElement = { scrollTop: 0, scrollHeight: 2400, clientHeight: 720 };
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TableMember currentPage={1} pageSize={50} dataMember={members} />, createOptions);
+		});
+
+		const scrollContainer = renderer.root.find((node) => node.type === 'div' && typeof node.props?.onScroll === 'function');
+		mockListElement.scrollTop = 1680;
+		act(() => {
+			(scrollContainer.props.onScroll as () => void)();
+		});
+		act(() => {
+			jest.advanceTimersByTime(150);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			Array.from({ length: 15 }, (_, idx) => `u-${idx + 35}`),
+			true,
+			10
+		);
+
+		mockUseEnsureClanMembers.mockClear();
+		mockSortField = 'memberSince';
+		mockSortDirection = 'asc';
+		const sortedAsc = [...members].reverse();
+		act(() => {
+			renderer.update(<TableMember currentPage={1} pageSize={50} dataMember={sortedAsc} />);
+		});
+
+		expect(mockListElement.scrollTop).toBe(0);
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			sortedAsc.slice(0, 15).map((m) => m.id),
+			true,
+			10
+		);
+		const requestedOnFieldChange = mockUseEnsureClanMembers.mock.calls.flatMap((call) => (call[1] as string[]) ?? []);
+		expect(requestedOnFieldChange).not.toContain('u-0');
+		expect(requestedOnFieldChange).not.toContain('u-14');
+
+		mockListElement.scrollTop = 1680;
+		act(() => {
+			(scrollContainer.props.onScroll as () => void)();
+		});
+		act(() => {
+			jest.advanceTimersByTime(150);
+		});
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			sortedAsc.slice(35, 50).map((m) => m.id),
+			true,
+			10
+		);
+
+		mockUseEnsureClanMembers.mockClear();
+		mockSortDirection = 'desc';
+		act(() => {
+			renderer.update(<TableMember currentPage={1} pageSize={50} dataMember={members} />);
+		});
+
+		expect(mockListElement.scrollTop).toBe(0);
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith(
+			'clan-1',
+			members.slice(0, 15).map((m) => m.id),
+			true,
+			10
+		);
+		const requestedOnDirectionChange = mockUseEnsureClanMembers.mock.calls.flatMap((call) => (call[1] as string[]) ?? []);
+		expect(requestedOnDirectionChange).not.toContain('u-35');
+		expect(requestedOnDirectionChange).not.toContain('u-49');
 
 		act(() => renderer.unmount());
 	});

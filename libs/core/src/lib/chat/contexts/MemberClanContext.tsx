@@ -56,19 +56,45 @@ interface MemberContextType {
 
 const MemberContext = createContext<MemberContextType | undefined>(undefined);
 
-const compareMembers = (a: UsersClanEntity & { prioritizeName?: string }, b: UsersClanEntity & { prioritizeName?: string }, field: SortField) => {
+const getMemberDateSeconds = (member: UsersClanEntity, field: 'memberSince' | 'joinedMezon'): number | null => {
+	const raw =
+		field === 'memberSince'
+			? (member.user?.join_time_seconds ?? member.join_time_seconds)
+			: (member.user?.create_time_seconds ?? member.create_time_seconds);
+	const seconds = Number(raw ?? 0);
+	return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+};
+
+const compareMembers = (
+	a: UsersClanEntity & { prioritizeName?: string },
+	b: UsersClanEntity & { prioritizeName?: string },
+	field: SortField,
+	direction: SortDirection,
+	unhydratedIds: ReadonlySet<string>
+) => {
+	const sign = direction === 'asc' ? 1 : -1;
 	switch (field) {
 		case 'name':
-			return normalizeString(a.prioritizeName ?? '').localeCompare(normalizeString(b.prioritizeName ?? ''));
+			return sign * normalizeString(a.prioritizeName ?? '').localeCompare(normalizeString(b.prioritizeName ?? ''));
 
 		case 'memberSince':
-			return new Date(a.user?.join_time_seconds ?? 0).getTime() - new Date(b.user?.join_time_seconds ?? 0).getTime();
+		case 'joinedMezon': {
+			const dateA = getMemberDateSeconds(a, field);
+			const dateB = getMemberDateSeconds(b, field);
+			if (dateA === null && dateB === null) return 0;
+			if (dateA === null) return 1;
+			if (dateB === null) return -1;
+			return sign * (dateA - dateB);
+		}
 
-		case 'joinedMezon':
-			return new Date(a.user?.create_time_seconds ?? 0).getTime() - new Date(b.user?.create_time_seconds ?? 0).getTime();
-
-		case 'roles':
-			return (a.role_id?.length ?? 0) - (b.role_id?.length ?? 0);
+		case 'roles': {
+			const aUnhydrated = unhydratedIds.has(a.id);
+			const bUnhydrated = unhydratedIds.has(b.id);
+			if (aUnhydrated && bUnhydrated) return 0;
+			if (aUnhydrated) return 1;
+			if (bUnhydrated) return -1;
+			return sign * ((a.role_id?.length ?? 0) - (b.role_id?.length ?? 0));
+		}
 
 		default:
 			return 0;
@@ -90,6 +116,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	const rosterCapped = useAppSelector((state) => (currentClanId ? selectClanRosterCapped(state, currentClanId) : false));
 	const totalClanMembers = useAppSelector((state) => selectClanMembersTotalCount(state, currentClanId));
 	const profileCache = useAppSelector((state) => (currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.profileCache : undefined));
+	const partialProfileIds = useAppSelector((state) => (currentClanId ? state?.usersClan?.byClans?.[currentClanId]?.partialProfileIds : undefined));
 
 	const [searchQuery, setSearchQuery] = useState('');
 	const [sortField, setSortField] = useState<SortField | null>(null);
@@ -217,6 +244,15 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 				})
 			: usersWithPrioritizeName;
 
+		const unhydratedIds = new Set<string>();
+		if (partialProfileIds) {
+			for (const member of localFiltered) {
+				if (member.id && partialProfileIds[member.id]) {
+					unhydratedIds.add(member.id);
+				}
+			}
+		}
+
 		let combined: Array<UsersClanEntity & { prioritizeName?: string }> = localFiltered;
 		if (remoteSearchEnabled && queryCharLen >= MIN_REMOTE_QUERY_CHARS && remoteState.users.length > 0) {
 			const activeRemote =
@@ -229,6 +265,9 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 					seen.add(remoteUser.id);
 					const existing = usersClanById.get(remoteUser.id);
 					if (existing) {
+						if (partialProfileIds?.[existing.id]) {
+							unhydratedIds.add(existing.id);
+						}
 						appended.push(existing);
 					} else {
 						const cached = profileCache?.[remoteUser.id];
@@ -242,6 +281,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 								)
 							});
 						} else {
+							unhydratedIds.add(remoteUser.id);
 							appended.push({
 								id: remoteUser.id,
 								clan_id: currentClanId ?? undefined,
@@ -272,15 +312,12 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			return combined;
 		}
 
-		return [...combined].sort((a, b) => {
-			const result = compareMembers(a, b, sortField);
-
-			return sortDirection === 'asc' ? result : -result;
-		});
+		return [...combined].sort((a, b) => compareMembers(a, b, sortField, sortDirection, unhydratedIds));
 	}, [
 		usersWithPrioritizeName,
 		usersClanById,
 		profileCache,
+		partialProfileIds,
 		trimmedQuery,
 		queryKey,
 		queryCharLen,

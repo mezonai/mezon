@@ -53,10 +53,10 @@ interface ITableMemberProps {
 
 const TableMember: React.FC<ITableMemberProps> = ({ currentPage, pageSize, dataMember }) => {
 	const currentClanId = useAppSelector(selectCurrentClanId);
-	const { searchQuery, isSearching } = useMemberContext();
+	const { searchQuery, isSearching, sortField, sortDirection } = useMemberContext();
 	const hasSearchQuery = Boolean(searchQuery.trim());
 	const listRef = useRef<HTMLDivElement>(null);
-	const resetKey = `${currentPage}:${pageSize}:${searchQuery}`;
+	const resetKey = `${currentPage}:${pageSize}:${searchQuery}:${sortField ?? ''}:${sortDirection ?? ''}`;
 	const prevResetKeyRef = useRef(resetKey);
 	const [visibleRange, setVisibleRange] = useState<{ key: string; start: number; end: number }>({
 		key: resetKey,
@@ -113,7 +113,7 @@ const TableMember: React.FC<ITableMemberProps> = ({ currentPage, pageSize, dataM
 		() => displayUsersClan.slice(clampedStart, clampedEnd).map((user) => user.id),
 		[displayUsersClan, clampedStart, clampedEnd]
 	);
-	const windowIdsKey = windowIds.join(',');
+	const windowIdsKey = useMemo(() => [...windowIds].sort().join(','), [windowIds]);
 	const latestWindowIdsRef = useRef(windowIds);
 	latestWindowIdsRef.current = windowIds;
 

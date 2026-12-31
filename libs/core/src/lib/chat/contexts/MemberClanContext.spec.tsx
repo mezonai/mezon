@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { MemberProvider, useMemberContext } from './MemberClanContext';
 
 type TestRenderer = {
+	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
 
@@ -18,6 +19,7 @@ let mockTotalCount = 150;
 let mockLocalMembers: UsersClanEntity[] = [];
 let mockRemoteResult: Record<string, unknown> = { users: [] };
 let mockProfileCache: Record<string, UsersClanEntity> | undefined;
+let mockPartialProfileIds: Record<string, boolean> | undefined;
 
 const mockSearchMentionUsers = jest.fn((payload: unknown) => ({ type: 'UsersClan/searchMentionUsers', payload }));
 const mockDispatch = jest.fn(async (action: unknown) => ({
@@ -42,7 +44,15 @@ jest.mock(
 		useAppSelector: (selector: (state: unknown) => unknown) =>
 			selector({
 				usersClan: {
-					byClans: mockProfileCache ? { [mockClanId]: { profileCache: mockProfileCache } } : {}
+					byClans:
+						mockProfileCache || mockPartialProfileIds
+							? {
+									[mockClanId]: {
+										...(mockProfileCache ? { profileCache: mockProfileCache } : {}),
+										...(mockPartialProfileIds ? { partialProfileIds: mockPartialProfileIds } : {})
+									}
+								}
+							: {}
 				}
 			})
 	}),
@@ -86,6 +96,7 @@ describe('MemberProvider remote member search', () => {
 		mockDispatch.mockClear();
 		mockRemoteResult = { users: [] };
 		mockProfileCache = undefined;
+		mockPartialProfileIds = undefined;
 		mockLocalMembers = [
 			{
 				id: 'u-local',
@@ -203,6 +214,289 @@ describe('MemberProvider remote member search', () => {
 		expect(remoteHit?.clan_nick).toBe('Alice Hydrated');
 		expect(remoteHit?.user?.create_time_seconds).toBe(1700000000);
 		expect(remoteHit?.user?.join_time_seconds).toBe(1700086400);
+		renderer.unmount();
+	});
+
+	it('keeps members without memberSince dates last in both asc and desc sort orders', async () => {
+		mockLocalMembers = [
+			{
+				id: 'u-no-date',
+				clan_nick: 'Alice NoDate',
+				user: { id: 'u-no-date', username: 'alice_nodate', display_name: 'Alice NoDate' }
+			},
+			{
+				id: 'u-zero-date',
+				clan_nick: 'Alice ZeroDate',
+				user: { id: 'u-zero-date', username: 'alice_zerodate', display_name: 'Alice ZeroDate', join_time_seconds: 0 }
+			},
+			{
+				id: 'u-newer',
+				clan_nick: 'Alice Newer',
+				user: { id: 'u-newer', username: 'alice_newer', display_name: 'Alice Newer', join_time_seconds: 1700000200 }
+			},
+			{
+				id: 'u-older',
+				clan_nick: 'Alice Older',
+				user: { id: 'u-older', username: 'alice_older', display_name: 'Alice Older', join_time_seconds: 1700000050 }
+			},
+			{
+				id: 'u-top-level',
+				clan_nick: 'Alice TopLevel',
+				join_time_seconds: 1700000100,
+				user: { id: 'u-top-level', username: 'alice_toplevel', display_name: 'Alice TopLevel' }
+			}
+		];
+		mockRemoteResult = {
+			users: [{ id: 'u-remote', username: 'alice_remote', display_name: 'Alice Remote' }]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('alice');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.sortDirection).toBe('asc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-older', 'u-top-level', 'u-newer', 'u-no-date', 'u-zero-date', 'u-remote']);
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.sortDirection).toBe('desc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-newer', 'u-top-level', 'u-older', 'u-no-date', 'u-zero-date', 'u-remote']);
+
+		renderer.unmount();
+	});
+
+	it('keeps members without joinedMezon dates last in both asc and desc sort orders', async () => {
+		mockLocalMembers = [
+			{
+				id: 'u-no-date',
+				clan_nick: 'Alice NoDate',
+				user: { id: 'u-no-date', username: 'alice_nodate', display_name: 'Alice NoDate' }
+			},
+			{
+				id: 'u-zero-date',
+				clan_nick: 'Alice ZeroDate',
+				user: { id: 'u-zero-date', username: 'alice_zerodate', display_name: 'Alice ZeroDate', create_time_seconds: 0 }
+			},
+			{
+				id: 'u-newer',
+				clan_nick: 'Alice Newer',
+				user: { id: 'u-newer', username: 'alice_newer', display_name: 'Alice Newer', create_time_seconds: 1700000200 }
+			},
+			{
+				id: 'u-older',
+				clan_nick: 'Alice Older',
+				user: { id: 'u-older', username: 'alice_older', display_name: 'Alice Older', create_time_seconds: 1700000050 }
+			},
+			{
+				id: 'u-top-level',
+				clan_nick: 'Alice TopLevel',
+				create_time_seconds: 1700000100,
+				user: { id: 'u-top-level', username: 'alice_toplevel', display_name: 'Alice TopLevel' }
+			}
+		];
+		mockRemoteResult = {
+			users: [{ id: 'u-remote', username: 'alice_remote', display_name: 'Alice Remote' }]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('alice');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			latestCtx.setSort('joinedMezon');
+		});
+		expect(latestCtx.sortDirection).toBe('asc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-older', 'u-top-level', 'u-newer', 'u-no-date', 'u-zero-date', 'u-remote']);
+
+		act(() => {
+			latestCtx.setSort('joinedMezon');
+		});
+		expect(latestCtx.sortDirection).toBe('desc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-newer', 'u-top-level', 'u-older', 'u-no-date', 'u-zero-date', 'u-remote']);
+
+		renderer.unmount();
+	});
+
+	it('keeps unhydrated and partial profiles last when sorting by roles while keeping hydrated 0-role members sorted', async () => {
+		mockPartialProfileIds = {
+			'u-partial': true
+		};
+		mockLocalMembers = [
+			{
+				id: 'u-partial',
+				clan_nick: 'Alice Partial',
+				user: { id: 'u-partial', username: 'alice_partial', display_name: 'Alice Partial' }
+			},
+			{
+				id: 'u-zero-roles',
+				clan_nick: 'Alice ZeroRoles',
+				role_id: [],
+				user: { id: 'u-zero-roles', username: 'alice_zero', display_name: 'Alice ZeroRoles' }
+			},
+			{
+				id: 'u-two-roles',
+				clan_nick: 'Alice TwoRoles',
+				role_id: ['r-1', 'r-2'],
+				user: { id: 'u-two-roles', username: 'alice_two', display_name: 'Alice TwoRoles' }
+			},
+			{
+				id: 'u-one-role',
+				clan_nick: 'Alice OneRole',
+				role_id: ['r-1'],
+				user: { id: 'u-one-role', username: 'alice_one', display_name: 'Alice OneRole' }
+			}
+		];
+		mockRemoteResult = {
+			users: [{ id: 'u-remote', username: 'alice_remote', display_name: 'Alice Remote' }]
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('alice');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			latestCtx.setSort('roles');
+		});
+		expect(latestCtx.sortDirection).toBe('asc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-zero-roles', 'u-one-role', 'u-two-roles', 'u-partial', 'u-remote']);
+
+		act(() => {
+			latestCtx.setSort('roles');
+		});
+		expect(latestCtx.sortDirection).toBe('desc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-two-roles', 'u-one-role', 'u-zero-roles', 'u-partial', 'u-remote']);
+
+		renderer.unmount();
+	});
+
+	it('keeps remaining unhydrated remote search hits last after hydrating the first 10 when sorted by memberSince', async () => {
+		mockLocalMembers = [
+			{
+				id: 'l-1',
+				clan_nick: 'Alice Local One',
+				user: { id: 'l-1', username: 'alice_local_1', display_name: 'Alice Local One', join_time_seconds: 1700000100 }
+			},
+			{
+				id: 'l-2',
+				clan_nick: 'Alice Local Two',
+				user: { id: 'l-2', username: 'alice_local_2', display_name: 'Alice Local Two', join_time_seconds: 1700000200 }
+			}
+		];
+		mockRemoteResult = {
+			users: Array.from({ length: 50 }, (_, idx) => ({
+				id: `r-${idx}`,
+				username: `alice_remote_${idx}`,
+				display_name: `Alice Remote ${idx}`
+			}))
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('alice');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+
+		expect(latestCtx.filteredMembers).toHaveLength(52);
+		expect(latestCtx.filteredMembers.slice(0, 2).map((m) => m.id)).toEqual(['l-1', 'l-2']);
+		expect(latestCtx.filteredMembers.slice(2).map((m) => m.id)).toEqual(Array.from({ length: 50 }, (_, idx) => `r-${idx}`));
+
+		mockProfileCache = Object.fromEntries(
+			Array.from({ length: 10 }, (_, idx) => [
+				`r-${idx}`,
+				{
+					id: `r-${idx}`,
+					clan_id: 'clan-1',
+					user: {
+						id: `r-${idx}`,
+						username: `alice_remote_${idx}`,
+						display_name: `Alice Remote ${idx}`,
+						join_time_seconds: 1700000110 + idx
+					}
+				}
+			])
+		);
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		expect(latestCtx.filteredMembers.slice(0, 12).map((m) => m.id)).toEqual([
+			'l-1',
+			...Array.from({ length: 10 }, (_, idx) => `r-${idx}`),
+			'l-2'
+		]);
+		expect(latestCtx.filteredMembers.slice(12).map((m) => m.id)).toEqual(Array.from({ length: 40 }, (_, idx) => `r-${idx + 10}`));
+
 		renderer.unmount();
 	});
 });
