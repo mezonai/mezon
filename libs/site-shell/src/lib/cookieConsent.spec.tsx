@@ -1,0 +1,276 @@
+/** @jest-environment jsdom */
+import { beforeEach, describe, expect, it } from '@jest/globals';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type * as NodeUtil from 'node:util';
+import { BrowserRouter } from 'react-router-dom';
+import CustomCookieConsent from './CustomCookieConsent';
+import {
+	COOKIE_CONSENT_NAME,
+	GA_MEASUREMENT_ID,
+	GTAG_SCRIPT_SRC,
+	clearAnalyticsCookiesAndStorage,
+	parseCookieConsent,
+	readCookieConsent,
+	saveCookieConsent
+} from './cookieConsent';
+import { applyAnalyticsConsent, useDiscoverAnalytics } from './useDiscoverAnalytics';
+
+jest.mock('react-router-dom', () => {
+	const { TextEncoder } = jest.requireActual<typeof NodeUtil>('node:util');
+	Object.assign(globalThis, { TextEncoder });
+	return jest.requireActual('react-router-dom');
+});
+
+type GtagWin = Window & {
+	dataLayer?: unknown[];
+	gtag?: (...args: unknown[]) => void;
+	[key: string]: unknown;
+};
+
+function clearAllCookies() {
+	for (const part of document.cookie.split(';')) {
+		const name = part.trim().split('=')[0];
+		if (name) {
+			document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+		}
+	}
+}
+
+function getGtagScripts() {
+	return document.head.querySelectorAll(`script[src="${GTAG_SCRIPT_SRC}"]`);
+}
+
+function AnalyticsHarness() {
+	useDiscoverAnalytics();
+	return null;
+}
+
+describe('cookie consent and analytics gating', () => {
+	beforeEach(() => {
+		clearAllCookies();
+		window.localStorage.clear();
+		document.head.innerHTML = '';
+		const win = window as GtagWin;
+		delete win.gtag;
+		delete win.dataLayer;
+		delete win[`ga-disable-${GA_MEASUREMENT_ID}`];
+	});
+
+	it('parses all valid and damaged cookie values', () => {
+		expect(parseCookieConsent(undefined)).toBeNull();
+		expect(parseCookieConsent(null)).toBeNull();
+		expect(parseCookieConsent('')).toBeNull();
+		expect(parseCookieConsent('accepted')).toEqual({ statistics: true, marketing: true });
+		expect(parseCookieConsent('rejected')).toEqual({ statistics: false, marketing: false });
+		expect(parseCookieConsent(encodeURIComponent(JSON.stringify({ statistics: true, marketing: false })))).toEqual({
+			statistics: true,
+			marketing: false
+		});
+		expect(parseCookieConsent(encodeURIComponent(JSON.stringify({ statistics: false, marketing: true })))).toEqual({
+			statistics: false,
+			marketing: true
+		});
+		expect(parseCookieConsent(encodeURIComponent(JSON.stringify({ statistics: true, marketing: true })))).toEqual({
+			statistics: true,
+			marketing: true
+		});
+		expect(parseCookieConsent('not-json')).toBeNull();
+		expect(parseCookieConsent('%E0%A4%A')).toBeNull();
+		expect(parseCookieConsent(encodeURIComponent('{"statistics":"yes","marketing":true}'))).toBeNull();
+		expect(parseCookieConsent(encodeURIComponent('{}'))).toBeNull();
+		expect(parseCookieConsent(encodeURIComponent('[]'))).toBeNull();
+	});
+
+	it('does not load gtag before a choice, on rejected, on marketing-only, or on damaged cookies', () => {
+		const win = window as GtagWin;
+
+		for (const raw of [
+			'',
+			'rejected',
+			encodeURIComponent(JSON.stringify({ statistics: false, marketing: true })),
+			'not-json',
+			'%E0%A4%A',
+			encodeURIComponent('{"statistics":"yes","marketing":true}'),
+			encodeURIComponent('{}')
+		]) {
+			clearAllCookies();
+			document.head.innerHTML = '';
+			delete win.gtag;
+			delete win.dataLayer;
+			if (raw) {
+				document.cookie = `${COOKIE_CONSENT_NAME}=${raw}; path=/`;
+			}
+			const view = render(<AnalyticsHarness />);
+			expect(getGtagScripts()).toHaveLength(0);
+			expect(win.gtag).toBeUndefined();
+			expect(win[`ga-disable-${GA_MEASUREMENT_ID}`]).toBe(true);
+			view.unmount();
+		}
+	});
+
+	it('loads gtag without ad denial when accepted or both switches are on', () => {
+		const win = window as GtagWin;
+		for (const raw of ['accepted', encodeURIComponent(JSON.stringify({ statistics: true, marketing: true }))]) {
+			clearAllCookies();
+			document.head.innerHTML = '';
+			delete win.gtag;
+			delete win.dataLayer;
+			document.cookie = `${COOKIE_CONSENT_NAME}=${raw}; path=/`;
+			const view = render(<AnalyticsHarness />);
+			expect(getGtagScripts()).toHaveLength(1);
+			expect(typeof win.gtag).toBe('function');
+			expect(win[`ga-disable-${GA_MEASUREMENT_ID}`]).toBe(false);
+			const calls = (win.dataLayer || []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+			expect(calls.some((call) => call[0] === 'consent')).toBe(false);
+			expect(calls.some((call) => call[0] === 'config' && call[1] === GA_MEASUREMENT_ID)).toBe(true);
+			view.unmount();
+		}
+	});
+
+	it('denies ad consent before config when statistics is on and marketing is off', () => {
+		const win = window as GtagWin;
+		document.cookie = `${COOKIE_CONSENT_NAME}=${encodeURIComponent(JSON.stringify({ statistics: true, marketing: false }))}; path=/`;
+		const view = render(<AnalyticsHarness />);
+		expect(getGtagScripts()).toHaveLength(1);
+		const calls = (win.dataLayer || []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+		const consentIdx = calls.findIndex((call) => call[0] === 'consent' && call[1] === 'default');
+		const configIdx = calls.findIndex((call) => call[0] === 'config' && call[1] === GA_MEASUREMENT_ID);
+		expect(consentIdx).toBeGreaterThanOrEqual(0);
+		expect(configIdx).toBeGreaterThan(consentIdx);
+		expect(calls[consentIdx][2]).toEqual({
+			ad_storage: 'denied',
+			ad_user_data: 'denied',
+			ad_personalization: 'denied'
+		});
+		view.unmount();
+	});
+
+	it('injects only one gtag script across multiple mounts and mezonpage has no second loader', () => {
+		saveCookieConsent('accepted');
+		const first = render(<AnalyticsHarness />);
+		const second = render(<AnalyticsHarness />);
+		expect(getGtagScripts()).toHaveLength(1);
+		first.unmount();
+		second.unmount();
+
+		const mezonPageSrc = readFileSync(resolve(__dirname, '../../../../apps/homepage/src/app/pages/mezonpage/index.tsx'), 'utf8');
+		expect(mezonPageSrc.includes('googletagmanager')).toBe(false);
+	});
+
+	it('activates gtag immediately on Accept all without reload and clears state on Reject all', () => {
+		const win = window as GtagWin;
+		const view = render(
+			<BrowserRouter>
+				<AnalyticsHarness />
+				<CustomCookieConsent />
+			</BrowserRouter>
+		);
+		expect(screen.getByTestId('cookie-consent-box')).toBeTruthy();
+		expect(getGtagScripts()).toHaveLength(0);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Accept all' }));
+		expect(screen.queryByTestId('cookie-consent-box')).toBeNull();
+		expect(readCookieConsent()).toEqual({ statistics: true, marketing: true });
+		expect(getGtagScripts()).toHaveLength(1);
+		expect(typeof win.gtag).toBe('function');
+
+		document.cookie = '_ga=GA1.1.123; path=/';
+		document.cookie = '_ga_9SD8R7Z8TJ=GS1.1.456; path=/';
+		document.cookie = '_gcl_au=1.1.789; path=/';
+		window.localStorage.setItem('_gcl_ls', '{"schema":"gcl"}');
+
+		saveCookieConsent('rejected');
+		expect(getGtagScripts()).toHaveLength(0);
+		expect(win.gtag).toBeUndefined();
+		expect(win[`ga-disable-${GA_MEASUREMENT_ID}`]).toBe(true);
+		expect(document.cookie).not.toContain('_ga=');
+		expect(document.cookie).not.toContain('_ga_9SD8R7Z8TJ=');
+		expect(document.cookie).not.toContain('_gcl_au=');
+		expect(window.localStorage.getItem('_gcl_ls')).toBeNull();
+		view.unmount();
+	});
+
+	it('honors switches in Save settings for statistics-only and marketing-only choices', () => {
+		const win = window as GtagWin;
+		const view = render(
+			<BrowserRouter>
+				<AnalyticsHarness />
+				<CustomCookieConsent />
+			</BrowserRouter>
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Statistics' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+		expect(readCookieConsent()).toEqual({ statistics: true, marketing: false });
+		expect(getGtagScripts()).toHaveLength(1);
+		const calls = (win.dataLayer || []).map((entry) => Array.from(entry as ArrayLike<unknown>));
+		expect(calls[0][0]).toBe('consent');
+		expect(calls[0][2]).toEqual({
+			ad_storage: 'denied',
+			ad_user_data: 'denied',
+			ad_personalization: 'denied'
+		});
+		view.unmount();
+
+		clearAllCookies();
+		document.head.innerHTML = '';
+		delete win.gtag;
+		delete win.dataLayer;
+
+		const second = render(
+			<BrowserRouter>
+				<AnalyticsHarness />
+				<CustomCookieConsent />
+			</BrowserRouter>
+		);
+		fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+		fireEvent.click(screen.getByRole('checkbox', { name: 'Marketing/Tracking' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+		expect(readCookieConsent()).toEqual({ statistics: false, marketing: true });
+		expect(getGtagScripts()).toHaveLength(0);
+		expect(win.gtag).toBeUndefined();
+		second.unmount();
+	});
+
+	it('expires analytics cookies across host-only and dot-prefixed parent domains on reject', () => {
+		const cookieSetter = jest.spyOn(document, 'cookie', 'set');
+		const originalLocation = window.location;
+		Object.defineProperty(window, 'location', {
+			configurable: true,
+			value: { ...originalLocation, hostname: 'www.mezon.ai' }
+		});
+		document.cookie = '_ga=GA1.1.1; path=/';
+		document.cookie = '_gcl_au=1.1.2; path=/';
+		window.localStorage.setItem('_gcl_ls', 'value');
+
+		cookieSetter.mockClear();
+		clearAnalyticsCookiesAndStorage();
+		const writes = cookieSetter.mock.calls.map(([val]) => val);
+		expect(writes.some((v) => v.includes('_ga=;') && v.includes('domain=.mezon.ai'))).toBe(true);
+		expect(writes.some((v) => v.includes('_ga=;') && v.includes('domain=mezon.ai'))).toBe(true);
+		expect(writes.some((v) => v.includes('_gcl_au=;') && v.includes('domain=.mezon.ai'))).toBe(true);
+		expect(window.localStorage.getItem('_gcl_ls')).toBeNull();
+
+		Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+		cookieSetter.mockRestore();
+	});
+
+	it('shows the banner again on damaged cookie and renders native anchor when useNativePolicyLink is set', () => {
+		document.cookie = `${COOKIE_CONSENT_NAME}=corrupted; path=/`;
+		const view = render(
+			<BrowserRouter>
+				<CustomCookieConsent useNativePolicyLink />
+			</BrowserRouter>
+		);
+		expect(screen.getByTestId('cookie-consent-box')).toBeTruthy();
+		const link = screen.getByRole('link', { name: 'Cookie Policy' });
+		expect(link.getAttribute('href')).toBe('/privacy-policy#cookies');
+		view.unmount();
+
+		applyAnalyticsConsent(null);
+		expect(getGtagScripts()).toHaveLength(0);
+	});
+});

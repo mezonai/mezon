@@ -1,4 +1,4 @@
-import { ScrollToTop, TalkToUsWidget, useCanonicalHeadTags, useDiscoverAnalytics } from '@mezon/site-shell';
+import { CustomCookieConsent, ScrollToTop, TalkToUsWidget, useCanonicalHeadTags, useDiscoverAnalytics } from '@mezon/site-shell';
 import i18n from '@mezon/translations';
 import { Suspense } from 'react';
 import { I18nextProvider } from 'react-i18next';
@@ -62,6 +62,7 @@ function AppRoutes() {
 				</Routes>
 			</Suspense>
 			<TalkToUsWidget />
+			<CustomCookieConsent />
 		</div>
 	);
 }

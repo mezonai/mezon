@@ -1,33 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { readCookieConsent, saveCookieConsent } from '../cookieConsent';
+import './cookieConsent.css';
 
-const COOKIE_NAME = 'mezon_cookie_consent';
+interface CustomCookieConsentProps {
+	useNativePolicyLink?: boolean;
+}
 
-const setCookie = (name: string, value: string, days = 365) => {
-	const expires = new Date(Date.now() + days * 864e5).toUTCString();
-	document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/`;
-};
-
-export default function CustomCookieConsent() {
+export default function CustomCookieConsent({ useNativePolicyLink = false }: CustomCookieConsentProps) {
 	const [visible, setVisible] = useState(false);
 	const [openSettings, setOpenSettings] = useState(false);
 	const [marketingChecked, setMarketingChecked] = useState(false);
 	const [statisticsChecked, setStatisticsChecked] = useState(false);
 
 	useEffect(() => {
-		const hasConsent = document.cookie.split('; ').find((row) => row.startsWith(`${COOKIE_NAME}=`));
-		if (!hasConsent) {
+		if (readCookieConsent() === null) {
 			setVisible(true);
 		}
 	}, []);
 
 	const handleAccept = () => {
-		setCookie(COOKIE_NAME, 'accepted');
+		saveCookieConsent('accepted');
 		setVisible(false);
 	};
 
 	const handleReject = () => {
-		setCookie(COOKIE_NAME, 'rejected');
+		saveCookieConsent('rejected');
+		setVisible(false);
+	};
+
+	const handleSaveSettings = () => {
+		saveCookieConsent({ statistics: statisticsChecked, marketing: marketingChecked });
 		setVisible(false);
 	};
 
@@ -38,6 +41,18 @@ export default function CustomCookieConsent() {
 	const handleBack = () => {
 		setOpenSettings(false);
 	};
+
+	const policyLinkClass =
+		'text-[var(--mezon-violet,#882BDA)] underline decoration-[var(--mezon-violet,#882BDA)] underline-offset-2 hover:text-[var(--mezon-deep,#5C0F97)] font-medium';
+	const policyLink = useNativePolicyLink ? (
+		<a href="/privacy-policy#cookies" className={policyLinkClass}>
+			Cookie Policy
+		</a>
+	) : (
+		<Link to="/privacy-policy#cookies" className={policyLinkClass}>
+			Cookie Policy
+		</Link>
+	);
 
 	if (!visible) return null;
 
@@ -52,7 +67,7 @@ export default function CustomCookieConsent() {
 						<button
 							type="button"
 							onClick={handleBack}
-							className="text-[var(--mezon-violet)] hover:text-[var(--mezon-deep)] font-semibold text-lg px-2"
+							className="text-[var(--mezon-violet,#882BDA)] hover:text-[var(--mezon-deep,#5C0F97)] font-semibold text-lg px-2"
 							aria-label="Back"
 						>
 							&#8592;
@@ -65,56 +80,40 @@ export default function CustomCookieConsent() {
 					<div className="border-b border-[#1E1F22]/15 py-2.5 sm:py-3">
 						<div className="font-semibold text-[14px] sm:text-[15px] text-[#1E1F22]">Essential</div>
 						<div className="text-[13px] sm:text-[14px] text-[#1E1F22]/[0.78]">
-							Please see the list of essential cookies in our{' '}
-							<Link
-								to="/privacy-policy#cookies"
-								className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
-							>
-								Cookie Policy
-							</Link>
+							Please see the list of essential cookies in our {policyLink}
 						</div>
 						<div className="flex items-center mt-2">
 							<span className="text-[12px] sm:text-[13px] text-[#1E1F22]/[0.78] mr-2">Always active</span>
-							<input type="checkbox" checked disabled className="accent-[var(--mezon-violet)]" />
+							<input type="checkbox" checked disabled className="accent-[var(--mezon-violet,#882BDA)]" />
 						</div>
 					</div>
 					<div className="border-b border-[#1E1F22]/15 py-2.5 sm:py-3">
 						<div className="font-semibold text-[14px] sm:text-[15px] text-[#1E1F22]">Marketing/Tracking</div>
 						<div className="text-[13px] sm:text-[14px] text-[#1E1F22]/[0.78]">
-							Please see the list of marketing/tracking cookies in our{' '}
-							<Link
-								to="/privacy-policy#cookies"
-								className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
-							>
-								Cookie Policy
-							</Link>
+							Please see the list of marketing/tracking cookies in our {policyLink}
 						</div>
 						<div className="flex items-center mt-2">
 							<input
 								type="checkbox"
+								aria-label="Marketing/Tracking"
 								checked={marketingChecked}
 								onChange={() => setMarketingChecked((v) => !v)}
-								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/50 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/50 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/65 checked:hover:bg-[var(--mezon-deep)]"
+								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/50 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/50 after:transition-all checked:bg-[var(--mezon-violet,#882BDA)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/65 checked:hover:bg-[var(--mezon-deep,#5C0F97)]"
 							/>
 						</div>
 					</div>
 					<div className="py-2.5 sm:py-3">
 						<div className="font-semibold text-[14px] sm:text-[15px] text-[#1E1F22]">Statistics</div>
 						<div className="text-[13px] sm:text-[14px] text-[#1E1F22]/[0.78]">
-							Please see the list of statistics cookies in our{' '}
-							<Link
-								to="/privacy-policy#cookies"
-								className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
-							>
-								Cookie Policy
-							</Link>
+							Please see the list of statistics cookies in our {policyLink}
 						</div>
 						<div className="flex items-center mt-2">
 							<input
 								type="checkbox"
+								aria-label="Statistics"
 								checked={statisticsChecked}
 								onChange={() => setStatisticsChecked((v) => !v)}
-								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/50 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/50 after:transition-all checked:bg-[var(--mezon-violet)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/65 checked:hover:bg-[var(--mezon-deep)]"
+								className="peer relative h-4 w-8 cursor-pointer appearance-none rounded-lg bg-[#1E1F22]/50 transition-colors after:absolute after:top-0 after:left-0 after:h-4 after:w-4 after:rounded-full after:bg-[#FFFFFF] after:border after:border-[#1E1F22]/50 after:transition-all checked:bg-[var(--mezon-violet,#882BDA)] checked:after:left-4 checked:after:border-transparent hover:bg-[#1E1F22]/65 checked:hover:bg-[var(--mezon-deep,#5C0F97)]"
 							/>
 						</div>
 					</div>
@@ -128,8 +127,8 @@ export default function CustomCookieConsent() {
 						</button>
 						<button
 							type="button"
-							onClick={handleAccept}
-							className="w-full max-w-[200px] bg-[var(--mezon-violet)] text-[#FFFFFF] border border-[var(--mezon-deep)] rounded-full px-3.5 py-2 font-medium text-[13px] sm:text-[15px] hover:bg-[var(--mezon-deep)] transition-colors duration-[330ms]"
+							onClick={handleSaveSettings}
+							className="w-full max-w-[200px] bg-[var(--mezon-violet,#882BDA)] text-[#FFFFFF] border border-[var(--mezon-deep,#5C0F97)] rounded-full px-3.5 py-2 font-medium text-[13px] sm:text-[15px] hover:bg-[var(--mezon-deep,#5C0F97)] transition-colors duration-[330ms]"
 						>
 							Save settings
 						</button>
@@ -143,20 +142,13 @@ export default function CustomCookieConsent() {
 						all cookies, or{' '}
 						<button
 							type="button"
-							className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
+							className="text-[var(--mezon-violet,#882BDA)] underline decoration-[var(--mezon-violet,#882BDA)] underline-offset-2 hover:text-[var(--mezon-deep,#5C0F97)] font-medium"
 							onClick={handleSettings}
 						>
 							Settings
 						</button>{' '}
 						to manage your preferences. If you choose <b className="text-[#1E1F22]">Reject all</b>, we will only use necessary cookies. To
-						learn more, please read our{' '}
-						<Link
-							to="/privacy-policy#cookies"
-							className="text-[var(--mezon-violet)] underline decoration-[var(--mezon-violet)] underline-offset-2 hover:text-[var(--mezon-deep)] font-medium"
-						>
-							Cookie Policy
-						</Link>
-						.
+						learn more, please read our {policyLink}.
 					</div>
 					<div className="flex items-center justify-center gap-2 sm:gap-4 mt-0.5 sm:mt-2">
 						<button
@@ -169,7 +161,7 @@ export default function CustomCookieConsent() {
 						<button
 							type="button"
 							onClick={handleAccept}
-							className="w-full max-w-[200px] bg-[var(--mezon-violet)] text-[#FFFFFF] border border-[var(--mezon-deep)] rounded-full px-3 py-1.5 sm:px-4 sm:py-2 font-medium text-[12px] sm:text-[15px] hover:bg-[var(--mezon-deep)] transition-colors duration-[330ms]"
+							className="w-full max-w-[200px] bg-[var(--mezon-violet,#882BDA)] text-[#FFFFFF] border border-[var(--mezon-deep,#5C0F97)] rounded-full px-3 py-1.5 sm:px-4 sm:py-2 font-medium text-[12px] sm:text-[15px] hover:bg-[var(--mezon-deep,#5C0F97)] transition-colors duration-[330ms]"
 						>
 							Accept all
 						</button>

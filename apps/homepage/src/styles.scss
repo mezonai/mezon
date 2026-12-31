@@ -1233,50 +1233,6 @@ body {
 	}
 }
 
-.mz-hp-cookie-box {
-	position: fixed;
-	left: 8px;
-	right: 8px;
-	bottom: 8px;
-}
-
-body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
-	display: none;
-}
-
-@media (min-width: 640px) {
-	.mz-hp-cookie-box {
-		left: auto;
-		right: 24px;
-		bottom: 24px;
-	}
-}
-
-@media (min-width: 640px) and (max-width: 1023px) {
-	.mz-hp-cookie-box {
-		left: 24px;
-		right: auto;
-	}
-}
-
-@media (min-width: 640px) and (max-width: 767px) and (max-height: 699px),
-	(min-width: 768px) and (max-width: 1023px) and (max-height: 959px) {
-	.mz-hp-cookie-box {
-		left: auto;
-		right: 24px;
-		bottom: 92px;
-	}
-}
-
-@media (max-width: 767px) and (max-height: 600px) {
-	.mz-hp-cookie-box {
-		position: static;
-		margin: 16px;
-		width: auto;
-		max-height: none;
-	}
-}
-
 @media (max-width: 374px) and (max-height: 600px) {
 	.mz-hp-hero {
 		padding-top: 20px;

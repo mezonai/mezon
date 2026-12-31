@@ -326,6 +326,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 				isClanDetailPage ? 'bottom-[84px]' : 'bottom-4 sm:bottom-6'
 			}`}
 			data-testid="talk-to-us-widget"
+			data-offset={isClanDetailPage ? 'clan-detail' : undefined}
 		>
 			{isOpen && (
 				<section
