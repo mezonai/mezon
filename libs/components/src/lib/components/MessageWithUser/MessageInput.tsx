@@ -92,7 +92,7 @@ const MessageInput: React.FC<MessageInputProps> = ({ channelId, mode, channelLab
 		const matches: { id: string; display: string; src?: string }[] = [];
 
 		for (const { id, shortname, category, src } of emojis) {
-			if (category === RECENT_EMOJI_CATEGORY || !shortname || !shortname.includes(q)) continue;
+			if (category === RECENT_EMOJI_CATEGORY || !shortname || !shortname.toLowerCase().includes(q)) continue;
 			if (!id) continue;
 			matches.push({ id, display: shortname, src });
 			if (matches.length === 20) break;

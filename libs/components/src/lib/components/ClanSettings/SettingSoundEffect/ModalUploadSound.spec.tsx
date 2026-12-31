@@ -250,7 +250,15 @@ describe('ModalUploadSound file name auto-fill', () => {
 		await act(async () => {
 			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('my.cat.v2.mp3')] } });
 		});
-		expect(getNameInput(r)?.props.value).toBe('my.cat.v2');
+		expect(getNameInput(r)?.props.value).toBe('my_cat_v2');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('a..b.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('a__b');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile(`${'\u3042'.repeat(27)}.mp3`)] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('\u3042'.repeat(21));
 		await act(async () => {
 			(getFileInput(r)?.props.onChange as (e: unknown) => void)({
 				target: { files: [makeFile('\u306d\u3053\u3061\u3083\u3093.wav', 'audio/wav')] }
@@ -283,7 +291,7 @@ describe('ModalUploadSound file name auto-fill', () => {
 		});
 		expect(getNameInput(r)?.props.value).toBe('happy_cat');
 		await act(async () => {
-			(getNameInput(r)?.props.onChange as (e: unknown) => void)({ target: { value: 'typed_sound' } });
+			(getNameInput(r)?.props.onChange as (e: unknown) => void)({ target: { value: 'My.Typed.Sound' } });
 		});
 		await act(async () => {
 			(getDropZone(r)?.props.onDrop as (e: unknown) => void)({
@@ -291,11 +299,11 @@ describe('ModalUploadSound file name auto-fill', () => {
 				dataTransfer: { files: [makeFile('other_sound.wav', 'audio/wav')] }
 			});
 		});
-		expect(getNameInput(r)?.props.value).toBe('typed_sound');
+		expect(getNameInput(r)?.props.value).toBe('My.Typed.Sound');
 		await act(async () => {
 			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('ab.mp3')] } });
 		});
-		expect(getNameInput(r)?.props.value).toBe('typed_sound');
+		expect(getNameInput(r)?.props.value).toBe('My.Typed.Sound');
 		r.unmount();
 	});
 

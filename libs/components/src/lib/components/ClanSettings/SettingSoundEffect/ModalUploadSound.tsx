@@ -469,7 +469,7 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 		if (!sound) {
 			const shouldFill = !name || (lastAutoNameRef.current !== null && name === lastAutoNameRef.current);
 			if (shouldFill) {
-				const autoName = fileNameToItemName(f.name, undefined, 62);
+				const autoName = fileNameToItemName(f.name, undefined, 62, { replaceDots: true });
 				lastAutoNameRef.current = autoName || null;
 				setName(autoName);
 			}

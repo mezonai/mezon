@@ -1,4 +1,8 @@
-export function fileNameToItemName(fileName: string, disallowedPattern?: RegExp, maxLength = 62): string {
+import { splitCharacters } from './audioMessage';
+
+const MAX_BYTES = 64;
+
+export function fileNameToItemName(fileName: string, disallowedPattern?: RegExp, maxLength = 62, options?: { replaceDots?: boolean }): string {
 	const lastDot = fileName.lastIndexOf('.');
 	const base = lastDot >= 0 ? fileName.slice(0, lastDot) : fileName;
 	let normalized = base
@@ -9,9 +13,17 @@ export function fileNameToItemName(fileName: string, disallowedPattern?: RegExp,
 		.replace(/Đ/g, 'D')
 		.trim()
 		.replace(/\s+/g, '_');
+	if (options?.replaceDots) {
+		normalized = normalized.replace(/\./g, '_');
+	}
 	if (disallowedPattern) {
 		normalized = normalized.replace(disallowedPattern, '');
 	}
-	const trimmed = normalized.slice(0, maxLength);
+	let trimmed = '';
+	for (const character of splitCharacters(normalized)) {
+		const next = trimmed + character;
+		if (next.length > maxLength || new TextEncoder().encode(next).length > MAX_BYTES) break;
+		trimmed = next;
+	}
 	return trimmed.length >= 3 ? trimmed : '';
 }
