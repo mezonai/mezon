@@ -300,6 +300,9 @@ const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'za
 const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'bank account number', 'account number', 'so tk', 'stk', 'tk'];
 const ACCOUNT_NUMBER_LABELS = ['so tai khoan', 'account number', 'so tk', 'stk'];
 const NON_ACCOUNT_NUMBER_WORDS = ['so du', 'otp', 'ma xac thuc', 'ma xac nhan', 'ma dang nhap', 'ma giao dich', 'ma pin', 'mat khau'];
+const MIN_UNLABELED_ACCOUNT_LENGTH = 9;
+const HOTLINE_REGEX = /^1[89]00\d{5,6}$/;
+const UNLABELED_NUMBER_WORDS = ['so dien thoai', 'dien thoai', 'ma', 'gd', 'don hang', 'hoa don', 'cccd', 'cmnd', 'mst'];
 const CLAUSE_BREAK_REGEX = /[\n,;.!?\d]/;
 const GENERIC_BANK_WORDS_REGEX = /\b(?:ngan hang|bank)\b/g;
 const LETTER_OR_NUMBER_REGEX = /[\p{L}\p{N}]/u;
@@ -342,7 +345,7 @@ const buildNextAccountRegex = (separators: string) =>
 const NEXT_ACCOUNT_REGEX = buildNextAccountRegex(' \\t:-');
 const NEXT_ACCOUNT_AFTER_BREAK_REGEX = buildNextAccountRegex('\\s:,-');
 const SMALL_LAST_GROUP_REGEX = /[ .-][1-9]\d{0,2}$/;
-const COMMA_GROUP_AFTER_REGEX = /^,\d{3}(?!\d)/;
+const COMMA_GROUP_AFTER_REGEX = /^,\d{1,3}(?!\d)/;
 const DAY_OR_HOUR_UNIT_REGEX = /^ (?:(?:thang|thg) ?\d|gio\b)/;
 const BANK_MARKERS = '(?:(?:ten|tai) )?(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan';
 const BANK_MARKER_BEFORE_REGEX = new RegExp(`\\b(?:${BANK_MARKERS})[\\s:-]*$`);
@@ -871,9 +874,13 @@ function lastWholePhraseEnd(text: string, phrase: string): number {
 	return -1;
 }
 
-function isBalanceOrSecretCode(folded: string, start: number): boolean {
+function clauseHasWord(folded: string, start: number, words: readonly string[]): boolean {
 	const clause = folded.slice(0, start).split(CLAUSE_BREAK_REGEX).pop() ?? '';
-	return NON_ACCOUNT_NUMBER_WORDS.some((word) => containsWholePhrase(word, clause));
+	return words.some((word) => containsWholePhrase(word, clause));
+}
+
+function isBalanceOrSecretCode(folded: string, start: number): boolean {
+	return clauseHasWord(folded, start, NON_ACCOUNT_NUMBER_WORDS);
 }
 
 function lastLabelEnd(text: string, labels: readonly string[]): number {
@@ -905,8 +912,21 @@ interface AccountCandidate {
 	end: number;
 }
 
+function isUnlabeledAccount(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): boolean {
+	const digits = account.normalizedAccount;
+	return (
+		digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH &&
+		!digits.endsWith('000') &&
+		!HOTLINE_REGEX.test(digits) &&
+		!/\d[ .-]+$/.test(folded.slice(0, account.start)) &&
+		!clauseHasWord(folded, account.start, [...NON_ACCOUNT_NUMBER_WORDS, ...PHONE_LABEL_WORDS, ...UNLABELED_NUMBER_WORDS]) &&
+		bankMatches.some((bank) => !bank.isEverydayPhrase && BANK_PHRASE_LINK_REGEX.test(textBetween(folded, bank, account)))
+	);
+}
+
 function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]): AccountCandidate[] {
 	const candidates: AccountCandidate[] = [];
+	const unlabeled: AccountCandidate[] = [];
 
 	ACCOUNT_CANDIDATE_REGEX.lastIndex = 0;
 	let match: RegExpExecArray | null;
@@ -921,9 +941,10 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 		if (isDateOrTime(folded, start, end, rawSlice)) continue;
 		if (endsWithSeparateNumber(folded, end, rawSlice, bankMatches)) continue;
 		if (isExplicitlyLabeledPhone(folded, start)) continue;
-		if (!isNapasCardNumber(digits) && !isLabeledAccount(folded, start, digits, bankMatches)) continue;
 
-		candidates.push({ normalizedAccount: digits, start, end });
+		const account = { normalizedAccount: digits, start, end };
+		if (isNapasCardNumber(digits) || isLabeledAccount(folded, start, digits, bankMatches)) candidates.push(account);
+		else if (isUnlabeledAccount(folded, account, bankMatches)) unlabeled.push(account);
 	}
 
 	LABELED_ALPHANUMERIC_ACCOUNT_REGEX.lastIndex = 0;
@@ -939,7 +960,7 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 		candidates.push({ normalizedAccount: rawValue, start, end });
 	}
 
-	return candidates;
+	return candidates.length ? candidates : unlabeled;
 }
 
 function textBetween(folded: string, bank: BankMatch, account: AccountCandidate): string {

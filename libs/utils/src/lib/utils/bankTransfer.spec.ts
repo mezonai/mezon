@@ -114,11 +114,13 @@ describe('bankTransfer utilities', () => {
 		).toBeUndefined();
 	});
 
-	it('reads a number as an account only after an account label, except NAPAS card numbers', () => {
+	it('reads a number as an account after an account label, or when it has 9 or more digits right beside a bank name', () => {
 		expect(detectBankTransferInText('ck 200000 qua tcb')).toBeUndefined();
 		expect(detectBankTransferInText('OTP 482913 Vietcombank')).toBeUndefined();
 		expect(detectBankTransferInText('VCB 16.12.2026')).toBeUndefined();
-		expect(detectBankTransferInText('tcb 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 1028984042')).toEqual({ bin: '970407', acc: '1028984042' });
+		expect(detectBankTransferInText('stk 19035883 770012345 vcb')).toBeUndefined();
+		expect(detectBankTransferInText('mã đơn 123456789 vcb')).toBeUndefined();
 		expect(detectBankTransferInText('stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('acb stk 482913')).toEqual({ bin: '970416', acc: '482913' });
 		expect(detectBankTransferInText('tcb stk: 1028984042, ck 25000000')).toEqual({ bin: '970407', acc: '1028984042' });
