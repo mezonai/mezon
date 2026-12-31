@@ -89,13 +89,7 @@ export async function putAttachmentFile(
 		});
 		return true;
 	}
-	if (!ingestUrl) {
-		return Boolean(
-			key && onProgress
-				? await uploadFileToPath(presignedUrl, file, file.size, (fraction) => onProgress(key, fraction))
-				: await uploadFileToPath(presignedUrl, file, file.size)
-		);
-	}
+	if (!ingestUrl) return Boolean(await uploadFileToPath(presignedUrl, file, file.size));
 	await uploadToFileIngest(file, presignedUrl, ingestUrl, (fraction) => key && onProgress?.(key, fraction), onSent);
 	return true;
 }

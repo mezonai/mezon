@@ -251,7 +251,7 @@ export async function fetchDownloadBlob(
 ): Promise<Blob | undefined> {
 	const minParallelSize = options?.minParallelSize ?? PARALLEL_DOWNLOAD_MIN_SIZE;
 	const expectedSize = options?.expectedSize;
-	if (expectedSize === undefined || expectedSize < minParallelSize) {
+	if (typeof expectedSize !== 'number' || !Number.isFinite(expectedSize) || expectedSize < minParallelSize) {
 		return fetchDownloadSingle(url, signal, init);
 	}
 	if (signal?.aborted) {

@@ -430,4 +430,14 @@ describe('fetchDownloadBlob', () => {
 		expect(blob).toBeDefined();
 		expect(seg0Attempts).toBe(2);
 	});
+
+	it('falls back to a single GET without a Range header when expectedSize is NaN', async () => {
+		const payload = new Uint8Array([1, 2, 3, 4]);
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(payload, { status: 200 }));
+
+		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: Number.NaN, minParallelSize: 1 });
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has('Range')).toBe(false);
+	});
 });
