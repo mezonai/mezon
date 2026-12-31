@@ -6,6 +6,8 @@ const HLS_END_TAG = '#EXT-X-ENDLIST';
 const HLS_VARIANT_TAG = '#EXT-X-STREAM-INF';
 const HLS_MAP_PREFIX = '#EXT-X-MAP:URI="';
 const HLS_PARTS_IN_FLIGHT = 6;
+const HLS_PART_ATTEMPTS = 3;
+const HLS_PART_RETRY_BASE_MS = 500;
 
 const PARALLEL_DOWNLOAD_MIN_SIZE = 16 * 1024 * 1024;
 const PARALLEL_DOWNLOAD_CHUNK_SIZE = 8 * 1024 * 1024;
@@ -32,9 +34,18 @@ class RangeHttpError extends Error {
 	}
 }
 
+class HlsSegmentHttpError extends Error {
+	readonly status: number;
+
+	constructor(status: number) {
+		super(`HLS part answered ${status}`);
+		this.status = status;
+	}
+}
+
 class RangeIgnoredError extends Error {
 	constructor() {
-		super('Server returned 200 instead of 206');
+		super('Range response ignored or mismatched');
 	}
 }
 
@@ -125,13 +136,14 @@ export async function hasFinishedHlsCopy(url?: string, signal?: AbortSignal): Pr
 	}
 }
 
-export async function fetchHlsCopy(url: string, signal?: AbortSignal): Promise<Blob | undefined> {
+export async function fetchHlsCopy(url: string, signal?: AbortSignal, options?: { retryBaseDelayMs?: number }): Promise<Blob | undefined> {
 	if (signal?.aborted) {
 		return undefined;
 	}
 	const controller = new AbortController();
 	const onAbort = () => controller.abort();
 	signal?.addEventListener('abort', onAbort, { once: true });
+	const retryBaseDelayMs = options?.retryBaseDelayMs ?? HLS_PART_RETRY_BASE_MS;
 	try {
 		const partUrls = await fetchFinishedHlsParts(url, controller.signal);
 		if (!partUrls?.length) {
@@ -154,16 +166,35 @@ export async function fetchHlsCopy(url: string, signal?: AbortSignal): Promise<B
 			}
 		};
 
+		const fetchSegmentWithRetry = async (partUrl: string): Promise<Uint8Array> => {
+			let attempt = 0;
+			for (;;) {
+				if (controller.signal.aborted) {
+					throw new DOMException('The operation was aborted.', 'AbortError');
+				}
+				try {
+					const response = await fetch(partUrl, { signal: controller.signal });
+					if (!response.ok) {
+						cancelBody(response);
+						throw new HlsSegmentHttpError(response.status);
+					}
+					return new Uint8Array(await response.arrayBuffer());
+				} catch (error) {
+					attempt += 1;
+					const retryable = !isAbortError(error) && (!(error instanceof HlsSegmentHttpError) || isRetryableStatus(error.status));
+					if (controller.signal.aborted || attempt >= HLS_PART_ATTEMPTS || !retryable) {
+						throw error;
+					}
+					await waitWithSignal(retryBaseDelayMs * 2 ** (attempt - 1), controller.signal);
+				}
+			}
+		};
+
 		const worker = async () => {
 			while (!controller.signal.aborted) {
 				const index = nextIndex++;
 				if (index >= partUrls.length) return;
-				const response = await fetch(partUrls[index], { signal: controller.signal });
-				if (!response.ok) {
-					cancelBody(response);
-					throw new Error(`HLS part answered ${response.status}`);
-				}
-				completedBuffers[index] = new Uint8Array(await response.arrayBuffer());
+				completedBuffers[index] = await fetchSegmentWithRetry(partUrls[index]);
 				flushCompleted();
 			}
 		};
@@ -316,13 +347,23 @@ export async function fetchDownloadBlob(
 					headers: mergeRangeHeaders(init.headers, job.start, job.end),
 					signal: controller.signal
 				});
-				if (res.status === 200) {
+				if (res.status === 200 || res.status === 416) {
 					cancelBody(res);
 					throw new RangeIgnoredError();
 				}
 				if (res.status !== 206) {
 					cancelBody(res);
 					throw new RangeHttpError(res.status);
+				}
+				const chunkRangeMatch = /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(res.headers.get('content-range') ?? '');
+				if (
+					!chunkRangeMatch ||
+					Number(chunkRangeMatch[1]) !== job.start ||
+					Number(chunkRangeMatch[2]) !== job.end ||
+					(chunkRangeMatch[3] !== '*' && Number(chunkRangeMatch[3]) !== total)
+				) {
+					cancelBody(res);
+					throw new RangeIgnoredError();
 				}
 				const buf = await res.arrayBuffer();
 				if (buf.byteLength !== expectedLen) {

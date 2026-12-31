@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { FragmentedMp4Indexer, finalizedMp4Blob } from './fragmentedMp4';
-import { fetchDownloadBlob, finishedHlsParts, hasFinishedHlsCopy } from './hlsDownload';
+import { fetchDownloadBlob, fetchHlsCopy, finishedHlsParts, hasFinishedHlsCopy } from './hlsDownload';
 
 const VIDEO = 'https://cdn.mezon.ai/1cf93b197d401000/2080000000000000001_clip.mp4';
 const BASE = 'https://cdn.mezon.ai/hls/1cf93b197d401000/2080000000000000001_clip.mp4';
@@ -343,5 +343,91 @@ describe('fetchDownloadBlob', () => {
 		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: payload.length, minParallelSize: 4, chunkSize: 2 });
 		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
 		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('falls back to a single GET when a later chunk returns 416', async () => {
+		const payload = new Uint8Array(80);
+		for (let i = 0; i < payload.length; i++) payload[i] = i & 0xff;
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+			const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+			if (rangeHeader === 'bytes=0-19') {
+				return new Response(payload.slice(0, 20), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 0-19/${payload.length}` }
+				});
+			}
+			if (rangeHeader) {
+				return new Response('Range Not Satisfiable', { status: 416 });
+			}
+			return new Response(payload, { status: 200 });
+		});
+
+		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: payload.length, minParallelSize: 40, chunkSize: 20 });
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(fetchMock.mock.calls.some((call) => !new Headers(call[1]?.headers).has('Range'))).toBe(true);
+	});
+
+	it('falls back to a single GET when a later chunk reports a mismatched Content-Range total', async () => {
+		const payload = new Uint8Array(80);
+		for (let i = 0; i < payload.length; i++) payload[i] = (i * 3) & 0xff;
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+			const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+			if (rangeHeader === 'bytes=0-19') {
+				return new Response(payload.slice(0, 20), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 0-19/${payload.length}` }
+				});
+			}
+			if (rangeHeader === 'bytes=20-39') {
+				return new Response(payload.slice(20, 40), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 20-39/${payload.length + 10}` }
+				});
+			}
+			if (rangeHeader) {
+				return new Response(payload.slice(40, 60), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 40-59/${payload.length}` }
+				});
+			}
+			return new Response(payload, { status: 200 });
+		});
+
+		const blob = await fetchDownloadBlob(
+			VIDEO,
+			undefined,
+			{},
+			{ expectedSize: payload.length, minParallelSize: 40, chunkSize: 20, concurrency: 1 }
+		);
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+	});
+
+	it('retries transient 503 segment responses in fetchHlsCopy and succeeds', async () => {
+		const { init, seg0, seg1 } = buildSyntheticHlsFmp4();
+		let seg0Attempts = 0;
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.startsWith(`${PLAYLIST}?probe=`)) {
+				return new Response(FINISHED_PLAYLIST, { status: 200 });
+			}
+			if (url === `${BASE}/init.mp4`) {
+				return new Response(init, { status: 200 });
+			}
+			if (url === `${BASE}/seg00000.m4s`) {
+				seg0Attempts += 1;
+				if (seg0Attempts === 1) {
+					return new Response('Busy', { status: 503 });
+				}
+				return new Response(seg0, { status: 200 });
+			}
+			if (url === `${BASE}/seg00001.m4s`) {
+				return new Response(seg1, { status: 200 });
+			}
+			return new Response('Not Found', { status: 404 });
+		});
+
+		const blob = await fetchHlsCopy(VIDEO, undefined, { retryBaseDelayMs: 0 });
+		expect(blob).toBeDefined();
+		expect(seg0Attempts).toBe(2);
 	});
 });
