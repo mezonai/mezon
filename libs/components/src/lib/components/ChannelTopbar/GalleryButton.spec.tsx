@@ -312,4 +312,56 @@ describe('GalleryButton channel switching and stale open fetches (ASTRA-F1-01)',
 			renderer.unmount();
 		});
 	});
+
+	it('sends 1 filetype=video request when opening Videos in a 1-video-per-300-photos channel and caps autofill', async () => {
+		const dataset = Array.from({ length: 1200 }, (_, i) => ({
+			id: `att-${1200 - i}`,
+			url: `https://cdn.example/${1200 - i}.${i > 0 && i % 300 === 0 ? 'mp4' : 'png'}`,
+			filetype: i > 0 && i % 300 === 0 ? 'video' : 'image/png',
+			message_id: `msg-${1200 - i}`,
+			create_time_seconds: 1200 - i
+		}));
+		const listChannelAttachments = jest.fn<(...args: unknown[]) => Promise<unknown>>(async (...args: unknown[]) => {
+			const ft = (args[3] as string) ?? '';
+			const limit = (args[5] as number | undefined) ?? 50;
+			const before = args[6] as number | undefined;
+			return {
+				attachments: (ft ? dataset.filter((a) => a.filetype === ft) : dataset)
+					.filter((a) => before === undefined || a.create_time_seconds < before)
+					.slice(0, limit)
+			};
+		});
+		const store = setupStore(listChannelAttachments);
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(
+				<Provider store={store}>
+					<GalleryButton />
+				</Provider>
+			);
+		});
+		await act(async () => {
+			await (renderer.root.findByType('button').props.onClick as () => Promise<void>)();
+		});
+		listChannelAttachments.mockClear();
+
+		const clickTab = async (tab: string) => {
+			const btn = renderer.root.findAllByProps({ 'data-e2e': `clan_page.modal.gallery.tab.${tab}` })[0];
+			await act(async () => {
+				(btn.props.onClick as () => void)();
+			});
+		};
+		await clickTab('video');
+		expect(listChannelAttachments).toHaveBeenCalledTimes(1);
+		expect(listChannelAttachments.mock.calls[0][3]).toBe('video');
+
+		await clickTab('image');
+		await clickTab('video');
+		expect(listChannelAttachments).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			renderer.unmount();
+		});
+	});
 });

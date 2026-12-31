@@ -92,7 +92,15 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 		expect(selectGalleryPaginationByChannel(store.getState(), 'checkin-ch').audio?.exhausted).toBe(true);
 	});
 
-	it('pages past sticker-only pages and preserves split boundary-second messages using oldestFetched + 1', async () => {
+	it('pages past sticker-only pages and loads all 251 photos when one message has 50 photos sharing a second', async () => {
+		const takeWholeSecondPage = <T extends { create_time_seconds: number }>(eligible: T[], limit: number) => {
+			if (eligible.length <= limit) return eligible;
+			const boundaryTs = eligible[limit - 1].create_time_seconds;
+			let end = limit;
+			while (end < eligible.length && eligible[end].create_time_seconds === boundaryTs) end += 1;
+			return eligible.slice(0, end);
+		};
+
 		const rows = [
 			{ id: '10', url: 'https://cdn.example/10.png', filetype: 'image/png', message_id: 'm10', create_time_seconds: 100 },
 			{ id: '9', url: 'https://cdn.example/s9.webp', filetype: 'sticker', message_id: 'm9', create_time_seconds: 90 },
@@ -103,28 +111,44 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 			{ id: '5', url: 'https://cdn.example/5.jpeg', filetype: 'image/jpeg', message_id: 'm6', create_time_seconds: 80 },
 			{ id: '4', url: 'https://cdn.example/4.jpg', filetype: 'image/jpg', message_id: 'm4', create_time_seconds: 70 }
 		];
-
 		const list = jest.fn(async (_session, _clan, _channel, _fileType, _state, limit = 3, before?: number) => ({
-			attachments: rows.filter((row) => before === undefined || row.create_time_seconds < before).slice(0, limit)
+			attachments: takeWholeSecondPage(
+				rows.filter((row) => before === undefined || row.create_time_seconds < before),
+				limit
+			)
 		}));
-
 		const store = setupGalleryStore(list);
 
-		// Page 1 (limit 3): gets [10 (ts=100), sticker 9 (ts=90), sticker 8 (ts=89)] -> 1 image added, oldestFetched = 89.
 		await store.dispatch(
 			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'image', limit: 3, direction: 'initial', noCache: true })
 		);
-		expect(selectGalleryAttachmentsByChannel(store.getState(), 'ch').map((att) => att.id)).toEqual(['10']);
 		expect(selectGalleryPaginationByChannel(store.getState(), 'ch').oldestFetched).toBe(89);
 
-		// Load more ('before') automatically uses oldestFetched + 1 (= 90), chains past the all-sticker page [89, 88, 87],
-		// and recovers photo '5' (sharing ts=80 with pdf '6' right after that page).
 		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'image', limit: 3, direction: 'before' }));
+		expect(list).toHaveBeenNthCalledWith(2, expect.anything(), 'clan-1', 'ch', '', undefined, 3, 89, undefined);
 		expect(selectGalleryAttachmentsByChannel(store.getState(), 'ch').map((att) => att.id)).toEqual(['10', '5']);
 
-		// Next 'before' page uses oldestFetched + 1 (= 81), dedupes ts=80, and reaches photo '4' (ts=70).
 		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'ch', mediaFilter: 'image', limit: 3, direction: 'before' }));
 		expect(selectGalleryAttachmentsByChannel(store.getState(), 'ch').map((att) => att.id)).toEqual(['10', '5', '4']);
+
+		const burstRows = [
+			{ ...makeAttachment(500), id: 'newest', create_time_seconds: 500 },
+			...Array.from({ length: 50 }, (_, i) => ({ ...makeAttachment(400 + i, 'm-burst'), id: `b-${i}`, create_time_seconds: 400 })),
+			...Array.from({ length: 200 }, (_, i) => ({ ...makeAttachment(399 - i), id: `o-${i}`, create_time_seconds: 399 - i }))
+		];
+		const burstStore = setupGalleryStore(
+			jest.fn(async (_s, _c, _ch, _ft, _st, limit = 50, before?: number) => ({
+				attachments: takeWholeSecondPage(
+					burstRows.filter((row) => before === undefined || row.create_time_seconds < before),
+					limit
+				)
+			}))
+		);
+		await burstStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'b', limit: 50, direction: 'initial', noCache: true }));
+		while (selectGalleryPaginationByChannel(burstStore.getState(), 'b').hasMoreBefore) {
+			await burstStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'b', limit: 50, direction: 'before' }));
+		}
+		expect(selectGalleryAttachmentsByChannel(burstStore.getState(), 'b')).toHaveLength(251);
 	});
 
 	it('stops automatic empty-page chaining after GALLERY_EMPTY_PAGE_CHAIN pages while keeping hasMoreBefore true', async () => {
@@ -172,6 +196,7 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 				const items = [
 					{ ...makeAttachment(30), id: 'a-300', filetype: 'audio', create_time_seconds: 300 },
 					{ ...makeAttachment(20), id: 'a-200', filetype: 'audio', create_time_seconds: 200 },
+					{ ...makeAttachment(18), id: 'a-180', filetype: 'audio', create_time_seconds: 180 },
 					{ ...makeAttachment(15), id: 'a-150', filetype: 'audio', create_time_seconds: 150 }
 				];
 				return { attachments: items.filter((item) => before === undefined || item.create_time_seconds < before).slice(0, limit) };
@@ -184,26 +209,23 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 		});
 		const store = setupGalleryStore(list);
 
-		// First audio page (limit 2): 'audio' has 2 items (min ts = 200, has more!), so 'mp3-100' (ts = 100 < 200) is held back until page 2.
 		await store.dispatch(fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio', limit: 2 }));
 		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual(['a-300', 'a-200']);
 		expect(selectGalleryPaginationByChannel(store.getState(), 'audio-ch').audio?.exhausted).toBe(false);
 
-		// Second audio page ('before' from 200 + 1 = 201): 'audio' returns [200, 150] (full page of 2 -> horizon moves to 150),
-		// still holding 'mp3-100' until 'audio' confirms nothing exists between 150 and 100.
 		await store.dispatch(
 			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio', limit: 2, direction: 'before' })
 		);
-		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual(['a-300', 'a-200', 'a-150']);
+		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual(['a-300', 'a-200', 'a-180', 'a-150']);
 		expect(selectGalleryPaginationByChannel(store.getState(), 'audio-ch').audio?.exhausted).toBe(false);
 
-		// Third audio page ('before' from 150 + 1 = 151): 'audio' returns [150] (< limit), exhausting all streams and releasing 'mp3-100'.
 		await store.dispatch(
 			fetchGalleryAttachments({ clanId: 'clan-1', channelId: 'audio-ch', mediaFilter: 'audio', limit: 2, direction: 'before' })
 		);
 		expect(selectGalleryAttachmentsByChannel(store.getState(), 'audio-ch').map((item) => item.id)).toEqual([
 			'a-300',
 			'a-200',
+			'a-180',
 			'a-150',
 			'mp3-100'
 		]);
@@ -489,5 +511,66 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 			'missingA',
 			'missingB'
 		]);
+	});
+
+	it('keeps hasMoreAfter true with only a From date, ignores stale replies on reopen, and queries filetype video', async () => {
+		// 1. From-only date filter loads all 252 photos via 'after' paging
+		const asc = Array.from({ length: 252 }, (_, i) => ({ ...makeAttachment(i + 1), create_time_seconds: 1001 + i }));
+		const fromStore = setupGalleryStore(
+			jest.fn(async (_s, _c, _ch, _ft, _st, limit = 50, _before?: number, after = 0) => ({
+				attachments: asc.filter((r) => r.create_time_seconds > after).slice(0, limit)
+			}))
+		);
+		await fromStore.dispatch(
+			fetchGalleryAttachments({ clanId: 'c', channelId: 'from', limit: 50, after: 1000, direction: 'initial', noCache: true })
+		);
+		expect(selectGalleryPaginationByChannel(fromStore.getState(), 'from').hasMoreAfter).toBe(true);
+		while (selectGalleryPaginationByChannel(fromStore.getState(), 'from').hasMoreAfter) {
+			const newest = Number(selectGalleryAttachmentsByChannel(fromStore.getState(), 'from')[0]?.create_time_seconds);
+			await fromStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'from', limit: 50, after: newest, direction: 'after' }));
+		}
+		expect(selectGalleryAttachmentsByChannel(fromStore.getState(), 'from')).toHaveLength(252);
+
+		// 2. Stale older request reply after gallery reopen is ignored so oldestFetched is not lowered
+		const photos = Array.from({ length: 150 }, (_, i) => ({ ...makeAttachment(150 - i), create_time_seconds: 150 - i }));
+		let resolveLate!: (v: { attachments: typeof photos }) => void;
+		let holdNext = false;
+		const reopenStore = setupGalleryStore(
+			jest.fn(async (_s, _c, _ch, _ft, _st, limit = 50, before?: number) => {
+				if (holdNext) {
+					holdNext = false;
+					return new Promise((resolve) => {
+						resolveLate = resolve;
+					});
+				}
+				return { attachments: photos.filter((r) => before === undefined || r.create_time_seconds < before).slice(0, limit) };
+			})
+		);
+		await reopenStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'r', limit: 50, direction: 'initial', noCache: true }));
+		holdNext = true;
+		const stale = reopenStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'r', limit: 50, direction: 'before' }));
+		await reopenStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'r', limit: 50, direction: 'initial', noCache: true }));
+		resolveLate({ attachments: photos.slice(100, 150) });
+		await stale;
+		expect(selectGalleryPaginationByChannel(reopenStore.getState(), 'r').oldestFetched).toBe(101);
+
+		// 3. Dedicated filetype = 'video' query in a 1-video-per-300-photos channel takes 1 request
+		const heavy = Array.from({ length: 905 }, (_, i) => ({
+			...makeAttachment(1000 - i),
+			filetype: i > 0 && i % 300 === 0 ? 'video' : 'image',
+			create_time_seconds: 1000 - i
+		}));
+		const heavyList = jest.fn(async (_s, _c, _ch, ft, _st, limit = 50, before?: number) => ({
+			attachments: (ft ? heavy.filter((r) => r.filetype === ft) : heavy)
+				.filter((r) => before === undefined || r.create_time_seconds < before)
+				.slice(0, limit)
+		}));
+		const heavyStore = setupGalleryStore(heavyList);
+		await heavyStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'v', limit: 50, direction: 'initial', noCache: true }));
+		heavyList.mockClear();
+		await heavyStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'v', mediaFilter: 'video', limit: 50, direction: 'before' }));
+		expect(heavyList).toHaveBeenCalledTimes(1);
+		expect(heavyList.mock.calls[0][3]).toBe('video');
+		expect(selectGalleryAttachmentsByChannel(heavyStore.getState(), 'v').filter((a) => a.isVideo)).toHaveLength(3);
 	});
 });

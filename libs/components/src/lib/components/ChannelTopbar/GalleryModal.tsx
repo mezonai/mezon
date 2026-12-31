@@ -69,8 +69,16 @@ import { announceTopbarPopoverOpen, subscribeTopbarPopoverOpen } from './topbarP
 
 const GALLERY_MIN_DATE = new Date(2020, 0, 1);
 const GALLERY_PAGE_LIMIT = 50;
-const MAX_VIEWPORT_AUTOFILL_PAGES = 2;
+const MAX_VIEWPORT_AUTOFILL_PAGES = 1;
+const GALLERY_AUTOFILL_MIN_ITEMS = 12;
 const STICKER_FILETYPE = EMimeTypes.sticker ?? 'sticker';
+
+const createAutofillBudget = (): Record<MediaFilterType, number> => ({
+	image: MAX_VIEWPORT_AUTOFILL_PAGES,
+	video: MAX_VIEWPORT_AUTOFILL_PAGES,
+	audio: MAX_VIEWPORT_AUTOFILL_PAGES,
+	doc: 0
+});
 const IMAGE_URL_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'heic', 'heif', 'apng']);
 const VIDEO_URL_EXTENSIONS = new Set(['mp4', 'webm', 'ogg', 'mov', 'avi', 'flv', 'mkv', 'm4v', 'm2ts', 'mts', 'wmv']);
 
@@ -246,18 +254,19 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const [isDateDropdownOpen, setIsDateDropdownOpen] = useState(false);
 	const [dateValidationError, setDateValidationError] = useState<string | null>(null);
 	const [mediaFilter, setMediaFilter] = useState<MediaFilterType>('image');
-	const [autofillRemaining, setAutofillRemaining] = useState<number>(MAX_VIEWPORT_AUTOFILL_PAGES);
-	const activeItemCountRef = useRef<number>(0);
+	const [autofillByTab, setAutofillByTab] = useState<Record<MediaFilterType, number>>(createAutofillBudget);
+	const autofillRemaining = autofillByTab[mediaFilter] ?? 0;
 	const today = new Date();
 
 	const modalRef = useRef<HTMLDivElement>(null);
 
-	const audioFeed = paginationState.audio;
-	const isAudioTab = mediaFilter === 'audio';
-	const audioExhausted = Boolean(audioFeed?.exhausted);
-	const isLoadingForTab = isAudioTab ? Boolean(audioFeed?.isLoading || paginationState.isLoading) : Boolean(paginationState.isLoading);
-	const hasMoreBeforeForTab = isAudioTab ? !audioExhausted || Boolean(paginationState.hasMoreBefore) : Boolean(paginationState.hasMoreBefore);
-	const autofillsForTab = !isAudioTab || !(audioExhausted || audioFeed?.failed);
+	const dedicatedFeed = mediaFilter === 'audio' ? paginationState.audio : mediaFilter === 'video' ? paginationState.video : undefined;
+	const dedicatedExhausted = Boolean(dedicatedFeed?.exhausted);
+	const isLoadingForTab = dedicatedFeed ? Boolean(dedicatedFeed.isLoading || paginationState.isLoading) : Boolean(paginationState.isLoading);
+	const hasMoreBeforeForTab = dedicatedFeed
+		? !dedicatedExhausted || Boolean(paginationState.hasMoreBefore)
+		: Boolean(paginationState.hasMoreBefore);
+	const autofillsForTab = !dedicatedFeed || !(dedicatedExhausted || dedicatedFeed.failed);
 
 	const rangeAttachments = useMemo(() => {
 		if (!attachments || attachments.length === 0) return [];
@@ -351,8 +360,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		(filter: MediaFilterType, start: Date | null, end: Date | null) => {
 			if (!currentChannelId) return;
 			const { after, before } = getRangeBounds(start, end);
-			activeItemCountRef.current = 0;
-			setAutofillRemaining(MAX_VIEWPORT_AUTOFILL_PAGES);
+			setAutofillByTab(createAutofillBudget());
 			dispatch(
 				galleryActions.fetchGalleryAttachments({
 					clanId: currentClanId,
@@ -390,11 +398,11 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 				const afterCursor = newestEdge?.create_time_seconds ? Number(newestEdge.create_time_seconds) : undefined;
 				const beforeCursor =
 					paginationState.oldestFetched !== undefined
-						? paginationState.oldestFetched + 1
+						? paginationState.oldestFetched
 						: rangeAttachments[rangeAttachments.length - 1]?.create_time_seconds
-							? Number(rangeAttachments[rangeAttachments.length - 1].create_time_seconds) + 1
+							? Number(rangeAttachments[rangeAttachments.length - 1].create_time_seconds)
 							: undefined;
-				const isAudioFeedLoad = isAudioTab && direction === 'before' && !audioExhausted;
+				const isDedicatedFeedLoad = Boolean(dedicatedFeed && direction === 'before' && !dedicatedExhausted);
 
 				await dispatch(
 					galleryActions.fetchGalleryAttachments({
@@ -404,7 +412,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 						mediaFilter,
 						limit: paginationState.limit,
 						direction,
-						before: direction === 'before' ? (isAudioFeedLoad ? range.before : (beforeCursor ?? range.before)) : range.before,
+						before: direction === 'before' ? (isDedicatedFeedLoad ? range.before : (beforeCursor ?? range.before)) : range.before,
 						after: direction === 'after' ? (afterCursor ?? range.after) : range.after
 					})
 				);
@@ -419,8 +427,8 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			paginationState.hasMoreAfter,
 			paginationState.oldestFetched,
 			hasMoreBeforeForTab,
-			isAudioTab,
-			audioExhausted,
+			dedicatedFeed,
+			dedicatedExhausted,
 			currentChannelId,
 			currentClanId,
 			attachments,
@@ -433,18 +441,14 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	);
 
 	useEffect(() => {
-		if (filteredAttachments.length > activeItemCountRef.current) {
-			setAutofillRemaining(MAX_VIEWPORT_AUTOFILL_PAGES);
-		}
-		activeItemCountRef.current = filteredAttachments.length;
-	}, [filteredAttachments.length]);
-
-	useEffect(() => {
 		if (isDateDropdownOpen || isLoadingForTab || !hasMoreBeforeForTab || autofillRemaining <= 0) {
 			return;
 		}
 		if (!autofillsForTab) {
-			setAutofillRemaining(0);
+			setAutofillByTab((prev) => (prev[mediaFilter] === 0 ? prev : { ...prev, [mediaFilter]: 0 }));
+			return;
+		}
+		if (filteredAttachments.length >= GALLERY_AUTOFILL_MIN_ITEMS) {
 			return;
 		}
 		const scrollEl = modalRef.current?.querySelector<HTMLDivElement>('.thread-scroll');
@@ -452,7 +456,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		if (filteredAttachments.length > 0 && listOverflowsViewport) {
 			return;
 		}
-		setAutofillRemaining((prev) => Math.max(0, prev - 1));
+		setAutofillByTab((prev) => ({ ...prev, [mediaFilter]: Math.max(0, (prev[mediaFilter] ?? 0) - 1) }));
 		void handleLoadMoreAttachments('before');
 	}, [
 		isDateDropdownOpen,
@@ -461,6 +465,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		autofillsForTab,
 		autofillRemaining,
 		filteredAttachments.length,
+		mediaFilter,
 		handleLoadMoreAttachments
 	]);
 
@@ -593,7 +598,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			return;
 		}
 
-		fetchGalleryView(mediaFilter, startDate, endDate);
+		fetchGalleryView(!startDate && !endDate ? 'image' : mediaFilter, startDate, endDate);
 
 		setDateValidationError(null);
 		setIsDateDropdownOpen(false);
@@ -603,15 +608,13 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		setStartDate(null);
 		setEndDate(null);
 		setDateValidationError(null);
-		fetchGalleryView(mediaFilter, null, null);
-	}, [mediaFilter, fetchGalleryView]);
+		fetchGalleryView('image', null, null);
+	}, [fetchGalleryView]);
 
 	const handleMediaFilterChange = useCallback(
 		(filter: MediaFilterType) => {
 			if (filter === mediaFilter) return;
 			setIsDateDropdownOpen(false);
-			activeItemCountRef.current = 0;
-			setAutofillRemaining(MAX_VIEWPORT_AUTOFILL_PAGES);
 			setMediaFilter(filter);
 		},
 		[mediaFilter]
@@ -862,7 +865,12 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 									<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-theme-primary mr-2"></div>
 									{t('gallery.loading.filterChange')}
 								</div>
-							) : !(autofillRemaining === 0 && !isDateDropdownOpen && hasMoreBeforeForTab && (!isAudioTab || !audioExhausted)) ? (
+							) : !(
+									autofillRemaining === 0 &&
+									!isDateDropdownOpen &&
+									hasMoreBeforeForTab &&
+									(!dedicatedFeed || !dedicatedExhausted)
+							  ) ? (
 								<>
 									<MezonIcon
 										icon={mediaFilter === 'audio' ? MzIcons48.mzFileAudio : MzIcons48.mzFileImage}

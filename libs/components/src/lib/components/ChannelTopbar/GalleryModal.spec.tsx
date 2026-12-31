@@ -139,6 +139,25 @@ describe('GalleryModal date range', () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(apply.disabled).toBe(false);
 	});
+
+	it('reloads the shared feed when clearing dates on the Audio tab', async () => {
+		render(<GalleryModal onClose={jest.fn()} />);
+		fireEvent.click(screen.getByText('gallery.filters.audio'));
+		fireEvent.click(screen.getByText('gallery.sentDate'));
+		fireEvent.click(await screen.findByRole('button', { name: 'gallery.buttons.clearAll' }));
+
+		const { galleryActions } = jest.requireMock<{ galleryActions: { fetchGalleryAttachments: jest.Mock } }>('@mezon/store');
+		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				channelId: 'c1',
+				mediaFilter: 'image',
+				direction: 'initial',
+				noCache: true,
+				before: undefined,
+				after: undefined
+			})
+		);
+	});
 });
 
 describe('GalleryModal video classification', () => {
