@@ -324,6 +324,20 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('VCB stk 1028984042 đóng quỹ')).toEqual(vcb);
 	});
 
+	it('never joins an amount written with commas to a grouped account', () => {
+		const tcb = { bin: '970407', acc: '190358837700' };
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 500,000đ')).toEqual(tcb);
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 500,000')).toEqual(tcb);
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 1,500,000đ')).toEqual(tcb);
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 154,500 đồng')).toEqual(tcb);
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 500.000đ')).toEqual(tcb);
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700,500k')).toEqual(tcb);
+		expect(detectBankTransferInText('VCB stk 1028984042,500k')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('VCB stk 1028 984 042,500k')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 154,500')).toBeUndefined();
+		expect(detectBankTransferInText('mb stk 0123 456 789,500')).toBeUndefined();
+	});
+
 	it('sends nothing when the digits after an account may still belong to it', () => {
 		expect(detectBankTransferInText('tcb stk 1903588377 0012')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 1903588377-0012')).toBeUndefined();

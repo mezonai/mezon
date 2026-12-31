@@ -316,15 +316,17 @@ const SPACED_MULTIPLIED_AMOUNT = '[1-9]\\d{0,2}(?:[.,]\\d+)? (?:nghin|trieu|tr|k
 const WHOLE_AMOUNT = '[1-9]\\d*(?:[.,]\\d+)?(?:dong|d| ?(?:vnd|usd|\\$))';
 const ROUND_AMOUNT = '[1-9]\\d*000 d(?!/c\\b)';
 const AMOUNT_WITH_CURRENCY = `(?:${ATTACHED_MULTIPLIED_AMOUNT}|${SPACED_MULTIPLIED_AMOUNT}|${WHOLE_AMOUNT}|${ROUND_AMOUNT})\\d{0,3}(?![a-z0-9])`;
-const DASHED_DATE = '(?<= )(?:0?[1-9]|[12]\\d|3[01])-(?:0?[1-9]|1[0-2])(?:-\\d{4})?(?![.-]?\\d)';
+const DASHED_DATE = '(?:0?[1-9]|[12]\\d|3[01])-(?:0?[1-9]|1[0-2])(?:-\\d{4})?(?![.-]?\\d)';
 const CLOCK_TIME = '\\d{1,2}h(?:\\d{2})?(?![a-z0-9])';
-const DATE_OR_TIME = `(?:\\d{1,2}[/:]\\d|${DASHED_DATE}|${CLOCK_TIME})`;
-const ACCOUNT_END = `(?!\\.\\d|[ -]+(?!${GROUPED_AMOUNT}|${AMOUNT_WITH_CURRENCY}|${DATE_OR_TIME})\\d)`;
+const DATE_OR_TIME = `(?:\\d{1,2}[/:]\\d|${CLOCK_TIME})`;
+const ACCOUNT_END = `(?!\\.\\d|[ -]*(?: (?!${DASHED_DATE})|-)(?!${GROUPED_AMOUNT}|${AMOUNT_WITH_CURRENCY}|${DATE_OR_TIME})\\d)`;
 const COMPLETE_ACCOUNT = `\\d{10,19}${ACCOUNT_END}`;
 const SHORT_OR_TWO_PART_ACCOUNT = `(?:\\d{3,5}[ .-])?\\d{5,9}${ACCOUNT_END}`;
-const GROUPED_ACCOUNT = `\\d{1,4}([ .-])\\d{1,4}(?:\\1\\d{1,4}){0,3}${ACCOUNT_END}`;
+const CLEAR_COMMA_AMOUNT = '[1-9]\\d{0,2}(?:,\\d{3})*,(?:000(?!\\.?\\d|k)|\\d{3}(?:d|dong| ?(?:vnd|usd))\\b)';
+const ACCOUNT_GROUP = `(?!${CLEAR_COMMA_AMOUNT})\\d{1,4}`;
+const GROUPED_ACCOUNT = `\\d{1,4}(?<separator>[ .-])${ACCOUNT_GROUP}(?:\\k<separator>${ACCOUNT_GROUP}){0,3}${ACCOUNT_END}`;
 const ACCOUNT_CANDIDATE_REGEX = new RegExp(
-	`(?<![A-Za-z0-9/])(?:${COMPLETE_ACCOUNT}|${SHORT_OR_TWO_PART_ACCOUNT}|${GROUPED_ACCOUNT})(?![A-Za-z0-9/])`,
+	`(?:^|[^A-Za-z0-9/])(${COMPLETE_ACCOUNT}|${SHORT_OR_TWO_PART_ACCOUNT}|${GROUPED_ACCOUNT})(?![A-Za-z0-9/])`,
 	'g'
 );
 const BANK_ACCOUNT_LINK_REGEX = /^(?:[ \t:]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
@@ -338,6 +340,8 @@ const buildNextAccountRegex = (separators: string) =>
 	new RegExp(`^(?:[${separators}]*|[\\s,:-]*\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')})\\b[\\s:-]*)(?=${NEXT_ACCOUNT})`);
 const NEXT_ACCOUNT_REGEX = buildNextAccountRegex(' \\t:-');
 const NEXT_ACCOUNT_AFTER_BREAK_REGEX = buildNextAccountRegex('\\s:,-');
+const SMALL_LAST_GROUP_REGEX = /[ .-][1-9]\d{0,2}$/;
+const COMMA_GROUP_AFTER_REGEX = /^,\d{3}(?!\d)/;
 const DAY_OR_HOUR_UNIT_REGEX = /^ (?:(?:thang|thg) ?\d|gio\b)/;
 const BANK_MARKERS = '(?:(?:ten|tai) )?(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan';
 const BANK_MARKER_BEFORE_REGEX = new RegExp(`\\b(?:${BANK_MARKERS})[\\s:-]*$`);
@@ -352,10 +356,10 @@ const PAIR_LABEL_WORDS_REGEX = new RegExp(
 	`\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')}|${BANK_MARKERS}|bank|va phat trien nong thon|viet nam)\\b`,
 	'g'
 );
-const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
+const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?:^|[^A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
 const SPACED_DONG_REGEX =
-	/((?:(?<!\d)[1-9]\d{0,8}|000) )(?:đồng|đ)(?= *(?:$|\(|[.,;!)-](?!\p{L})| (?:tiền|nhé|nha|ạ|cho|để|mua)(?!\p{L})))/gimu;
+	/((?:(?:^|\D)[1-9]\d{0,8}|000) )(?:đồng|đ)(?= *(?:$|\(|[.,;!)-](?!\p{L})| (?:tiền|nhé|nha|ạ|cho|để|mua)(?!\p{L})))/gimu;
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
 
@@ -832,6 +836,7 @@ function endsWithSeparateNumber(folded: string, end: number, rawSlice: string, b
 	const [lastSize, previousSize = 0] = [...groupSizes].reverse();
 	if (lastSize <= 2 && DAY_OR_HOUR_UNIT_REGEX.test(folded.slice(end))) return true;
 	if (lastSize < previousSize && isFollowedByPlainWord(folded, end, bankMatches)) return true;
+	if (SMALL_LAST_GROUP_REGEX.test(rawSlice) && COMMA_GROUP_AFTER_REGEX.test(folded.slice(end))) return true;
 	const [firstSize, ...nextSizes] = groupSizes.slice(0, -1);
 	return groupSizes.length > 3 && nextSizes.some((size) => size !== nextSizes[0] || size < firstSize);
 }
@@ -904,9 +909,9 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 	ACCOUNT_CANDIDATE_REGEX.lastIndex = 0;
 	let match: RegExpExecArray | null;
 	while ((match = ACCOUNT_CANDIDATE_REGEX.exec(folded)) !== null) {
-		const rawSlice = match[0];
-		const start = match.index;
-		const end = start + rawSlice.length;
+		const rawSlice = match[1];
+		const end = match.index + match[0].length;
+		const start = end - rawSlice.length;
 		const digits = rawSlice.replace(/[ .-]/g, '');
 		if (digits.length < 6 || digits.length > MAX_ACCOUNT_LENGTH) continue;
 
