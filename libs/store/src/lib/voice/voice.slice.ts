@@ -22,6 +22,7 @@ import { channelsActions } from '../channels/channels.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureClientAsync, ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import { generateMeetToken } from '../meet/meet.slice';
+import { normalizeSfuWsUrl } from '../meet/sfuUrl';
 import type { RootState } from '../store';
 import type { BreakoutInviteState, BreakoutRoomState, BreakoutRule, HostedBreakout } from './breakout';
 import {
@@ -38,6 +39,7 @@ import {
 	saveHostedBreakouts,
 	voiceMembersByChannelId
 } from './breakout';
+import { callGenerateMeetTokenExternalWithRecovery } from './externalCallSession';
 import { recordingParams, withRecordingUser } from './recordingSignal';
 
 export * from './breakout';
@@ -189,6 +191,8 @@ export interface VoiceState {
 	sfuUrl: string;
 	stream: MediaStream | null | undefined;
 	externalToken: string | undefined;
+	externalSfuUrl?: string;
+	activeExternalJoinRequestId?: string;
 	guestUserId: string | undefined;
 	guestAccessToken: string | undefined;
 	joinCallExtStatus: number | null | LoadingStatus;
@@ -355,13 +359,20 @@ const meetJoinRejection = async (error: unknown): Promise<MeetJoinRejection> => 
 	}
 };
 
+export type GenerateMeetTokenExternalPayload = {
+	token: string;
+	username?: string;
+	metadata?: string;
+	isGuest?: boolean;
+	silent?: boolean;
+};
+
 export const generateMeetTokenExternal = createAsyncThunk(
 	'meet/generateMeetTokenExternal',
-	async ({ token, username, metadata, isGuest }: { token: string; username?: string; metadata?: string; isGuest?: boolean }, thunkAPI) => {
+	async ({ token, username, metadata, isGuest }: GenerateMeetTokenExternalPayload, thunkAPI) => {
 		try {
 			const mezon = await ensureClientAsync(getMezonCtx(thunkAPI));
-			const response = await mezon.client.generateMeetTokenExternal(token, username, metadata, isGuest, mezon.session);
-			return response;
+			return await callGenerateMeetTokenExternalWithRecovery(mezon, { token, username, metadata, isGuest });
 		} catch (error) {
 			captureSentryError(error, 'meet/generateMeetTokenExternal');
 			return thunkAPI.rejectWithValue(await meetJoinRejection(error));
@@ -796,6 +807,8 @@ export const initialVoiceState: VoiceState = {
 	sfuUrl: '',
 	stream: null,
 	externalToken: undefined,
+	externalSfuUrl: undefined,
+	activeExternalJoinRequestId: undefined,
 	guestUserId: undefined,
 	guestAccessToken: undefined,
 	joinCallExtStatus: null,
@@ -1126,6 +1139,9 @@ export const voiceSlice = createSlice({
 		setExternalToken: (state, action: PayloadAction<string>) => {
 			state.externalToken = action.payload;
 		},
+		setExternalSfuUrl: (state, action: PayloadAction<string | undefined>) => {
+			state.externalSfuUrl = normalizeSfuWsUrl(action.payload) || undefined;
+		},
 		receiveVoiceJoinWaitingEvent: (state, action: PayloadAction<VoiceJoinWaitingEvent>) => {
 			const evt = action.payload;
 			const channelId = evt.channel_id ? String(evt.channel_id) : '';
@@ -1192,6 +1208,10 @@ export const voiceSlice = createSlice({
 			state.fullScreen = false;
 			state.isJoined = false;
 			state.externalToken = undefined;
+			state.externalSfuUrl = undefined;
+			state.activeExternalJoinRequestId = undefined;
+			state.guestAccessToken = undefined;
+			state.guestUserId = undefined;
 			state.stream = null;
 			state.joinCallExtStatus = null;
 			state.recordingUserIds = [];
@@ -1454,12 +1474,24 @@ export const voiceSlice = createSlice({
 				state.error = action.error.message;
 			});
 		builder
-			.addCase(generateMeetTokenExternal.pending, (state: VoiceState) => {
+			.addCase(generateMeetTokenExternal.pending, (state: VoiceState, action) => {
+				if (action.meta.arg.silent) return;
+				state.activeExternalJoinRequestId = action.meta.requestId;
 				state.joinCallExtStatus = 'loading';
 			})
-			.addCase(generateMeetTokenExternal.fulfilled, (state: VoiceState, action: PayloadAction<ApiGenerateMeetTokenResponseExtend>) => {
-				state.guestAccessToken = action.payload.guest_access_token || undefined;
-				state.guestUserId = action.payload.guest_user_id;
+			.addCase(generateMeetTokenExternal.fulfilled, (state: VoiceState, action) => {
+				if (action.meta.arg.silent || state.activeExternalJoinRequestId !== action.meta.requestId) {
+					return;
+				}
+				state.activeExternalJoinRequestId = undefined;
+				const rawAccessToken = action.payload.guest_access_token?.trim();
+				state.guestAccessToken = rawAccessToken && rawAccessToken !== '0' ? rawAccessToken : undefined;
+				const rawGuestId = action.payload.guest_user_id?.trim();
+				state.guestUserId = rawGuestId && rawGuestId !== '0' ? rawGuestId : undefined;
+				const normalizedUrl = normalizeSfuWsUrl(action.payload.url);
+				if (normalizedUrl) {
+					state.externalSfuUrl = normalizedUrl;
+				}
 				if (!action.payload.token) {
 					state.joinCallExtStatus = null;
 					return;
@@ -1468,6 +1500,10 @@ export const voiceSlice = createSlice({
 				state.joinCallExtStatus = 0;
 			})
 			.addCase(generateMeetTokenExternal.rejected, (state: VoiceState, action) => {
+				if (action.meta.arg.silent || state.activeExternalJoinRequestId !== action.meta.requestId) {
+					return;
+				}
+				state.activeExternalJoinRequestId = undefined;
 				const rejection = action.payload as MeetJoinRejection | undefined;
 				if (rejection?.meetingFull) {
 					state.joinCallExtStatus = null;
@@ -1475,6 +1511,15 @@ export const voiceSlice = createSlice({
 				}
 				state.joinCallExtStatus = rejection?.status || 2;
 				state.error = action.error.message;
+			})
+			.addCase(getMeetJoinStatus.fulfilled, (state: VoiceState, action) => {
+				if (state.externalToken) {
+					return;
+				}
+				const normalizedUrl = normalizeSfuWsUrl(action.payload?.url);
+				if (normalizedUrl) {
+					state.externalSfuUrl = normalizedUrl;
+				}
 			});
 		builder
 			.addCase(openBreakoutRooms.pending, (state: VoiceState) => {
@@ -1666,6 +1711,7 @@ export const selectIsVoiceRecording = createSelector(
 );
 export const selectJoinCallExtStatus = createSelector(getVoiceState, (state) => state.joinCallExtStatus);
 export const selectExternalToken = createSelector(getVoiceState, (state) => state.externalToken);
+export const selectExternalSfuUrl = createSelector(getVoiceState, (state) => state.externalSfuUrl);
 export const selectIsPiPMode = createSelector(getVoiceState, (state) => state.isPiPMode);
 export const selectVoiceOpenPopOut = createSelector(getVoiceState, (state) => state.openPopOut);
 export const selectGuestAccessToken = createSelector(getVoiceState, (state) => state.guestAccessToken);

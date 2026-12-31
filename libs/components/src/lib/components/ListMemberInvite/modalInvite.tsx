@@ -2,14 +2,7 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
 import { useInvite } from '@mezon/core';
 import type { InvitePeopleTarget } from '@mezon/store';
-import {
-	getStore,
-	referencesActions,
-	selectCurrentClan,
-	selectCurrentClanId,
-	selectMembersClanCount,
-	useAppDispatch
-} from '@mezon/store';
+import { getStore, referencesActions, selectCurrentClan, selectCurrentClanId, selectMembersClanCount, useAppDispatch } from '@mezon/store';
 import { Button } from '@mezon/ui';
 import { generateE2eId, safeShareUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';

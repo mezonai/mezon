@@ -16,7 +16,7 @@ export interface IAppDirectoryItem {
 
 const AppDirectoryList = () => {
 	const { t } = useTranslation('clanSettings');
-	
+
 	const listAppDirectory: IAppDirectoryList[] = [
 		{
 			cate: t('appDirectory.categories.gamingCompanion'),

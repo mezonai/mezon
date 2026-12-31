@@ -1,5 +1,5 @@
 import { ModalInvite } from '@mezon/components';
-import { createExternalMezonMeet, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { authActions, createExternalMezonMeet, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { socketState, useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons32 } from '@mezon/ui';
 import { buildLoginPath } from '@mezon/utils';
@@ -11,6 +11,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { connectSocketWithBackoff } from '../../loaders/socketUtils';
 
+const isMeetAuthError = (error: unknown): boolean => {
+	if (!error || typeof error !== 'object') return false;
+	const err = error as { status?: number; code?: number; message?: string };
+	if (err.status === 401 || err.code === 16) return true;
+	const msg = typeof err.message === 'string' ? err.message.toLowerCase() : '';
+	return msg.includes('unauthenticated') || msg.includes('invalid token') || msg.includes('token expired') || msg.includes('auth token');
+};
+
 export default function MeetPage() {
 	const { t } = useTranslation(['homepage', 'common']);
 	const dispatch = useAppDispatch();
@@ -18,47 +26,124 @@ export default function MeetPage() {
 	const [externalLink, setExternalLink] = useState<string | null>(null);
 	const [isCreating, setIsCreating] = useState(false);
 	const [isConnecting, setIsConnecting] = useState(false);
-	const { sessionRef, connectSocket } = useMezon();
+	const { sessionRef, connectSocket, askHealthyEndpoint } = useMezon();
 	const navigate = useNavigate();
 	const { pathname, search, hash } = useLocation();
 	const isLogin = useSelector(selectIsLogin);
 	const mountedRef = useRef(false);
 
 	const createMeeting = useCallback(async () => {
+		const loginRedirectPath = buildLoginPath(`${pathname}${search}${hash}`);
 		if (isCreating || externalLink || !sessionRef.current) {
-			navigate(isLogin ? '/mezon' : buildLoginPath(`${pathname}${search}${hash}`), { replace: true });
+			navigate(isLogin ? '/mezon' : loginRedirectPath, { replace: true });
 			return;
 		}
 
 		setIsCreating(true);
 		setError(null);
 		setIsConnecting(!socketState.isConnected);
-		await connectSocketWithBackoff({
-			connect: () => connectSocket(),
-			isConnected: () => socketState.isConnected,
-			isCancelled: () => !mountedRef.current
-		});
+		let sessionRejected = false;
+
+		const redirectAfterRejectedSession = async () => {
+			// Clear isLogin before redirecting to /mezon?redirect=/meet so InitialRoutes enters OAuth instead of looping back to /meet.
+			await dispatch(authActions.logOut({ skipServerRevoke: true }));
+			if (!mountedRef.current) return;
+			setIsCreating(false);
+			navigate(loginRedirectPath, { replace: true });
+		};
+
+		const connectWithSessionRecovery = async () => {
+			try {
+				await connectSocket();
+				return;
+			} catch {
+				if (!mountedRef.current) return;
+			}
+			try {
+				await connectSocket({ useToken: true });
+				return;
+			} catch {
+				if (!mountedRef.current) return;
+			}
+			const verdict = await askHealthyEndpoint?.({ force: true });
+			if (!mountedRef.current) return;
+			if (verdict === 'rejected') {
+				sessionRejected = true;
+				return;
+			}
+			if (verdict === 'changed' || verdict === 'renewed') {
+				try {
+					await connectSocket();
+				} catch {
+					await connectSocket({ useToken: true });
+				}
+			}
+		};
+
+		if (!socketState.isConnected) {
+			await connectWithSessionRecovery().catch(() => undefined);
+			if (!socketState.isConnected && !sessionRejected && mountedRef.current) {
+				await connectSocketWithBackoff({
+					connect: connectWithSessionRecovery,
+					isConnected: () => socketState.isConnected,
+					isCancelled: () => !mountedRef.current || sessionRejected
+				});
+			}
+		}
 		if (!mountedRef.current) return;
 		setIsConnecting(false);
+		if (sessionRejected) {
+			await redirectAfterRejectedSession();
+			return;
+		}
+
 		try {
-			const result = await dispatch(createExternalMezonMeet()).unwrap();
+			let result: string | undefined;
+			try {
+				result = await dispatch(createExternalMezonMeet()).unwrap();
+			} catch (firstErr) {
+				if (!isMeetAuthError(firstErr) || typeof askHealthyEndpoint !== 'function') {
+					throw firstErr;
+				}
+				const verdict = await askHealthyEndpoint({ force: true });
+				if (!mountedRef.current) return;
+				if (verdict === 'rejected') {
+					await redirectAfterRejectedSession();
+					return;
+				}
+				if (verdict !== 'changed' && verdict !== 'renewed') {
+					throw firstErr;
+				}
+				await connectWithSessionRecovery().catch(() => undefined);
+				if (!mountedRef.current) return;
+				if (sessionRejected) {
+					await redirectAfterRejectedSession();
+					return;
+				}
+				result = await dispatch(createExternalMezonMeet()).unwrap();
+			}
 
 			if (result) {
 				setExternalLink(result);
 			} else {
 				setError('Failed to create meeting. Please try again.');
 			}
-		} catch (error) {
-			console.error('Error creating meeting:', error);
+		} catch (err) {
+			console.error('Error creating meeting:', err);
 			setError('Failed to create meeting. Please try again.');
 		} finally {
-			setIsCreating(false);
+			if (mountedRef.current) {
+				setIsCreating(false);
+			}
 		}
-	}, [isCreating, externalLink, sessionRef, navigate, isLogin, pathname, search, hash, connectSocket, dispatch]);
+	}, [isCreating, externalLink, sessionRef, navigate, isLogin, pathname, search, hash, connectSocket, askHealthyEndpoint, dispatch]);
+
+	const createMeetingOnMountRef = useRef(createMeeting);
+	createMeetingOnMountRef.current = createMeeting;
 
 	useEffect(() => {
 		mountedRef.current = true;
-		createMeeting();
+		void createMeetingOnMountRef.current();
 		return () => {
 			mountedRef.current = false;
 		};
@@ -87,7 +172,7 @@ export default function MeetPage() {
 					console.error('Copy error:', err);
 				});
 		}
-	}, [externalLink]);
+	}, [externalLink, t]);
 
 	const [openInviteModal, closeInviteModal] = useModal(
 		() => <ModalInvite onClose={closeInviteModal} open={true} isInviteExternalCalling={true} privateRoomLink={externalLink || ''} />,
