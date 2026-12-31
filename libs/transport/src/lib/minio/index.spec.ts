@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ApiSession, Client } from 'mezon-js';
-import { handleUploadEmoticon, handleUploadFile, handleUploadPublicFile, uploadFileToPath, type CustomFile } from './index';
+import { handleUploadEmoticon, handleUploadFile, handleUploadPublicFile, uploadFileToPath, uploadMultipart, type CustomFile } from './index';
 
 const MiB = 1024 * 1024;
 const session = {} as ApiSession;
@@ -319,5 +319,97 @@ describe('uploadFileToPath', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(result).toBeInstanceOf(Response);
 		expect((result as Response).status).toBe(200);
+	});
+});
+
+describe('uploadMultipart', () => {
+	it('uploads parts concurrently up to the concurrency limit, sorts ETags, and reports monotonic progress', async () => {
+		const partSize = 4;
+		const urls = Array.from({ length: 6 }, (_, i) => `https://storage.example/part/${i + 1}`);
+		const file = new Blob([new Uint8Array(22)]);
+		let inFlight = 0;
+		let maxInFlight = 0;
+		const progress: number[] = [];
+
+		fetchMock.mockImplementation(async (input) => {
+			const url = String(input);
+			const partNum = Number(url.split('/').pop());
+			inFlight += 1;
+			maxInFlight = Math.max(maxInFlight, inFlight);
+			await new Promise((resolve) => setTimeout(resolve, (7 - partNum) * 5));
+			inFlight -= 1;
+			return new Response(null, { status: 200, headers: { ETag: `"etag-${partNum}"` } });
+		});
+
+		const result = await uploadMultipart({
+			file,
+			urls,
+			partSize,
+			mimeType: 'application/octet-stream',
+			concurrency: 3,
+			retryBaseDelayMs: 0,
+			onProgress: (fraction) => progress.push(fraction)
+		});
+
+		expect(maxInFlight).toBeGreaterThan(1);
+		expect(maxInFlight).toBeLessThanOrEqual(3);
+		expect(result).toEqual(urls.map((_, i) => ({ part_number: i + 1, e_tag: `etag-${i + 1}` })));
+		expect(progress.length).toBe(6);
+		for (let i = 1; i < progress.length; i++) {
+			expect(progress[i]).toBeGreaterThanOrEqual(progress[i - 1]);
+		}
+		expect(progress[progress.length - 1]).toBe(1);
+	});
+
+	it('retries transient 503 failures per part and succeeds', async () => {
+		const urls = ['https://storage.example/part/1', 'https://storage.example/part/2'];
+		const file = new Blob([new Uint8Array(8)]);
+		const attempts = new Map<string, number>();
+
+		fetchMock.mockImplementation(async (input) => {
+			const url = String(input);
+			const count = (attempts.get(url) ?? 0) + 1;
+			attempts.set(url, count);
+			if (url.endsWith('/2') && count === 1) {
+				return new Response(null, { status: 503 });
+			}
+			return new Response(null, { status: 200, headers: { ETag: `"etag-${url.slice(-1)}"` } });
+		});
+
+		const result = await uploadMultipart({
+			file,
+			urls,
+			partSize: 4,
+			mimeType: 'application/zip',
+			retryBaseDelayMs: 0
+		});
+
+		expect(attempts.get('https://storage.example/part/2')).toBe(2);
+		expect(result).toEqual([
+			{ part_number: 1, e_tag: 'etag-1' },
+			{ part_number: 2, e_tag: 'etag-2' }
+		]);
+	});
+
+	it('does not retry non-retryable 403 part errors', async () => {
+		const urls = ['https://storage.example/part/1'];
+		const file = new Blob([new Uint8Array(4)]);
+		let calls = 0;
+
+		fetchMock.mockImplementation(async () => {
+			calls += 1;
+			return new Response(null, { status: 403 });
+		});
+
+		await expect(
+			uploadMultipart({
+				file,
+				urls,
+				partSize: 4,
+				mimeType: 'application/zip',
+				retryBaseDelayMs: 0
+			})
+		).rejects.toThrow('File part upload failed (403)');
+		expect(calls).toBe(1);
 	});
 });

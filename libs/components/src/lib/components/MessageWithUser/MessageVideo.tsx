@@ -49,7 +49,7 @@ function useVideoMediaDimensions(attachmentData: ApiMessageAttachment, isMobile:
 	return { width, height, mediaBoxStyle, mediaStyle };
 }
 
-function useDownloadVideo(url?: string, filename?: string) {
+function useDownloadVideo(url?: string, filename?: string, expectedSize?: number) {
 	const abortRef = useRef<AbortController | null>(null);
 	const [isDownloading, setIsDownloading] = useState(false);
 
@@ -68,7 +68,7 @@ function useDownloadVideo(url?: string, filename?: string) {
 		setIsDownloading(true);
 
 		try {
-			const blob = await fetchDownloadBlob(url, controller.signal, { mode: 'cors' });
+			const blob = await fetchDownloadBlob(url, controller.signal, { mode: 'cors' }, { expectedSize });
 			if (!blob) return;
 			if (controller.signal.aborted) return;
 			downloadBlob(blob, filename || 'video');
@@ -78,7 +78,7 @@ function useDownloadVideo(url?: string, filename?: string) {
 			if (abortRef.current === controller) abortRef.current = null;
 			setIsDownloading(false);
 		}
-	}, [url, filename]);
+	}, [url, filename, expectedSize]);
 
 	return { download, isDownloading };
 }
@@ -223,7 +223,7 @@ function DefaultVideo({
 				? `${t('attachment.uploading')} ${Math.floor(uploadProgress * 100)}%`
 				: t('attachment.finishing');
 	const { width, height, mediaStyle } = useVideoMediaDimensions(attachmentData, isMobile, isPreview);
-	const { download: handleDownloadVideo, isDownloading } = useDownloadVideo(attachmentData.url, attachmentData.filename);
+	const { download: handleDownloadVideo, isDownloading } = useDownloadVideo(attachmentData.url, attachmentData.filename, attachmentData.size);
 	const localSource = (attachmentData as PreSendMediaAttachment).local_source;
 	const [failedLocalSource, setFailedLocalSource] = useState<string>();
 	const hasLocalPoster = Boolean(localSource && localSource !== failedLocalSource);

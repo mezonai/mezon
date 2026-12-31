@@ -41,6 +41,7 @@ import { getDateLocale } from './dateI18n';
 import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
+import type { FinishMultipartFn, PreparedMultipartPlan } from './presignUpload';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
 import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl } from './urlSanitization';
 export * from './animateScroll';
@@ -756,10 +757,11 @@ const MAX_WORKERS = 4;
 const fileUploadForeman = new Foreman(MAX_WORKERS);
 
 export async function getWebUploadedAttachments(payload: {
-	attachments: (ApiMessageAttachment & { uploadPath?: string; thumbnailUpload?: string; uploadName?: string })[];
+	attachments: (ApiMessageAttachment & { uploadPath?: string; thumbnailUpload?: string; uploadName?: string; multipart?: PreparedMultipartPlan })[];
 	onProgress?: (key: string, fraction: number) => void;
+	finishMultipart?: FinishMultipartFn;
 }) {
-	const { attachments, onProgress } = payload;
+	const { attachments, onProgress, finishMultipart } = payload;
 	if (!attachments || attachments?.length === 0) {
 		return [];
 	}
@@ -813,7 +815,7 @@ export async function getWebUploadedAttachments(payload: {
 				throw new Error(`Upload path not found for file ${createdFile.name}`);
 			}
 
-			const result = await putAttachmentFile(attachment, createdFile, createdFile.uploadPath, onProgress, release);
+			const result = await putAttachmentFile(attachment, createdFile, createdFile.uploadPath, onProgress, release, finishMultipart);
 
 			// The id returned here becomes a presign_finish key, i.e. a promise to
 			// every client that the object is on the CDN. Returning it after a

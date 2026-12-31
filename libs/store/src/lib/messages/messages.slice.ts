@@ -7,7 +7,8 @@ import type {
 	IMessageWithUser,
 	LoadingStatus,
 	PendingUpload,
-	PreSendMediaAttachment
+	PreSendMediaAttachment,
+	PreparedMultipartPlan
 } from '@mezon/utils';
 import {
 	CREATING_THREAD,
@@ -1556,12 +1557,24 @@ export const editMessageViaApi = createAsyncThunk('messages/editMessageViaApi', 
 
 export const handleUploadFileToMinIO = createAsyncThunk(
 	'chat/handleUploadFileToMinIO',
-	async (attachments: (ApiMessageAttachment & { uploadPath?: string })[], thunkAPI) => {
+	async (attachments: (ApiMessageAttachment & { uploadPath?: string; multipart?: PreparedMultipartPlan })[], thunkAPI) => {
 		const keys = new Set<string>();
 		try {
+			const hasMultipart = attachments.some((attachment) => Boolean(attachment.multipart));
+			let finishMultipart:
+				| ((request: { filename: string; upload_id: string; parts: { part_number: number; e_tag: string }[] }) => Promise<unknown>)
+				| undefined;
+			if (hasMultipart) {
+				const mezon = await ensureSession(getMezonCtx(thunkAPI));
+				const client = mezon.clientRef.current;
+				const session = mezon.sessionRef.current;
+				if (!client || !session) throw new Error('Client is not initialized');
+				finishMultipart = (request) => client.multipartUploadAttachmentFileFinish(session, request);
+			}
 			const uploadedFiles = (
 				await getWebUploadedAttachments({
 					attachments,
+					finishMultipart,
 					onProgress: (key, progress) => {
 						keys.add(key);
 						thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress }));

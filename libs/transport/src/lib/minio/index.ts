@@ -164,63 +164,187 @@ async function resolveThumbnailForUpload(
 	return thumbnail;
 }
 
-const MULTIPART_MIN_FILE_SIZE = 50 * 1024 * 1024;
+export const MULTIPART_MIN_FILE_SIZE = 50 * 1024 * 1024;
 
-const MULTIPART_PART_SIZE = 10 * 1024 * 1024;
+export const MULTIPART_PART_SIZE = 10 * 1024 * 1024;
 
-function multipartPartCount(fileSize: number) {
+export const MULTIPART_PART_CONCURRENCY = 6;
+
+const MULTIPART_PART_MAX_ATTEMPTS = 3;
+const MULTIPART_PART_RETRY_BASE_DELAY_MS = 1000;
+
+export function multipartPartCount(fileSize: number) {
 	return Math.max(1, Math.floor((fileSize + MULTIPART_PART_SIZE - 1) / MULTIPART_PART_SIZE));
 }
 
-async function putFilePartToPresignedUrl(presignedUrl: string, partBytes: Blob, contentType: string) {
+class PartUploadHttpError extends Error {
+	readonly status: number;
+
+	constructor(status: number) {
+		super(`File part upload failed (${status})`);
+		this.status = status;
+	}
+}
+
+class MissingPartEtagError extends Error {
+	constructor() {
+		super('File part upload missing ETag');
+	}
+}
+
+function isAbortError(error: unknown): boolean {
+	return error instanceof Error && error.name === 'AbortError';
+}
+
+function isRetryablePartError(error: unknown): boolean {
+	if (isAbortError(error) || error instanceof MissingPartEtagError) {
+		return false;
+	}
+	if (error instanceof PartUploadHttpError) {
+		return error.status === 408 || error.status === 429 || error.status >= 500;
+	}
+	return true;
+}
+
+function waitWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+	if (ms <= 0) {
+		return Promise.resolve();
+	}
+	if (signal.aborted) {
+		return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+	}
+	return new Promise((resolve, reject) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(new DOMException('The operation was aborted.', 'AbortError'));
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', onAbort);
+			resolve();
+		}, ms);
+		signal.addEventListener('abort', onAbort, { once: true });
+	});
+}
+
+async function putFilePartToPresignedUrl(presignedUrl: string, partBytes: Blob, contentType: string, signal?: AbortSignal) {
 	const response = await fetch(presignedUrl, {
 		method: 'PUT',
 		headers: {
 			'Content-Type': contentType
 		},
-		body: partBytes
+		body: partBytes,
+		...(signal ? { signal } : {})
 	});
 
 	if (!response.ok) {
-		throw new Error(`File part upload failed (${response.status})`);
+		throw new PartUploadHttpError(response.status);
 	}
 
 	const etag = response.headers.get('ETag')?.trim()?.replace(/^"|"$/g, '');
 
 	if (!etag) {
-		throw new Error('File part upload missing ETag');
+		throw new MissingPartEtagError();
 	}
 
 	return etag;
 }
 
-type UploadMultipartParams = {
+export type UploadMultipartParams = {
 	file: Blob;
 	urls: string[];
 	partSize: number;
 	mimeType: string;
+	concurrency?: number;
+	maxAttempts?: number;
+	retryBaseDelayMs?: number;
+	onProgress?: (fraction: number) => void;
+	signal?: AbortSignal;
 };
 
-export async function uploadMultipart({ file, urls, partSize, mimeType }: UploadMultipartParams): Promise<MultipartUploadAttachmentPart[]> {
+export async function uploadMultipart({
+	file,
+	urls,
+	partSize,
+	mimeType,
+	concurrency = MULTIPART_PART_CONCURRENCY,
+	maxAttempts = MULTIPART_PART_MAX_ATTEMPTS,
+	retryBaseDelayMs = MULTIPART_PART_RETRY_BASE_DELAY_MS,
+	onProgress,
+	signal
+}: UploadMultipartParams): Promise<MultipartUploadAttachmentPart[]> {
 	const partCount = urls.length;
-
-	const results: MultipartUploadAttachmentPart[] = [];
-
-	for (let index = 0; index < partCount; index++) {
-		const offset = index * partSize;
-		const end = index === partCount - 1 ? file.size : offset + partSize;
-
-		const chunk = file.slice(offset, end);
-
-		const etag = await putFilePartToPresignedUrl(urls[index], chunk, mimeType);
-
-		results.push({
-			part_number: index + 1,
-			e_tag: etag
-		});
+	if (partCount === 0) {
+		return [];
+	}
+	if (signal?.aborted) {
+		throw new DOMException('The operation was aborted.', 'AbortError');
 	}
 
-	return results.sort((a, b) => a.part_number - b.part_number);
+	const controller = new AbortController();
+	const onExternalAbort = () => controller.abort();
+	signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+	const results: MultipartUploadAttachmentPart[] = new Array(partCount);
+	const workerCount = Math.max(1, Math.min(concurrency, partCount));
+	const attemptsLimit = Math.max(1, maxAttempts);
+	let nextIndex = 0;
+	let uploadedBytes = 0;
+
+	const runPartWithRetry = async (index: number) => {
+		const offset = index * partSize;
+		const end = index === partCount - 1 ? file.size : offset + partSize;
+		const chunkSize = Math.max(0, end - offset);
+		const chunk = file.slice(offset, end);
+
+		let attempt = 0;
+		for (;;) {
+			if (controller.signal.aborted) {
+				throw new DOMException('The operation was aborted.', 'AbortError');
+			}
+			try {
+				const etag = await putFilePartToPresignedUrl(urls[index], chunk, mimeType, controller.signal);
+				results[index] = {
+					part_number: index + 1,
+					e_tag: etag
+				};
+				uploadedBytes += chunkSize;
+				if (file.size > 0) {
+					onProgress?.(Math.min(1, uploadedBytes / file.size));
+				}
+				return;
+			} catch (error) {
+				attempt += 1;
+				if (controller.signal.aborted || attempt >= attemptsLimit || !isRetryablePartError(error)) {
+					throw error;
+				}
+				await waitWithSignal(retryBaseDelayMs * 2 ** (attempt - 1), controller.signal);
+			}
+		}
+	};
+
+	const worker = async () => {
+		while (!controller.signal.aborted) {
+			const index = nextIndex++;
+			if (index >= partCount) {
+				return;
+			}
+			await runPartWithRetry(index);
+		}
+	};
+
+	try {
+		await Promise.all(
+			Array.from({ length: workerCount }, () =>
+				worker().catch((error) => {
+					controller.abort();
+					throw error;
+				})
+			)
+		);
+		return results;
+	} finally {
+		signal?.removeEventListener('abort', onExternalAbort);
+	}
 }
 export async function handleUploadFile(
 	client: Client,

@@ -2,7 +2,7 @@ import type { RootState } from '@mezon/store';
 import { getStore, selectBanMeInChannel, selectCurrentUserId } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20 } from '@mezon/ui';
 import type { IMessageWithUser } from '@mezon/utils';
-import { EFailAttachment, EMimeTypes, downloadBlob } from '@mezon/utils';
+import { EFailAttachment, EMimeTypes, downloadBlob, fetchDownloadBlob } from '@mezon/utils';
 import type { ApiMessageAttachment, ChannelStreamMode } from 'mezon-js';
 import type { ReactNode } from 'react';
 import { Suspense, lazy, useRef, useState } from 'react';
@@ -83,12 +83,10 @@ function MessageLinkFile({ attachmentData, mode, message, isPresignPending = fal
 		setIsDownloading(true);
 
 		try {
-			const response = await fetch(url);
-			if (!response.ok) {
+			const blob = await fetchDownloadBlob(url, undefined, {}, { expectedSize: attachmentData.size });
+			if (!blob) {
 				return;
 			}
-
-			const blob = await response.blob();
 			downloadBlob(blob, filename);
 		} catch (error) {
 			console.error('Error during download:', error);

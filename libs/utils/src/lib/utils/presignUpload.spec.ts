@@ -1,12 +1,21 @@
-import { isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import { isFileIngestStored, uploadFileToPath, uploadMultipart, uploadToFileIngest } from '@mezon/transport';
 import type { ApiSession, Client } from 'mezon-js';
-import { generatePathAttachments, getPresignIngestKeys, getStoredIngestKeys, putAttachmentFile } from './presignUpload';
+import {
+	PRESIGN_MULTIPART_MIN_FILE_SIZE,
+	generatePathAttachments,
+	getPresignIngestKeys,
+	getStoredIngestKeys,
+	putAttachmentFile
+} from './presignUpload';
 
 jest.mock(
 	'@mezon/transport',
 	() => ({
 		...jest.requireActual('../../../../transport/src/lib/ingest'),
 		getCdnFileUrl: jest.requireActual('../../../../transport/src/lib/minio').getCdnFileUrl,
+		MULTIPART_PART_SIZE: jest.requireActual('../../../../transport/src/lib/minio').MULTIPART_PART_SIZE,
+		multipartPartCount: jest.requireActual('../../../../transport/src/lib/minio').multipartPartCount,
+		uploadMultipart: jest.fn(async () => []),
 		uploadFileToPath: jest.fn(async () => new Response(null, { status: 200 })),
 		uploadToFileIngest: jest.fn(async () => undefined),
 		isFileIngestStored: jest.fn(async () => false)
@@ -233,5 +242,76 @@ describe('putAttachmentFile', () => {
 		const video = prepared('clip.mp4', 'video', 4, true);
 		jest.mocked(uploadToFileIngest).mockRejectedValueOnce(new Error('The file ingest answered 409'));
 		await expect(putAttachmentFile(video, file, video.uploadPath)).rejects.toThrow('409');
+	});
+
+	it('prepares large non-ingest files with multipart and finishes via finishMultipart', async () => {
+		const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const client = {
+			uploadAttachmentFile: jest.fn(async () => ({
+				filename: '0000000000031031/1846031000000002001_archive.zip',
+				url: presigned('archive.zip'),
+				type_cdn: 1
+			})),
+			multipartUploadAttachmentFile: jest.fn(async (_session: ApiSession, request: { part_count: number }) => ({
+				upload_id: 'mp-upload-1',
+				filename: '0000000000031031/1846031000000002001_archive.zip',
+				type_cdn: 1,
+				urls: Array.from({ length: request.part_count }, (_, idx) => presigned(`part-${idx + 1}`))
+			}))
+		};
+		const [preparedZip] = await generatePathAttachments(
+			client as unknown as Client,
+			{} as ApiSession,
+			[{ filename: 'archive.zip', filetype: 'application/zip', size: PRESIGN_MULTIPART_MIN_FILE_SIZE, url: 'blob:https://mezon.ai/1' }],
+			'channel',
+			true
+		);
+
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
+		expect(client.uploadAttachmentFile).not.toHaveBeenCalled();
+		expect(preparedZip.multipart).toMatchObject({
+			uploadId: 'mp-upload-1',
+			urls: [presigned('part-1'), presigned('part-2')]
+		});
+
+		jest.mocked(uploadMultipart).mockImplementationOnce(async ({ onProgress }) => {
+			onProgress?.(0.5);
+			onProgress?.(1);
+			return [
+				{ part_number: 1, e_tag: 'e1' },
+				{ part_number: 2, e_tag: 'e2' }
+			];
+		});
+		const onProgress = jest.fn();
+		const onSent = jest.fn();
+		const finishMultipart = jest.fn(async () => ({}));
+
+		await expect(putAttachmentFile(preparedZip, file, preparedZip.uploadPath as string, onProgress, onSent, finishMultipart)).resolves.toBe(true);
+		expect(uploadMultipart).toHaveBeenCalledTimes(1);
+		expect(onProgress.mock.calls).toEqual([
+			['1846031000000002001_archive', 0.5],
+			['1846031000000002001_archive', 1]
+		]);
+		expect(onSent).toHaveBeenCalledTimes(1);
+		expect(finishMultipart).toHaveBeenCalledWith({
+			filename: '0000000000031031/1846031000000002001_archive.zip',
+			upload_id: 'mp-upload-1',
+			parts: [
+				{ part_number: 1, e_tag: 'e1' },
+				{ part_number: 2, e_tag: 'e2' }
+			]
+		});
+
+		client.multipartUploadAttachmentFile.mockRejectedValueOnce(new Error('multipart unsupported'));
+		const [fallbackZip] = await generatePathAttachments(
+			client as unknown as Client,
+			{} as ApiSession,
+			[{ filename: 'archive.zip', filetype: 'application/zip', size: PRESIGN_MULTIPART_MIN_FILE_SIZE, url: 'blob:https://mezon.ai/2' }],
+			'channel',
+			true
+		);
+		expect(fallbackZip.multipart).toBeUndefined();
+		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(1);
+		warnSpy.mockRestore();
 	});
 });
