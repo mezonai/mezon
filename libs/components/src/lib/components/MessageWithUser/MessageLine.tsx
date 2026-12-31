@@ -620,7 +620,10 @@ const MessageLineComponent = ({
 				const contentHasChannelLink = contentInElement?.includes(basePath) && contentInElement?.includes('/channels/');
 				let componentToRender: React.ReactNode = null;
 
-				const ids = extractIdsFromUrl(contentInElement as string);
+				const appOrigin = process.env.NX_CHAT_APP_REDIRECT_URI;
+				const isJumpLink = /[?&](messageId|topicId)=/.test(contentInElement || '');
+				const isNamedJumpLink = isJumpLink && namedLinks.has(s);
+				const ids = !isNamedJumpLink && contentInElement?.startsWith(`${appOrigin}${basePath}`) ? extractIdsFromUrl(contentInElement) : null;
 
 				if (ids) {
 					const { clanId, channelId, canvasId } = ids;
@@ -649,7 +652,7 @@ const MessageLineComponent = ({
 								isJumMessageEnabled={isJumMessageEnabled}
 							/>
 						);
-					} else if (!isCanvas && contentHasChannelLink && !/[?&](messageId|topicId)=/.test(contentInElement || '')) {
+					} else if (!isCanvas && contentHasChannelLink) {
 						const isSentForThisLink =
 							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === channelId);
 						componentToRender = (
@@ -658,15 +661,39 @@ const MessageLineComponent = ({
 								isTokenClickAble={isTokenClickAble}
 								isJumMessageEnabled={isJumMessageEnabled}
 								channelHashtagId={channelId}
-								channelLabel={(isSentForThisLink && element.channelLabel) || contentInElement}
+								channelLabel={
+									(isSentForThisLink && element.channelLabel) || (isJumpLink ? translate('channelLabel') : contentInElement)
+								}
 								channelType={isSentForThisLink ? element.channelType : undefined}
 								clanId={clanId}
 								parentId={isSentForThisLink ? element.parentId : undefined}
 								channelId={channelId}
 								isLink={true}
+								linkUrl={isJumpLink ? contentInElement : undefined}
+								messageId={messageId}
 							/>
 						);
 					}
+				}
+
+				const directLink =
+					!isNamedJumpLink &&
+					/[?&]messageId=/.test(contentInElement || '') &&
+					contentInElement?.startsWith(`${appOrigin}/chat/direct/message/`)
+						? contentInElement.match(/\/chat\/direct\/message\/(\d+)\/(\d+)\?/)
+						: null;
+				if (directLink) {
+					componentToRender = (
+						<ChannelHashtag
+							key={`${keyPrefix}linkDirect${s}-${messageId}`}
+							isTokenClickAble={isTokenClickAble}
+							isJumMessageEnabled={isJumMessageEnabled}
+							channelHashtagId={directLink[1]}
+							directType={Number(directLink[2])}
+							linkUrl={contentInElement}
+							messageId={messageId}
+						/>
+					);
 				}
 
 				const namedLink = !componentToRender ? namedLinks.get(s) : undefined;

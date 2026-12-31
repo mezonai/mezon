@@ -441,7 +441,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 						clan_id: voice.clan_id,
 						user_id: voice.user_id,
 						user_name: voice.participant,
-						user_avatar: voice.last_screenshot
+						user_avatar: voice.last_screenshot,
+						peer_id: voice.peer_id,
+						device_type: voice.device_type
 					})
 				);
 			}
@@ -1605,7 +1607,8 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 					shortname: eventEmoji.short_name,
 					src: eventEmoji.user_id === userId || !eventEmoji.is_for_sale ? eventEmoji.source : undefined,
 					logo: eventEmoji.logo,
-					clan_name: eventEmoji.clan_name
+					clan_name: eventEmoji.clan_name,
+					is_for_sale: eventEmoji.is_for_sale
 				};
 
 				dispatch(emojiSuggestionActions.add(newEmoji));

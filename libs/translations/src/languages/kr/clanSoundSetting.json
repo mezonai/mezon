@@ -24,6 +24,7 @@
 		"personalizeDescription": "클랜을 위한 사운드 커스터마이징!",
 		"uploadSound": "사운드 업로드",
 		"soundEffectList": "사운드 효과 목록",
+		"slotsAvailable": "{{left}} 개의 사운드 스티커 슬롯 사용 가능",
 		"noSoundEffects": "사운드 효과가 없습니다. '사운드 업로드'를 클릭하여 추가하세요!"
 	},
 	"modal": {

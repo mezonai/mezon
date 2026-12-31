@@ -282,7 +282,12 @@ export async function probeCredential(apiUrl: string, credential: string): Promi
 	}
 }
 
-export type RenewedTokens = { token: string; refresh_token: string };
+export type RenewedTokens = {
+	token: string;
+	refresh_token: string;
+	api_url?: string;
+	id_token?: string;
+};
 export type SessionRefreshResponse = { status: number; tokens: RenewedTokens | null };
 
 // The JWT lives ten minutes and nothing renews it while the socket is up, so once the gateway retires
@@ -296,8 +301,9 @@ export async function fetchSessionRefresh(
 	refreshToken: string,
 	isRemember: boolean
 ): Promise<SessionRefreshResponse> {
+	const cleanRefreshToken = refreshToken.trim();
 	try {
-		const body = SessionRefreshRequest.encode(SessionRefreshRequest.fromPartial({ token: refreshToken, is_remember: isRemember })).finish();
+		const body = SessionRefreshRequest.encode(SessionRefreshRequest.fromPartial({ token: cleanRefreshToken, is_remember: isRemember })).finish();
 		return await requestWithTimeout(
 			`${apiUrl.replace(/\/+$/, '')}/mezon.api.Mezon/SessionRefresh`,
 			{
@@ -310,12 +316,26 @@ export async function fetchSessionRefresh(
 					console.error('[sessionRefresh] api answered', response.status);
 					return { status: response.status, tokens: null };
 				}
-				const session = Session.decode(new Uint8Array(await response.arrayBuffer()));
-				if (!session.token) {
+				let session: Session;
+				try {
+					session = Session.decode(new Uint8Array(await response.arrayBuffer()));
+				} catch (decodeError) {
+					console.error('[sessionRefresh] invalid protobuf payload', decodeError);
+					return { status: response.status, tokens: null };
+				}
+				const nextToken = session.token?.trim();
+				if (!nextToken) {
 					console.error('[sessionRefresh] api answered without a token');
 					return { status: response.status, tokens: null };
 				}
-				return { status: response.status, tokens: { token: session.token, refresh_token: session.refresh_token || refreshToken } };
+				const nextRefreshToken = session.refresh_token?.trim() || cleanRefreshToken;
+				const renewed: RenewedTokens = {
+					token: nextToken,
+					refresh_token: nextRefreshToken,
+					...(session.api_url?.trim() ? { api_url: session.api_url.trim() } : {}),
+					...(session.id_token?.trim() ? { id_token: session.id_token.trim() } : {})
+				};
+				return { status: response.status, tokens: renewed };
 			}
 		);
 	} catch (error) {

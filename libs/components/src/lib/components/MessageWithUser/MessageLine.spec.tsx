@@ -432,6 +432,8 @@ describe('MessageLine markdown blocks and named links', () => {
 		const chanText = `go [general](${chanUrl})`;
 		const cs = chanText.indexOf(chanUrl);
 		const ce = cs + chanUrl.length;
+		const previousRedirectUri = process.env.NX_CHAT_APP_REDIRECT_URI;
+		process.env.NX_CHAT_APP_REDIRECT_URI = 'https://mezon.ai';
 		const chanRenderer = create(
 			<MessageLine
 				content={{ t: chanText, mk: [{ type: EBacktickType.LINK, s: cs, e: ce }] }}
@@ -444,6 +446,8 @@ describe('MessageLine markdown blocks and named links', () => {
 		expect(chanRenderer.root.findAllByType('a')).toHaveLength(0);
 		expect(collectText(chanRenderer.toJSON())).toBe(chanText);
 		chanRenderer.unmount();
+		if (previousRedirectUri === undefined) delete process.env.NX_CHAT_APP_REDIRECT_URI;
+		else process.env.NX_CHAT_APP_REDIRECT_URI = previousRedirectUri;
 	});
 });
 

@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "絵文字リスト",
+		"slotsAvailable": "{{left}} スロットの絵文字が利用可能",
 		"delete": "削除"
 	},
 	"image": "画像",

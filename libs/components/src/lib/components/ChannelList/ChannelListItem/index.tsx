@@ -127,16 +127,22 @@ interface ICollapsedMemberListProps {
 const CollapsedMemberList = ({ channelId, clanId, channelType }: ICollapsedMemberListProps) => {
 	const voiceChannelMembers = useAppSelector((state) => selectVoiceChannelMembersByChannelId(state, channelId, clanId));
 	const streamChannelMembers = useAppSelector((state) => selectStreamMembersByChannelId(state, channelId));
+	const isVoice = channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE || channelType === ChannelType.CHANNEL_TYPE_APP;
 	const channelMemberList = useMemo(() => {
-		if (channelType === ChannelType.CHANNEL_TYPE_MEZON_VOICE || channelType === ChannelType.CHANNEL_TYPE_APP) return voiceChannelMembers;
+		if (isVoice) return voiceChannelMembers;
 		if (channelType === ChannelType.CHANNEL_TYPE_STREAMING) return streamChannelMembers;
 		return [];
-	}, [channelType, voiceChannelMembers, streamChannelMembers]);
+	}, [isVoice, channelType, voiceChannelMembers, streamChannelMembers]);
 	const hiddenMembers = Math.max(0, channelMemberList.length - 5);
 	return (
 		<AvatarGroup className={'px-6'}>
 			{[...channelMemberList].slice(0, 5).map((user, index) => (
-				<AvatarUserShort id={user.user_id || ''} key={(user.user_id || '') + index} name={user.user_name} avatar={user.user_avatar} />
+				<AvatarUserShort
+					id={user.user_id || ''}
+					key={isVoice && 'id' in user && user.id && user.id !== '0' ? user.id : `${user.user_id || ''}-${index}`}
+					name={user.user_name}
+					avatar={user.user_avatar}
+				/>
 			))}
 			{hiddenMembers > 0 && <AvatarCount number={Math.min(hiddenMembers, 99)} />}
 		</AvatarGroup>
@@ -167,9 +173,23 @@ function UserListVoiceChannel({ channelId, channelType, clanId }: UserListVoiceC
 		<>
 			{channelMemberList.map((user, index) => {
 				const isPublisher = isStream && index === 0;
+				const key = isStream
+					? isPublisher
+						? `publisher:${user.user_id}`
+						: user.user_id || `${index}`
+					: 'id' in user && user.id && user.id !== '0'
+						? user.id
+						: `${user.user_id}-${index}`;
 				return (
-					<div key={isPublisher ? `publisher:${user.user_id}` : user.user_id} className={'mt-[1px]'}>
-						<UserListItem id={user.user_id} user_name={user.user_name} user_avatar={user.user_avatar} showScreenShareIcon={!isStream} />
+					<div key={key} className={'mt-[1px]'}>
+						<UserListItem
+							id={user.user_id}
+							user_name={user.user_name}
+							user_avatar={user.user_avatar}
+							showScreenShareIcon={!isStream}
+							channelId={channelId}
+							isSharingScreen={'sharing_screen' in user ? user.sharing_screen : undefined}
+						/>
 					</div>
 				);
 			})}

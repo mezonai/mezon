@@ -47,9 +47,10 @@ const SettingRightProfile = ({ menuIsOpen, isDM }: SettingRightProfileProps) => 
 		>
 			<div className="">
 				<h1 className="text-xl font-semibold tracking-wider text-theme-primary-active">{t('profiles')}</h1>
-				<div className="flex flex-row gap-4 mt-6 mb-4">
+				<div className="mz-profile-tabs flex flex-row gap-4 my-6">
 					<button
 						onClick={handleUserSettingsClick}
+						aria-pressed={activeType === EActiveType.USER_SETTING}
 						className={`pt-1 font-medium text-base tracking-wider border-b-2 ${activeType === EActiveType.USER_SETTING ? 'border-[#155EEF] text-theme-primary-active' : 'border-transparent text-theme-primary'}`}
 						data-e2e={generateE2eId(`user_setting.profile.user_profile.button`)}
 					>
@@ -59,6 +60,7 @@ const SettingRightProfile = ({ menuIsOpen, isDM }: SettingRightProfileProps) => 
 					{!isDM || !isShowSettingFooter.isUserProfile ? (
 						<button
 							onClick={handleClanProfileClick}
+							aria-pressed={activeType === EActiveType.CLAN_SETTING}
 							className={`pt-1 font-medium text-base tracking-wider border-b-2 ${activeType === EActiveType.CLAN_SETTING ? 'border-[#155EEF] text-theme-primary-active' : 'border-transparent text-theme-primary'}`}
 							data-e2e={generateE2eId(`user_setting.profile.clan_profile.button`)}
 						>

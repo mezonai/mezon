@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "СПІС EMOJI",
+		"slotsAvailable": "Засталося {{left}} месцаў для эмодзі",
 		"delete": "Выдаліць"
 	},
 	"image": "ВЫЯВА",

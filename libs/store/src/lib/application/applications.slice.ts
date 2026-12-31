@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { getSessionUserId, isExplicitlyLoggedOutInStorage } from '@mezon/transport';
 import type { LoadingStatus } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
@@ -27,6 +28,7 @@ import {
 	UploadAttachmentRequest
 } from 'mezon-js-protobuf';
 import type { AdminSessionContext } from '../auth/adminSession';
+import { isAdminSessionExpiredError } from '../auth/adminSession';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
 import type { RootState } from '../store';
@@ -77,23 +79,30 @@ export interface IFetchAppsArg {
 	noCache?: boolean;
 }
 
+const reportNonAuthAppError = (error: unknown, label: string) => {
+	if (!isAdminSessionExpiredError(error)) {
+		captureSentryError(error, label);
+	}
+};
+
 export const fetchApplicationsCached = async (thunkAPI: AdminSessionContext, noCache = false) => {
 	const currentState = thunkAPI.getState() as RootState;
-	const applicationState = currentState[ADMIN_APPLICATIONS];
+	const applicationState = currentState?.[ADMIN_APPLICATIONS];
+	const initialSession = currentState?.auth?.session;
 
-	if (!currentState?.auth?.session) {
-		throw 'Session Empty';
-	}
-	const apiKey = createApiKey('fetchApplications', currentState.auth?.session?.token || '');
+	if (initialSession && !(typeof isExplicitlyLoggedOutInStorage === 'function' && isExplicitlyLoggedOutInStorage())) {
+		const sessionKey =
+			(typeof getSessionUserId === 'function' && getSessionUserId(initialSession)) || initialSession.user_id || initialSession.token || '';
+		const apiKey = createApiKey('fetchApplications', sessionKey);
+		const shouldForceCall = shouldForceApiCall(apiKey, applicationState?.cache, noCache);
 
-	const shouldForceCall = shouldForceApiCall(apiKey, applicationState.cache, noCache);
-
-	if (!shouldForceCall && applicationState.appsData?.apps?.length) {
-		return {
-			...applicationState.appsData,
-			fromCache: true,
-			time: applicationState.cache?.lastFetched || Date.now()
-		};
+		if (!shouldForceCall && applicationState?.appsData?.apps?.length) {
+			return {
+				...applicationState.appsData,
+				fromCache: true,
+				time: applicationState.cache?.lastFetched || Date.now()
+			};
+		}
 	}
 
 	const response = await callApiAdmin({
@@ -103,7 +112,13 @@ export const fetchApplicationsCached = async (thunkAPI: AdminSessionContext, noC
 		decodeBody: (bytes) => AppList.decode(bytes) as ApiAppList
 	});
 
-	markApiFirstCalled(apiKey);
+	const postRefreshSession = (thunkAPI.getState() as RootState)?.auth?.session ?? initialSession;
+	const postRefreshKey =
+		(postRefreshSession && typeof getSessionUserId === 'function' && getSessionUserId(postRefreshSession)) ||
+		postRefreshSession?.user_id ||
+		postRefreshSession?.token ||
+		'';
+	markApiFirstCalled(createApiKey('fetchApplications', postRefreshKey));
 
 	return {
 		...response,
@@ -113,41 +128,36 @@ export const fetchApplicationsCached = async (thunkAPI: AdminSessionContext, noC
 };
 
 export const uploadAppLogoAdmin = createAsyncThunk('adminApplication/uploadAppLogo', async (body: ApiUploadAttachmentRequest, thunkAPI) => {
-	const state = thunkAPI.getState() as RootState;
+	try {
+		const response = await callApiAdmin({
+			path: '/mezon.api.Mezon/UploadOauthFile',
+			data: UploadAttachmentRequest.encode(UploadAttachmentRequest.fromPartial(body)).finish(),
+			thunkAPI,
+			decodeBody: (bytes) => UploadAttachment.decode(bytes) as ApiUploadAttachment
+		});
 
-	if (!state?.auth?.session) {
-		throw 'Session Empty';
+		return {
+			...response,
+			fromCache: false,
+			time: Date.now()
+		};
+	} catch (error) {
+		reportNonAuthAppError(error, 'adminApplication/uploadAppLogo');
+		return thunkAPI.rejectWithValue(error);
 	}
-
-	const response = await callApiAdmin({
-		path: '/mezon.api.Mezon/UploadOauthFile',
-		data: UploadAttachmentRequest.encode(UploadAttachmentRequest.fromPartial(body)).finish(),
-		thunkAPI,
-		decodeBody: (bytes) => UploadAttachment.decode(bytes) as ApiUploadAttachment
-	});
-
-	return {
-		...response,
-		fromCache: false,
-		time: Date.now()
-	};
 });
 export const fetchApplications = createAsyncThunk('adminApplication/fetchApplications', async ({ noCache }: IFetchAppsArg = {}, thunkAPI) => {
 	try {
 		const response = await fetchApplicationsCached(thunkAPI, Boolean(noCache));
 		return response;
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/fetchApplications');
+		reportNonAuthAppError(error, 'adminApplication/fetchApplications');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
 
 export const getApplicationDetail = createAsyncThunk('adminApplication/getApplicationDetail', async ({ appId }: { appId: string }, thunkAPI) => {
 	try {
-		const state = thunkAPI.getState() as RootState;
-		if (!state.auth.session) {
-			throw 'Empty Session';
-		}
 		const response = await callApiAdmin({
 			path: '/mezon.api.Mezon/GetApp',
 			data: App.encode(App.fromPartial({ id: appId })).finish(),
@@ -158,17 +168,13 @@ export const getApplicationDetail = createAsyncThunk('adminApplication/getApplic
 		thunkAPI.dispatch(setCurrentAppId(appId));
 		return response;
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/getApplicationDetail');
+		reportNonAuthAppError(error, 'adminApplication/getApplicationDetail');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
 
 export const createChannelApp = createAsyncThunk('adminApplication/createChannelApp', async (body: ApiCreateChannelDescRequest, thunkAPI) => {
 	try {
-		const state = thunkAPI.getState() as RootState;
-		if (!state.auth.session) {
-			throw 'Empty Session';
-		}
 		const response = await callApiAdmin({
 			path: '/mezon.api.Mezon/CreateChannelDesc',
 			data: CreateChannelDescRequest.encode(CreateChannelDescRequest.fromPartial(body)).finish(),
@@ -178,17 +184,13 @@ export const createChannelApp = createAsyncThunk('adminApplication/createChannel
 
 		return response;
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/createChannelApp');
+		reportNonAuthAppError(error, 'adminApplication/createChannelApp');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
 
 export const createApplication = createAsyncThunk('adminApplication/createApplication', async (data: { request: ApiAddAppRequest }, thunkAPI) => {
 	try {
-		const state = thunkAPI.getState() as RootState;
-		if (!state.auth.session) {
-			throw 'Empty Session';
-		}
 		if (!data.request.appname?.trim()) {
 			throw 'Empty Appname ';
 		}
@@ -210,17 +212,13 @@ export const createApplication = createAsyncThunk('adminApplication/createApplic
 			return thunkAPI.rejectWithValue({});
 		}
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/createApplication');
+		reportNonAuthAppError(error, 'adminApplication/createApplication');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
 
 export const addBotChat = createAsyncThunk('adminApplication/addBotChat', async (data: { appId: string; clanId: string }, thunkAPI) => {
 	try {
-		const state = thunkAPI.getState() as RootState;
-		if (!state.auth.session) {
-			throw 'Empty Session';
-		}
 		await callApiAdmin({
 			path: '/mezon.api.Mezon/AddAppToClan',
 			data: AppClan.encode(AppClan.fromPartial({ app_id: data.appId, clan_id: data.clanId })).finish(),
@@ -228,7 +226,7 @@ export const addBotChat = createAsyncThunk('adminApplication/addBotChat', async 
 			thunkAPI
 		});
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/addBotChat');
+		reportNonAuthAppError(error, 'adminApplication/addBotChat');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
@@ -237,10 +235,6 @@ export const editApplication = createAsyncThunk(
 	'adminApplication/editApplication',
 	async (data: { request: MezonUpdateAppBody; appId: string }, thunkAPI) => {
 		try {
-			const state = thunkAPI.getState() as RootState;
-			if (!state.auth.session) {
-				throw 'Empty Session';
-			}
 			const response = await callApiAdmin({
 				path: '/mezon.api.Mezon/UpdateApp',
 				data: UpdateAppRequest.encode(UpdateAppRequest.fromPartial({ ...data.request, id: data.appId })).finish(),
@@ -251,7 +245,7 @@ export const editApplication = createAsyncThunk(
 				return response;
 			}
 		} catch (error) {
-			captureSentryError(error, 'adminApplication/editApplication');
+			reportNonAuthAppError(error, 'adminApplication/editApplication');
 			return thunkAPI.rejectWithValue(error);
 		}
 	}
@@ -259,10 +253,6 @@ export const editApplication = createAsyncThunk(
 
 export const deleteApplication = createAsyncThunk('adminApplication/deleteApplication', async ({ appId }: { appId: string }, thunkAPI) => {
 	try {
-		const state = thunkAPI.getState() as RootState;
-		if (!state.auth.session) {
-			throw 'Empty Session';
-		}
 		const response = await callApiAdmin({
 			path: '/mezon.api.Mezon/DeleteApp',
 			data: App.encode(App.fromPartial({ id: appId })).finish(),
@@ -271,7 +261,7 @@ export const deleteApplication = createAsyncThunk('adminApplication/deleteApplic
 		});
 		return response;
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/deleteApplication');
+		reportNonAuthAppError(error, 'adminApplication/deleteApplication');
 		return thunkAPI.rejectWithValue(error);
 	}
 });
@@ -280,10 +270,6 @@ export const fetchMezonOauthClient = createAsyncThunk(
 	'adminApplication/fetchMezonOauthClient',
 	async ({ appId, appName }: { appId: string; appName?: string }, thunkAPI) => {
 		try {
-			const state = thunkAPI.getState() as RootState;
-			if (!state.auth.session) {
-				throw 'Empty Session';
-			}
 			const response = await callApiAdmin({
 				path: '/mezon.api.Mezon/GetMezonOauthClient',
 				data: GetMezonOauthClientRequest.encode(
@@ -297,7 +283,7 @@ export const fetchMezonOauthClient = createAsyncThunk(
 			});
 			return response;
 		} catch (error) {
-			captureSentryError(error, 'adminApplication/fetchMezonOauthClient');
+			reportNonAuthAppError(error, 'adminApplication/fetchMezonOauthClient');
 			return thunkAPI.rejectWithValue(error);
 		}
 	}
@@ -309,10 +295,6 @@ export const editMezonOauthClient = createAsyncThunk<
 	{ rejectedMeta: { error: { toast: boolean } } }
 >('adminApplication/editMezonOauthClient', async ({ body }: { body: ApiMezonOauthClient }, thunkAPI) => {
 	try {
-		const state = thunkAPI.getState() as RootState;
-		if (!state.auth.session) {
-			throw 'Empty Session';
-		}
 		const response = await callApiAdmin({
 			path: '/mezon.api.Mezon/UpdateMezonOauthClient',
 			data: MezonOauthClient.encode(MezonOauthClient.fromPartial(body)).finish(),
@@ -321,7 +303,7 @@ export const editMezonOauthClient = createAsyncThunk<
 		});
 		return response;
 	} catch (error) {
-		captureSentryError(error, 'adminApplication/editMezonOauthClient');
+		reportNonAuthAppError(error, 'adminApplication/editMezonOauthClient');
 		return thunkAPI.rejectWithValue(error, { error: { toast: false } });
 	}
 });

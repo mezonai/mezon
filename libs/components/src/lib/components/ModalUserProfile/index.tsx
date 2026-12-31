@@ -87,6 +87,7 @@ type ModalUserProfileProps = {
 	isUserRemoved?: boolean;
 	checkAnonymous?: boolean;
 	modalControlRef?: RefObject<HTMLDivElement>;
+	onOpenHistory?: () => void;
 };
 
 export type OpenModalProps = {
@@ -117,7 +118,8 @@ const ModalUserProfile = ({
 	rootRef,
 	isUserRemoved,
 	checkAnonymous,
-	modalControlRef
+	modalControlRef,
+	onOpenHistory
 }: ModalUserProfileProps) => {
 	const { t } = useTranslation('userProfile');
 	const { userId } = useAuth();
@@ -388,7 +390,7 @@ const ModalUserProfile = ({
 		<div
 			tabIndex={-1}
 			ref={profileRef}
-			className={`mz-profile-card outline-none ${classWrapper ?? ''} ${isDM && isOwnProfile && !isFooterProfile && !isDmPanel ? 'max-h-[100dvh] overflow-y-auto' : ''}`}
+			className={`mz-profile-card outline-none ${classWrapper ?? ''} ${isOwnProfile && !isFooterProfile && !isDmPanel ? 'max-h-[100dvh] overflow-y-auto' : ''}`}
 			onClick={() => setOpenModal(initOpenModal)}
 		>
 			<ProfileCover
@@ -473,7 +475,12 @@ const ModalUserProfile = ({
 					)}
 
 					{isFooterProfile ? (
-						<StatusProfile userById={userProfile?.user as ChannelMembersEntity} modalRef={modalRef} onClose={onClose} />
+						<StatusProfile
+							userById={userProfile?.user as ChannelMembersEntity}
+							modalRef={modalRef}
+							onClose={onClose}
+							onOpenHistory={onOpenHistory}
+						/>
 					) : (
 						mode !== 4 && mode !== 3 && !isDM && userById && <RoleUserProfile userID={userID} />
 					)}

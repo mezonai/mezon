@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "DANH SÁCH EMOJI",
+		"slotsAvailable": "CÒN {{left}} CHỖ TRỐNG CHO EMOJI",
 		"delete": "Xóa"
 	},
 	"image": "HÌNH ẢNH",

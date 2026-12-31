@@ -1,5 +1,6 @@
 import { useEnsureClanMembers } from '@mezon/core';
 import {
+	emojiSuggestionActions,
 	selectCurrentClanId,
 	selectCurrentClanProPlan,
 	selectEmojiByClanId,
@@ -10,7 +11,7 @@ import {
 import { generateE2eId, getClanUploadLimits } from '@mezon/utils';
 import type { ClanEmoji } from 'mezon-js';
 import type { RefObject } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { ModalErrorTypeUpload, ModalLayout, ModalOverData } from '../../../components';
@@ -18,18 +19,24 @@ import ModalSticker, { EGraphicType } from '../SettingSticker/ModalEditSticker';
 import SettingEmojiList from './SettingEmojiList';
 
 const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) => {
-	const { t } = useTranslation('clanSettings');
+	const { t } = useTranslation(['clanSettings', 'clanEmojiSetting']);
 	const currentClanId = useSelector(selectCurrentClanId);
 	const isClanPro = useSelector(selectCurrentClanProPlan);
 	const emojiLimit = getClanUploadLimits(isClanPro, false).emojis;
 	const [openModal, setOpenModal] = useState(false);
 	const [openModalType, setOpenModalType] = useState(false);
 	const emojiList = useAppSelector((state) => selectEmojiByClanId(state, currentClanId || ''));
+	const usedEmojiCount = emojiList.filter((emoji) => !emoji.is_for_sale).length;
+	const left = Math.max(0, emojiLimit - usedEmojiCount);
 	const creatorIds = useMemo(() => emojiList.map((emoji) => emoji.creator_id), [emojiList]);
 	useEnsureClanMembers(currentClanId, creatorIds);
 	const [selectedEmoji, setSelectedEmoji] = useState<ClanEmoji | null>(null);
 	const [isOpenEditModal, setIsOpenEditModal] = useState<boolean>(false);
 	const dispatch = useAppDispatch();
+
+	useEffect(() => {
+		if (currentClanId) dispatch(emojiSuggestionActions.fetchEmoji({ clanId: currentClanId }));
+	}, [dispatch, currentClanId]);
 
 	const handleOpenUpdateEmojiModal = (emoji: ClanEmoji) => {
 		setSelectedEmoji(emoji);
@@ -75,6 +82,7 @@ const SettingEmoji = ({ parentRef }: { parentRef: RefObject<HTMLDivElement> }) =
 				</div>
 			</div>
 
+			<p className="font-bold text-xs uppercase text-theme-primary-active mb-3">{t('clanEmojiSetting:emojiList.slotsAvailable', { left })}</p>
 			<SettingEmojiList title={t('emoji.title')} emojiList={emojiList} onUpdateEmoji={handleOpenUpdateEmojiModal} />
 
 			<ModalErrorTypeUpload open={openModalType} onClose={() => setOpenModalType(false)} />

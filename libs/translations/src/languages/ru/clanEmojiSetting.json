@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "СПИСОК ЭМОДЗИ",
+		"slotsAvailable": "ЭМОДЗИ {{left}} ДОСТУПНЫЕ СЛОТЫ",
 		"delete": "Удалить"
 	},
 	"image": "ИЗОБРАЖЕНИЕ",
