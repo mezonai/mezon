@@ -71,32 +71,27 @@ function stopTrack(track: MediaStreamTrack | null): null {
 	return null;
 }
 
-function resolveRoomFromJwtOrScoped(token: string, scopedRoom: string, channelId: string): string | number {
+function resolveRoomFromJwtOrScoped(token: string, scopedRoom: string, _channelId: string): string | number {
 	const parts = token.split('.');
 	if (parts.length !== 3) return scopedRoom;
+	let claims: { room?: unknown };
 	try {
 		const b64 = parts[1]!.replace(/-/g, '+').replace(/_/g, '/');
 		const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=');
-		const claims = JSON.parse(atob(padded)) as { room?: unknown };
-		const claimed =
-			typeof claims.room === 'number' && Number.isFinite(claims.room)
-				? String(claims.room)
-				: typeof claims.room === 'string' && claims.room
-					? claims.room
-					: '';
-		if (claimed) {
-			if (channelId && claimed === channelId && scopedRoom !== channelId) {
-				throw new Error('Private Capp voice token must be scoped to Capp room, not channel voice room');
-			}
-			return typeof claims.room === 'number' ? claims.room : claimed;
-		}
-	} catch (err) {
-		if (err instanceof Error && err.message.includes('Private Capp voice token')) {
-			throw err;
-		}
-		// Fall back to scoped room name for opaque/dev tokens.
+		claims = JSON.parse(atob(padded)) as { room?: unknown };
+	} catch {
+		throw new Error('Private Capp voice token must be scoped to the requested Capp room (server private voice room support required)');
 	}
-	return scopedRoom;
+	const claimed =
+		typeof claims?.room === 'number' && Number.isFinite(claims.room)
+			? String(claims.room)
+			: typeof claims?.room === 'string' && claims.room
+				? claims.room
+				: '';
+	if (!claimed || claimed !== scopedRoom) {
+		throw new Error('Private Capp voice token must be scoped to the requested Capp room (server private voice room support required)');
+	}
+	return typeof claims.room === 'number' ? claims.room : claimed;
 }
 
 function parseWebSocketUrl(rawUrl: string): URL {
@@ -1088,6 +1083,13 @@ export class CappPrivateVoiceController implements CappPrivateVoiceBridge {
 				await this.attachOrReplaceUplink('audio', null);
 				this.localMicTrack = stopTrack(this.localMicTrack);
 			}
+			if (this.disposed || myEpoch !== this.sessionEpoch || (enabled && this.snapshot.state !== 'connected')) {
+				this.localMicTrack = stopTrack(this.localMicTrack);
+				if (enabled) {
+					throw new Error('Private voice session no longer active');
+				}
+				return this.getSnapshot();
+			}
 			if (this.ws?.readyState === WebSocket.OPEN) {
 				this.ws.send(JSON.stringify({ type: 'mute', is_mute: !enabled }));
 			}
@@ -1123,6 +1125,13 @@ export class CappPrivateVoiceController implements CappPrivateVoiceBridge {
 			} else {
 				await this.attachOrReplaceUplink('camera', null);
 				this.localCamTrack = stopTrack(this.localCamTrack);
+			}
+			if (this.disposed || myEpoch !== this.sessionEpoch || (enabled && this.snapshot.state !== 'connected')) {
+				this.localCamTrack = stopTrack(this.localCamTrack);
+				if (enabled) {
+					throw new Error('Private voice session no longer active');
+				}
+				return this.getSnapshot();
 			}
 			if (this.ws?.readyState === WebSocket.OPEN) {
 				this.ws.send(JSON.stringify({ type: 'camera', active: Boolean(enabled) }));
@@ -1169,6 +1178,14 @@ export class CappPrivateVoiceController implements CappPrivateVoiceBridge {
 				this.clearLocalScreenEndedListener();
 				await this.attachOrReplaceUplink('screen', null);
 				this.localScreenTrack = stopTrack(this.localScreenTrack);
+			}
+			if (this.disposed || myEpoch !== this.sessionEpoch || (enabled && this.snapshot.state !== 'connected')) {
+				this.clearLocalScreenEndedListener();
+				this.localScreenTrack = stopTrack(this.localScreenTrack);
+				if (enabled) {
+					throw new Error('Private voice session no longer active');
+				}
+				return this.getSnapshot();
 			}
 			if (this.ws?.readyState === WebSocket.OPEN) {
 				this.ws.send(JSON.stringify({ type: 'share_screen', active: Boolean(enabled) }));

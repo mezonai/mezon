@@ -7,7 +7,12 @@ import type * as NodeUtilModule from 'node:util';
 import zlib from 'node:zlib';
 import type * as ReactModule from 'react';
 import type { CappHostView as CappHostViewComponent } from './CappHostView';
-import type { CapId as CapIdMap, CapStatus as CapStatusMap, ControlMsgType as ControlMsgTypeMap } from './cappProtocol';
+import type {
+	CapId as CapIdMap,
+	CapStatus as CapStatusMap,
+	ControlMsgType as ControlMsgTypeMap,
+	ThemeTokenSet as ThemeTokenSetMap
+} from './cappProtocol';
 
 let mockTheme = 'light';
 let mockUserId = 'user-1';
@@ -36,6 +41,7 @@ let CONTROL_MAGIC: number;
 let ControlMsgType: typeof ControlMsgTypeMap;
 let CapId: typeof CapIdMap;
 let CapStatus: typeof CapStatusMap;
+let ThemeTokenSet: typeof ThemeTokenSetMap;
 let clearInMemoryCappKvForTests: () => void;
 
 jest.mock(
@@ -264,6 +270,7 @@ describe('CappHostView', () => {
 			Opcode,
 			PROTOCOL_VERSION,
 			PropId,
+			ThemeTokenSet,
 			TypeTag,
 			clearCappVersionCodeStoreForTests,
 			deriveScopedVideoParticipantId,
@@ -276,6 +283,7 @@ describe('CappHostView', () => {
 		mockTheme = 'light';
 		mockUserId = 'user-1';
 		mockGenerateAppUserHash = jest.fn((..._args: unknown[]) => ({ type: 'channelApp/generateAppUserHash' }));
+		mockGenerateMeetToken.mockClear();
 		mockDispatchImpl = jest.fn((..._args: unknown[]) => ({
 			unwrap: async () => ({ web_app_data: '' })
 		}));
@@ -360,6 +368,64 @@ describe('CappHostView', () => {
 		expect(attachShadowSpy).toHaveBeenCalledTimes(1);
 		expect(mountDiv.getAttribute('data-theme')).toBe('dark');
 		expect(iframe.getAttribute('srcdoc') ?? iframe.srcdoc).toBe(initialSrcDoc);
+	});
+
+	it('maps sunrise and cisher themes via ThemeManager to light (ThemeTokenSet.LIGHT in HOST_UPDATE)', async () => {
+		mockTheme = 'sunrise';
+		const mzaBytes = makeTestMza('window.__THEME_TEST__ = true;');
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mzaBytes.buffer.slice(mzaBytes.byteOffset, mzaBytes.byteOffset + mzaBytes.byteLength)
+		})) as unknown as typeof fetch;
+
+		const appChannel = { app_id: 'app-theme', channel_id: 'chan-theme', app_url: 'https://cdn.mezon.ai/apps/theme.mza' };
+		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/theme.mza" />);
+
+		const iframe = await waitFor(() => {
+			const el = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+			expect(el).not.toBeNull();
+			return el!;
+		});
+
+		const sent: Array<{ type: string; payload: unknown }> = [];
+		Object.defineProperty(iframe.contentWindow, 'postMessage', {
+			value: (msg: { type: string; payload: unknown }) => sent.push(msg),
+			configurable: true
+		});
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:sandbox-ready', payload: { ok: true } }
+				})
+			);
+		});
+
+		const mountDiv = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
+		expect(mountDiv.getAttribute('data-theme')).toBe('light');
+		const hostUpdates = () =>
+			sent.filter(
+				(m): m is { type: string; payload: Uint8Array } =>
+					m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.HOST_UPDATE
+			);
+		expect(hostUpdates()).toHaveLength(1);
+		expect(hostUpdates()[0]!.payload[30]).toBe(ThemeTokenSet.LIGHT);
+
+		await act(async () => {
+			setMockTheme('abyss_dark');
+		});
+		expect(mountDiv.getAttribute('data-theme')).toBe('dark');
+		expect(hostUpdates()).toHaveLength(2);
+		expect(hostUpdates()[1]!.payload[30]).toBe(ThemeTokenSet.DARK);
+
+		await act(async () => {
+			setMockTheme('cisher');
+		});
+		expect(mountDiv.getAttribute('data-theme')).toBe('light');
+		expect(hostUpdates()).toHaveLength(3);
+		expect(hostUpdates()[2]!.payload[30]).toBe(ThemeTokenSet.LIGHT);
 	});
 
 	it('isolates KV calls per userId and rejects KV access with PERMISSION_DENIED when unauthenticated', async () => {
@@ -773,6 +839,24 @@ describe('CappHostView', () => {
 		const res3 = decodeCapResult(sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 3)!.payload);
 		expect((res3.payload as { queryId: string }).queryId).toBe('q-2');
 		expect(hashCallCount).toBe(2);
+
+		// Immediate sequential forceRefresh=true within cooldown returns RATE_LIMITED without a second generateAppUserHash RPC.
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe1.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(31, CapId.AUTH, 2, { forceRefresh: true }) }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 31)).toBe(true);
+		});
+		const resRateLimited = decodeCapResult(
+			sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 31)!.payload
+		);
+		expect(resRateLimited.status).toBe(CapStatus.RATE_LIMITED);
+		expect(hashCallCount).toBe(2);
 		first.unmount();
 
 		// Empty auth_audiences rejects CapId.AUTH with PERMISSION_DENIED.
@@ -1128,7 +1212,7 @@ describe('CappHostView', () => {
 		const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
 		const gestureTok = new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
 
-		// Join with valid gesture -> requests private scoped room `capp:app-voice:match-1` and shows host voice bar
+		// Join with valid gesture -> prompts host consent dialog first (does not call generateMeetToken until approved)
 		await act(async () => {
 			window.dispatchEvent(
 				new MessageEvent('message', {
@@ -1139,6 +1223,20 @@ describe('CappHostView', () => {
 					}
 				})
 			);
+		});
+		const consentDialog = await waitFor(() => {
+			const dlg = container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement | null;
+			expect(dlg).not.toBeNull();
+			return dlg!;
+		});
+		expect(consentDialog.getAttribute('role')).toBe('dialog');
+		expect(consentDialog.getAttribute('aria-modal')).toBe('true');
+		expect(consentDialog.textContent).toContain('match-1');
+		expect(mockGenerateMeetToken).not.toHaveBeenCalled();
+
+		const allowBtn = container.querySelector('[data-testid="capp-private-voice-consent-allow"]') as HTMLButtonElement;
+		await act(async () => {
+			allowBtn.click();
 		});
 		await waitFor(() => {
 			const res = sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52);
@@ -1155,7 +1253,132 @@ describe('CappHostView', () => {
 			leaveBtn.click();
 		});
 		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-bar"]')).toBeNull());
+
+		// Declining consent via Cancel rejects with PERMISSION_DENIED without calling generateMeetToken
+		await act(async () => {
+			btn.click();
+		});
+		const uiEvt2 = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+		const gestureTok2 = new DataView(uiEvt2.payload.buffer, uiEvt2.payload.byteOffset, uiEvt2.payload.byteLength).getBigUint64(19, true);
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: {
+						type: 'mezon:capp:cap-call',
+						payload: encodeCapCall(53, CapId.MEDIA, 5, { roomKey: 'match-2', audio: true, video: true }, gestureTok2)
+					}
+				})
+			);
+		});
+		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+		const cancelBtn = container.querySelector('[data-testid="capp-private-voice-consent-cancel"]') as HTMLButtonElement;
+		await act(async () => {
+			cancelBtn.click();
+		});
+		await waitFor(() => {
+			const res = sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 53);
+			expect(res).toBeDefined();
+		});
+		const cancelRes = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 53)!.payload);
+		expect(cancelRes.status).toBe(CapStatus.PERMISSION_DENIED);
+		expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+		expect(requestedRooms).toEqual(['capp:app-voice:match-1']);
 		unmount();
+	});
+
+	it('isolates sfu_voice_room when sfu_remote_video is false: omits sfu_remote_video and ignores same-clan/same-channel normal calls', async () => {
+		clearCappRemoteVideoState();
+		try {
+			const trackObj = { id: 'global-cam-track' } as unknown as MediaStreamTrack;
+			publishCappRemoteVideoState({
+				callActive: true,
+				clanId: 'clan-1',
+				roomId: 'chan-iso',
+				entries: [
+					{
+						peerKey: 'peer-global',
+						displayName: 'Global Caller',
+						source: 'camera',
+						enabled: true,
+						muted: false,
+						track: trackObj
+					}
+				]
+			});
+
+			const mza = makeTestMza('console.log("voice-only");', 0, {
+				sfu_voice_room: true,
+				sfu_remote_video: false
+			});
+			global.fetch = jest.fn(async () => ({
+				ok: true,
+				status: 200,
+				arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+			})) as unknown as typeof fetch;
+
+			const { container, unmount } = render(
+				<CappHostView
+					appChannel={{ app_id: 'app-iso', channel_id: 'chan-iso', clan_id: 'clan-1' }}
+					bundleUrl="https://cdn.mezon.ai/apps/voice-only.mza"
+				/>
+			);
+			const iframe = await waitFor(() => {
+				const el = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+				expect(el).not.toBeNull();
+				return el!;
+			});
+			const sent: Array<{ type: string; payload: Uint8Array }> = [];
+			Object.defineProperty(iframe.contentWindow, 'postMessage', {
+				value: (msg: { type: string; payload: Uint8Array }) => sent.push(msg),
+				configurable: true
+			});
+
+			await act(async () => {
+				window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+			});
+			const initMsg = sent.find((m) => m.type === 'mezon:capp:init') as unknown as {
+				type: string;
+				payload: { supportedFeatures: string[] };
+			};
+			expect(initMsg.payload.supportedFeatures).toContain('sfu_voice_room');
+			expect(initMsg.payload.supportedFeatures).not.toContain('sfu_remote_video');
+
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(61, CapId.MEDIA, 3, {}) }
+					})
+				);
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(62, CapId.MEDIA, 4, {}) }
+					})
+				);
+			});
+
+			const findCapRes = (reqId: number) =>
+				sent
+					.filter(isCapMsgPayload)
+					.map((m) => decodeHostControlMessage(m.payload))
+					.find((m) => m.reqId === reqId);
+
+			await waitFor(() => {
+				expect(findCapRes(61)).toBeDefined();
+				expect(findCapRes(62)).toBeDefined();
+			});
+
+			expect(findCapRes(61)?.status).toBe(CapStatus.OK);
+			expect(findCapRes(61)?.payload).toEqual({ callActive: false, tracks: [] });
+
+			expect(findCapRes(62)?.status).toBe(CapStatus.OK);
+			expect(findCapRes(62)?.payload).toEqual({ subscribed: true, snapshot: { callActive: false, tracks: [] } });
+			unmount();
+		} finally {
+			clearCappRemoteVideoState();
+		}
 	});
 
 	it('fails closed on non-MZA bundles or bad signatures, injects stage CSP without retained flash, and enforces channel reload & scoped IDs', async () => {

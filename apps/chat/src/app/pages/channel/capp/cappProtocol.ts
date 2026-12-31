@@ -3972,7 +3972,8 @@ export function parseMezonWebAppDataAssertion(
 			authDate = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 		} else if (key === 'user') {
 			try {
-				const obj = JSON.parse(val) as Record<string, unknown>;
+				const safeUserJson = val.replace(/("id"\s*:\s*)(-?\d{16,})(?=[,\s}])/g, '$1"$2"');
+				const obj = JSON.parse(safeUserJson) as Record<string, unknown>;
 				if (obj && typeof obj === 'object') {
 					const id = typeof obj.id === 'number' || typeof obj.id === 'string' ? String(obj.id) : '';
 					const username = typeof obj.username === 'string' ? obj.username : '';
@@ -3992,7 +3993,8 @@ export function parseMezonWebAppDataAssertion(
 		}
 	}
 
-	const id = parsedUser.id || fallbackUser?.id || '';
+	const fallbackId = typeof fallbackUser?.id === 'string' ? fallbackUser.id.trim() : '';
+	const id = fallbackId || parsedUser.id || '';
 	const username = parsedUser.username || fallbackUser?.username || '';
 	const displayName = parsedUser.displayName || fallbackUser?.displayName || username || id || 'Mezon User';
 	const avatarUrl = parsedUser.avatarUrl || fallbackUser?.avatarUrl;

@@ -1556,7 +1556,7 @@ describe('mezon-capp Web host protocol', () => {
 
 		const parsedAssertion = parseMezonWebAppDataAssertion(
 			'query_id=q-web&user=%7B%22id%22%3A%2242%22%2C%22username%22%3A%22alice%22%2C%22display_name%22%3A%22Alice+W%22%7D&auth_date=1767000000&signature=c2ln&hash=abcd',
-			{ id: 'fallback' },
+			{ id: '42' },
 			240_000,
 			1_767_000_000_000
 		);
@@ -1572,6 +1572,13 @@ describe('mezon-capp Web host protocol', () => {
 				displayName: 'Alice W'
 			}
 		});
+
+		const bigIntWebAppData =
+			'query_id=q-big&user=%7B%22id%22%3A1840662021050208256%2C%22username%22%3A%22big%22%7D&auth_date=1767000000&hash=abcd';
+		expect(parseMezonWebAppDataAssertion(bigIntWebAppData, { id: '1840662021050208256' }, 240_000, 1_767_000_000_000).user.id).toBe(
+			'1840662021050208256'
+		);
+		expect(parseMezonWebAppDataAssertion(bigIntWebAppData, undefined, 240_000, 1_767_000_000_000).user.id).toBe('1840662021050208256');
 
 		await expect(
 			executeCappNetFetch(
@@ -2199,6 +2206,96 @@ describe('mezon-capp Web host protocol', () => {
 			ws.onmessage?.({ data: JSON.stringify({ type: 'peer_left', peer_id: 'p-2' }) });
 			expect(createdAudios[0]!.remove).toHaveBeenCalledTimes(1);
 			ctrl.dispose();
+
+			// #8: Reject JWT with mismatched room, missing room, or malformed claims; accept exact 'capp:app-v:m1'
+			const mismatchedRoomToken = `h.${Buffer.from(JSON.stringify({ room: 'other-room' })).toString('base64url')}.s`;
+			const missingRoomToken = `h.${Buffer.from(JSON.stringify({ sub: 'u1' })).toString('base64url')}.s`;
+			const malformedJwt = 'h.not-valid-json!.s';
+			const exactRoomToken = `h.${Buffer.from(JSON.stringify({ room: 'capp:app-v:m1' })).toString('base64url')}.s`;
+			for (const badToken of [mismatchedRoomToken, missingRoomToken, malformedJwt]) {
+				const badJwtCtrl = new CappPrivateVoiceController({
+					appId: 'app-v',
+					channelId: 'ch-main',
+					userId: 'u1',
+					displayName: 'Alice',
+					requestMeetToken: async () => ({ token: badToken, url: '' })
+				});
+				await expect(badJwtCtrl.join({ roomKey: 'm1', audio: false, video: false })).rejects.toThrow(
+					/Private Capp voice token must be scoped to the requested Capp room/
+				);
+				badJwtCtrl.dispose();
+			}
+			const exactJwtCtrl = new CappPrivateVoiceController({
+				appId: 'app-v',
+				channelId: 'ch-main',
+				userId: 'u1',
+				displayName: 'Alice',
+				requestMeetToken: async () => ({ token: exactRoomToken, url: '' })
+			});
+			const exactSnap = await exactJwtCtrl.join({ roomKey: 'm1', audio: false, video: false });
+			expect(exactSnap.state).toBe('connected');
+			expect(exactSnap.roomKey).toBe('m1');
+			exactJwtCtrl.dispose();
+
+			// #9: leave() / dispose() during pending setCameraEnabled(true) & setScreenShareEnabled(true) stops tracks and rejects
+			let resolveCamGum!: (s: MediaStream) => void;
+			let notifyCamGum!: () => void;
+			const camGumCalled = new Promise<void>((r) => {
+				notifyCamGum = r;
+			});
+			const camTrack = { id: 'cam-1', kind: 'video', stop: () => stoppedTracks.push('cam-1') } as unknown as MediaStreamTrack;
+			const camCtrl = new CappPrivateVoiceController({
+				appId: 'app-v',
+				channelId: 'ch-main',
+				userId: 'u1',
+				displayName: 'Alice',
+				requestMeetToken: async () => ({ token: 'tok', url: '' }),
+				mediaDevices: {
+					getUserMedia: () => {
+						notifyCamGum();
+						return new Promise<MediaStream>((resolve) => {
+							resolveCamGum = resolve;
+						});
+					}
+				}
+			});
+			await camCtrl.join({ roomKey: 'm-cam', audio: false, video: false });
+			const camEnableProm = camCtrl.setCameraEnabled(true);
+			await camGumCalled;
+			await camCtrl.leave();
+			resolveCamGum({ getVideoTracks: () => [camTrack], getTracks: () => [camTrack] } as unknown as MediaStream);
+			await expect(camEnableProm).rejects.toThrow(/Private voice session no longer active/);
+			expect(stoppedTracks).toContain('cam-1');
+			camCtrl.dispose();
+
+			let resolveScreenGdm!: (s: MediaStream) => void;
+			let notifyScreenGdm!: () => void;
+			const screenGdmCalled = new Promise<void>((r) => {
+				notifyScreenGdm = r;
+			});
+			const screenTrack = { id: 'scr-1', kind: 'video', stop: () => stoppedTracks.push('scr-1') } as unknown as MediaStreamTrack;
+			const scrCtrl = new CappPrivateVoiceController({
+				appId: 'app-v',
+				channelId: 'ch-main',
+				userId: 'u1',
+				displayName: 'Alice',
+				requestMeetToken: async () => ({ token: 'tok', url: '' }),
+				mediaDevices: {
+					getDisplayMedia: () => {
+						notifyScreenGdm();
+						return new Promise<MediaStream>((resolve) => {
+							resolveScreenGdm = resolve;
+						});
+					}
+				}
+			});
+			await scrCtrl.join({ roomKey: 'm-scr', audio: false, video: false });
+			const scrEnableProm = scrCtrl.setScreenShareEnabled(true);
+			await screenGdmCalled;
+			scrCtrl.dispose();
+			resolveScreenGdm({ getVideoTracks: () => [screenTrack], getTracks: () => [screenTrack] } as unknown as MediaStream);
+			await expect(scrEnableProm).rejects.toThrow(/Private voice session no longer active/);
+			expect(stoppedTracks).toContain('scr-1');
 		} finally {
 			if (originalWs !== undefined) Object.defineProperty(globalThis, 'WebSocket', { value: originalWs, configurable: true, writable: true });
 			else delete (globalThis as Record<string, unknown>).WebSocket;

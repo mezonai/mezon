@@ -7,6 +7,7 @@ import {
 	selectTheme,
 	useAppDispatch
 } from '@mezon/store';
+import { ThemeManager } from '@mezon/themes';
 import { Loading } from '@mezon/ui';
 import { getCappRemoteVideoState, subscribeCappRemoteVideoState, type ApiChannelAppResponseExtend } from '@mezon/utils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -150,6 +151,15 @@ async function readBoundedResponseBytes(resp: Response, maxBytes: number): Promi
 	return bytes;
 }
 
+interface PendingVoiceJoinRequest {
+	reqId: number;
+	appName: string;
+	roomKey: string;
+	audio: boolean;
+	video: boolean;
+	resolve: (approved: boolean) => void;
+}
+
 interface CappHostViewProps {
 	appChannel: ApiChannelAppResponseExtend;
 	bundleUrl: string;
@@ -218,8 +228,13 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const [privateVoiceState, setPrivateVoiceState] = useState<VoiceSessionSnapshot>(() =>
 			cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT)
 		);
+		const [pendingVoiceJoin, setPendingVoiceJoin] = useState<PendingVoiceJoinRequest | null>(null);
+		const pendingVoiceJoinRef = useRef<PendingVoiceJoinRequest | null>(null);
+		pendingVoiceJoinRef.current = pendingVoiceJoin;
+		const appNameRef = useRef(appChannel.app_name);
+		appNameRef.current = appChannel.app_name;
 
-		const themeMode: 'light' | 'dark' = appearanceTheme === 'light' ? 'light' : 'dark';
+		const themeMode: 'light' | 'dark' = ThemeManager.getAppearanceType(appearanceTheme);
 		const themeModeRef = useRef(themeMode);
 		themeModeRef.current = themeMode;
 		const onGetAuthTokenRef = useRef(onGetAuthToken);
@@ -383,6 +398,8 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			setPrivateVoiceState(cloneVoiceSessionSnapshot(voiceSessionSnapshot));
 			setVoiceError('');
 
+			const FORCE_REFRESH_COOLDOWN_MS = 5_000;
+			let lastForceRefreshMs = 0;
 			let cachedHostAssertion: HostSessionAssertion | null = null;
 			let inFlightHostSession: Promise<HostSessionAssertion> | null = null;
 			let inFlightForceHostSession: Promise<HostSessionAssertion> | null = null;
@@ -399,6 +416,15 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				}
 				if (forceRefresh && inFlightForceHostSession) {
 					return inFlightForceHostSession;
+				}
+				if (forceRefresh && lastForceRefreshMs > 0 && nowMs - lastForceRefreshMs < FORCE_REFRESH_COOLDOWN_MS) {
+					throw Object.assign(new Error('Host auth forceRefresh rate limited; wait before retrying'), {
+						code: CapStatus.RATE_LIMITED,
+						isCappCapError: true
+					});
+				}
+				if (forceRefresh) {
+					lastForceRefreshMs = nowMs;
 				}
 
 				const mySeq = ++hostSessionSeq;
@@ -648,6 +674,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				}
 				remoteVideoSubs.delete(reqId);
 				voiceSessionSubs.delete(reqId);
+				if (pendingVoiceJoinRef.current?.reqId === reqId) {
+					pendingVoiceJoinRef.current.resolve(false);
+				}
 				const netCtrl = inFlightNetControllers.get(reqId);
 				if (netCtrl) {
 					inFlightNetControllers.delete(reqId);
@@ -957,6 +986,41 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 									}
 									const audio = call.payload.audio !== false;
 									const video = Boolean(call.payload.video);
+									if (pendingVoiceJoinRef.current) {
+										throw Object.assign(new Error('Private voice room confirmation already pending'), {
+											code: CapStatus.RATE_LIMITED,
+											isCappCapError: true
+										});
+									}
+									const displayAppName = appNameRef.current ? `${appNameRef.current} (${bundle.manifest.id})` : bundle.manifest.id;
+									const approved = await new Promise<boolean>((resolve) => {
+										let settled = false;
+										const settle = (ok: boolean) => {
+											if (settled) return;
+											settled = true;
+											if (pendingVoiceJoinRef.current?.reqId === call.reqId) {
+												pendingVoiceJoinRef.current = null;
+												setPendingVoiceJoin(null);
+											}
+											resolve(ok);
+										};
+										const pendingReq: PendingVoiceJoinRequest = {
+											reqId: call.reqId,
+											appName: displayAppName,
+											roomKey,
+											audio,
+											video,
+											resolve: settle
+										};
+										pendingVoiceJoinRef.current = pendingReq;
+										setPendingVoiceJoin(pendingReq);
+									});
+									if (disposed || !approved) {
+										throw Object.assign(new Error('User declined private voice room access'), {
+											code: CapStatus.PERMISSION_DENIED,
+											isCappCapError: true
+										});
+									}
 									await voiceController.join({ roomKey, audio, video });
 									pushVoiceSessionUpdate();
 									result = voiceSessionSnapshot;
@@ -1150,6 +1214,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				remoteVideoSubs.clear();
 				voiceSessionSubs.clear();
 				audioMeterSubs.clear();
+				if (pendingVoiceJoinRef.current) {
+					pendingVoiceJoinRef.current.resolve(false);
+				}
 				voiceControllerRef.current = null;
 				setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
 				voiceController?.dispose();
@@ -1298,6 +1365,51 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					</div>
 				) : null}
 				<div ref={mountRef} className="w-full h-full" />
+				{pendingVoiceJoin ? (
+					<div
+						data-testid="capp-private-voice-consent-dialog"
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="capp-private-voice-consent-title"
+						className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-4"
+					>
+						<div className="w-full max-w-sm rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
+							<h3 id="capp-private-voice-consent-title" className="text-sm font-semibold text-theme-primary-active">
+								Join Private Voice Room?
+							</h3>
+							<p className="mt-2 text-xs text-theme-primary">
+								<span className="font-medium">{pendingVoiceJoin.appName}</span> requests access to join private room{' '}
+								<span className="font-mono">{pendingVoiceJoin.roomKey}</span> (
+								{pendingVoiceJoin.audio && pendingVoiceJoin.video
+									? 'Microphone & Camera'
+									: pendingVoiceJoin.audio
+										? 'Microphone'
+										: pendingVoiceJoin.video
+											? 'Camera'
+											: 'Listen only'}
+								).
+							</p>
+							<div className="mt-4 flex justify-end gap-2">
+								<button
+									type="button"
+									data-testid="capp-private-voice-consent-cancel"
+									onClick={() => pendingVoiceJoin.resolve(false)}
+									className="rounded px-3 py-1.5 text-xs border border-theme-primary"
+								>
+									Cancel
+								</button>
+								<button
+									type="button"
+									data-testid="capp-private-voice-consent-allow"
+									onClick={() => pendingVoiceJoin.resolve(true)}
+									className="rounded px-3 py-1.5 text-xs bg-indigo-600 text-white font-medium"
+								>
+									Allow &amp; Join
+								</button>
+							</div>
+						</div>
+					</div>
+				) : null}
 			</div>
 		);
 	}

@@ -25,7 +25,6 @@ import type {
 	ChannelUpdatedEvent
 } from 'mezon-js';
 import { ChannelType } from 'mezon-js';
-import { createTransform } from 'redux-persist';
 import { appActions } from '../app/app.slice';
 import type { CacheMetadata } from '../cache-metadata';
 import { createApiKey, createCacheMetadata, markApiFirstCalled, shouldForceApiCall } from '../cache-metadata';
@@ -1740,12 +1739,9 @@ export const channelsSlice = createSlice({
 				state.byClans[clanId].favoriteChannelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
 			})
 			.addCase('auth/setLogout', (state) => {
-				for (const clan of Object.values(state.byClans)) {
-					if (clan) {
-						clan.appFocused = {};
-						clan.appChannelsListShowOnPopUp = [];
-					}
-				}
+				state.byClans = {};
+				state.loadingStatus = 'not loaded';
+				state.socketStatus = 'not loaded';
 			})
 			.addMatcher(
 				(action): action is PayloadAction<string> => action.type === 'clans/setCurrentClanId',
@@ -1761,45 +1757,6 @@ export const channelsSlice = createSlice({
 			);
 	}
 });
-
-export const channelsPersistTransform = createTransform<ChannelsState['byClans'], ChannelsState['byClans'], ChannelsState>(
-	(inboundByClans) => {
-		if (!inboundByClans || typeof inboundByClans !== 'object') {
-			return inboundByClans;
-		}
-		return Object.fromEntries(
-			Object.entries(inboundByClans).map(([clanId, clan]) => [
-				clanId,
-				clan && typeof clan === 'object'
-					? {
-							...clan,
-							appFocused: {},
-							appChannelsListShowOnPopUp: []
-						}
-					: clan
-			])
-		);
-	},
-	(outboundByClans) => {
-		if (!outboundByClans || typeof outboundByClans !== 'object') {
-			return outboundByClans;
-		}
-		return Object.fromEntries(
-			Object.entries(outboundByClans).map(([clanId, clan]) => [
-				clanId,
-				clan && typeof clan === 'object'
-					? {
-							...clan,
-							fetchChannelSuccess: false,
-							appFocused: {},
-							appChannelsListShowOnPopUp: []
-						}
-					: clan
-			])
-		);
-	},
-	{ whitelist: ['byClans'] }
-);
 
 /*
  * Export reducer for store configuration.
