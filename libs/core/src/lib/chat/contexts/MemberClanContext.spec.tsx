@@ -798,7 +798,103 @@ describe('MemberProvider remote member search', () => {
 		renderer.unmount();
 	});
 
-	it('omits removed members and appends newly added members sorted among themselves without reshuffling existing rows', async () => {
+	it('re-sorts all members by name when next page or newly joined members arrive with no search active', () => {
+		mockLocalMembers = [
+			{
+				id: 'u-charlie',
+				clan_nick: 'Charlie',
+				user: { id: 'u-charlie', username: 'charlie', display_name: 'Charlie' }
+			},
+			{
+				id: 'u-zara',
+				clan_nick: 'Zara',
+				user: { id: 'u-zara', username: 'zara', display_name: 'Zara' }
+			}
+		];
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSort('name');
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-charlie', 'u-zara']);
+
+		mockLocalMembers = [
+			...mockLocalMembers,
+			{
+				id: 'u-alice',
+				clan_nick: 'Alice',
+				user: { id: 'u-alice', username: 'alice', display_name: 'Alice' }
+			},
+			{
+				id: 'u-mike',
+				clan_nick: 'Mike',
+				user: { id: 'u-mike', username: 'mike', display_name: 'Mike' }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-alice', 'u-charlie', 'u-mike', 'u-zara']);
+
+		mockLocalMembers = [
+			...mockLocalMembers,
+			{
+				id: 'u-aaron',
+				clan_nick: 'Aaron',
+				user: { id: 'u-aaron', username: 'aaron', display_name: 'Aaron' }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-aaron', 'u-alice', 'u-charlie', 'u-mike', 'u-zara']);
+
+		act(() => {
+			latestCtx.setSort('name');
+		});
+		expect(latestCtx.sortDirection).toBe('desc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-zara', 'u-mike', 'u-charlie', 'u-alice', 'u-aaron']);
+
+		mockLocalMembers = [
+			...mockLocalMembers,
+			{
+				id: 'u-yuki',
+				clan_nick: 'Yuki',
+				user: { id: 'u-yuki', username: 'yuki', display_name: 'Yuki' }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-zara', 'u-yuki', 'u-mike', 'u-charlie', 'u-alice', 'u-aaron']);
+
+		renderer.unmount();
+	});
+
+	it('keeps order on removal and hydration with no search active, then re-sorts all when members are added or rejoin', () => {
 		mockLocalMembers = [
 			{
 				id: 'u-1',
@@ -865,6 +961,108 @@ describe('MemberProvider remote member search', () => {
 				id: 'u-6',
 				clan_nick: 'Six',
 				user: { id: 'u-6', username: 'six', display_name: 'Six' }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-5', 'u-3', 'u-1', 'u-4', 'u-6']);
+
+		mockLocalMembers = [
+			...mockLocalMembers,
+			{
+				id: 'u-2',
+				clan_nick: 'Two',
+				user: { id: 'u-2', username: 'two', display_name: 'Two', join_time_seconds: 1700000300 }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-5', 'u-3', 'u-1', 'u-4', 'u-2', 'u-6']);
+
+		renderer.unmount();
+	});
+
+	it('omits removed members and appends newly added matching members without reshuffling existing rows during active search', () => {
+		mockRosterCapped = false;
+		mockLocalMembers = [
+			{
+				id: 'u-1',
+				clan_nick: 'Member One',
+				user: { id: 'u-1', username: 'member_one', display_name: 'Member One', join_time_seconds: 1700000100 }
+			},
+			{
+				id: 'u-2',
+				clan_nick: 'Member Two',
+				user: { id: 'u-2', username: 'member_two', display_name: 'Member Two', join_time_seconds: 1700000300 }
+			},
+			{
+				id: 'u-3',
+				clan_nick: 'Member Three',
+				user: { id: 'u-3', username: 'member_three', display_name: 'Member Three' }
+			}
+		];
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('member');
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-1', 'u-2', 'u-3']);
+
+		mockLocalMembers = [
+			mockLocalMembers[0],
+			{
+				id: 'u-3',
+				clan_nick: 'Member Three',
+				user: { id: 'u-3', username: 'member_three', display_name: 'Member Three', join_time_seconds: 1700000050 }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-1', 'u-3']);
+
+		mockLocalMembers = [
+			...mockLocalMembers,
+			{
+				id: 'u-4',
+				clan_nick: 'Member Four',
+				user: { id: 'u-4', username: 'member_four', display_name: 'Member Four', join_time_seconds: 1700000200 }
+			},
+			{
+				id: 'u-5',
+				clan_nick: 'Member Five',
+				user: { id: 'u-5', username: 'member_five', display_name: 'Member Five', join_time_seconds: 1700000010 }
+			},
+			{
+				id: 'u-6',
+				clan_nick: 'Member Six',
+				user: { id: 'u-6', username: 'member_six', display_name: 'Member Six' }
 			}
 		];
 

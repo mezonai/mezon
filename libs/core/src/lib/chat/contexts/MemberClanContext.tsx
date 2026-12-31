@@ -352,7 +352,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			prevOrder.sortDirection === sortDirection &&
 			prevOrder.sortVersion === sortVersion;
 
-		if (!canKeepOrder) {
+		const buildSortedResult = () => {
 			const sorted = [...combined].sort((a, b) => compareMembers(a, b, sortField, sortDirection, unhydratedIds));
 			return {
 				filteredMembers: sorted,
@@ -367,6 +367,10 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 					orderedIds: sorted.map((member) => member.id).filter(Boolean)
 				}
 			};
+		};
+
+		if (!canKeepOrder) {
+			return buildSortedResult();
 		}
 
 		const combinedById = new Map<string, UsersClanEntity & { prioritizeName?: string }>();
@@ -389,6 +393,9 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 
 		const added = combined.filter((member) => !member.id || !seen.has(member.id));
 		if (added.length > 0) {
+			if (!queryKey) {
+				return buildSortedResult();
+			}
 			added.sort((a, b) => compareMembers(a, b, sortField, sortDirection, unhydratedIds));
 			ordered.push(...added);
 		}
