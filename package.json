@@ -162,7 +162,7 @@
     "esbuild": "^0.25.0",
     "qs": "^6.16.1",
     "glob": "^10.5.0",
-    "minimatch": "^11.0.8",
+    "minimatch": "^10.2.6",
     "picomatch": "^4.0.4",
     "serialize-javascript": "^7.0.5",
     "@tootallnate/once": "^3.0.1",
