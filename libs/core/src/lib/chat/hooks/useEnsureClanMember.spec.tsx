@@ -426,4 +426,162 @@ describe('useEnsureClanMember hooks', () => {
 			renderer.unmount();
 		});
 	});
+
+	it('dispatches useEnsureClanMembers in configurable batchSize, cancels on unmount/change, and safely normalizes invalid or oversized batchSize', async () => {
+		const store = createEpochStore();
+		const resolvers: Array<() => void> = [];
+		mockDispatch.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					resolvers.push(resolve);
+				})
+		);
+		const ids25 = Array.from({ length: 25 }, (_, i) => `u-${i}`);
+		const Harness = ({ userIds, batchSize }: { userIds: string[]; batchSize?: number }) => {
+			useEnsureClanMembers('clan-1', userIds, true, batchSize);
+			return null;
+		};
+
+		let renderer!: ReturnType<typeof create>;
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness userIds={ids25} batchSize={10} />
+				</Provider>
+			);
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ids25.slice(0, 10) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(2);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ids25.slice(10, 20) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(3);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: ids25.slice(20, 25) }
+		});
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(3);
+		act(() => {
+			renderer.unmount();
+		});
+
+		// Unmount cancels remaining batches.
+		mockDispatch.mockClear();
+		resolvers.length = 0;
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness userIds={ids25} batchSize={10} />
+				</Provider>
+			);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		act(() => {
+			renderer.unmount();
+		});
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+
+		// Prop change cancels in-flight batches from the previous run.
+		mockDispatch.mockClear();
+		resolvers.length = 0;
+		act(() => {
+			renderer = create(
+				<Provider store={store}>
+					<Harness userIds={ids25} batchSize={10} />
+				</Provider>
+			);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		const firstLoopResolver = resolvers.shift();
+
+		const nextIds = Array.from({ length: 15 }, (_, i) => `next-${i}`);
+		act(() => {
+			renderer.update(
+				<Provider store={store}>
+					<Harness userIds={nextIds} batchSize={10} />
+				</Provider>
+			);
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(2);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: nextIds.slice(0, 10) }
+		});
+
+		// Resolving old loop promise must not dispatch its second batch (ids25[10..20]).
+		await act(async () => {
+			firstLoopResolver?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(2);
+
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		expect(mockDispatch).toHaveBeenCalledTimes(3);
+		expect(mockDispatch).toHaveBeenLastCalledWith({
+			type: 'usersClan/fetchMissingClanMembers',
+			payload: { clanId: 'clan-1', userIds: nextIds.slice(10, 15) }
+		});
+		await act(async () => {
+			resolvers.shift()?.();
+			await Promise.resolve();
+		});
+		act(() => {
+			renderer.unmount();
+		});
+
+		// Invalid or oversized batchSize safely falls back / clamps to CLAN_PROFILE_LOOKUP_MAX (100).
+		const ids120 = Array.from({ length: 120 }, (_, i) => `big-${i}`);
+		for (const invalidOrLargeBatch of [0, 0.5, 500]) {
+			mockDispatch.mockClear();
+			resolvers.length = 0;
+			let loopRenderer!: ReturnType<typeof create>;
+			act(() => {
+				loopRenderer = create(
+					<Provider store={store}>
+						<Harness userIds={ids120} batchSize={invalidOrLargeBatch} />
+					</Provider>
+				);
+			});
+			expect(mockDispatch).toHaveBeenCalledTimes(1);
+			expect(mockDispatch).toHaveBeenLastCalledWith({
+				type: 'usersClan/fetchMissingClanMembers',
+				payload: { clanId: 'clan-1', userIds: ids120.slice(0, 100) }
+			});
+			act(() => {
+				loopRenderer.unmount();
+			});
+			await act(async () => {
+				resolvers.splice(0).forEach((resolve) => resolve());
+				await Promise.resolve();
+			});
+		}
+	});
 });
