@@ -53,10 +53,12 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 		if (currentChannelAppId && currentChannelAppClanId) {
 			dispatch(channelAppActions.setJoinChannelAppData({ dataUpdate: undefined }));
 		}
-		dispatch(channelAppActions.setRoomId({ channelId: appChannel?.channel_id as string, roomId: null }));
+		if (appChannel?.channel_id) {
+			dispatch(channelAppActions.setRoomId({ channelId: appChannel.channel_id, roomId: null }));
+		}
 		dispatch(channelAppActions.setChannelId(appChannel?.channel_id || '0'));
 		dispatch(channelAppActions.setClanId(appChannel?.clan_id || null));
-	}, []);
+	}, [appChannel?.channel_id, appChannel?.clan_id, dispatch, store]);
 
 	useEffect(() => {
 		const handleTokenListerner = () => {
@@ -104,8 +106,8 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 			</div>
 		);
 
-	if (useCappHost && cappBundleUrl) {
-		return <CappHostView appChannel={appChannel} bundleUrl={cappBundleUrl} fallbackWebView={renderLegacyWebView} />;
+	if (useCappHost) {
+		return <CappHostView appChannel={appChannel} bundleUrl={cappBundleUrl} />;
 	}
 
 	return renderLegacyWebView();

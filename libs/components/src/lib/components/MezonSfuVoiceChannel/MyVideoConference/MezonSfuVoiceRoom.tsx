@@ -3436,6 +3436,10 @@ export function MezonSfuVoiceRoom({
 	const participants = useMemo(() => getRemoteParticipants(remoteMedia.values(), selfPeerId), [remoteMedia, selfPeerId]);
 
 	useEffect(() => {
+		if (isExternalCalling || isPrivateVoice) {
+			clearCappRemoteVideoState(roomId ?? undefined);
+			return;
+		}
 		const entries: CappLiveRemoteVideoEntry[] = [];
 		for (const participant of participants) {
 			const peerKey = participant.peerId || participant.userId || participant.id;
@@ -3466,9 +3470,10 @@ export function MezonSfuVoiceRoom({
 		publishCappRemoteVideoState({
 			callActive: connectionState === 'connected',
 			roomId: roomId ?? null,
+			clanId: activeClanId || null,
 			entries
 		});
-	}, [connectionState, participants, roomId]);
+	}, [activeClanId, connectionState, isExternalCalling, isPrivateVoice, participants, roomId]);
 
 	useEffect(() => {
 		return () => {

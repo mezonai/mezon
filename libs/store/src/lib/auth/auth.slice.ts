@@ -312,7 +312,7 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
-		void clearCappKvStorage().catch(() => undefined);
+		await clearCappKvStorage().catch(() => undefined);
 		const restoreKey = [
 			'persist:apps',
 			'persist:settingsUser',

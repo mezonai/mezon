@@ -1,49 +1,92 @@
-import { channelAppActions, generateMeetToken, selectCurrentUserId, selectSession, selectTheme, useAppDispatch } from '@mezon/store';
+import {
+	channelAppActions,
+	generateMeetToken,
+	selectAllAccount,
+	selectCurrentUserId,
+	selectSession,
+	selectTheme,
+	useAppDispatch
+} from '@mezon/store';
 import { Loading } from '@mezon/ui';
 import { getCappRemoteVideoState, subscribeCappRemoteVideoState, type ApiChannelAppResponseExtend } from '@mezon/utils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { CappIsolatedKvStore, resolveCappStorageNamespace } from './cappKvStore';
 import { CappPrivateVoiceController, type CappPrivateVoiceBridge } from './cappPrivateVoice';
-import type { RemoteVideoTracksSnapshot, ValidatedMzaBundle, VoiceSessionSnapshot, WebViewStageSession } from './cappProtocol';
+import type {
+	CappBundleTrustConfig,
+	HostSessionAssertion,
+	RemoteVideoTracksSnapshot,
+	ValidatedMzaBundle,
+	VideoQualityName,
+	VoiceSessionSnapshot,
+	WebViewStageSession
+} from './cappProtocol';
 import {
 	CapId,
 	CapStatus,
 	CappPaymentPolicyGuard,
 	CappWasmComputeRunner,
 	CappWebViewStageManager,
+	Direction,
 	EMPTY_VOICE_SESSION_SNAPSHOT,
 	MAX_IN_FLIGHT_NET_REQS,
+	MAX_MZA_DOWNLOAD_BYTES,
+	MAX_WASM_INPUT_BYTES,
 	SANDBOX_IFRAME_ATTRS,
+	SandboxWatchdog,
+	ThemeTokenSet,
+	ViewportClass,
+	VisibilityState,
 	areRemoteVideoSnapshotsEqual,
 	areVoiceSessionSnapshotsEqual,
 	buildRetainedSandboxSrcDoc,
 	buildScopedRemoteVideoState,
+	buildWebViewStageSrcDoc,
 	cloneVoiceSessionSnapshot,
 	decodeControlCapCall,
 	decodeControlCapCancel,
 	encodeControlCapResult,
 	encodeControlCapStreamChunk,
+	encodeControlHostUpdate,
 	executeCappNetFetch,
 	hasMzaMagic,
+	isBlockedIpLiteral,
 	loadAndValidateMzaBundle,
 	normalizeVoiceRoomKey,
 	parseMezonWebAppDataAssertion,
-	resolveCappFetchUrl,
 	resolveCappWireLimits,
-	resolveRetainedSandboxBootstrapUrl
+	resolveRetainedSandboxBootstrapUrl,
+	sha256Hex,
+	validateBundleFetchUrl
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
 
 const webViewStageManager = new CappWebViewStageManager();
 const DEFAULT_WASM_TIMEOUT_MS = 5000;
 const HOST_SESSION_TTL_MS = 240_000;
+const CHAT_RATE_WINDOW_MS = 10_000;
+const CHAT_RATE_MAX_CALLS = 5;
 
-function base64ToBytes(b64: string): Uint8Array {
-	const bin = atob(b64);
-	const out = new Uint8Array(bin.length);
-	for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-	return out;
+function decodeBase64Strict(b64: string): Uint8Array {
+	if (typeof b64 !== 'string') {
+		throw Object.assign(new Error('inputBase64 must be a string'), { code: CapStatus.INVALID_ARGS, isCappCapError: true });
+	}
+	try {
+		const bin = atob(b64);
+		if (bin.length > MAX_WASM_INPUT_BYTES) {
+			throw Object.assign(new Error(`compute input exceeds ${MAX_WASM_INPUT_BYTES} byte limit`), {
+				code: CapStatus.INVALID_ARGS,
+				isCappCapError: true
+			});
+		}
+		const out = new Uint8Array(bin.length);
+		for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+		return out;
+	} catch (err) {
+		if (typeof err === 'object' && err !== null && 'isCappCapError' in err) throw err;
+		throw Object.assign(new Error('Invalid base64 in compute inputBase64'), { code: CapStatus.INVALID_ARGS, isCappCapError: true });
+	}
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -52,10 +95,73 @@ function bytesToBase64(bytes: Uint8Array): string {
 	return btoa(bin);
 }
 
+function isSafeDeepLinkTarget(target: string): boolean {
+	try {
+		const parsed = new URL(target);
+		return parsed.protocol === 'https:' || parsed.protocol === 'mezon:';
+	} catch {
+		return false;
+	}
+}
+
+async function readBoundedResponseBytes(resp: Response, maxBytes: number): Promise<Uint8Array> {
+	const contentLenRaw = typeof resp.headers?.get === 'function' ? resp.headers.get('content-length') : null;
+	if (contentLenRaw) {
+		const parsedLen = Number(contentLenRaw);
+		if (Number.isFinite(parsedLen) && parsedLen > maxBytes) {
+			throw new Error(`Capp bundle exceeds ${maxBytes} byte download limit`);
+		}
+	}
+	const reader =
+		resp.body && typeof (resp.body as ReadableStream<Uint8Array>).getReader === 'function'
+			? (resp.body as ReadableStream<Uint8Array>).getReader()
+			: null;
+	if (reader) {
+		const chunks: Uint8Array[] = [];
+		let totalBytes = 0;
+		let doneReading = false;
+		while (!doneReading) {
+			const { done, value } = await reader.read();
+			if (done) {
+				doneReading = true;
+				continue;
+			}
+			if (value) {
+				totalBytes += value.byteLength;
+				if (totalBytes > maxBytes) {
+					await reader.cancel().catch(() => undefined);
+					throw new Error(`Capp bundle exceeds ${maxBytes} byte download limit`);
+				}
+				chunks.push(value);
+			}
+		}
+		const out = new Uint8Array(totalBytes);
+		let offset = 0;
+		for (const chunk of chunks) {
+			out.set(chunk, offset);
+			offset += chunk.byteLength;
+		}
+		return out;
+	}
+	const bytes = new Uint8Array(await resp.arrayBuffer());
+	if (bytes.byteLength > maxBytes) {
+		throw new Error(`Capp bundle exceeds ${maxBytes} byte download limit`);
+	}
+	return bytes;
+}
+
 interface CappHostViewProps {
 	appChannel: ApiChannelAppResponseExtend;
 	bundleUrl: string;
-	fallbackWebView?: () => React.ReactNode;
+	trustConfig?: CappBundleTrustConfig;
+	sandboxWatchdogTimeoutMs?: number;
+	onGetAuthToken?: (audience: string) => Promise<string> | string;
+	onNetFetch?: (url: string, init: Record<string, unknown>) => Promise<{ status: number; headers: Record<string, string>; body: string }>;
+	onPostCard?: (card: Record<string, unknown>) => Promise<void> | void;
+	onReplyInteraction?: (payload: Record<string, unknown>) => Promise<void> | void;
+	onOpenDeepLink?: (target: string) => Promise<void> | void;
+	onLog?: (entry: Record<string, unknown>) => void;
+	onSubscribeAudioMeter?: (emit: (sample: { levelRms: number; peakDb: number; timestampMs: number; speaking: boolean }) => void) => () => void;
 	onConfirmPayment?: (req: {
 		provider: string;
 		productId: string;
@@ -69,154 +175,234 @@ interface CappHostViewProps {
 }
 
 export const CappHostView: React.FC<CappHostViewProps> = React.memo(
-	({ appChannel, bundleUrl, fallbackWebView, onConfirmPayment, onPickMedia, voiceBridge }) => {
-	const dispatch = useAppDispatch();
-	const appearanceTheme = useSelector(selectTheme);
-	const accountUserId = useSelector(selectCurrentUserId);
-	const sessionUserId = useSelector(selectSession)?.user_id;
-	const currentUserId = (accountUserId || sessionUserId || '').trim();
-	const mountRef = useRef<HTMLDivElement | null>(null);
-	const iframeRef = useRef<HTMLIFrameElement | null>(null);
-	const rendererRef = useRef<CappShadowRenderer | null>(null);
+	({
+		appChannel,
+		bundleUrl,
+		trustConfig,
+		sandboxWatchdogTimeoutMs,
+		onGetAuthToken,
+		onNetFetch,
+		onPostCard,
+		onReplyInteraction,
+		onOpenDeepLink,
+		onLog,
+		onSubscribeAudioMeter,
+		onConfirmPayment,
+		onPickMedia,
+		voiceBridge
+	}) => {
+		const dispatch = useAppDispatch();
+		const appearanceTheme = useSelector(selectTheme);
+		const accountUserId = useSelector(selectCurrentUserId);
+		const session = useSelector(selectSession);
+		const account = useSelector((state: unknown) => (typeof selectAllAccount === 'function' ? selectAllAccount(state as never) : undefined));
+		const sessionUserId = session?.user_id;
+		const currentUserId = (accountUserId || sessionUserId || '').trim();
+		const currentUsername = (account?.user?.username || session?.username || '').trim();
+		const currentDisplayName = (account?.user?.display_name || currentUsername || 'Mezon User').trim();
+		const currentAvatarUrl = account?.user?.avatar_url || undefined;
 
-	const [status, setStatus] = useState<'loading' | 'ready' | 'fallback_webview' | 'error'>('loading');
-	const [errorMsg, setErrorMsg] = useState<string>('');
-	const [loadedBundle, setLoadedBundle] = useState<ValidatedMzaBundle | null>(null);
-	const [stageSession, setStageSession] = useState<WebViewStageSession | null>(null);
-	const [privateVoiceState, setPrivateVoiceState] = useState<VoiceSessionSnapshot>(() =>
-		cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT)
-	);
+		const mountRef = useRef<HTMLDivElement | null>(null);
+		const iframeRef = useRef<HTMLIFrameElement | null>(null);
+		const rendererRef = useRef<CappShadowRenderer | null>(null);
+		const initializedIframesRef = useRef(new WeakSet<HTMLIFrameElement>());
+		const sendHostUpdateRef = useRef<(() => void) | null>(null);
 
-	const themeMode: 'light' | 'dark' = appearanceTheme === 'light' ? 'light' : 'dark';
-	const themeModeRef = useRef(themeMode);
-	themeModeRef.current = themeMode;
-	const onConfirmPaymentRef = useRef(onConfirmPayment);
-	onConfirmPaymentRef.current = onConfirmPayment;
-	const onPickMediaRef = useRef(onPickMedia);
-	onPickMediaRef.current = onPickMedia;
-	const voiceBridgeRef = useRef(voiceBridge);
-	voiceBridgeRef.current = voiceBridge;
-	const voiceControllerRef = useRef<CappPrivateVoiceBridge | null>(null);
+		const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+		const [errorMsg, setErrorMsg] = useState<string>('');
+		const [loadedBundle, setLoadedBundle] = useState<ValidatedMzaBundle | null>(null);
+		const [stageSession, setStageSession] = useState<WebViewStageSession | null>(null);
+		const [iframeInstanceGen, setIframeInstanceGen] = useState(0);
+		const [voiceActionPending, setVoiceActionPending] = useState(false);
+		const [voiceError, setVoiceError] = useState<string>('');
+		const [privateVoiceState, setPrivateVoiceState] = useState<VoiceSessionSnapshot>(() =>
+			cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT)
+		);
 
-	useEffect(() => {
-		rendererRef.current?.setTheme(themeMode);
-	}, [themeMode]);
+		const themeMode: 'light' | 'dark' = appearanceTheme === 'light' ? 'light' : 'dark';
+		const themeModeRef = useRef(themeMode);
+		themeModeRef.current = themeMode;
+		const onGetAuthTokenRef = useRef(onGetAuthToken);
+		onGetAuthTokenRef.current = onGetAuthToken;
+		const onNetFetchRef = useRef(onNetFetch);
+		onNetFetchRef.current = onNetFetch;
+		const onPostCardRef = useRef(onPostCard);
+		onPostCardRef.current = onPostCard;
+		const onReplyInteractionRef = useRef(onReplyInteraction);
+		onReplyInteractionRef.current = onReplyInteraction;
+		const onOpenDeepLinkRef = useRef(onOpenDeepLink);
+		onOpenDeepLinkRef.current = onOpenDeepLink;
+		const onLogRef = useRef(onLog);
+		onLogRef.current = onLog;
+		const onSubscribeAudioMeterRef = useRef(onSubscribeAudioMeter);
+		onSubscribeAudioMeterRef.current = onSubscribeAudioMeter;
+		const onConfirmPaymentRef = useRef(onConfirmPayment);
+		onConfirmPaymentRef.current = onConfirmPayment;
+		const onPickMediaRef = useRef(onPickMedia);
+		onPickMediaRef.current = onPickMedia;
+		const voiceBridgeRef = useRef(voiceBridge);
+		voiceBridgeRef.current = voiceBridge;
+		const voiceControllerRef = useRef<CappPrivateVoiceBridge | null>(null);
 
-	useEffect(() => {
-		let cancelled = false;
-		const controller = new AbortController();
+		useEffect(() => {
+			rendererRef.current?.setTheme(themeMode);
+			sendHostUpdateRef.current?.();
+		}, [themeMode]);
 
-		const load = async () => {
-			setStatus('loading');
-			setErrorMsg('');
-			setLoadedBundle(null);
-			try {
-				const fetchUrl = resolveCappFetchUrl(bundleUrl);
-				const resp = await fetch(fetchUrl, { signal: controller.signal, credentials: 'omit' });
-				if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-				const bytes = new Uint8Array(await resp.arrayBuffer());
-				if (cancelled) return;
+		useEffect(() => {
+			let cancelled = false;
+			const controller = new AbortController();
 
-				if (!hasMzaMagic(bytes)) {
-					setStatus('fallback_webview');
+			const load = async () => {
+				setStatus('loading');
+				setErrorMsg('');
+				setLoadedBundle(null);
+				setStageSession(null);
+				try {
+					const fetchUrl = validateBundleFetchUrl(bundleUrl);
+					const resp = await fetch(fetchUrl, { signal: controller.signal, credentials: 'omit' });
+					if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+					if (resp.url) {
+						try {
+							const finalUrl = new URL(resp.url);
+							if (finalUrl.protocol !== 'https:' || isBlockedIpLiteral(finalUrl.hostname)) {
+								throw new Error('Blocked Capp bundle redirect target');
+							}
+						} catch (err) {
+							if (err instanceof Error && err.message.includes('Blocked')) throw err;
+						}
+					}
+					const bytes = await readBoundedResponseBytes(resp, MAX_MZA_DOWNLOAD_BYTES);
+					if (cancelled) return;
+
+					if (!hasMzaMagic(bytes)) {
+						throw new Error('Invalid Capp bundle: missing MZA1 magic header');
+					}
+					const validated = await loadAndValidateMzaBundle(bytes, trustConfig);
+					if (cancelled) return;
+					setLoadedBundle(validated);
+					setStatus('ready');
+				} catch (err) {
+					if (cancelled) return;
+					setErrorMsg(err instanceof Error ? err.message : String(err));
+					setStatus('error');
+				}
+			};
+
+			void load();
+			return () => {
+				cancelled = true;
+				controller.abort();
+			};
+		}, [bundleUrl, trustConfig]);
+
+		useEffect(() => {
+			if (status !== 'ready' || !loadedBundle) return;
+			const { bundle, wasmBytes } = loadedBundle;
+
+			if (bundle.manifest.ui_mode === 'webview') {
+				try {
+					const sessionObj = webViewStageManager.open({
+						instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
+						manifest: bundle.manifest,
+						replaceExisting: true
+					});
+					setStageSession(sessionObj);
+					return () => {
+						sessionObj.close();
+						setStageSession(null);
+					};
+				} catch (err) {
+					setErrorMsg(err instanceof Error ? err.message : String(err));
+					setStatus('error');
 					return;
 				}
-				const validated = loadAndValidateMzaBundle(bytes);
-				setLoadedBundle(validated);
-				setStatus('ready');
-			} catch (err) {
-				if (cancelled) return;
-				setErrorMsg(err instanceof Error ? err.message : String(err));
-				setStatus('error');
 			}
-		};
 
-		void load();
-		return () => {
-			cancelled = true;
-			controller.abort();
-		};
-	}, [bundleUrl]);
-
-	useEffect(() => {
-		if (status !== 'ready' || !loadedBundle) return;
-		const { bundle, wasmBytes } = loadedBundle;
-
-		if (bundle.manifest.ui_mode === 'webview') {
-			try {
-				const session = webViewStageManager.open({
-					instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
-					manifest: bundle.manifest
-				});
-				setStageSession(session);
-				return () => {
-					session.close();
-					setStageSession(null);
-				};
-			} catch (err) {
-				setErrorMsg(err instanceof Error ? err.message : String(err));
-				setStatus('error');
+			if (!mountRef.current) return;
+			const currentIframe = iframeRef.current;
+			if (currentIframe && initializedIframesRef.current.has(currentIframe)) {
+				setIframeInstanceGen((g) => g + 1);
 				return;
 			}
-		}
 
-		if (!mountRef.current) return;
+			let disposed = false;
+			let sandboxInitSent = false;
+			const container = mountRef.current;
+			const tierMaxBytes = (bundle.manifest.requested_tier === 'elevated' ? 32 : 16) * 1024 * 1024;
+			const rawQuotaMb = Number.isFinite(bundle.manifest.capabilities.kv_local_quota_mb)
+				? Math.max(0, bundle.manifest.capabilities.kv_local_quota_mb)
+				: 0;
+			const quotaBytes = Math.min(tierMaxBytes, Math.floor(rawQuotaMb * 1024 * 1024));
+			const kvStore = currentUserId
+				? new CappIsolatedKvStore({
+						namespace: resolveCappStorageNamespace({ userId: currentUserId, hostAppId: appChannel.app_id, bundleUrl }),
+						quotaBytes
+					})
+				: null;
 
-		let disposed = false;
-		let sandboxInitSent = false;
-		const container = mountRef.current;
-		const tierMaxBytes = (bundle.manifest.requested_tier === 'elevated' ? 32 : 16) * 1024 * 1024;
-		const quotaBytes = Math.min(tierMaxBytes, Math.floor(bundle.manifest.capabilities.kv_local_quota_mb * 1024 * 1024));
-		const kvStore = currentUserId
-			? new CappIsolatedKvStore({
-					namespace: resolveCappStorageNamespace({ userId: currentUserId, hostAppId: appChannel.app_id, bundleUrl }),
-					quotaBytes
-				})
-			: null;
-		const audioMeterSubs = new Set<number>();
-		const remoteVideoSubs = new Map<number, number>();
-		const voiceSessionSubs = new Map<number, number>();
-		const inFlightNetControllers = new Map<number, AbortController>();
-		const sfuVoiceRoomEnabled = Boolean(bundle.manifest.capabilities.sfu_voice_room);
-		const sfuRemoteVideoEnabled = Boolean(bundle.manifest.capabilities.sfu_remote_video || sfuVoiceRoomEnabled);
-		const voiceController: CappPrivateVoiceBridge | null = sfuVoiceRoomEnabled
-			? (voiceBridgeRef.current ??
-				new CappPrivateVoiceController({
-					appId: String(appChannel.app_id ?? bundle.manifest.id),
-					channelId: String(appChannel.channel_id ?? ''),
-					userId: currentUserId || '0',
-					displayName: currentUserId || 'Mezon User',
-					requestMeetToken: async (roomName) => {
-						const resp = await dispatch(
-							generateMeetToken({
-								channelId: String(appChannel.channel_id ?? ''),
-								roomName
-							})
-						).unwrap();
-						return {
-							token: typeof resp?.token === 'string' ? resp.token : '',
-							url: typeof resp?.url === 'string' ? resp.url : ''
-						};
-					}
-				}))
-			: null;
-		voiceControllerRef.current = voiceController;
-		let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
-		let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
-		let voiceSessionSnapshot: VoiceSessionSnapshot = cloneVoiceSessionSnapshot(
-			voiceController?.getSnapshot() ?? EMPTY_VOICE_SESSION_SNAPSHOT
-		);
-		setPrivateVoiceState(cloneVoiceSessionSnapshot(voiceSessionSnapshot));
-		let cachedWebAppData = '';
-		let cachedWebAppDataExpiresAtMs = 0;
-		let inFlightHostSession: Promise<string> | null = null;
+			const audioMeterSubs = new Map<number, number>();
+			let unsubHostAudioMeter: (() => void) | null = null;
+			const remoteVideoSubs = new Map<number, number>();
+			const voiceSessionSubs = new Map<number, number>();
+			const inFlightNetControllers = new Map<number, AbortController>();
+			const chatTimestamps: number[] = [];
 
-		const resolveHostWebAppData = async (forceRefresh: boolean): Promise<string> => {
-			if (!forceRefresh && cachedWebAppData && Date.now() < cachedWebAppDataExpiresAtMs) {
-				return cachedWebAppData;
-			}
-			if (!inFlightHostSession || forceRefresh) {
-				const pending = (async () => {
+			const sfuVoiceRoomEnabled = Boolean(bundle.manifest.capabilities.sfu_voice_room);
+			const channelRemoteVideoEnabled = Boolean(bundle.manifest.capabilities.sfu_remote_video);
+			const videoTileCapEnabled = channelRemoteVideoEnabled || sfuVoiceRoomEnabled;
+
+			const voiceController: CappPrivateVoiceBridge | null = sfuVoiceRoomEnabled
+				? (voiceBridgeRef.current ??
+					new CappPrivateVoiceController({
+						appId: String(appChannel.app_id ?? bundle.manifest.id),
+						channelId: String(appChannel.channel_id ?? ''),
+						userId: currentUserId || '0',
+						displayName: currentDisplayName,
+						requestMeetToken: async (roomName) => {
+							const resp = await dispatch(
+								generateMeetToken({
+									channelId: String(appChannel.channel_id ?? ''),
+									roomName
+								})
+							).unwrap();
+							return {
+								token: typeof resp?.token === 'string' ? resp.token : '',
+								url: typeof resp?.url === 'string' ? resp.url : ''
+							};
+						}
+					}))
+				: null;
+			voiceControllerRef.current = voiceController;
+
+			let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
+			let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
+			let voiceSessionSnapshot: VoiceSessionSnapshot = cloneVoiceSessionSnapshot(
+				voiceController?.getSnapshot() ?? EMPTY_VOICE_SESSION_SNAPSHOT
+			);
+			setPrivateVoiceState(cloneVoiceSessionSnapshot(voiceSessionSnapshot));
+			setVoiceError('');
+
+			let cachedHostAssertion: HostSessionAssertion | null = null;
+			let inFlightHostSession: Promise<HostSessionAssertion> | null = null;
+			let inFlightForceHostSession: Promise<HostSessionAssertion> | null = null;
+			let hostSessionSeq = 0;
+			let latestAppliedSeq = 0;
+
+			const resolveHostSession = async (forceRefresh: boolean): Promise<HostSessionAssertion> => {
+				const nowMs = Date.now();
+				if (!forceRefresh && cachedHostAssertion && nowMs < cachedHostAssertion.expiresAtMs) {
+					return cachedHostAssertion;
+				}
+				if (!forceRefresh && inFlightHostSession) {
+					return inFlightHostSession;
+				}
+				if (forceRefresh && inFlightForceHostSession) {
+					return inFlightForceHostSession;
+				}
+
+				const mySeq = ++hostSessionSeq;
+				const pending = (async (): Promise<HostSessionAssertion> => {
 					const resp = await dispatch(
 						channelAppActions.generateAppUserHash({ appId: String(appChannel.app_id ?? bundle.manifest.id) })
 					).unwrap();
@@ -224,503 +410,895 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					if (!rawData) {
 						throw Object.assign(new Error('Host session data unavailable'), { code: CapStatus.HOST_ERROR, isCappCapError: true });
 					}
-					cachedWebAppData = rawData;
-					cachedWebAppDataExpiresAtMs = Date.now() + HOST_SESSION_TTL_MS;
-					return rawData;
-				})();
-				inFlightHostSession = pending.finally(() => {
+					const parsed = parseMezonWebAppDataAssertion(
+						rawData,
+						{
+							id: currentUserId,
+							username: currentUsername,
+							displayName: currentDisplayName,
+							avatarUrl: currentAvatarUrl
+						},
+						HOST_SESSION_TTL_MS,
+						Date.now()
+					);
+					if (parsed.authDate > 0 && Date.now() >= parsed.expiresAtMs) {
+						throw Object.assign(new Error('Host session assertion expired'), {
+							code: CapStatus.HOST_ERROR,
+							isCappCapError: true
+						});
+					}
+					if (mySeq >= latestAppliedSeq && !disposed) {
+						latestAppliedSeq = mySeq;
+						cachedHostAssertion = parsed;
+					}
+					return parsed;
+				})().finally(() => {
 					if (inFlightHostSession === pending) {
 						inFlightHostSession = null;
 					}
+					if (inFlightForceHostSession === pending) {
+						inFlightForceHostSession = null;
+					}
 				});
-			}
-			return inFlightHostSession;
-		};
 
-		const wasmRunner = wasmBytes
-			? new CappWasmComputeRunner({
-					loadBytes: () => wasmBytes,
-					timeoutMs: DEFAULT_WASM_TIMEOUT_MS,
-					requireWorker: true
-				})
-			: null;
+				inFlightHostSession = pending;
+				if (forceRefresh) {
+					inFlightForceHostSession = pending;
+				}
+				return pending;
+			};
 
-		const sendToSandbox = (bytes: Uint8Array) => {
-			if (disposed) return;
-			iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:host-msg', payload: bytes }, '*');
-		};
+			const wasmRunner = wasmBytes
+				? new CappWasmComputeRunner({
+						loadBytes: () => wasmBytes,
+						timeoutMs: DEFAULT_WASM_TIMEOUT_MS,
+						requireWorker: true
+					})
+				: null;
 
-		const sendSandboxInit = () => {
-			if (disposed || sandboxInitSent || !iframeRef.current?.contentWindow) return;
-			sandboxInitSent = true;
-			const supportedFeatures = ['surface2d', 'payments'];
-			if (wasmBytes) supportedFeatures.push('wasm_compute');
-			if (sfuRemoteVideoEnabled) supportedFeatures.push('sfu_remote_video');
-			if (sfuVoiceRoomEnabled) supportedFeatures.push('sfu_voice_room');
-			iframeRef.current.contentWindow.postMessage(
-				{
-					type: 'mezon:capp:init',
-					payload: {
-						appId: bundle.manifest.id,
-						instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
-						hostVersion: '2.4.0',
-						userId: currentUserId || '0',
-						displayName: currentUserId || 'Mezon User',
-						channelId: String(appChannel.channel_id ?? ''),
-						supportedFeatures,
-						entrySource: loadedBundle.entryText,
-						isModule: bundle.manifest.entry.toLowerCase().endsWith('.mjs')
-					}
+			const sendToSandbox = (bytes: Uint8Array) => {
+				if (disposed) return;
+				iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:host-msg', payload: bytes }, '*');
+			};
+
+			const sendHostUpdate = () => {
+				if (disposed || !sandboxInitSent) return;
+				const rect = typeof container.getBoundingClientRect === 'function' ? container.getBoundingClientRect() : null;
+				const widthDp = rect && rect.width > 0 ? rect.width : typeof window !== 'undefined' ? window.innerWidth || 800 : 800;
+				const heightDp = rect && rect.height > 0 ? rect.height : typeof window !== 'undefined' ? window.innerHeight || 600 : 600;
+				const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+				sendToSandbox(
+					encodeControlHostUpdate({
+						viewportClass: widthDp < 600 ? ViewportClass.COMPACT : ViewportClass.REGULAR,
+						widthDp,
+						heightDp,
+						themeTokenSet: themeModeRef.current === 'dark' ? ThemeTokenSet.DARK : ThemeTokenSet.LIGHT,
+						dir: Direction.LTR,
+						visibilityState: isHidden ? VisibilityState.HIDDEN : VisibilityState.VISIBLE,
+						locale: typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en-US'
+					})
+				);
+			};
+			sendHostUpdateRef.current = sendHostUpdate;
+
+			const effectiveWatchdogMs = sandboxWatchdogTimeoutMs ?? (bundle.manifest.requested_tier === 'elevated' ? 10_000 : 5_000);
+			const watchdog = new SandboxWatchdog(
+				effectiveWatchdogMs,
+				() => {
+					if (disposed || !sandboxInitSent) return;
+					iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:heartbeat', payload: { ts: Date.now() } }, '*');
 				},
-				'*'
-			);
-		};
-
-		const renderer = new CappShadowRenderer(container, {
-			bundle,
-			imageProxyAllowlist: bundle.manifest.capabilities.image_proxy_allowlist,
-			theme: themeModeRef.current,
-			limits: resolveCappWireLimits(bundle.manifest),
-			sfuRemoteVideoEnabled,
-			resolveRemoteVideoStream: (trackId) => {
-				const track = remoteVideoTracksById.get(trackId);
-				if (!track || typeof MediaStream === 'undefined') return null;
-				return new MediaStream([track]);
-			},
-			sendControlMessage: sendToSandbox
-		});
-		rendererRef.current = renderer;
-
-		const syncRemoteVideo = (notifySubscribers = true) => {
-			if (disposed) return;
-			if (!sfuRemoteVideoEnabled) {
-				renderer.setAuthorizedRemoteVideoTracks([]);
-				return;
-			}
-			const privateLive = voiceController?.getSnapshot().state === 'connected' ? voiceController.getRemoteVideoState() : null;
-			const liveSource = privateLive ?? getCappRemoteVideoState();
-			const next = buildScopedRemoteVideoState(liveSource, {
-				appId: String(appChannel.app_id ?? bundle.manifest.id),
-				channelId: String(appChannel.channel_id ?? '')
-			});
-			remoteVideoTracksById = next.tracksById;
-			const authorizedIds: string[] = [];
-			for (const desc of next.snapshot.tracks) {
-				if (next.snapshot.callActive && desc.enabled && !desc.muted && next.tracksById.has(desc.trackId)) {
-					authorizedIds.push(desc.trackId);
-				}
-			}
-			const snapshotChanged = !areRemoteVideoSnapshotsEqual(remoteVideoSnapshot, next.snapshot);
-			remoteVideoSnapshot = next.snapshot;
-			renderer.setAuthorizedRemoteVideoTracks(authorizedIds);
-
-			if (notifySubscribers && snapshotChanged) {
-				for (const [reqId, seq] of remoteVideoSubs.entries()) {
-					sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, remoteVideoSnapshot));
-					remoteVideoSubs.set(reqId, seq + 1);
-				}
-			}
-		};
-
-		const pushVoiceSessionUpdate = () => {
-			if (disposed || !voiceController) return;
-			const nextSnap = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
-			setPrivateVoiceState(cloneVoiceSessionSnapshot(nextSnap));
-			if (!areVoiceSessionSnapshotsEqual(voiceSessionSnapshot, nextSnap)) {
-				voiceSessionSnapshot = nextSnap;
-				for (const [reqId, seq] of voiceSessionSubs.entries()) {
-					sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, voiceSessionSnapshot));
-					voiceSessionSubs.set(reqId, seq + 1);
-				}
-			}
-			syncRemoteVideo(true);
-		};
-
-		syncRemoteVideo(false);
-		const unsubRemoteVideo = sfuRemoteVideoEnabled
-			? subscribeCappRemoteVideoState(() => {
-					syncRemoteVideo(true);
-				})
-			: null;
-		const unsubPrivateVoice = voiceController
-			? voiceController.subscribe(() => {
-					pushVoiceSessionUpdate();
-				})
-			: null;
-
-		const paymentGuard = new CappPaymentPolicyGuard({
-			manifest: bundle.manifest,
-			gestures: renderer.gestures,
-			platform: 'web',
-			onConfirmPayment: (req) => {
-				if (!onConfirmPaymentRef.current) {
-					throw Object.assign(new Error('Host payment confirmation UI is required'), { code: CapStatus.PERMISSION_DENIED });
-				}
-				return onConfirmPaymentRef.current(req);
-			}
-		});
-
-		const handleMessage = async (ev: MessageEvent) => {
-			if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
-			const msg = ev.data as { type?: string; payload?: unknown };
-			if (msg.type === 'mezon:capp:sandbox-ready') {
-				sendSandboxInit();
-				return;
-			}
-			if (msg.type === 'mezon:capp:runtime-error' && typeof msg.payload === 'object' && msg.payload) {
-				const message = String((msg.payload as { message?: unknown }).message ?? 'Sandbox runtime error');
-				if (renderer.getHostTree().commitSeq === 0) {
-					setErrorMsg(message);
+				() => {
+					if (disposed) return;
+					setErrorMsg('Capp sandbox became unresponsive (watchdog timeout)');
 					setStatus('error');
-				} else {
-					console.error('Capp sandbox runtime error:', message);
 				}
-				return;
-			}
-			if (msg.type === 'mezon:capp:commit' && msg.payload instanceof Uint8Array) {
-				renderer.applyCommit(msg.payload);
-				return;
-			}
-			if (msg.type === 'mezon:capp:surface2d' && msg.payload instanceof Uint8Array) {
-				renderer.applySurface2dPacket(msg.payload);
-				return;
-			}
-			if (msg.type === 'mezon:capp:cap-cancel' && msg.payload instanceof Uint8Array) {
-				const cancel = decodeControlCapCancel(msg.payload);
-				if (cancel) {
-					audioMeterSubs.delete(cancel.reqId);
-					remoteVideoSubs.delete(cancel.reqId);
-					voiceSessionSubs.delete(cancel.reqId);
-					const netCtrl = inFlightNetControllers.get(cancel.reqId);
-					if (netCtrl) {
-						inFlightNetControllers.delete(cancel.reqId);
-						netCtrl.abort();
+			);
+
+			const sendSandboxInit = () => {
+				if (disposed || sandboxInitSent || !iframeRef.current?.contentWindow) return;
+				sandboxInitSent = true;
+				if (iframeRef.current) {
+					initializedIframesRef.current.add(iframeRef.current);
+				}
+				const supportedFeatures = ['surface2d'];
+				if (bundle.manifest.capabilities.payments && Boolean(onConfirmPaymentRef.current)) {
+					supportedFeatures.push('payments');
+				}
+				if (bundle.manifest.capabilities.chat_card_post) {
+					supportedFeatures.push('chat_card_post');
+				}
+				if (wasmBytes) supportedFeatures.push('wasm_compute');
+				if (channelRemoteVideoEnabled) supportedFeatures.push('sfu_remote_video');
+				if (sfuVoiceRoomEnabled) supportedFeatures.push('sfu_voice_room');
+				if (bundle.manifest.capabilities.sfu_audio_meter && Boolean(onSubscribeAudioMeterRef.current)) {
+					supportedFeatures.push('sfu_audio_meter');
+				}
+
+				const scopedUserId = currentUserId ? sha256Hex(`${bundle.manifest.id}:${currentUserId}`) : '0';
+				const rawChannelId = String(appChannel.channel_id ?? '');
+				const scopedChannelId = rawChannelId ? sha256Hex(`${bundle.manifest.id}:${rawChannelId}`) : '';
+
+				iframeRef.current.contentWindow.postMessage(
+					{
+						type: 'mezon:capp:init',
+						payload: {
+							appId: bundle.manifest.id,
+							instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
+							hostVersion: '2.4.0',
+							userId: scopedUserId,
+							displayName: currentDisplayName,
+							channelId: scopedChannelId,
+							supportedFeatures,
+							entrySource: loadedBundle.entryText,
+							isModule: bundle.manifest.entry.toLowerCase().endsWith('.mjs')
+						}
+					},
+					'*'
+				);
+				sendHostUpdate();
+				watchdog.start();
+			};
+
+			const renderer = new CappShadowRenderer(container, {
+				bundle,
+				imageProxyAllowlist: bundle.manifest.capabilities.image_proxy_allowlist,
+				theme: themeModeRef.current,
+				limits: resolveCappWireLimits(bundle.manifest),
+				sfuRemoteVideoEnabled: videoTileCapEnabled,
+				resolveRemoteVideoStream: (trackId, _quality: VideoQualityName) => {
+					const track = remoteVideoTracksById.get(trackId);
+					if (!track || typeof MediaStream === 'undefined') return null;
+					return new MediaStream([track]);
+				},
+				sendControlMessage: sendToSandbox
+			});
+			rendererRef.current = renderer;
+
+			const syncRemoteVideo = (notifySubscribers = true) => {
+				if (disposed) return;
+				if (!videoTileCapEnabled) {
+					renderer.setAuthorizedRemoteVideoTracks([]);
+					return;
+				}
+				const privateLive = voiceController?.getSnapshot().state === 'connected' ? voiceController.getRemoteVideoState() : null;
+				let liveSource = privateLive;
+				if (!liveSource) {
+					if (channelRemoteVideoEnabled) {
+						const globalLive = getCappRemoteVideoState();
+						const targetChannelId = String(appChannel.channel_id ?? '');
+						const targetClanId = String(appChannel.clan_id ?? '');
+						const roomMatches = Boolean(targetChannelId) && globalLive.roomId === targetChannelId;
+						const clanMatches = !globalLive.clanId || !targetClanId || globalLive.clanId === targetClanId;
+						liveSource =
+							globalLive.callActive && roomMatches && clanMatches ? globalLive : { callActive: false, roomId: null, entries: [] };
+					} else {
+						liveSource = { callActive: false, roomId: null, entries: [] };
 					}
-					wasmRunner?.cancel(cancel.reqId, `Wasm compute request ${cancel.reqId} cancelled`);
 				}
-				return;
-			}
-			if (msg.type === 'mezon:capp:cap-call' && msg.payload instanceof Uint8Array) {
-				const call = decodeControlCapCall(msg.payload);
-				if (!call) return;
-				try {
-					let result: unknown = null;
-					if (call.capId === CapId.KV) {
-						if (!kvStore) {
-							throw Object.assign(new Error('Authenticated user required for KV storage'), { code: CapStatus.PERMISSION_DENIED });
-						}
-						if (call.methodId === 1) {
-							result = await kvStore.get(call.payload.key);
-						} else if (call.methodId === 2) {
-							result = await kvStore.set(call.payload.key, call.payload.value);
-						} else if (call.methodId === 3) {
-							result = await kvStore.delete(call.payload.key);
+				const next = buildScopedRemoteVideoState(liveSource, {
+					appId: String(appChannel.app_id ?? bundle.manifest.id),
+					channelId: String(appChannel.channel_id ?? '')
+				});
+				remoteVideoTracksById = next.tracksById;
+				const authorizedIds: string[] = [];
+				for (const desc of next.snapshot.tracks) {
+					if (next.snapshot.callActive && desc.enabled && !desc.muted && next.tracksById.has(desc.trackId)) {
+						authorizedIds.push(desc.trackId);
+					}
+				}
+				const snapshotChanged = !areRemoteVideoSnapshotsEqual(remoteVideoSnapshot, next.snapshot);
+				remoteVideoSnapshot = next.snapshot;
+				renderer.setAuthorizedRemoteVideoTracks(authorizedIds);
+
+				if (notifySubscribers && snapshotChanged) {
+					for (const [reqId, seq] of remoteVideoSubs.entries()) {
+						sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, remoteVideoSnapshot));
+						remoteVideoSubs.set(reqId, seq + 1);
+					}
+				}
+			};
+
+			const pushVoiceSessionUpdate = () => {
+				if (disposed || !voiceController) return;
+				const nextSnap = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+				setPrivateVoiceState(cloneVoiceSessionSnapshot(nextSnap));
+				if (!areVoiceSessionSnapshotsEqual(voiceSessionSnapshot, nextSnap)) {
+					voiceSessionSnapshot = nextSnap;
+					for (const [reqId, seq] of voiceSessionSubs.entries()) {
+						sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, voiceSessionSnapshot));
+						voiceSessionSubs.set(reqId, seq + 1);
+					}
+				}
+				syncRemoteVideo(true);
+			};
+
+			syncRemoteVideo(false);
+			const unsubRemoteVideo = channelRemoteVideoEnabled
+				? subscribeCappRemoteVideoState(() => {
+						syncRemoteVideo(true);
+					})
+				: null;
+			const unsubPrivateVoice = voiceController
+				? voiceController.subscribe(() => {
+						pushVoiceSessionUpdate();
+					})
+				: null;
+
+			const paymentGuard = new CappPaymentPolicyGuard({
+				manifest: bundle.manifest,
+				gestures: renderer.gestures,
+				platform: 'web',
+				onConfirmPayment: (req) => {
+					if (!onConfirmPaymentRef.current) {
+						throw Object.assign(new Error('Host payment confirmation UI is required'), {
+							code: CapStatus.PERMISSION_DENIED,
+							isCappCapError: true
+						});
+					}
+					return onConfirmPaymentRef.current(req);
+				}
+			});
+
+			const handleCancelRequest = (reqId: number) => {
+				audioMeterSubs.delete(reqId);
+				if (audioMeterSubs.size === 0 && unsubHostAudioMeter) {
+					unsubHostAudioMeter();
+					unsubHostAudioMeter = null;
+				}
+				remoteVideoSubs.delete(reqId);
+				voiceSessionSubs.delete(reqId);
+				const netCtrl = inFlightNetControllers.get(reqId);
+				if (netCtrl) {
+					inFlightNetControllers.delete(reqId);
+					netCtrl.abort();
+				}
+				wasmRunner?.cancel(reqId, `Wasm compute request ${reqId} cancelled`);
+			};
+
+			const handleMessage = async (ev: MessageEvent) => {
+				if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
+				const msg = ev.data as { type?: string; payload?: unknown };
+				if (msg.type === 'mezon:capp:sandbox-ready') {
+					sendSandboxInit();
+					return;
+				}
+				if (msg.type === 'mezon:capp:heartbeat-ack') {
+					watchdog.pong();
+					return;
+				}
+				if (msg.type === 'mezon:capp:runtime-error' && typeof msg.payload === 'object' && msg.payload) {
+					const message = String((msg.payload as { message?: unknown }).message ?? 'Sandbox runtime error');
+					if (renderer.getHostTree().commitSeq === 0) {
+						setErrorMsg(message);
+						setStatus('error');
+					} else {
+						console.error('Capp sandbox runtime error:', message);
+					}
+					return;
+				}
+				if (msg.type === 'mezon:capp:commit' && msg.payload instanceof Uint8Array) {
+					try {
+						renderer.applyCommit(msg.payload);
+					} catch (err) {
+						const message = err instanceof Error ? err.message : String(err);
+						if (renderer.getHostTree().isQuarantined || renderer.getHostTree().commitSeq === 0) {
+							setErrorMsg(
+								renderer.getHostTree().isQuarantined ? 'Capp terminated after repeated invalid UI commits (quarantined)' : message
+							);
+							setStatus('error');
 						} else {
-							throw Object.assign(new Error(`Unsupported KV method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
+							console.error('Capp commit error:', message);
 						}
-					} else if (call.capId === CapId.AUTH) {
-						if (!bundle.manifest.capabilities.auth_audiences.length) {
-							throw Object.assign(new Error('Host auth disabled for app without auth_audiences'), {
-								code: CapStatus.PERMISSION_DENIED
-							});
-						}
-						const aud = String(call.payload.audience ?? '');
-						if (call.methodId === 1) {
-							if (!bundle.manifest.capabilities.auth_audiences.includes(aud)) {
-								throw Object.assign(new Error('Audience not allowlisted'), { code: CapStatus.PERMISSION_DENIED });
-							}
-							result = await resolveHostWebAppData(Boolean(call.payload.forceRefresh));
-						} else if (call.methodId === 2) {
-							if (aud && !bundle.manifest.capabilities.auth_audiences.includes(aud)) {
-								throw Object.assign(new Error('Audience not allowlisted'), { code: CapStatus.PERMISSION_DENIED });
-							}
-							const webAppData = await resolveHostWebAppData(Boolean(call.payload.forceRefresh));
-							result = parseMezonWebAppDataAssertion(webAppData, { id: currentUserId });
-						} else {
-							throw Object.assign(new Error(`Unsupported AUTH method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
-						}
-					} else if (call.capId === CapId.NET) {
-						if (inFlightNetControllers.size >= MAX_IN_FLIGHT_NET_REQS) {
-							throw Object.assign(new Error('Too many concurrent network requests'), { code: CapStatus.RATE_LIMITED });
-						}
-						const controller = new AbortController();
-						inFlightNetControllers.set(call.reqId, controller);
-						try {
-							result = await executeCappNetFetch(call.payload, {
-								allowlist: bundle.manifest.capabilities.network_allowlist,
-								signal: controller.signal
-							});
-						} finally {
-							inFlightNetControllers.delete(call.reqId);
-						}
-					} else if (call.capId === CapId.CHAT) {
-						if (call.methodId === 1) {
-							result = bundle.manifest.capabilities.chat_card_post;
-						} else if (!bundle.manifest.capabilities.chat_card_post || !renderer.gestures.consume(call.gestureToken)) {
-							throw Object.assign(new Error('Valid user_gesture_token required'), { code: CapStatus.GESTURE_REQUIRED });
-						} else {
-							result = { ok: true };
-						}
-					} else if (call.capId === CapId.MEDIA) {
-						if (call.methodId === 1) {
-							if (!bundle.manifest.capabilities.sfu_audio_meter) {
-								throw Object.assign(new Error('sfu_audio_meter disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
-							}
-							audioMeterSubs.add(call.reqId);
-							result = { subscribed: true };
-						} else if (call.methodId === 2) {
-							if (!renderer.gestures.consume(call.gestureToken)) {
-								throw Object.assign(new Error('Valid user_gesture_token required'), { code: CapStatus.GESTURE_REQUIRED });
-							}
-							result = onPickMediaRef.current
-								? await onPickMediaRef.current(call.payload)
-								: { assetToken: 'media_web_default', mimeType: 'image/png', width: 512, height: 512, byteSize: 1024 };
-						} else if (call.methodId === 3) {
-							if (!sfuRemoteVideoEnabled) {
-								throw Object.assign(new Error('sfu_remote_video disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
-							}
-							syncRemoteVideo(false);
-							result = remoteVideoSnapshot;
-						} else if (call.methodId === 4) {
-							if (!sfuRemoteVideoEnabled) {
-								throw Object.assign(new Error('sfu_remote_video disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
-							}
-							syncRemoteVideo(false);
-							remoteVideoSubs.set(call.reqId, 2);
-							result = { subscribed: true, snapshot: remoteVideoSnapshot };
-						} else if (call.methodId >= 5 && call.methodId <= 11) {
-							if (!sfuVoiceRoomEnabled || !voiceController) {
-								throw Object.assign(new Error('sfu_voice_room disabled in manifest'), {
+					}
+					return;
+				}
+				if (msg.type === 'mezon:capp:surface2d' && msg.payload instanceof Uint8Array) {
+					try {
+						renderer.applySurface2dPacket(msg.payload);
+					} catch (err) {
+						console.error('Capp surface2d error:', err);
+					}
+					return;
+				}
+				if (msg.type === 'mezon:capp:cap-cancel' && msg.payload instanceof Uint8Array) {
+					const cancel = decodeControlCapCancel(msg.payload);
+					if (cancel) {
+						handleCancelRequest(cancel.reqId);
+					}
+					return;
+				}
+				if (msg.type === 'mezon:capp:cap-call' && msg.payload instanceof Uint8Array) {
+					const cancel = decodeControlCapCancel(msg.payload);
+					if (cancel) {
+						handleCancelRequest(cancel.reqId);
+						return;
+					}
+					const call = decodeControlCapCall(msg.payload);
+					if (!call) return;
+					if (call.payloadError) {
+						sendToSandbox(encodeControlCapResult(call.reqId, CapStatus.INVALID_ARGS, { error: call.payloadError }));
+						return;
+					}
+					try {
+						let result: unknown = null;
+						if (call.capId === CapId.KV) {
+							if (!kvStore) {
+								throw Object.assign(new Error('Authenticated user required for KV storage'), {
 									code: CapStatus.PERMISSION_DENIED,
 									isCappCapError: true
 								});
 							}
-							if (call.methodId === 5) {
-								if (!renderer.gestures.consume(call.gestureToken)) {
-									throw Object.assign(new Error('Valid user_gesture_token required to join private voice room'), {
-										code: CapStatus.GESTURE_REQUIRED,
-										isCappCapError: true
-									});
-								}
-								let roomKey = '';
-								try {
-									roomKey = normalizeVoiceRoomKey(String(call.payload.roomKey ?? ''));
-								} catch (err) {
-									throw Object.assign(err instanceof Error ? err : new Error('Invalid roomKey'), {
-										code: CapStatus.INVALID_ARGS,
-										isCappCapError: true
-									});
-								}
-								const audio = call.payload.audio !== false;
-								const video = Boolean(call.payload.video);
-								await voiceController.join({ roomKey, audio, video });
-								pushVoiceSessionUpdate();
-								result = voiceSessionSnapshot;
-							} else if (call.methodId === 6) {
-								await voiceController.leave();
-								pushVoiceSessionUpdate();
-								result = voiceSessionSnapshot;
-							} else if (call.methodId === 7 || call.methodId === 8 || call.methodId === 9) {
-								if (typeof call.payload.enabled !== 'boolean') {
-									throw Object.assign(new Error('enabled boolean required'), {
-										code: CapStatus.INVALID_ARGS,
-										isCappCapError: true
-									});
-								}
-								const enabled = call.payload.enabled;
-								if (enabled && !renderer.gestures.consume(call.gestureToken)) {
-									throw Object.assign(new Error('Valid user_gesture_token required to enable media'), {
-										code: CapStatus.GESTURE_REQUIRED,
-										isCappCapError: true
-									});
-								}
-								if (enabled && voiceController.getSnapshot().state !== 'connected') {
-									throw Object.assign(new Error('Must join private voice room first'), {
-										code: CapStatus.INVALID_ARGS,
-										isCappCapError: true
-									});
-								}
-								if (call.methodId === 7) {
-									await voiceController.setMicrophoneEnabled(enabled);
-								} else if (call.methodId === 8) {
-									await voiceController.setCameraEnabled(enabled);
-								} else {
-									await voiceController.setScreenShareEnabled(enabled);
-								}
-								pushVoiceSessionUpdate();
-								result = voiceSessionSnapshot;
-							} else if (call.methodId === 10) {
-								voiceSessionSnapshot = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
-								voiceSessionSubs.set(call.reqId, 2);
-								result = { subscribed: true, snapshot: voiceSessionSnapshot };
+							if (call.methodId === 1) {
+								result = await kvStore.get(call.payload.key);
+							} else if (call.methodId === 2) {
+								result = await kvStore.set(call.payload.key, call.payload.value);
+							} else if (call.methodId === 3) {
+								result = await kvStore.delete(call.payload.key);
+							} else if (call.methodId === 4) {
+								result = await kvStore.listKeys(call.payload.prefix);
+							} else if (call.methodId === 5) {
+								result = await kvStore.usageBytes();
 							} else {
-								voiceSessionSnapshot = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
-								result = voiceSessionSnapshot;
+								throw Object.assign(new Error(`Unsupported KV method ${call.methodId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
 							}
+						} else if (call.capId === CapId.AUTH) {
+							if (!bundle.manifest.capabilities.auth_audiences.length) {
+								throw Object.assign(new Error('Host auth disabled for app without auth_audiences'), {
+									code: CapStatus.PERMISSION_DENIED,
+									isCappCapError: true
+								});
+							}
+							const aud = String(call.payload.audience ?? '');
+							if (call.methodId === 1) {
+								if (!bundle.manifest.capabilities.auth_audiences.includes(aud)) {
+									throw Object.assign(new Error('Audience not allowlisted'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								if (!onGetAuthTokenRef.current) {
+									throw Object.assign(new Error('Audience-bound Ed25519 auth.getToken delegate unavailable on host'), {
+										code: CapStatus.HOST_ERROR,
+										isCappCapError: true
+									});
+								}
+								const jwt = await onGetAuthTokenRef.current(aud);
+								if (typeof jwt !== 'string' || jwt.split('.').length !== 3) {
+									throw Object.assign(new Error('Host auth.getToken returned invalid JWT'), {
+										code: CapStatus.HOST_ERROR,
+										isCappCapError: true
+									});
+								}
+								result = jwt;
+							} else if (call.methodId === 2) {
+								if (aud && !bundle.manifest.capabilities.auth_audiences.includes(aud)) {
+									throw Object.assign(new Error('Audience not allowlisted'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								result = await resolveHostSession(Boolean(call.payload.forceRefresh));
+							} else {
+								throw Object.assign(new Error(`Unsupported AUTH method ${call.methodId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+						} else if (call.capId === CapId.NET) {
+							if (inFlightNetControllers.has(call.reqId)) {
+								throw Object.assign(new Error(`Duplicate in-flight network reqId ${call.reqId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+							if (inFlightNetControllers.size >= MAX_IN_FLIGHT_NET_REQS) {
+								throw Object.assign(new Error('Too many concurrent network requests'), {
+									code: CapStatus.RATE_LIMITED,
+									isCappCapError: true
+								});
+							}
+							const controller = new AbortController();
+							inFlightNetControllers.set(call.reqId, controller);
+							try {
+								result = await executeCappNetFetch(call.payload, {
+									allowlist: bundle.manifest.capabilities.network_allowlist,
+									signal: controller.signal,
+									fetchImpl: onNetFetchRef.current
+										? async (url, init) => {
+												const res = await onNetFetchRef.current!(String(url), (init as Record<string, unknown>) ?? {});
+												return {
+													status: res.status,
+													type: 'basic',
+													headers: new Headers(res.headers),
+													text: async () => res.body
+												} as unknown as Response;
+											}
+										: undefined
+								});
+							} finally {
+								if (inFlightNetControllers.get(call.reqId) === controller) {
+									inFlightNetControllers.delete(call.reqId);
+								}
+							}
+						} else if (call.capId === CapId.CHAT) {
+							if (call.methodId === 1) {
+								result = bundle.manifest.capabilities.chat_card_post;
+							} else if (call.methodId === 4) {
+								const target = typeof call.payload.target === 'string' ? call.payload.target.trim() : '';
+								if (!target || !isSafeDeepLinkTarget(target)) {
+									throw Object.assign(new Error('Valid https:// or mezon:// deep link target required'), {
+										code: CapStatus.INVALID_ARGS,
+										isCappCapError: true
+									});
+								}
+								await onOpenDeepLinkRef.current?.(target);
+								result = { ok: true, target };
+							} else if (call.methodId === 2 || call.methodId === 3) {
+								if (!bundle.manifest.capabilities.chat_card_post) {
+									throw Object.assign(new Error('chat_card_post disabled in manifest'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								if (!renderer.gestures.consume(call.gestureToken)) {
+									throw Object.assign(new Error('Valid user_gesture_token required'), {
+										code: CapStatus.GESTURE_REQUIRED,
+										isCappCapError: true
+									});
+								}
+								const now = Date.now();
+								while (chatTimestamps.length > 0 && now - chatTimestamps[0]! > CHAT_RATE_WINDOW_MS) {
+									chatTimestamps.shift();
+								}
+								if (chatTimestamps.length >= CHAT_RATE_MAX_CALLS) {
+									throw Object.assign(new Error('Chat rate limit exceeded'), {
+										code: CapStatus.RATE_LIMITED,
+										isCappCapError: true
+									});
+								}
+								chatTimestamps.push(now);
+								if (call.methodId === 2) {
+									await onPostCardRef.current?.((call.payload.card as Record<string, unknown>) ?? call.payload);
+								} else {
+									const replyHandler = onReplyInteractionRef.current ?? onPostCardRef.current;
+									await replyHandler?.((call.payload.payload as Record<string, unknown>) ?? call.payload);
+								}
+								result = { ok: true };
+							} else {
+								throw Object.assign(new Error(`Unsupported CHAT method ${call.methodId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+						} else if (call.capId === CapId.MEDIA) {
+							if (call.methodId === 1) {
+								if (!bundle.manifest.capabilities.sfu_audio_meter) {
+									throw Object.assign(new Error('sfu_audio_meter disabled in manifest'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								if (!onSubscribeAudioMeterRef.current) {
+									throw Object.assign(new Error('Audio meter stream unavailable on host'), {
+										code: CapStatus.HOST_ERROR,
+										isCappCapError: true
+									});
+								}
+								audioMeterSubs.set(call.reqId, 1);
+								if (!unsubHostAudioMeter) {
+									unsubHostAudioMeter = onSubscribeAudioMeterRef.current((sample) => {
+										if (disposed) return;
+										for (const [reqId, seq] of audioMeterSubs.entries()) {
+											sendToSandbox(encodeControlCapStreamChunk(reqId, seq, false, sample));
+											audioMeterSubs.set(reqId, seq + 1);
+										}
+									});
+								}
+								result = { subscribed: true };
+							} else if (call.methodId === 2) {
+								if (!renderer.gestures.consume(call.gestureToken)) {
+									throw Object.assign(new Error('Valid user_gesture_token required'), {
+										code: CapStatus.GESTURE_REQUIRED,
+										isCappCapError: true
+									});
+								}
+								if (!onPickMediaRef.current) {
+									throw Object.assign(new Error('Media picker not available on host'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								result = await onPickMediaRef.current(call.payload);
+							} else if (call.methodId === 3) {
+								if (!videoTileCapEnabled) {
+									throw Object.assign(new Error('sfu_remote_video disabled in manifest'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								syncRemoteVideo(false);
+								result = remoteVideoSnapshot;
+							} else if (call.methodId === 4) {
+								if (!videoTileCapEnabled) {
+									throw Object.assign(new Error('sfu_remote_video disabled in manifest'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								syncRemoteVideo(false);
+								remoteVideoSubs.set(call.reqId, 2);
+								result = { subscribed: true, snapshot: remoteVideoSnapshot };
+							} else if (call.methodId >= 5 && call.methodId <= 11) {
+								if (!sfuVoiceRoomEnabled || !voiceController) {
+									throw Object.assign(new Error('sfu_voice_room disabled in manifest'), {
+										code: CapStatus.PERMISSION_DENIED,
+										isCappCapError: true
+									});
+								}
+								if (call.methodId === 5) {
+									if (!renderer.gestures.consume(call.gestureToken)) {
+										throw Object.assign(new Error('Valid user_gesture_token required to join private voice room'), {
+											code: CapStatus.GESTURE_REQUIRED,
+											isCappCapError: true
+										});
+									}
+									let roomKey = '';
+									try {
+										roomKey = normalizeVoiceRoomKey(String(call.payload.roomKey ?? ''));
+									} catch (err) {
+										throw Object.assign(err instanceof Error ? err : new Error('Invalid roomKey'), {
+											code: CapStatus.INVALID_ARGS,
+											isCappCapError: true
+										});
+									}
+									const audio = call.payload.audio !== false;
+									const video = Boolean(call.payload.video);
+									await voiceController.join({ roomKey, audio, video });
+									pushVoiceSessionUpdate();
+									result = voiceSessionSnapshot;
+								} else if (call.methodId === 6) {
+									await voiceController.leave();
+									pushVoiceSessionUpdate();
+									result = voiceSessionSnapshot;
+								} else if (call.methodId === 7 || call.methodId === 8 || call.methodId === 9) {
+									if (typeof call.payload.enabled !== 'boolean') {
+										throw Object.assign(new Error('enabled boolean required'), {
+											code: CapStatus.INVALID_ARGS,
+											isCappCapError: true
+										});
+									}
+									const enabled = call.payload.enabled;
+									if (enabled && !renderer.gestures.consume(call.gestureToken)) {
+										throw Object.assign(new Error('Valid user_gesture_token required to enable media'), {
+											code: CapStatus.GESTURE_REQUIRED,
+											isCappCapError: true
+										});
+									}
+									if (enabled && voiceController.getSnapshot().state !== 'connected') {
+										throw Object.assign(new Error('Must join private voice room first'), {
+											code: CapStatus.INVALID_ARGS,
+											isCappCapError: true
+										});
+									}
+									if (call.methodId === 7) {
+										await voiceController.setMicrophoneEnabled(enabled);
+									} else if (call.methodId === 8) {
+										await voiceController.setCameraEnabled(enabled);
+									} else {
+										await voiceController.setScreenShareEnabled(enabled);
+									}
+									pushVoiceSessionUpdate();
+									result = voiceSessionSnapshot;
+								} else if (call.methodId === 10) {
+									voiceSessionSnapshot = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+									voiceSessionSubs.set(call.reqId, 2);
+									result = { subscribed: true, snapshot: voiceSessionSnapshot };
+								} else {
+									voiceSessionSnapshot = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+									result = voiceSessionSnapshot;
+								}
+							} else {
+								throw Object.assign(new Error(`Unsupported MEDIA method ${call.methodId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+						} else if (call.capId === CapId.PAYMENTS) {
+							if (call.methodId === 1) {
+								result = bundle.manifest.capabilities.payments && Boolean(onConfirmPaymentRef.current);
+							} else if (call.methodId === 2) {
+								result = await paymentGuard.handlePurchase(call.gestureToken, call.payload);
+							} else {
+								throw Object.assign(new Error(`Unsupported PAYMENTS method ${call.methodId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+						} else if (call.capId === CapId.LOG) {
+							onLogRef.current?.(call.payload);
+							if (call.reqId === 0) return;
+							result = { ok: true };
+						} else if (call.capId === CapId.COMPUTE) {
+							if (!wasmRunner) {
+								throw Object.assign(new Error('wasm_compute module not declared'), {
+									code: CapStatus.PERMISSION_DENIED,
+									isCappCapError: true
+								});
+							}
+							if (call.methodId !== 1) {
+								throw Object.assign(new Error(`Unsupported COMPUTE method ${call.methodId}`), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+							const fnName = String(call.payload.fnName ?? '');
+							if (!fnName) {
+								throw Object.assign(new Error('compute fnName required'), {
+									code: CapStatus.INVALID_ARGS,
+									isCappCapError: true
+								});
+							}
+							const inputBytes = decodeBase64Strict(String(call.payload.inputBase64 ?? ''));
+							const out = await wasmRunner.invoke(fnName, inputBytes, { reqId: call.reqId });
+							result = { outputBase64: bytesToBase64(out) };
 						} else {
-							throw Object.assign(new Error(`Unsupported MEDIA method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
+							throw Object.assign(new Error(`Unsupported capability ${call.capId}`), {
+								code: CapStatus.PERMISSION_DENIED,
+								isCappCapError: true
+							});
 						}
-					} else if (call.capId === CapId.PAYMENTS) {
-						if (call.methodId === 1) {
-							result = bundle.manifest.capabilities.payments;
-						} else if (call.methodId === 2) {
-							result = await paymentGuard.handlePurchase(call.gestureToken, call.payload);
-						} else {
-							throw Object.assign(new Error(`Unsupported PAYMENTS method ${call.methodId}`), { code: CapStatus.INVALID_ARGS });
+						if (!disposed) {
+							sendToSandbox(encodeControlCapResult(call.reqId, CapStatus.OK, result));
+							if (call.capId === CapId.MEDIA && call.methodId === 4) {
+								sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, remoteVideoSnapshot));
+							}
+							if (call.capId === CapId.MEDIA && call.methodId === 10) {
+								sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, voiceSessionSnapshot));
+							}
 						}
-					} else if (call.capId === CapId.COMPUTE) {
-						if (!wasmRunner) {
-							throw Object.assign(new Error('wasm_compute module not declared'), { code: CapStatus.PERMISSION_DENIED });
+					} catch (err: unknown) {
+						if (!disposed) {
+							const errObj = typeof err === 'object' && err !== null ? (err as { code?: unknown; isCappCapError?: boolean }) : null;
+							const rawCode = errObj?.code;
+							const hasKnownCapCode =
+								typeof rawCode === 'number' &&
+								Number.isInteger(rawCode) &&
+								rawCode >= 0 &&
+								rawCode <= CapStatus.HOST_ERROR &&
+								(errObj?.isCappCapError === true || !(err instanceof DOMException));
+							const code = hasKnownCapCode ? rawCode : CapStatus.HOST_ERROR;
+							const message = hasKnownCapCode && err instanceof Error ? err.message : 'Host capability request failed';
+							sendToSandbox(encodeControlCapResult(call.reqId, code, { error: message }));
 						}
-						const fnName = String(call.payload.fnName ?? '');
-						if (!fnName) {
-							throw Object.assign(new Error('compute fnName required'), { code: CapStatus.INVALID_ARGS });
-						}
-						const out = await wasmRunner.invoke(fnName, base64ToBytes(String(call.payload.inputBase64 ?? '')), { reqId: call.reqId });
-						result = { outputBase64: bytesToBase64(out) };
-					}
-					if (!disposed) {
-						sendToSandbox(encodeControlCapResult(call.reqId, CapStatus.OK, result));
-						if (call.capId === CapId.MEDIA && call.methodId === 4) {
-							sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, remoteVideoSnapshot));
-						}
-						if (call.capId === CapId.MEDIA && call.methodId === 10) {
-							sendToSandbox(encodeControlCapStreamChunk(call.reqId, 1, false, voiceSessionSnapshot));
-						}
-					}
-				} catch (err: unknown) {
-					if (!disposed) {
-						const errObj = typeof err === 'object' && err !== null ? (err as { code?: unknown; isCappCapError?: boolean }) : null;
-						const rawCode = errObj?.code;
-						const hasKnownCapCode =
-							typeof rawCode === 'number' &&
-							Number.isInteger(rawCode) &&
-							rawCode >= 0 &&
-							rawCode <= CapStatus.HOST_ERROR &&
-							(errObj?.isCappCapError === true || !(err instanceof DOMException));
-						const code = hasKnownCapCode ? rawCode : CapStatus.HOST_ERROR;
-						const message = hasKnownCapCode && err instanceof Error ? err.message : 'Host capability request failed';
-						sendToSandbox(encodeControlCapResult(call.reqId, code, { error: message }));
 					}
 				}
+			};
+
+			const handleVisibilityChange = () => {
+				if (disposed) return;
+				const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+				renderer.setDocumentVisible(!isHidden);
+				watchdog.setPaused(isHidden);
+				sendHostUpdate();
+				if (sandboxInitSent) {
+					iframeRef.current?.contentWindow?.postMessage(
+						{ type: 'mezon:capp:lifecycle', payload: { action: isHidden ? 'suspend' : 'resume' } },
+						'*'
+					);
+				}
+			};
+
+			const handleEscapeCapture = (event: KeyboardEvent) => {
+				if (disposed || event.key !== 'Escape') return;
+				if (renderer.hasOpenOverlay()) {
+					event.preventDefault();
+					renderer.dismissTopOverlay();
+				}
+			};
+
+			const resizeObserver =
+				typeof ResizeObserver !== 'undefined'
+					? new ResizeObserver(() => {
+							sendHostUpdate();
+						})
+					: null;
+			resizeObserver?.observe(container);
+			if (typeof window !== 'undefined') {
+				window.addEventListener('message', handleMessage);
+				window.addEventListener('resize', sendHostUpdate);
+				window.addEventListener('keydown', handleEscapeCapture, true);
+			}
+			if (typeof document !== 'undefined') {
+				document.addEventListener('visibilitychange', handleVisibilityChange);
+			}
+			iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:ping' }, '*');
+
+			return () => {
+				if (sandboxInitSent) {
+					try {
+						iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:lifecycle', payload: { action: 'unmount' } }, '*');
+					} catch {
+						// ignore lifecycle post failures during teardown
+					}
+				}
+				disposed = true;
+				sendHostUpdateRef.current = null;
+				watchdog.stop();
+				resizeObserver?.disconnect();
+				if (typeof window !== 'undefined') {
+					window.removeEventListener('message', handleMessage);
+					window.removeEventListener('resize', sendHostUpdate);
+					window.removeEventListener('keydown', handleEscapeCapture, true);
+				}
+				if (typeof document !== 'undefined') {
+					document.removeEventListener('visibilitychange', handleVisibilityChange);
+				}
+				unsubHostAudioMeter?.();
+				unsubRemoteVideo?.();
+				unsubPrivateVoice?.();
+				for (const ctrl of inFlightNetControllers.values()) {
+					ctrl.abort();
+				}
+				inFlightNetControllers.clear();
+				cachedHostAssertion = null;
+				inFlightHostSession = null;
+				inFlightForceHostSession = null;
+				remoteVideoSubs.clear();
+				voiceSessionSubs.clear();
+				audioMeterSubs.clear();
+				voiceControllerRef.current = null;
+				setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
+				voiceController?.dispose();
+				kvStore?.close();
+				wasmRunner?.terminate();
+				renderer.destroy();
+				rendererRef.current = null;
+			};
+		}, [
+			status,
+			loadedBundle,
+			appChannel.app_id,
+			appChannel.channel_id,
+			appChannel.clan_id,
+			bundleUrl,
+			currentUserId,
+			currentUsername,
+			currentDisplayName,
+			currentAvatarUrl,
+			dispatch,
+			iframeInstanceGen,
+			sandboxWatchdogTimeoutMs
+		]);
+
+		const sandboxSrcDoc = useMemo(() => {
+			if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';
+			return buildRetainedSandboxSrcDoc({
+				enableWasm: Boolean(loadedBundle.wasmBytes),
+				bootstrapUrl: resolveRetainedSandboxBootstrapUrl()
+			});
+		}, [loadedBundle]);
+
+		const handleTogglePrivateMic = async () => {
+			if (voiceActionPending || !voiceControllerRef.current) return;
+			setVoiceActionPending(true);
+			setVoiceError('');
+			try {
+				await voiceControllerRef.current.setMicrophoneEnabled(!privateVoiceState.localMicEnabled);
+			} catch (err) {
+				setVoiceError(err instanceof Error ? err.message : 'Unable to toggle private microphone');
+			} finally {
+				setVoiceActionPending(false);
 			}
 		};
 
-		window.addEventListener('message', handleMessage);
-		iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:ping' }, '*');
-		return () => {
-			disposed = true;
-			window.removeEventListener('message', handleMessage);
-			unsubRemoteVideo?.();
-			unsubPrivateVoice?.();
-			for (const ctrl of inFlightNetControllers.values()) {
-				ctrl.abort();
+		const handleLeavePrivateVoice = async () => {
+			if (voiceActionPending || !voiceControllerRef.current) return;
+			setVoiceActionPending(true);
+			setVoiceError('');
+			try {
+				await voiceControllerRef.current.leave();
+			} catch (err) {
+				setVoiceError(err instanceof Error ? err.message : 'Unable to leave private voice');
+			} finally {
+				setVoiceActionPending(false);
 			}
-			inFlightNetControllers.clear();
-			cachedWebAppData = '';
-			cachedWebAppDataExpiresAtMs = 0;
-			inFlightHostSession = null;
-			remoteVideoSubs.clear();
-			voiceSessionSubs.clear();
-			audioMeterSubs.clear();
-			voiceControllerRef.current = null;
-			setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
-			voiceController?.dispose();
-			kvStore?.close();
-			wasmRunner?.terminate();
-			renderer.destroy();
-			rendererRef.current = null;
 		};
-	}, [status, loadedBundle, appChannel.app_id, appChannel.channel_id, bundleUrl, currentUserId, dispatch]);
 
-	const sandboxSrcDoc = useMemo(() => {
-		if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';
-		return buildRetainedSandboxSrcDoc({
-			enableWasm: Boolean(loadedBundle.wasmBytes),
-			bootstrapUrl: resolveRetainedSandboxBootstrapUrl()
-		});
-	}, [loadedBundle]);
-
-	if (status === 'fallback_webview' && fallbackWebView) {
-		return <>{fallbackWebView()}</>;
-	}
-
-	if (status === 'error') {
-		return (
-			<div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 rounded-b-lg">
-				<span className="text-sm opacity-80">Failed to load Capp bundle: {errorMsg}</span>
-			</div>
-		);
-	}
-
-	if (status === 'loading') {
-		return (
-			<div className="w-full h-full flex items-center justify-center rounded-b-lg">
-				<Loading />
-			</div>
-		);
-	}
-
-	if (loadedBundle?.bundle.manifest.ui_mode === 'webview' && stageSession) {
-		return (
-			<div
-				className="relative w-full h-full rounded-b-lg overflow-hidden"
-				data-capp-id={loadedBundle.bundle.manifest.id}
-				data-capp-presentation={stageSession.placement}
-			>
-				<iframe
-					title={`capp-webview-stage-${loadedBundle.bundle.manifest.id}`}
-					sandbox={stageSession.iframeAttrs.sandbox}
-					allow={stageSession.iframeAttrs.allow}
-					srcDoc={loadedBundle.entryText}
-					className="w-full h-full border-0"
-				/>
-			</div>
-		);
-	}
-
-	return (
-		<div className="relative w-full h-full rounded-b-lg overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
-			<iframe
-				key={`${bundleUrl}:${currentUserId}`}
-				ref={iframeRef}
-				title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
-				sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
-				srcDoc={sandboxSrcDoc}
-				className="hidden"
-			/>
-			{privateVoiceState.state === 'connected' ? (
-				<div
-					data-testid="capp-private-voice-bar"
-					className="mb-2 flex items-center justify-between gap-2 rounded-md border border-theme-primary bg-theme-surface px-3 py-1.5 text-xs"
-				>
-					<div className="flex items-center gap-2">
-						<span className="font-medium">Private Capp Voice</span>
-						<span className="opacity-75">({Math.max(1, privateVoiceState.participants.length)} in room)</span>
-						{privateVoiceState.localCameraEnabled ? <span className="opacity-75">· Cam On</span> : null}
-						{privateVoiceState.localScreenEnabled ? <span className="opacity-75">· Screen On</span> : null}
-					</div>
-					<div className="flex items-center gap-1.5">
-						<button
-							type="button"
-							aria-label="Private Voice Mute"
-							onClick={() => void voiceControllerRef.current?.setMicrophoneEnabled(!privateVoiceState.localMicEnabled)}
-							className="rounded px-2 py-0.5 border border-theme-primary"
-						>
-							{privateVoiceState.localMicEnabled ? 'Mute' : 'Unmute'}
-						</button>
-						<button
-							type="button"
-							aria-label="Leave Private Voice"
-							onClick={() => void voiceControllerRef.current?.leave()}
-							className="rounded px-2 py-0.5 border border-red-500 text-red-500"
-						>
-							Leave
-						</button>
-					</div>
+		if (status === 'error') {
+			return (
+				<div className="w-full h-full flex flex-col items-center justify-center gap-3 p-6 rounded-b-lg" data-testid="capp-error">
+					<span className="text-sm opacity-80">Failed to load Capp bundle: {errorMsg}</span>
 				</div>
-			) : null}
-			<div ref={mountRef} className="w-full h-full" />
-		</div>
-	);
-});
+			);
+		}
+
+		if (status === 'loading') {
+			return (
+				<div className="w-full h-full flex items-center justify-center rounded-b-lg">
+					<Loading />
+				</div>
+			);
+		}
+
+		if (loadedBundle?.bundle.manifest.ui_mode === 'webview') {
+			if (!stageSession) {
+				return (
+					<div className="w-full h-full flex items-center justify-center rounded-b-lg">
+						<Loading />
+					</div>
+				);
+			}
+			const stageSrcDoc = buildWebViewStageSrcDoc(loadedBundle.entryText, stageSession.csp);
+			return (
+				<div
+					className="relative w-full h-full rounded-b-lg overflow-hidden"
+					data-capp-id={loadedBundle.bundle.manifest.id}
+					data-capp-presentation={stageSession.placement}
+				>
+					<iframe
+						key={`wv:${bundleUrl}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle.bundle.manifest.id}`}
+						title={`capp-webview-stage-${loadedBundle.bundle.manifest.id}`}
+						sandbox={stageSession.iframeAttrs.sandbox}
+						allow={stageSession.iframeAttrs.allow}
+						referrerPolicy="no-referrer"
+						srcDoc={stageSrcDoc}
+						className="w-full h-full border-0"
+					/>
+				</div>
+			);
+		}
+
+		return (
+			<div className="relative w-full h-full rounded-b-lg overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
+				<iframe
+					key={`${bundleUrl}:${currentUserId}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle?.bundle.manifest.id ?? ''}:${iframeInstanceGen}`}
+					ref={iframeRef}
+					title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
+					sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
+					referrerPolicy="no-referrer"
+					srcDoc={sandboxSrcDoc}
+					className="hidden"
+				/>
+				{privateVoiceState.state === 'connected' ? (
+					<div
+						data-testid="capp-private-voice-bar"
+						className="mb-2 flex items-center justify-between gap-2 rounded-md border border-theme-primary bg-theme-surface px-3 py-1.5 text-xs"
+					>
+						<div className="flex items-center gap-2">
+							<span className="font-medium">Private Capp Voice</span>
+							<span className="opacity-75">({Math.max(1, privateVoiceState.participants.length)} in room)</span>
+							{privateVoiceState.localCameraEnabled ? <span className="opacity-75">· Cam On</span> : null}
+							{privateVoiceState.localScreenEnabled ? <span className="opacity-75">· Screen On</span> : null}
+							{voiceError ? <span className="text-red-500">{voiceError}</span> : null}
+						</div>
+						<div className="flex items-center gap-1.5">
+							<button
+								type="button"
+								aria-label="Private Voice Mute"
+								disabled={voiceActionPending}
+								onClick={() => void handleTogglePrivateMic()}
+								className="rounded px-2 py-0.5 border border-theme-primary disabled:opacity-50"
+							>
+								{privateVoiceState.localMicEnabled ? 'Mute' : 'Unmute'}
+							</button>
+							<button
+								type="button"
+								aria-label="Leave Private Voice"
+								disabled={voiceActionPending}
+								onClick={() => void handleLeavePrivateVoice()}
+								className="rounded px-2 py-0.5 border border-red-500 text-red-500 disabled:opacity-50"
+							>
+								Leave
+							</button>
+						</div>
+					</div>
+				) : null}
+				<div ref={mountRef} className="w-full h-full" />
+			</div>
+		);
+	}
+);

@@ -164,4 +164,68 @@ describe('channelsPersistTransform', () => {
 			persistor.pause();
 		}
 	});
+
+	it('does not resurrect another popup on close and clears appFocused when switching clans', () => {
+		const appA = {
+			app_id: 'capp-a',
+			channel_id: 'ch-a',
+			clan_id: 'clan-1',
+			app_name: 'App A',
+			app_url: 'https://cdn.mezon.ai/apps/a.mza'
+		};
+		const appB = {
+			app_id: 'capp-b',
+			channel_id: 'ch-b',
+			clan_id: 'clan-1',
+			app_name: 'App B',
+			app_url: 'https://cdn.mezon.ai/apps/b.mza'
+		};
+
+		const store = configureStore({
+			reducer: {
+				clans: (state = { currentClanId: 'clan-1' }, action: { type: string; payload?: string }) =>
+					action.type === 'clans/setCurrentClanId' ? { currentClanId: action.payload ?? '' } : state,
+				[CHANNELS_FEATURE_KEY]: channelsReducer
+			},
+			middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false })
+		});
+
+		store.dispatch(
+			channelsActions.setAppChannelsListShowOnPopUp({
+				clanId: 'clan-1',
+				channelId: 'ch-a',
+				appChannel: appA
+			})
+		);
+		store.dispatch(
+			channelsActions.setAppChannelsListShowOnPopUp({
+				clanId: 'clan-1',
+				channelId: 'ch-b',
+				appChannel: appB
+			})
+		);
+		expect(selectAppChannelFocus(store.getState() as unknown as Parameters<typeof selectAppChannelFocus>[0])).toEqual(appB);
+
+		// Closing ch-b clears appFocused cleanly without resurrecting ch-a
+		store.dispatch(
+			channelsActions.removeAppChannelsListShowOnPopUp({
+				clanId: 'clan-1',
+				channelId: 'ch-b'
+			})
+		);
+		expect(selectAppChannelFocus(store.getState() as unknown as Parameters<typeof selectAppChannelFocus>[0])).toBeUndefined();
+		expect(store.getState().channels.byClans['clan-1'].appFocused).toEqual({});
+
+		// Open ch-a again, then switch clan -> previous clan modal state cleared
+		store.dispatch(
+			channelsActions.setAppChannelsListShowOnPopUp({
+				clanId: 'clan-1',
+				channelId: 'ch-a',
+				appChannel: appA
+			})
+		);
+		store.dispatch({ type: 'clans/setCurrentClanId', payload: 'clan-2' });
+		expect(store.getState().channels.byClans['clan-1'].appFocused).toEqual({});
+		expect(store.getState().channels.byClans['clan-1'].appChannelsListShowOnPopUp).toEqual([]);
+	});
 });

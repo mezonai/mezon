@@ -1,4 +1,5 @@
 import type { CappLiveRemoteVideoState } from '@mezon/utils';
+import { Decompress } from 'fzstd';
 
 export const COMMIT_MAGIC = 0x4d5a5549; // "MZUI"
 export const CONTROL_MAGIC = 0x4d5a4d53; // "MZMS"
@@ -15,23 +16,45 @@ export const MAX_SURFACE2D_STACK_DEPTH = 32;
 export const MAX_SURFACE2D_COMMANDS = 4096;
 export const MAX_SURFACE2D_BYTES = 256 * 1024;
 export const MAX_TLV_DEPTH = 32;
+export const MAX_MZA_DOWNLOAD_BYTES = 48 * 1024 * 1024;
+export const MAX_WASM_MEMORY_PAGES = 256;
+export const MAX_WASM_QUEUE_DEPTH = 32;
+export const MAX_WASM_INPUT_BYTES = 1024 * 1024;
 
 export const SANDBOX_CSP =
-	"default-src 'none'; script-src 'self' blob:; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
+	"default-src 'none'; script-src 'self' blob:; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
 
 export const RETAINED_SANDBOX_BOOTSTRAP_PATH = '/assets/capp-sandbox-bootstrap.js';
 
 export function resolveRetainedSandboxBootstrapUrl(origin?: string): string {
 	const basePrefix = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production' ? '/chat' : '';
 	const pathname = `${basePrefix}${RETAINED_SANDBOX_BOOTSTRAP_PATH}`;
-	const resolvedOrigin = (
-		typeof origin === 'string'
-			? origin
-			: typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
-				? window.location.origin
-				: ''
-	).trim();
-	return resolvedOrigin ? `${resolvedOrigin.replace(/\/+$/, '')}${pathname}` : pathname;
+	const explicitOrigin = typeof origin === 'string' ? origin.trim() : '';
+	if (explicitOrigin && explicitOrigin !== 'null') {
+		return `${explicitOrigin.replace(/\/+$/, '')}${pathname}`;
+	}
+	if (typeof window !== 'undefined') {
+		const winOrigin = window.location?.origin;
+		if (winOrigin && winOrigin !== 'null') {
+			return `${winOrigin.replace(/\/+$/, '')}${pathname}`;
+		}
+		const href = window.location?.href;
+		if (href) {
+			try {
+				const parsed = new URL(href);
+				if (parsed.protocol === 'file:') {
+					const dir = parsed.pathname.slice(0, parsed.pathname.lastIndexOf('/') + 1);
+					return `file://${dir}${RETAINED_SANDBOX_BOOTSTRAP_PATH.replace(/^\/+/, '')}`;
+				}
+				if (parsed.protocol !== 'about:' && parsed.protocol !== 'blob:' && parsed.protocol !== 'data:' && parsed.host) {
+					return `${parsed.protocol}//${parsed.host}${pathname}`;
+				}
+			} catch {
+				// Fall through to root-relative path
+			}
+		}
+	}
+	return pathname;
 }
 
 function sanitizeBootstrapScriptUrl(rawUrl: string): string {
@@ -42,8 +65,16 @@ function sanitizeBootstrapScriptUrl(rawUrl: string): string {
 	}
 	try {
 		const parsed = new URL(trimmed);
-		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
-		return `${parsed.origin}${parsed.pathname}`;
+		if (parsed.protocol === 'file:') {
+			return `file://${parsed.pathname}`;
+		}
+		if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+			return `${parsed.origin}${parsed.pathname}`;
+		}
+		if (typeof window !== 'undefined' && window.location?.protocol === parsed.protocol && parsed.host) {
+			return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+		}
+		return '';
 	} catch {
 		return '';
 	}
@@ -70,7 +101,40 @@ export function buildSandboxCsp(
 	const scriptSrc = scriptParts.join(' ');
 	const imgSrc = opts.allowWebViewMedia ? 'asset: blob: data:' : "'none'";
 	const styleSrc = opts.allowWebViewMedia ? "'self' 'unsafe-inline'" : "'none'";
-	return `default-src 'none'; script-src ${scriptSrc}; connect-src 'none'; img-src ${imgSrc}; style-src ${styleSrc}; base-uri 'none'; form-action 'none';`;
+	return `default-src 'none'; script-src ${scriptSrc}; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src ${imgSrc}; style-src ${styleSrc}; base-uri 'none'; form-action 'none';`;
+}
+
+export function buildWebViewStageSrcDoc(entryHtml: string, csp: string): string {
+	const cleanHtml = entryHtml.replace(/^\uFEFF/, '');
+	const metaTag = `<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}">`;
+	const headMatch = /<head\b[^>]*>/i.exec(cleanHtml);
+	if (headMatch) {
+		const beforeHead = cleanHtml.slice(0, headMatch.index);
+		const withoutBenignPrefix = beforeHead
+			.replace(/^\s*(?:<!doctype\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<html\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*/i, '')
+			.trim();
+		if (!withoutBenignPrefix) {
+			const insertAt = headMatch.index + headMatch[0].length;
+			return `${cleanHtml.slice(0, insertAt)}${metaTag}${cleanHtml.slice(insertAt)}`;
+		}
+	}
+	const htmlMatch = /<html\b[^>]*>/i.exec(cleanHtml);
+	if (htmlMatch) {
+		const beforeHtml = cleanHtml
+			.slice(0, htmlMatch.index)
+			.replace(/^\s*(?:<!doctype\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*/i, '')
+			.trim();
+		if (!beforeHtml) {
+			const insertAt = htmlMatch.index + htmlMatch[0].length;
+			return `${cleanHtml.slice(0, insertAt)}<head>${metaTag}</head>${cleanHtml.slice(insertAt)}`;
+		}
+	}
+	const doctypeMatch = /^\s*<!doctype\b[^>]*>/i.exec(cleanHtml);
+	if (doctypeMatch) {
+		const insertAt = doctypeMatch[0].length;
+		return `${cleanHtml.slice(0, insertAt)}<head>${metaTag}</head>${cleanHtml.slice(insertAt)}`;
+	}
+	return `<!doctype html><html><head>${metaTag}</head><body>${cleanHtml}</body></html>`;
 }
 
 export function buildRetainedSandboxSrcDoc(opts: { enableWasm?: boolean; bootstrapUrl?: string } = {}): string {
@@ -89,6 +153,54 @@ export function buildRetainedSandboxSrcDoc(opts: { enableWasm?: boolean; bootstr
 export const SANDBOX_IFRAME_ATTRS = {
 	sandbox: 'allow-scripts'
 } as const;
+
+export class SandboxWatchdog {
+	private timer: ReturnType<typeof setInterval> | null = null;
+	private lastPongAt = Date.now();
+	private paused = false;
+
+	constructor(
+		private readonly timeoutMs: number,
+		private readonly ping: () => void,
+		private readonly onTimeout: () => void
+	) {}
+
+	start(): void {
+		if (this.timer) return;
+		this.lastPongAt = Date.now();
+		const interval = Math.max(10, Math.floor(this.timeoutMs / 2));
+		this.timer = setInterval(() => {
+			if (this.paused) {
+				this.lastPongAt = Date.now();
+				return;
+			}
+			if (Date.now() - this.lastPongAt > this.timeoutMs) {
+				this.stop();
+				this.onTimeout();
+				return;
+			}
+			this.ping();
+		}, interval);
+	}
+
+	setPaused(paused: boolean): void {
+		this.paused = paused;
+		if (!paused) {
+			this.lastPongAt = Date.now();
+		}
+	}
+
+	pong(): void {
+		this.lastPongAt = Date.now();
+	}
+
+	stop(): void {
+		if (this.timer) {
+			clearInterval(this.timer);
+			this.timer = null;
+		}
+	}
+}
 
 export const Opcode = {
 	CREATE_NODE: 0x01,
@@ -333,14 +445,36 @@ export const STANDARD_CAPP_LIMITS: CappWireLimits = {
 	maxVideoTiles: 4
 };
 
+export const ViewportClass = {
+	COMPACT: 0,
+	REGULAR: 1
+} as const;
+
+export const ThemeTokenSet = {
+	LIGHT: 0,
+	DARK: 1,
+	HIGH_CONTRAST: 2
+} as const;
+
+export const Direction = {
+	LTR: 0,
+	RTL: 1
+} as const;
+
+export const VisibilityState = {
+	VISIBLE: 0,
+	HIDDEN: 1,
+	SUSPENDED: 2
+} as const;
+
 export const ELEVATED_CAPP_LIMITS: CappWireLimits = {
 	maxNodes: 8000,
-	maxTreeDepth: 64,
-	maxPatchBytesPerCommit: 256 * 1024,
+	maxTreeDepth: 96,
+	maxPatchBytesPerCommit: 512 * 1024,
 	maxStringBytes: 64 * 1024,
-	maxStringTableBytes: 128 * 1024,
-	maxHandlers: 4096,
-	maxVideoTiles: 6
+	maxStringTableBytes: 256 * 1024,
+	maxHandlers: 8192,
+	maxVideoTiles: 9
 };
 
 export function resolveCappWireLimits(manifest: CappManifest): CappWireLimits {
@@ -448,13 +582,46 @@ export function resolveCappFetchUrl(rawUrl: string): string {
 	return /^capp:\/\//i.test(trimmed) ? `https://${trimmed.slice('capp://'.length)}` : trimmed;
 }
 
+export function validateBundleFetchUrl(rawUrl: string): string {
+	const resolved = resolveCappFetchUrl(rawUrl);
+	if (!resolved || resolved.length > MAX_NET_URL_BYTES || hasCtlChars(resolved)) {
+		throw new Error('Invalid or oversized Capp bundle URL');
+	}
+	let parsed: URL;
+	try {
+		parsed = new URL(resolved);
+	} catch {
+		throw new Error('Malformed Capp bundle URL');
+	}
+	if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '' || !parsed.hostname) {
+		throw new Error('Capp bundle URL must be a credential-free https:// URL');
+	}
+	if (isBlockedIpLiteral(parsed.hostname)) {
+		throw new Error('Blocked Capp bundle URL host by SSRF policy');
+	}
+	return parsed.toString();
+}
+
 export function hasMzaMagic(bytes: Uint8Array): boolean {
 	return bytes.byteLength >= 4 && bytes[0] === 0x4d && bytes[1] === 0x5a && bytes[2] === 0x41 && bytes[3] === 0x31;
 }
 
 export function canonicalizeBundlePath(rawPath: string): string {
-	if (!rawPath || rawPath.includes('\0') || rawPath.startsWith('/') || rawPath.includes('\\') || rawPath.includes('//')) {
+	if (
+		!rawPath ||
+		typeof rawPath !== 'string' ||
+		rawPath.includes('\0') ||
+		rawPath.startsWith('/') ||
+		rawPath.includes('\\') ||
+		rawPath.includes('//')
+	) {
 		throw new Error(`Illegal bundle path: ${rawPath}`);
+	}
+	for (let i = 0; i < rawPath.length; i++) {
+		const code = rawPath.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) {
+			throw new Error(`Illegal control character in bundle path: ${rawPath}`);
+		}
 	}
 	const parts = rawPath.split('/');
 	for (const p of parts) {
@@ -473,7 +640,475 @@ function toHex(bytes: Uint8Array): string {
 	return out;
 }
 
-export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
+const APP_ID_RE = /^[a-z0-9-]+(\.[a-z0-9_-]+)+$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$/;
+const SPKI_ED25519_PREFIX = new Uint8Array([0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]);
+
+function validateManifestOriginAllowlist(list: unknown, fieldName: string): string[] {
+	if (!Array.isArray(list)) {
+		throw new Error(`Manifest ${fieldName} must be an array`);
+	}
+	const out: string[] = [];
+	for (const item of list) {
+		if (typeof item !== 'string') {
+			throw new Error(`Manifest ${fieldName} entries must be strings`);
+		}
+		let u: URL;
+		try {
+			u = new URL(item);
+		} catch {
+			throw new Error(`Invalid URL in manifest ${fieldName}: ${item}`);
+		}
+		if (u.protocol !== 'https:' || u.username !== '' || u.password !== '' || u.pathname !== '/' || u.search || u.hash) {
+			throw new Error(`Manifest ${fieldName} entries must be credential-free https:// origins without path/query (${item})`);
+		}
+		out.push(u.origin);
+	}
+	return out;
+}
+
+export function validateManifest(raw: unknown): CappManifest {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+		throw new Error('Manifest must be a JSON object');
+	}
+	const m = raw as Record<string, unknown>;
+	if (typeof m.id !== 'string' || m.id.length > 128 || !APP_ID_RE.test(m.id)) {
+		throw new Error(`Invalid reverse-DNS app id: ${String(m.id)}`);
+	}
+	if (typeof m.version !== 'string' || !SEMVER_RE.test(m.version)) {
+		throw new Error(`Invalid SemVer version: ${String(m.version)}`);
+	}
+	if (typeof m.version_code !== 'number' || !Number.isInteger(m.version_code) || m.version_code < 1) {
+		throw new Error(`Invalid version_code: ${String(m.version_code)}`);
+	}
+	if (m.sdk_api_version !== 1) {
+		throw new Error(`Unsupported sdk_api_version: ${String(m.sdk_api_version)}`);
+	}
+	if (typeof m.min_host_version !== 'string' || !SEMVER_RE.test(m.min_host_version)) {
+		throw new Error(`Invalid min_host_version: ${String(m.min_host_version)}`);
+	}
+	if (m.ui_mode !== 'retained' && m.ui_mode !== 'webview') {
+		throw new Error(`Invalid ui_mode: ${String(m.ui_mode)}`);
+	}
+	if (typeof m.entry !== 'string') {
+		throw new Error('Manifest missing string entry path');
+	}
+	const entry = canonicalizeBundlePath(m.entry);
+	if (m.requested_tier !== 'standard' && m.requested_tier !== 'elevated') {
+		throw new Error(`Invalid requested_tier: ${String(m.requested_tier)}`);
+	}
+	if (!m.capabilities || typeof m.capabilities !== 'object' || Array.isArray(m.capabilities)) {
+		throw new Error('Manifest missing capabilities object');
+	}
+	const c = m.capabilities as Record<string, unknown>;
+	if (typeof c.kv_local_quota_mb !== 'number' || !Number.isFinite(c.kv_local_quota_mb) || c.kv_local_quota_mb < 0) {
+		throw new Error('Manifest capabilities.kv_local_quota_mb must be a non-negative finite number');
+	}
+	if (!Array.isArray(c.auth_audiences) || c.auth_audiences.some((a) => typeof a !== 'string' || !a.trim())) {
+		throw new Error('Manifest capabilities.auth_audiences must be non-empty string[]');
+	}
+	const network_allowlist = validateManifestOriginAllowlist(c.network_allowlist, 'network_allowlist');
+	const image_proxy_allowlist = validateManifestOriginAllowlist(c.image_proxy_allowlist, 'image_proxy_allowlist');
+	if (typeof c.chat_card_post !== 'boolean' || typeof c.sfu_audio_meter !== 'boolean' || typeof c.payments !== 'boolean') {
+		throw new Error('Manifest capabilities booleans missing');
+	}
+	if (c.sfu_remote_video !== undefined && typeof c.sfu_remote_video !== 'boolean') {
+		throw new Error('Manifest capabilities.sfu_remote_video must be boolean');
+	}
+	if (c.sfu_voice_room !== undefined && typeof c.sfu_voice_room !== 'boolean') {
+		throw new Error('Manifest capabilities.sfu_voice_room must be boolean');
+	}
+
+	let assets: CappManifest['assets'];
+	if (m.assets !== undefined) {
+		if (!m.assets || typeof m.assets !== 'object' || Array.isArray(m.assets)) {
+			throw new Error('Manifest assets must be an object');
+		}
+		const a = m.assets as Record<string, unknown>;
+		assets = {};
+		if (a.icon !== undefined) {
+			if (typeof a.icon !== 'string') throw new Error('Manifest assets.icon must be a string');
+			assets.icon = canonicalizeBundlePath(a.icon);
+		}
+		if (a.preload !== undefined) {
+			if (!Array.isArray(a.preload) || a.preload.some((x) => typeof x !== 'string')) {
+				throw new Error('Manifest assets.preload must be string[]');
+			}
+			assets.preload = (a.preload as string[]).map(canonicalizeBundlePath);
+		}
+	}
+
+	let integrity: CappManifest['integrity'];
+	if (m.integrity !== undefined) {
+		if (!m.integrity || typeof m.integrity !== 'object' || Array.isArray(m.integrity)) {
+			throw new Error('Manifest integrity must be an object');
+		}
+		const integ = m.integrity as Record<string, unknown>;
+		if (integ.hash_algorithm !== 'sha256') {
+			throw new Error('Manifest integrity.hash_algorithm must be sha256');
+		}
+		if (integ.wasm_compute !== null && typeof integ.wasm_compute !== 'string') {
+			throw new Error('Manifest integrity.wasm_compute must be string or null');
+		}
+		integrity = {
+			hash_algorithm: 'sha256',
+			wasm_compute: integ.wasm_compute === null ? null : canonicalizeBundlePath(integ.wasm_compute)
+		};
+	}
+
+	let webview: CappManifest['webview'];
+	if (m.webview !== undefined) {
+		if (!m.webview || typeof m.webview !== 'object' || Array.isArray(m.webview)) {
+			throw new Error('manifest.webview must be an object');
+		}
+		const wv = m.webview as Record<string, unknown>;
+		if (wv.presentation !== 'stage' && wv.presentation !== 'modal') {
+			throw new Error(`Invalid webview.presentation '${String(wv.presentation)}': inline placement is forbidden`);
+		}
+		if (wv.webgl !== undefined && typeof wv.webgl !== 'boolean') {
+			throw new Error('manifest.webview.webgl must be boolean');
+		}
+		if (wv.webgpu !== undefined && typeof wv.webgpu !== 'boolean') {
+			throw new Error('manifest.webview.webgpu must be boolean');
+		}
+		if (wv.preferred_aspect_ratio !== undefined && typeof wv.preferred_aspect_ratio !== 'string') {
+			throw new Error('manifest.webview.preferred_aspect_ratio must be string');
+		}
+		webview = {
+			presentation: wv.presentation,
+			...(wv.webgl !== undefined ? { webgl: wv.webgl } : {}),
+			...(wv.webgpu !== undefined ? { webgpu: wv.webgpu } : {}),
+			...(wv.preferred_aspect_ratio !== undefined ? { preferred_aspect_ratio: wv.preferred_aspect_ratio } : {})
+		};
+	} else if (m.ui_mode === 'webview') {
+		throw new Error('WebView ui_mode requires webview metadata block');
+	}
+
+	return {
+		id: m.id,
+		version: m.version,
+		version_code: m.version_code,
+		sdk_api_version: 1,
+		min_host_version: m.min_host_version,
+		ui_mode: m.ui_mode,
+		entry,
+		requested_tier: m.requested_tier,
+		capabilities: {
+			kv_local_quota_mb: c.kv_local_quota_mb,
+			auth_audiences: [...(c.auth_audiences as string[])],
+			network_allowlist,
+			image_proxy_allowlist,
+			chat_card_post: c.chat_card_post,
+			sfu_audio_meter: c.sfu_audio_meter,
+			sfu_remote_video: Boolean(c.sfu_remote_video),
+			sfu_voice_room: Boolean(c.sfu_voice_room),
+			payments: c.payments
+		},
+		...(assets ? { assets } : {}),
+		...(integrity ? { integrity } : {}),
+		...(webview ? { webview } : {})
+	};
+}
+
+function decompressZstdBounded(compressed: Uint8Array, expectedBytes: number, path: string): Uint8Array {
+	const out = new Uint8Array(expectedBytes);
+	let offset = 0;
+	try {
+		const dec = new Decompress((chunk) => {
+			if (offset + chunk.byteLength > expectedBytes) {
+				throw new Error(`Zstd zip-bomb: decompressed output exceeds declared size ${expectedBytes} for '${path}'`);
+			}
+			out.set(chunk, offset);
+			offset += chunk.byteLength;
+		});
+		dec.push(compressed, true);
+	} catch (err) {
+		throw new Error(`Zstd decompression failed for '${path}': ${err instanceof Error ? err.message : String(err)}`);
+	}
+	if (offset !== expectedBytes) {
+		throw new Error(`Zstd size mismatch for '${path}': got ${offset}, expected ${expectedBytes}`);
+	}
+	return out;
+}
+
+function parsePublicKeyToHex32(rawKey: string, label: string): string {
+	let cleaned = rawKey.trim();
+	if (cleaned.startsWith('-----BEGIN')) {
+		cleaned = cleaned
+			.replace(/-----BEGIN [^-]+-----/g, '')
+			.replace(/-----END [^-]+-----/g, '')
+			.replace(/\s+/g, '');
+	}
+	const maybeHex = cleaned.toLowerCase().replace(/^0x/, '');
+	if (/^[0-9a-f]+$/.test(maybeHex)) {
+		if (maybeHex.length === 64) {
+			return maybeHex;
+		}
+		if (maybeHex.length === 88 && maybeHex.startsWith(toHex(SPKI_ED25519_PREFIX))) {
+			return maybeHex.slice(24);
+		}
+		throw new Error(`Invalid ${label} Ed25519 hex public key length (expected 32-byte raw or 44-byte SPKI)`);
+	}
+	const normalizedB64 = cleaned.replace(/-/g, '+').replace(/_/g, '/');
+	const padded = normalizedB64.padEnd(Math.ceil(normalizedB64.length / 4) * 4, '=');
+	let decoded: Uint8Array;
+	try {
+		const bin = atob(padded);
+		decoded = new Uint8Array(bin.length);
+		for (let i = 0; i < bin.length; i++) decoded[i] = bin.charCodeAt(i);
+	} catch {
+		throw new Error(`Invalid ${label} Ed25519 public key encoding`);
+	}
+	if (decoded.byteLength === 32) {
+		return toHex(decoded);
+	}
+	if (decoded.byteLength === 44 && decoded.subarray(0, 12).every((b, idx) => b === SPKI_ED25519_PREFIX[idx])) {
+		return toHex(decoded.subarray(12));
+	}
+	throw new Error(`Invalid ${label} Ed25519 public key byte length (${decoded.byteLength})`);
+}
+
+function hexToBytes(hex: string): Uint8Array {
+	const clean = hex.trim().toLowerCase();
+	if (!/^[0-9a-f]+$/.test(clean) || clean.length % 2 !== 0) {
+		throw new Error('Invalid hex string');
+	}
+	const out = new Uint8Array(clean.length / 2);
+	for (let i = 0; i < out.length; i++) {
+		out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+	}
+	return out;
+}
+
+export function deriveEd25519KeyIdHex(publicKeyHex: string): string {
+	const normHex = parsePublicKeyToHex32(publicKeyHex, 'public');
+	return toHex(sha256Bytes(hexToBytes(normHex)).subarray(0, 16));
+}
+
+export function parseEd25519KeyMap(raw: unknown, label: string): Map<string, string> {
+	const out = new Map<string, string>();
+	if (raw === undefined || raw === null || raw === '') return out;
+
+	const addEntry = (rawKeyId: string | undefined, rawPub: string) => {
+		const pubHex = parsePublicKeyToHex32(rawPub, label);
+		const keyIdHex = rawKeyId !== undefined ? rawKeyId.trim().toLowerCase().replace(/^0x/, '') : deriveEd25519KeyIdHex(pubHex);
+		if (!/^[0-9a-f]{32}$/.test(keyIdHex)) {
+			throw new Error(`Invalid ${label} keyId '${String(rawKeyId)}': expected 32 hex chars (16 bytes)`);
+		}
+		out.set(keyIdHex, pubHex);
+	};
+
+	if (raw instanceof Map) {
+		for (const [k, v] of raw.entries()) {
+			if (typeof k !== 'string' || typeof v !== 'string') {
+				throw new Error(`Invalid ${label} map entry`);
+			}
+			addEntry(k, v);
+		}
+		return out;
+	}
+
+	let value: unknown = raw;
+	if (typeof raw === 'string') {
+		const trimmed = raw.trim();
+		if (!trimmed) return out;
+		if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+			try {
+				value = JSON.parse(trimmed);
+			} catch (err) {
+				throw new Error(`Invalid ${label} JSON configuration: ${err instanceof Error ? err.message : String(err)}`);
+			}
+		} else {
+			for (const token of trimmed.split(/[\s,;]+/)) {
+				const part = token.trim();
+				if (!part) continue;
+				const sepIdx = part.indexOf(':') >= 0 ? part.indexOf(':') : part.indexOf('=');
+				if (sepIdx > 0) {
+					addEntry(part.slice(0, sepIdx), part.slice(sepIdx + 1));
+				} else {
+					addEntry(undefined, part);
+				}
+			}
+			return out;
+		}
+	}
+
+	if (Array.isArray(value)) {
+		for (const item of value) {
+			if (typeof item === 'string') {
+				addEntry(undefined, item);
+			} else if (item && typeof item === 'object' && !Array.isArray(item)) {
+				const rec = item as Record<string, unknown>;
+				const pub = rec.publicKeyHex ?? rec.public_key_hex ?? rec.publicKey ?? rec.public_key;
+				const kid = rec.keyIdHex ?? rec.key_id_hex ?? rec.keyId ?? rec.key_id;
+				if (typeof pub !== 'string') {
+					throw new Error(`Invalid ${label} array entry: missing publicKeyHex`);
+				}
+				addEntry(typeof kid === 'string' ? kid : undefined, pub);
+			} else {
+				throw new Error(`Invalid ${label} array item`);
+			}
+		}
+		return out;
+	}
+
+	if (value && typeof value === 'object') {
+		for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+			if (typeof v !== 'string') {
+				throw new Error(`Invalid ${label} public key value for keyId '${k}'`);
+			}
+			addEntry(k, v);
+		}
+		return out;
+	}
+
+	throw new Error(`Unsupported ${label} configuration format`);
+}
+
+export class CappVersionCodeStore {
+	private readonly highest = new Map<string, number>();
+
+	constructor(private readonly storageKey: string | null = 'mezon:capp:version_codes:v1') {
+		this.loadFromStorage();
+	}
+
+	private loadFromStorage(): void {
+		if (!this.storageKey || typeof localStorage === 'undefined') return;
+		try {
+			const raw = localStorage.getItem(this.storageKey);
+			if (!raw) return;
+			const parsed = JSON.parse(raw) as Record<string, unknown>;
+			if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+			for (const [appId, code] of Object.entries(parsed)) {
+				if (typeof code === 'number' && Number.isInteger(code) && code >= 1) {
+					this.highest.set(appId, code);
+				}
+			}
+		} catch {
+			// ignore corrupt localStorage state
+		}
+	}
+
+	private saveToStorage(): void {
+		if (!this.storageKey || typeof localStorage === 'undefined') return;
+		try {
+			const obj: Record<string, number> = {};
+			for (const [k, v] of this.highest.entries()) {
+				obj[k] = v;
+			}
+			localStorage.setItem(this.storageKey, JSON.stringify(obj));
+		} catch {
+			// ignore storage quota errors
+		}
+	}
+
+	checkAndRecord(appId: string, versionCode: number): void {
+		const prev = this.highest.get(appId);
+		if (prev !== undefined && versionCode < prev) {
+			throw new Error(`Anti-downgrade violation for ${appId}: version_code ${versionCode} < seen ${prev}`);
+		}
+		if (prev === undefined || versionCode > prev) {
+			this.highest.set(appId, versionCode);
+			this.saveToStorage();
+		}
+	}
+
+	getHighest(appId: string): number | undefined {
+		return this.highest.get(appId);
+	}
+
+	clear(): void {
+		this.highest.clear();
+		if (this.storageKey && typeof localStorage !== 'undefined') {
+			try {
+				localStorage.removeItem(this.storageKey);
+			} catch {
+				// ignore storage errors
+			}
+		}
+	}
+}
+
+const defaultVersionCodeStore = new CappVersionCodeStore();
+
+export function clearCappVersionCodeStoreForTests(): void {
+	defaultVersionCodeStore.clear();
+}
+
+export interface CappRevocationEntry {
+	app_id: string;
+	max_revoked_version_code?: number;
+	exact_version_code?: number;
+	reason: string;
+}
+
+export interface CappBundleTrustConfig {
+	trustedDeveloperKeys?: Map<string, string> | Record<string, string> | string;
+	trustedRegistryKeys?: Map<string, string> | Record<string, string> | string;
+	requireDeveloperSig?: boolean;
+	requireRegistrySig?: boolean;
+	revocations?: CappRevocationEntry[];
+	versionStore?: CappVersionCodeStore;
+}
+
+interface GlobalCappHostConfig {
+	trustedDeveloperKeys?: unknown;
+	developerKeys?: unknown;
+	developerPublicKeys?: unknown;
+	trustedRegistryKeys?: unknown;
+	registryKeys?: unknown;
+	registryPublicKeys?: unknown;
+	requireDeveloperSig?: boolean;
+	requireRegistrySig?: boolean;
+	revocations?: CappRevocationEntry[];
+}
+
+export function resolveCappBundleTrustConfig(overrides?: CappBundleTrustConfig): {
+	trustedDeveloperKeys: Map<string, string>;
+	trustedRegistryKeys: Map<string, string>;
+	requireDeveloperSig: boolean;
+	requireRegistrySig: boolean;
+	revocations: CappRevocationEntry[];
+	versionStore: CappVersionCodeStore;
+} {
+	const g = globalThis as { __MEZON_CAPP_HOST_CONFIG__?: GlobalCappHostConfig; __MEZON_CAPP_TRUST_CONFIG__?: GlobalCappHostConfig };
+	const runtimeCfg = g.__MEZON_CAPP_HOST_CONFIG__ ?? g.__MEZON_CAPP_TRUST_CONFIG__;
+
+	const devMap = new Map<string, string>();
+	const regMap = new Map<string, string>();
+
+	const mergeInto = (target: Map<string, string>, raw: unknown, label: string) => {
+		for (const [k, v] of parseEd25519KeyMap(raw, label).entries()) {
+			target.set(k, v);
+		}
+	};
+
+	const envDevKeys = typeof process !== 'undefined' ? process.env?.NX_CAPP_TRUSTED_DEVELOPER_KEYS : undefined;
+	const envDevSingle = typeof process !== 'undefined' ? process.env?.NX_CAPP_DEVELOPER_PUBLIC_KEY : undefined;
+	const envRegKeys = typeof process !== 'undefined' ? process.env?.NX_CAPP_TRUSTED_REGISTRY_KEYS : undefined;
+	const envRegSingle = typeof process !== 'undefined' ? process.env?.NX_CAPP_REGISTRY_PUBLIC_KEY : undefined;
+
+	mergeInto(devMap, envDevKeys, 'NX_CAPP_TRUSTED_DEVELOPER_KEYS');
+	mergeInto(devMap, envDevSingle, 'NX_CAPP_DEVELOPER_PUBLIC_KEY');
+	mergeInto(devMap, runtimeCfg?.trustedDeveloperKeys ?? runtimeCfg?.developerKeys ?? runtimeCfg?.developerPublicKeys, 'runtime developer keys');
+	mergeInto(devMap, overrides?.trustedDeveloperKeys, 'trustedDeveloperKeys');
+
+	mergeInto(regMap, envRegKeys, 'NX_CAPP_TRUSTED_REGISTRY_KEYS');
+	mergeInto(regMap, envRegSingle, 'NX_CAPP_REGISTRY_PUBLIC_KEY');
+	mergeInto(regMap, runtimeCfg?.trustedRegistryKeys ?? runtimeCfg?.registryKeys ?? runtimeCfg?.registryPublicKeys, 'runtime registry keys');
+	mergeInto(regMap, overrides?.trustedRegistryKeys, 'trustedRegistryKeys');
+
+	return {
+		trustedDeveloperKeys: devMap,
+		trustedRegistryKeys: regMap,
+		requireDeveloperSig: overrides?.requireDeveloperSig ?? runtimeCfg?.requireDeveloperSig ?? true,
+		requireRegistrySig: overrides?.requireRegistrySig ?? runtimeCfg?.requireRegistrySig ?? true,
+		revocations: overrides?.revocations ?? runtimeCfg?.revocations ?? [],
+		versionStore: overrides?.versionStore ?? defaultVersionCodeStore
+	};
+}
+
+function parseMzaStructure(bytes: Uint8Array) {
 	if (bytes.byteLength < MZA_HEADER_SIZE + MZA_TRAILER_SIZE) {
 		throw new Error('MZA bundle too short');
 	}
@@ -500,13 +1135,22 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 
 	const dec = new TextDecoder('utf-8', { fatal: true });
 	let pos = tocOffset;
+	if (pos + 4 > trailerOffset) {
+		throw new Error('Truncated MZA TOC header');
+	}
 	const entryCount = view.getUint32(pos, true);
 	pos += 4;
 	const entries: ParsedMzaBundle['entries'] = [];
 	const seen = new Set<string>();
 	for (let i = 0; i < entryCount; i++) {
+		if (pos + 2 > trailerOffset) {
+			throw new Error('Truncated MZA TOC entry');
+		}
 		const plen = view.getUint16(pos, true);
 		pos += 2;
+		if (pos + plen + 49 > trailerOffset) {
+			throw new Error('Truncated MZA TOC entry body');
+		}
 		const path = canonicalizeBundlePath(dec.decode(bytes.subarray(pos, pos + plen)));
 		pos += plen;
 		if (seen.has(path)) throw new Error(`Duplicate TOC path: ${path}`);
@@ -519,54 +1163,90 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 		pos += 4;
 		const codec = bytes[pos]!;
 		pos += 1;
+		if (codec !== 0 && codec !== 1) {
+			throw new Error(`Unknown compression codec ${codec} for '${path}'`);
+		}
 		const sha256Hex = toHex(bytes.subarray(pos, pos + 32));
 		pos += 32;
 		entries.push({ path, chunkOffset, compressedSize, uncompressedSize, codec, sha256Hex });
 	}
 	const tocEndOffset = pos;
+
+	const manifestJson = JSON.parse(dec.decode(bytes.subarray(manifestOffset + 4, tocOffset))) as unknown;
+	const manifest = validateManifest(manifestJson);
+
+	const maxBundleBytes = (manifest.requested_tier === 'elevated' ? 40 : 20) * 1024 * 1024;
+	let totalUncompressed = 0;
 	for (const e of entries) {
-		if (e.chunkOffset < tocEndOffset || e.chunkOffset + e.compressedSize > trailerOffset) {
+		if (e.chunkOffset < tocEndOffset || e.chunkOffset > trailerOffset || e.compressedSize > trailerOffset - e.chunkOffset) {
 			throw new Error(`Chunk out of bounds: ${e.path}`);
 		}
 		if (e.uncompressedSize > 4 * 1024 * 1024) {
 			throw new Error(`Asset exceeds 4 MB cap: ${e.path}`);
 		}
-	}
-	const manifest = JSON.parse(dec.decode(bytes.subarray(manifestOffset + 4, tocOffset))) as CappManifest;
-	if (manifest?.capabilities && typeof manifest.capabilities === 'object') {
-		manifest.capabilities.sfu_remote_video = Boolean(manifest.capabilities.sfu_remote_video);
-		manifest.capabilities.sfu_voice_room = Boolean(manifest.capabilities.sfu_voice_room);
-	}
-	if (manifest.webview !== undefined) {
-		if (!manifest.webview || typeof manifest.webview !== 'object') {
-			throw new Error('manifest.webview must be an object');
-		}
-		if (manifest.webview.presentation !== 'stage' && manifest.webview.presentation !== 'modal') {
-			throw new Error(`Invalid webview.presentation '${String(manifest.webview.presentation)}': inline placement is forbidden`);
+		totalUncompressed += e.uncompressedSize;
+		if (totalUncompressed > maxBundleBytes) {
+			throw new Error(`Total uncompressed bundle size exceeds ${manifest.requested_tier === 'elevated' ? 40 : 20} MB cap`);
 		}
 	}
-	const signedDigestHex = toHex(bytes.subarray(trailerOffset + 164, trailerOffset + 196));
-	const byPath = new Map(entries.map((e) => [e.path, e]));
+	if (!seen.has(manifest.entry)) {
+		throw new Error(`Manifest entry '${manifest.entry}' not found in bundle`);
+	}
 
-	const readFile = (rawPath: string): Uint8Array => {
-		const path = canonicalizeBundlePath(rawPath);
-		const entry = byPath.get(path);
-		if (!entry) throw new Error(`Missing bundle entry: ${path}`);
-		if (entry.codec !== 0) {
-			throw new Error(`Entry '${path}' requires Zstd decompression`);
-		}
-		const slice = bytes.subarray(entry.chunkOffset, entry.chunkOffset + entry.compressedSize);
-		if (slice.byteLength !== entry.uncompressedSize) {
-			throw new Error(`Size mismatch for '${path}'`);
-		}
-		return new Uint8Array(slice);
-	};
+	const devKeyIdHex = toHex(bytes.subarray(trailerOffset + 4, trailerOffset + 20));
+	const devSig = bytes.subarray(trailerOffset + 20, trailerOffset + 84);
+	const regKeyIdHex = toHex(bytes.subarray(trailerOffset + 84, trailerOffset + 100));
+	const regSig = bytes.subarray(trailerOffset + 100, trailerOffset + 164);
+	const signedDigest = bytes.subarray(trailerOffset + 164, trailerOffset + 196);
+	const signedDigestHex = toHex(signedDigest);
 
 	return {
 		manifest,
 		entries,
 		tocEndOffset,
-		signedDigestHex,
+		devKeyIdHex,
+		devSig,
+		regKeyIdHex,
+		regSig,
+		signedDigest,
+		signedDigestHex
+	};
+}
+
+export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
+	const parsed = parseMzaStructure(bytes);
+	const dec = new TextDecoder('utf-8', { fatal: true });
+	const actualDigestHex = toHex(sha256Bytes(bytes.subarray(0, parsed.tocEndOffset)));
+	if (actualDigestHex !== parsed.signedDigestHex) {
+		throw new Error('Bundle header/manifest/TOC SHA-256 digest mismatch');
+	}
+	const byPath = new Map(parsed.entries.map((e) => [e.path, e]));
+
+	const readFile = (rawPath: string): Uint8Array => {
+		const path = canonicalizeBundlePath(rawPath);
+		const entry = byPath.get(path);
+		if (!entry) throw new Error(`Missing bundle entry: ${path}`);
+		const slice = bytes.subarray(entry.chunkOffset, entry.chunkOffset + entry.compressedSize);
+		let out: Uint8Array;
+		if (entry.codec === 0) {
+			if (slice.byteLength !== entry.uncompressedSize) {
+				throw new Error(`Size mismatch for '${path}'`);
+			}
+			out = new Uint8Array(slice);
+		} else {
+			out = decompressZstdBounded(slice, entry.uncompressedSize, path);
+		}
+		if (toHex(sha256Bytes(out)) !== entry.sha256Hex) {
+			throw new Error(`Chunk SHA-256 verification failed for '${path}'`);
+		}
+		return out;
+	};
+
+	return {
+		manifest: parsed.manifest,
+		entries: parsed.entries,
+		tocEndOffset: parsed.tocEndOffset,
+		signedDigestHex: parsed.signedDigestHex,
 		hasFile: (p: string) => byPath.has(canonicalizeBundlePath(p)),
 		readFile,
 		readText: (p: string) => dec.decode(readFile(p))
@@ -579,17 +1259,118 @@ export interface ValidatedMzaBundle {
 	wasmBytes: Uint8Array | null;
 }
 
-export function loadAndValidateMzaBundle(bytes: Uint8Array): ValidatedMzaBundle {
-	const bundle = parseMzaArchive(bytes);
-	const entryPath = typeof bundle.manifest?.entry === 'string' ? bundle.manifest.entry.trim() : '';
-	if (!entryPath) {
-		throw new Error('Manifest entry path is required');
+async function verifyEd25519WebCrypto(message: Uint8Array, signature: Uint8Array, publicKeyHex: string): Promise<boolean> {
+	if (signature.byteLength !== 64) return false;
+	const subtle = globalThis.crypto?.subtle;
+	if (!subtle) {
+		throw new Error('WebCrypto SubtleCrypto is required for Ed25519 bundle signature verification');
 	}
-	if (!bundle.hasFile(entryPath)) {
-		throw new Error(`Manifest entry '${entryPath}' not found in bundle`);
+	let rawPub: Uint8Array;
+	try {
+		rawPub = hexToBytes(parsePublicKeyToHex32(publicKeyHex, 'trusted'));
+	} catch {
+		return false;
 	}
-	const entryText = bundle.readText(entryPath);
-	const wasmPath = bundle.manifest.integrity?.wasm_compute ?? null;
+	if (rawPub.byteLength !== 32) return false;
+	const spki = new Uint8Array(SPKI_ED25519_PREFIX.byteLength + 32);
+	spki.set(SPKI_ED25519_PREFIX, 0);
+	spki.set(rawPub, SPKI_ED25519_PREFIX.byteLength);
+	try {
+		const key = await subtle.importKey('spki', spki, { name: 'Ed25519' }, false, ['verify']);
+		return await subtle.verify({ name: 'Ed25519' }, key, new Uint8Array(signature), new Uint8Array(message));
+	} catch {
+		return false;
+	}
+}
+
+export async function loadAndValidateMzaBundle(bytes: Uint8Array, trustOverrides?: CappBundleTrustConfig): Promise<ValidatedMzaBundle> {
+	const subtle = globalThis.crypto?.subtle;
+	if (!subtle) {
+		throw new Error('WebCrypto SubtleCrypto is required to verify .mza bundle signatures and SHA-256 digests');
+	}
+
+	const parsed = parseMzaStructure(bytes);
+	const digestBuf = await subtle.digest('SHA-256', new Uint8Array(bytes.subarray(0, parsed.tocEndOffset)));
+	const actualDigest = new Uint8Array(digestBuf);
+	if (toHex(actualDigest) !== parsed.signedDigestHex) {
+		throw new Error('MZA header/manifest/TOC signed digest mismatch');
+	}
+
+	const trust = resolveCappBundleTrustConfig(trustOverrides);
+	if (trust.requireDeveloperSig) {
+		if (trust.trustedDeveloperKeys.size === 0) {
+			throw new Error(
+				'Capp bundle verification failed: no trusted developer Ed25519 keys configured (set NX_CAPP_TRUSTED_DEVELOPER_KEYS or runtime trust config)'
+			);
+		}
+		const devPub = trust.trustedDeveloperKeys.get(parsed.devKeyIdHex);
+		if (!devPub || !(await verifyEd25519WebCrypto(actualDigest, parsed.devSig, devPub))) {
+			throw new Error(`Developer Ed25519 signature verification failed (keyId=${parsed.devKeyIdHex})`);
+		}
+	}
+	if (trust.requireRegistrySig) {
+		if (trust.trustedRegistryKeys.size === 0) {
+			throw new Error(
+				'Capp bundle verification failed: no trusted registry Ed25519 keys configured (set NX_CAPP_TRUSTED_REGISTRY_KEYS or runtime trust config)'
+			);
+		}
+		const regPub = trust.trustedRegistryKeys.get(parsed.regKeyIdHex);
+		if (!regPub || !(await verifyEd25519WebCrypto(actualDigest, parsed.regSig, regPub))) {
+			throw new Error(`Registry Ed25519 countersignature verification failed (keyId=${parsed.regKeyIdHex})`);
+		}
+	}
+
+	for (const rev of trust.revocations) {
+		if (rev.app_id !== parsed.manifest.id) continue;
+		if (
+			(rev.exact_version_code !== undefined && rev.exact_version_code === parsed.manifest.version_code) ||
+			(rev.max_revoked_version_code !== undefined && parsed.manifest.version_code <= rev.max_revoked_version_code)
+		) {
+			throw new Error(`App ${parsed.manifest.id}@${parsed.manifest.version_code} is revoked: ${rev.reason}`);
+		}
+	}
+
+	const dec = new TextDecoder('utf-8', { fatal: true });
+	const verifiedFiles = new Map<string, Uint8Array>();
+	for (const entry of parsed.entries) {
+		const slice = bytes.subarray(entry.chunkOffset, entry.chunkOffset + entry.compressedSize);
+		let out: Uint8Array;
+		if (entry.codec === 0) {
+			if (slice.byteLength !== entry.uncompressedSize) {
+				throw new Error(`Size mismatch for '${entry.path}'`);
+			}
+			out = new Uint8Array(slice);
+		} else {
+			out = decompressZstdBounded(slice, entry.uncompressedSize, entry.path);
+		}
+		const chunkHashBuf = await subtle.digest('SHA-256', new Uint8Array(out));
+		if (toHex(new Uint8Array(chunkHashBuf)) !== entry.sha256Hex) {
+			throw new Error(`Chunk SHA-256 verification failed for '${entry.path}'`);
+		}
+		verifiedFiles.set(entry.path, out);
+	}
+
+	trust.versionStore.checkAndRecord(parsed.manifest.id, parsed.manifest.version_code);
+
+	const readFile = (rawPath: string): Uint8Array => {
+		const path = canonicalizeBundlePath(rawPath);
+		const hit = verifiedFiles.get(path);
+		if (!hit) throw new Error(`Missing bundle entry: ${path}`);
+		return new Uint8Array(hit);
+	};
+
+	const bundle: ParsedMzaBundle = {
+		manifest: parsed.manifest,
+		entries: parsed.entries,
+		tocEndOffset: parsed.tocEndOffset,
+		signedDigestHex: parsed.signedDigestHex,
+		hasFile: (p: string) => verifiedFiles.has(canonicalizeBundlePath(p)),
+		readFile,
+		readText: (p: string) => dec.decode(readFile(p))
+	};
+
+	const entryText = bundle.readText(parsed.manifest.entry);
+	const wasmPath = parsed.manifest.integrity?.wasm_compute ?? null;
 	const wasmBytes = wasmPath ? bundle.readFile(wasmPath) : null;
 	return { bundle, entryText, wasmBytes };
 }
@@ -677,21 +1458,27 @@ function decodeTlvList(r: ByteReader, count: number, strings: string[], depth = 
 		let value: DecodedTlv['value'];
 		switch (typeTag) {
 			case TypeTag.UNSET:
+				if (byteLen !== 0) throw new Error('UNSET TLV must have byte_len 0');
 				value = { tag: TypeTag.UNSET };
 				break;
 			case TypeTag.BOOL:
+				if (byteLen !== 1) throw new Error('BOOL TLV must be 1 byte');
 				value = { tag: TypeTag.BOOL, value: sub.readU8() !== 0 };
 				break;
 			case TypeTag.I32:
+				if (byteLen !== 4) throw new Error('I32 TLV must be 4 bytes');
 				value = { tag: TypeTag.I32, value: sub.readI32() };
 				break;
 			case TypeTag.U32:
+				if (byteLen !== 4) throw new Error('U32 TLV must be 4 bytes');
 				value = { tag: TypeTag.U32, value: sub.readU32() };
 				break;
 			case TypeTag.F32:
+				if (byteLen !== 4) throw new Error('F32 TLV must be 4 bytes');
 				value = { tag: TypeTag.F32, value: sub.readF32() };
 				break;
 			case TypeTag.STRING_REF: {
+				if (byteLen !== 4) throw new Error('STRING_REF TLV must be 4 bytes');
 				const idx = sub.readU32();
 				const text = strings[idx];
 				if (text === undefined) throw new Error(`String ref ${idx} out of bounds`);
@@ -699,11 +1486,21 @@ function decodeTlvList(r: ByteReader, count: number, strings: string[], depth = 
 				break;
 			}
 			case TypeTag.TOKEN_ID:
+				if (byteLen !== 2) throw new Error('TOKEN_ID TLV must be 2 bytes');
 				value = { tag: TypeTag.TOKEN_ID, value: sub.readU16() };
 				break;
 			case TypeTag.SIZE_SPEC: {
+				if (byteLen < 1) throw new Error('SIZE_SPEC TLV truncated');
 				const mode = sub.readU8();
-				value = mode === 2 ? { tag: TypeTag.SIZE_SPEC, mode, dp: sub.readF32() } : { tag: TypeTag.SIZE_SPEC, mode };
+				if (mode === 2) {
+					if (byteLen !== 5) throw new Error('SIZE_SPEC dp mode must be 5 bytes');
+					value = { tag: TypeTag.SIZE_SPEC, mode, dp: sub.readF32() };
+				} else if (mode === 0 || mode === 1) {
+					if (byteLen !== 1) throw new Error('SIZE_SPEC hug/fill mode must be 1 byte');
+					value = { tag: TypeTag.SIZE_SPEC, mode };
+				} else {
+					throw new Error(`Invalid SIZE_SPEC mode: ${mode}`);
+				}
 				break;
 			}
 			case TypeTag.INLINE_UTF8:
@@ -711,7 +1508,9 @@ function decodeTlvList(r: ByteReader, count: number, strings: string[], depth = 
 				break;
 			case TypeTag.TLV_STRUCT: {
 				const nested = sub.readU16();
-				value = { tag: TypeTag.TLV_STRUCT, fields: decodeTlvList(sub, nested, strings, depth + 1) };
+				const fields = decodeTlvList(sub, nested, strings, depth + 1);
+				if (sub.remaining !== 0) throw new Error('Trailing bytes in TLV_STRUCT');
+				value = { tag: TypeTag.TLV_STRUCT, fields };
 				break;
 			}
 			default:
@@ -753,15 +1552,22 @@ export function decodeCommit(bytes: Uint8Array, limits: CappWireLimits = STANDAR
 			if (slen > limits.maxStringBytes) throw new Error('String entry exceeds limit');
 			strings.push(sr.readUtf8(slen));
 		}
+		if (sr.remaining !== 0) throw new Error('Trailing bytes after string table');
+	} else if (stringTableOffset !== bytes.byteLength) {
+		throw new Error('Expected string_table_offset == packet length when flag unset');
 	}
 
+	const opEnd = stringTableOffset;
 	const ops: DecodedPatchOp[] = [];
 	for (let i = 0; i < opCount; i++) {
+		if (r.offset >= opEnd) throw new Error('op_count exceeds opcode section length');
 		const opCode = r.readU8();
 		const opLen = r.readU16();
+		if (r.offset + opLen > opEnd) throw new Error('Opcode payload crosses string_table_offset');
 		const sub = new ByteReader(r.readSlice(opLen));
 		switch (opCode) {
 			case Opcode.CREATE_NODE:
+				if (opLen !== 14) throw new Error('Invalid CREATE_NODE length');
 				ops.push({
 					op: Opcode.CREATE_NODE,
 					nodeId: sub.readU32(),
@@ -773,10 +1579,13 @@ export function decodeCommit(bytes: Uint8Array, limits: CappWireLimits = STANDAR
 			case Opcode.PATCH_PROPS: {
 				const nodeId = sub.readU32();
 				const count = sub.readU16();
-				ops.push({ op: Opcode.PATCH_PROPS, nodeId, props: decodeTlvList(sub, count, strings) });
+				const props = decodeTlvList(sub, count, strings);
+				if (sub.remaining !== 0) throw new Error('Trailing bytes in PATCH_PROPS');
+				ops.push({ op: Opcode.PATCH_PROPS, nodeId, props });
 				break;
 			}
 			case Opcode.SET_TEXT: {
+				if (opLen !== 12) throw new Error('Invalid SET_TEXT length');
 				const nodeId = sub.readU32();
 				const ref = sub.readU32();
 				const expectedRevision = sub.readU32();
@@ -788,12 +1597,14 @@ export function decodeCommit(bytes: Uint8Array, limits: CappWireLimits = STANDAR
 			case Opcode.REORDER_CHILDREN: {
 				const parentId = sub.readU32();
 				const count = sub.readU32();
+				if (sub.remaining !== count * 4) throw new Error('REORDER_CHILDREN count does not match byte length');
 				const childIds: number[] = [];
 				for (let c = 0; c < count; c++) childIds.push(sub.readU32());
 				ops.push({ op: Opcode.REORDER_CHILDREN, parentId, childIds });
 				break;
 			}
 			case Opcode.MOVE_NODE:
+				if (opLen !== 12) throw new Error('Invalid MOVE_NODE length');
 				ops.push({
 					op: Opcode.MOVE_NODE,
 					nodeId: sub.readU32(),
@@ -802,9 +1613,11 @@ export function decodeCommit(bytes: Uint8Array, limits: CappWireLimits = STANDAR
 				});
 				break;
 			case Opcode.DESTROY_SUBTREE:
+				if (opLen !== 4) throw new Error('Invalid DESTROY_SUBTREE length');
 				ops.push({ op: Opcode.DESTROY_SUBTREE, nodeId: sub.readU32() });
 				break;
 			case Opcode.BIND_HANDLER:
+				if (opLen !== 10) throw new Error('Invalid BIND_HANDLER length');
 				ops.push({
 					op: Opcode.BIND_HANDLER,
 					nodeId: sub.readU32(),
@@ -813,12 +1626,14 @@ export function decodeCommit(bytes: Uint8Array, limits: CappWireLimits = STANDAR
 				});
 				break;
 			case Opcode.UNBIND_HANDLER:
+				if (opLen !== 6) throw new Error('Invalid UNBIND_HANDLER length');
 				ops.push({ op: Opcode.UNBIND_HANDLER, nodeId: sub.readU32(), eventKind: sub.readU16() });
 				break;
 			default:
 				throw new Error(`Unknown opcode: ${opCode}`);
 		}
 	}
+	if (r.offset !== opEnd) throw new Error('Opcode section has unconsumed trailing bytes');
 	return { commitSeq, ackEventSeq, ops, strings };
 }
 
@@ -844,6 +1659,23 @@ export interface CommitDiff {
 }
 
 const KNOWN_PROP_IDS = new Set<number>(Object.values(PropId));
+const NON_NEGATIVE_FLOAT_PROPS = new Set<number>([
+	PropId.WEIGHT,
+	PropId.GAP,
+	PropId.PADDING,
+	PropId.PADDING_X,
+	PropId.PADDING_Y,
+	PropId.PADDING_START,
+	PropId.PADDING_END,
+	PropId.PADDING_TOP,
+	PropId.PADDING_BOTTOM,
+	PropId.MIN_WIDTH,
+	PropId.MAX_WIDTH,
+	PropId.MIN_HEIGHT,
+	PropId.MAX_HEIGHT,
+	PropId.RADIUS,
+	PropId.ESTIMATED_ITEM_SIZE
+]);
 
 export class CappHostTree {
 	private nodes = new Map<number, HostNode>();
@@ -890,6 +1722,12 @@ export class CappHostTree {
 		}
 	}
 
+	private countHandlers(map: Map<number, HostNode>): number {
+		let total = 0;
+		for (const n of map.values()) total += n.handlers.size;
+		return total;
+	}
+
 	private depthOf(map: Map<number, HostNode>, nodeId: number): number {
 		let d = 0;
 		let cur: number | null = nodeId;
@@ -899,6 +1737,17 @@ export class CappHostTree {
 			cur = map.get(cur)?.parentId ?? null;
 		}
 		return d;
+	}
+
+	private validateSubtreeDepths(map: Map<number, HostNode>, nodeId: number, baseDepth: number): void {
+		if (baseDepth > this.limits.maxTreeDepth) {
+			throw new Error(`Tree depth exceeds ${this.limits.maxTreeDepth}`);
+		}
+		const n = map.get(nodeId);
+		if (!n) return;
+		for (const cid of n.children) {
+			this.validateSubtreeDepths(map, cid, baseDepth + 1);
+		}
 	}
 
 	applyCommitBytes(bytes: Uint8Array): CommitDiff {
@@ -927,6 +1776,8 @@ export class CappHostTree {
 				moved: [],
 				destroyed: []
 			};
+
+			let handlerCount = this.countHandlers(staged);
 
 			for (const op of packet.ops) {
 				switch (op.op) {
@@ -966,11 +1817,30 @@ export class CappHostTree {
 						if (!node) throw new Error(`PATCH_PROPS missing node ${op.nodeId}`);
 						for (const prop of op.props) {
 							if (!KNOWN_PROP_IDS.has(prop.propId)) continue;
-							if (prop.value?.tag === TypeTag.F32 && !Number.isFinite(prop.value.value)) {
-								throw new Error(`Non-finite float in prop ${prop.propId}`);
+							if (prop.value?.tag === TypeTag.F32) {
+								if (!Number.isFinite(prop.value.value)) {
+									throw new Error(`Non-finite float in prop ${prop.propId}`);
+								}
+								if (NON_NEGATIVE_FLOAT_PROPS.has(prop.propId) && prop.value.value < 0) {
+									throw new Error(`Negative float in prop ${prop.propId}: ${prop.value.value}`);
+								}
 							}
-							if (prop.value?.tag === TypeTag.SIZE_SPEC && prop.value.mode === 2 && !Number.isFinite(prop.value.dp ?? NaN)) {
-								throw new Error(`Non-finite dp in prop ${prop.propId}`);
+							if (prop.value?.tag === TypeTag.SIZE_SPEC && prop.value.mode === 2) {
+								const dp = prop.value.dp ?? NaN;
+								if (!Number.isFinite(dp) || dp < 0) {
+									throw new Error(`Invalid SIZE_SPEC dp in prop ${prop.propId}: ${dp}`);
+								}
+							}
+							if (
+								prop.value?.tag === TypeTag.I32 &&
+								(prop.propId === PropId.ITEM_COUNT ||
+									prop.propId === PropId.OVERSCAN_COUNT ||
+									prop.propId === PropId.MAX_LENGTH ||
+									prop.propId === PropId.VIDEO_FIT ||
+									prop.propId === PropId.VIDEO_QUALITY) &&
+								prop.value.value < 0
+							) {
+								throw new Error(`Negative count in prop ${prop.propId}: ${prop.value.value}`);
 							}
 							if (prop.value?.tag === TypeTag.UNSET) node.props.delete(prop.propId);
 							else node.props.set(prop.propId, prop);
@@ -1015,7 +1885,8 @@ export class CappHostTree {
 						if (op.newIndex > nextParent.children.length) throw new Error('MOVE_NODE index out of bounds');
 						nextParent.children.splice(op.newIndex, 0, op.nodeId);
 						node.parentId = op.newParentId;
-						this.depthOf(staged, op.nodeId);
+						const newDepth = this.depthOf(staged, op.nodeId);
+						this.validateSubtreeDepths(staged, op.nodeId, newDepth);
 						diff.moved.push({ nodeId: op.nodeId, newParentId: op.newParentId });
 						break;
 					}
@@ -1033,6 +1904,7 @@ export class CappHostTree {
 							const cur = staged.get(id);
 							if (!cur) continue;
 							for (const cid of cur.children) stack.push(cid);
+							handlerCount -= cur.handlers.size;
 							staged.delete(id);
 							diff.destroyed.push(id);
 						}
@@ -1041,13 +1913,21 @@ export class CappHostTree {
 					case Opcode.BIND_HANDLER: {
 						const node = staged.get(op.nodeId);
 						if (!node) throw new Error(`BIND_HANDLER missing node ${op.nodeId}`);
+						if (!node.handlers.has(op.eventKind)) {
+							if (handlerCount >= this.limits.maxHandlers) {
+								throw new Error(`maxHandlers (${this.limits.maxHandlers}) exceeded`);
+							}
+							handlerCount += 1;
+						}
 						node.handlers.set(op.eventKind, op.handlerId);
 						break;
 					}
 					case Opcode.UNBIND_HANDLER: {
 						const node = staged.get(op.nodeId);
 						if (!node) throw new Error(`UNBIND_HANDLER missing node ${op.nodeId}`);
-						node.handlers.delete(op.eventKind);
+						if (node.handlers.delete(op.eventKind)) {
+							handlerCount = Math.max(0, handlerCount - 1);
+						}
 						break;
 					}
 				}
@@ -1070,19 +1950,69 @@ export class CappGestureTokenRegistry {
 
 	constructor(private readonly ttlMs = 5000) {}
 
+	private pruneExpired(nowMs: number): void {
+		for (const [tok, issuedAt] of this.tokens.entries()) {
+			if (nowMs - issuedAt > this.ttlMs) {
+				this.tokens.delete(tok);
+			}
+		}
+	}
+
 	mint(nowMs = Date.now()): bigint {
-		const raw = BigInt(Math.floor(Math.random() * 0x7fffffff) + 1);
+		this.pruneExpired(nowMs);
+		let raw: bigint;
+		const gCrypto = globalThis.crypto;
+		if (gCrypto && typeof gCrypto.getRandomValues === 'function') {
+			const words = gCrypto.getRandomValues(new Uint32Array(2));
+			raw = (BigInt(words[1]!) << 32n) | BigInt(words[0]!) || 1n;
+		} else {
+			raw = BigInt(Math.floor(Math.random() * 0x7fffffff) + 1);
+		}
 		this.tokens.set(raw, nowMs);
 		return raw;
 	}
 
 	consume(token: bigint, nowMs = Date.now()): boolean {
+		this.pruneExpired(nowMs);
 		if (token === 0n) return false;
 		const issuedAt = this.tokens.get(token);
 		if (issuedAt === undefined) return false;
 		this.tokens.delete(token);
 		return nowMs - issuedAt <= this.ttlMs;
 	}
+}
+
+export function encodeControlHostUpdate(opts: {
+	viewportClass: number;
+	widthDp: number;
+	heightDp: number;
+	safeTop?: number;
+	safeRight?: number;
+	safeBottom?: number;
+	safeLeft?: number;
+	themeTokenSet: number;
+	dir?: number;
+	visibilityState: number;
+	locale?: string;
+}): Uint8Array {
+	const localeBytes = new TextEncoder().encode(opts.locale ?? 'en-US');
+	const buf = new Uint8Array(35 + localeBytes.byteLength);
+	const view = new DataView(buf.buffer);
+	view.setUint32(0, CONTROL_MAGIC, true);
+	view.setUint8(4, ControlMsgType.HOST_UPDATE);
+	view.setUint8(5, opts.viewportClass & 0xff);
+	view.setFloat32(6, opts.widthDp, true);
+	view.setFloat32(10, opts.heightDp, true);
+	view.setFloat32(14, opts.safeTop ?? 0, true);
+	view.setFloat32(18, opts.safeRight ?? 0, true);
+	view.setFloat32(22, opts.safeBottom ?? 0, true);
+	view.setFloat32(26, opts.safeLeft ?? 0, true);
+	view.setUint8(30, opts.themeTokenSet & 0xff);
+	view.setUint8(31, (opts.dir ?? Direction.LTR) & 0xff);
+	view.setUint8(32, opts.visibilityState & 0xff);
+	view.setUint16(33, localeBytes.byteLength, true);
+	buf.set(localeBytes, 35);
+	return buf;
 }
 
 export function encodeControlAckCommit(commitSeq: number, grantedCredits: number, applyDurationUs: number): Uint8Array {
@@ -1162,8 +2092,8 @@ export function encodeControlUiEvent(
 
 export function decodeControlCapCall(
 	bytes: Uint8Array
-): { reqId: number; capId: number; methodId: number; gestureToken: bigint; payload: Record<string, unknown> } | null {
-	if (bytes.byteLength < 21) return null;
+): { reqId: number; capId: number; methodId: number; gestureToken: bigint; payload: Record<string, unknown>; payloadError?: string } | null {
+	if (bytes.byteLength < 25) return null;
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	if (view.getUint32(0, true) !== CONTROL_MAGIC || view.getUint8(4) !== ControlMsgType.CAP_CALL) return null;
 	const reqId = view.getUint32(5, true);
@@ -1171,9 +2101,27 @@ export function decodeControlCapCall(
 	const methodId = view.getUint16(11, true);
 	const gestureToken = view.getBigUint64(13, true);
 	const len = view.getUint32(21, true);
-	const raw = new TextDecoder().decode(bytes.subarray(25, 25 + len));
-	const payload = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-	return { reqId, capId, methodId, gestureToken, payload };
+	if (len > bytes.byteLength - 25 || 25 + len !== bytes.byteLength) {
+		return { reqId, capId, methodId, gestureToken, payload: {}, payloadError: 'Truncated or trailing bytes in CAP_CALL payload' };
+	}
+	let raw: string;
+	try {
+		raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(25, 25 + len));
+	} catch {
+		return { reqId, capId, methodId, gestureToken, payload: {}, payloadError: 'Invalid UTF-8 in CAP_CALL payload' };
+	}
+	if (!raw) {
+		return { reqId, capId, methodId, gestureToken, payload: {} };
+	}
+	try {
+		const parsed = JSON.parse(raw) as unknown;
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			return { reqId, capId, methodId, gestureToken, payload: {}, payloadError: 'CAP_CALL payload must be a JSON object' };
+		}
+		return { reqId, capId, methodId, gestureToken, payload: parsed as Record<string, unknown> };
+	} catch {
+		return { reqId, capId, methodId, gestureToken, payload: {}, payloadError: 'Invalid JSON in CAP_CALL payload' };
+	}
 }
 
 export function decodeControlCapCancel(bytes: Uint8Array): { reqId: number } | null {
@@ -1649,6 +2597,39 @@ export interface CappComputeWorkerLike {
 }
 
 export const WASM_COMPUTE_WORKER_SCRIPT = [
+	'const MAX_WASM_BYTES_LIMIT = 4 * 1024 * 1024;',
+	`const MAX_WASM_PAGES = ${MAX_WASM_MEMORY_PAGES};`,
+	'const MAX_WASM_MEM_BYTES = MAX_WASM_PAGES * 65536;',
+	'function validateWasmMemorySection(bytes) {',
+	'  let pos = 8;',
+	'  const readU32 = () => {',
+	'    let res = 0, shift = 0;',
+	'    while (pos < bytes.byteLength) {',
+	'      const b = bytes[pos++];',
+	'      res |= (b & 0x7f) << shift;',
+	'      if ((b & 0x80) === 0) return res >>> 0;',
+	'      shift += 7;',
+	'      if (shift > 35) throw new Error("Malformed Wasm LEB128");',
+	'    }',
+	'    throw new Error("Truncated Wasm binary");',
+	'  };',
+	'  while (pos < bytes.byteLength) {',
+	'    const secId = bytes[pos++];',
+	'    const secLen = readU32();',
+	'    const secEnd = pos + secLen;',
+	'    if (secEnd > bytes.byteLength) throw new Error("Truncated Wasm section");',
+	'    if (secId === 5) {',
+	'      const count = readU32();',
+	'      for (let i = 0; i < count; i++) {',
+	'        const flags = bytes[pos++];',
+	'        const initial = readU32();',
+	'        if (initial > MAX_WASM_PAGES) throw new Error("Wasm initial memory exceeds 16 MiB limit");',
+	'        if ((flags & 0x01) !== 0) { readU32(); }',
+	'      }',
+	'    }',
+	'    pos = secEnd;',
+	'  }',
+	'}',
 	'let exportsPromise = null;',
 	'self.onmessage = async (ev) => {',
 	'  const msg = ev.data;',
@@ -1657,12 +2638,17 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'    if (!exportsPromise) {',
 	'      if (!msg.wasmBytes) throw new Error("Missing Wasm module bytes");',
 	'      const wasmBytes = new Uint8Array(msg.wasmBytes);',
+	'      if (wasmBytes.byteLength > MAX_WASM_BYTES_LIMIT) throw new Error("Wasm module exceeds size limit");',
+	'      validateWasmMemorySection(wasmBytes);',
 	'      exportsPromise = WebAssembly.compile(wasmBytes)',
 	'        .then((mod) => WebAssembly.instantiate(mod, {}))',
 	'        .then((inst) => {',
 	'          const exp = inst.exports;',
 	'          if (!(exp.memory instanceof WebAssembly.Memory)) {',
 	'            throw new Error("Core Wasm module must export WebAssembly.Memory \'memory\'");',
+	'          }',
+	'          if (exp.memory.buffer.byteLength > MAX_WASM_MEM_BYTES) {',
+	'            throw new Error("Core Wasm initial memory exceeds 16 MiB limit");',
 	'          }',
 	'          return exp;',
 	'        });',
@@ -1679,6 +2665,9 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'    try {',
 	'      if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);',
 	'      const written = Number(fn(inPtr, inLen, outPtr, outCap));',
+	'      if (exports.memory.buffer.byteLength > MAX_WASM_MEM_BYTES) {',
+	'        throw new Error("Core Wasm exceeded 16 MiB linear memory limit");',
+	'      }',
 	'      if (!Number.isInteger(written) || written < 0 || written > outCap) {',
 	'        throw new Error("Core Wasm \'" + msg.fnName + "\' returned invalid byte count " + written);',
 	'      }',
@@ -1695,6 +2684,42 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'  }',
 	'};'
 ].join('\n');
+
+function validateWasmInitialMemory(bytes: Uint8Array): void {
+	let pos = 8;
+	const readU32 = (): number => {
+		let res = 0;
+		let shift = 0;
+		while (pos < bytes.byteLength) {
+			const b = bytes[pos++]!;
+			res |= (b & 0x7f) << shift;
+			if ((b & 0x80) === 0) return res >>> 0;
+			shift += 7;
+			if (shift > 35) throw new CappWasmComputeError('Malformed Wasm LEB128');
+		}
+		throw new CappWasmComputeError('Truncated Wasm binary');
+	};
+	while (pos < bytes.byteLength) {
+		const secId = bytes[pos++]!;
+		const secLen = readU32();
+		const secEnd = pos + secLen;
+		if (secEnd > bytes.byteLength) throw new CappWasmComputeError('Truncated Wasm section');
+		if (secId === 5) {
+			const count = readU32();
+			for (let i = 0; i < count; i++) {
+				const flags = bytes[pos++]!;
+				const initial = readU32();
+				if (initial > MAX_WASM_MEMORY_PAGES) {
+					throw new CappWasmComputeError(`Wasm initial memory (${initial} pages) exceeds ${MAX_WASM_MEMORY_PAGES}-page limit`);
+				}
+				if ((flags & 0x01) !== 0) {
+					readU32();
+				}
+			}
+		}
+		pos = secEnd;
+	}
+}
 
 interface QueuedComputeTask {
 	reqId: number;
@@ -1714,6 +2739,8 @@ interface ActiveComputeTask {
 export class CappWasmComputeRunner {
 	private readonly maxWasmBytes: number;
 	private readonly maxOutputBytes: number;
+	private readonly maxInputBytes: number;
+	private readonly maxQueueDepth: number;
 	private readonly timeoutMs: number;
 	private readonly requireWorker: boolean;
 	private wasmBytesPromise: Promise<Uint8Array> | null = null;
@@ -1734,6 +2761,8 @@ export class CappWasmComputeRunner {
 			loadBytes: () => Uint8Array | Promise<Uint8Array>;
 			maxWasmBytes?: number;
 			maxOutputBytes?: number;
+			maxInputBytes?: number;
+			maxQueueDepth?: number;
 			timeoutMs?: number;
 			requireWorker?: boolean;
 			createWorker?: (scriptSource: string) => CappComputeWorkerLike;
@@ -1741,6 +2770,8 @@ export class CappWasmComputeRunner {
 	) {
 		this.maxWasmBytes = opts.maxWasmBytes ?? 4 * 1024 * 1024;
 		this.maxOutputBytes = opts.maxOutputBytes ?? 1024 * 1024;
+		this.maxInputBytes = opts.maxInputBytes ?? MAX_WASM_INPUT_BYTES;
+		this.maxQueueDepth = opts.maxQueueDepth ?? MAX_WASM_QUEUE_DEPTH;
 		this.timeoutMs = opts.timeoutMs ?? DEFAULT_WASM_TIMEOUT_MS;
 		this.requireWorker = opts.requireWorker ?? false;
 	}
@@ -1761,6 +2792,7 @@ export class CappWasmComputeRunner {
 						throw new CappWasmComputeError('Invalid Core Wasm magic bytes (expected \\0asm)');
 					}
 				}
+				validateWasmInitialMemory(raw);
 				const copy = new Uint8Array(raw.byteLength);
 				copy.set(raw);
 				this.loaded = true;
@@ -2064,6 +3096,22 @@ export class CappWasmComputeRunner {
 		if (this.terminated) {
 			return Promise.reject(Object.assign(new CappWasmComputeError('Wasm compute runner terminated'), { code: CapStatus.HOST_ERROR }));
 		}
+		if (input.byteLength > this.maxInputBytes) {
+			return Promise.reject(
+				Object.assign(new CappWasmComputeError(`Wasm compute input exceeds ${this.maxInputBytes} bytes`), {
+					code: CapStatus.INVALID_ARGS,
+					isCappCapError: true
+				})
+			);
+		}
+		if (this.pendingQueue.length >= this.maxQueueDepth) {
+			return Promise.reject(
+				Object.assign(new CappWasmComputeError('Too many queued Wasm compute requests'), {
+					code: CapStatus.RATE_LIMITED,
+					isCappCapError: true
+				})
+			);
+		}
 		const reqId = typeof opts?.reqId === 'number' ? opts.reqId : this.nextAutoReqId--;
 		return new Promise<Uint8Array>((resolve, reject) => {
 			this.pendingQueue.push({ reqId, fnName, input, resolve, reject });
@@ -2151,7 +3199,8 @@ export interface CappPurchaseReceipt {
 }
 
 export class CappPaymentPolicyGuard {
-	private readonly receipts = new Map<string, CappPurchaseReceipt>();
+	private readonly receipts = new Map<string, { fingerprint: string; receipt: CappPurchaseReceipt }>();
+	private readonly inFlight = new Map<string, { fingerprint: string; promise: Promise<CappPurchaseReceipt> }>();
 
 	constructor(
 		private readonly opts: {
@@ -2171,10 +3220,13 @@ export class CappPaymentPolicyGuard {
 
 	async handlePurchase(gestureToken: bigint, payload: Record<string, unknown>): Promise<CappPurchaseReceipt> {
 		if (!this.opts.manifest.capabilities.payments) {
-			throw Object.assign(new Error('payments disabled in manifest'), { code: CapStatus.PERMISSION_DENIED });
+			throw Object.assign(new Error('payments disabled in manifest'), { code: CapStatus.PERMISSION_DENIED, isCappCapError: true });
 		}
 		if (!this.opts.gestures.consume(gestureToken)) {
-			throw Object.assign(new Error('Valid user_gesture_token required for payment'), { code: CapStatus.GESTURE_REQUIRED });
+			throw Object.assign(new Error('Valid user_gesture_token required for payment'), {
+				code: CapStatus.GESTURE_REQUIRED,
+				isCappCapError: true
+			});
 		}
 		const productId = String(payload.productId ?? '');
 		const amountMinor = Number(payload.amountMinor ?? 0);
@@ -2182,48 +3234,79 @@ export class CappPaymentPolicyGuard {
 		const kind = String(payload.kind ?? 'digital_good');
 		const idempotencyKey = String(payload.idempotencyKey ?? '');
 		if (!productId || !Number.isInteger(amountMinor) || amountMinor <= 0 || !idempotencyKey) {
-			throw Object.assign(new Error('Invalid purchase request parameters'), { code: CapStatus.INVALID_ARGS });
+			throw Object.assign(new Error('Invalid purchase request parameters'), { code: CapStatus.INVALID_ARGS, isCappCapError: true });
 		}
-		const existing = this.receipts.get(idempotencyKey);
-		if (existing) return existing;
 
 		const platform = this.opts.platform ?? 'web';
 		const requiredProvider = platform === 'ios' ? 'apple_iap' : platform === 'android' ? 'google_play_billing' : 'mezon_web_checkout';
 		const requestedProvider = typeof payload.provider === 'string' ? payload.provider : requiredProvider;
+		const fingerprint = `${productId}|${amountMinor}|${currency}|${kind}|${requestedProvider}`;
+
+		const existing = this.receipts.get(idempotencyKey);
+		if (existing) {
+			if (existing.fingerprint !== fingerprint) {
+				throw Object.assign(new Error('Idempotency key reused with mismatched payment parameters'), {
+					code: CapStatus.INVALID_ARGS,
+					isCappCapError: true
+				});
+			}
+			return existing.receipt;
+		}
+		const pending = this.inFlight.get(idempotencyKey);
+		if (pending) {
+			if (pending.fingerprint !== fingerprint) {
+				throw Object.assign(new Error('Idempotency key reused concurrently with mismatched parameters'), {
+					code: CapStatus.INVALID_ARGS,
+					isCappCapError: true
+				});
+			}
+			return pending.promise;
+		}
 		if (
 			(platform === 'ios' || platform === 'android') &&
 			(kind === 'digital_good' || kind === 'subscription') &&
 			requestedProvider !== requiredProvider
 		) {
 			throw Object.assign(new Error(`Platform '${platform}' requires '${requiredProvider}' for ${kind}`), {
-				code: CapStatus.PERMISSION_DENIED
+				code: CapStatus.PERMISSION_DENIED,
+				isCappCapError: true
 			});
 		}
 		if (!this.opts.onConfirmPayment) {
-			throw Object.assign(new Error('Host payment confirmation UI is required'), { code: CapStatus.PERMISSION_DENIED });
+			throw Object.assign(new Error('Host payment confirmation UI is required'), { code: CapStatus.PERMISSION_DENIED, isCappCapError: true });
 		}
-		const confirm = await this.opts.onConfirmPayment({
-			provider: requestedProvider,
-			productId,
-			amountMinor,
-			currency,
-			kind,
-			idempotencyKey
-		});
-		if (!confirm.approved) {
-			throw Object.assign(new Error('User cancelled payment confirmation'), { code: CapStatus.PERMISSION_DENIED });
+		const confirmPromise = (async (): Promise<CappPurchaseReceipt> => {
+			const confirm = await this.opts.onConfirmPayment!({
+				provider: requestedProvider,
+				productId,
+				amountMinor,
+				currency,
+				kind,
+				idempotencyKey
+			});
+			if (!confirm.approved) {
+				throw Object.assign(new Error('User cancelled payment confirmation'), { code: CapStatus.PERMISSION_DENIED, isCappCapError: true });
+			}
+			const fallbackId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+			const receipt: CappPurchaseReceipt = {
+				transactionId: confirm.transactionId ?? globalThis.crypto?.randomUUID?.() ?? fallbackId,
+				provider: requestedProvider,
+				productId,
+				amountMinor,
+				currency,
+				verified: true
+			};
+			this.receipts.set(idempotencyKey, { fingerprint, receipt });
+			return receipt;
+		})();
+		this.inFlight.set(idempotencyKey, { fingerprint, promise: confirmPromise });
+		try {
+			return await confirmPromise;
+		} finally {
+			if (this.inFlight.get(idempotencyKey)?.promise === confirmPromise) {
+				this.inFlight.delete(idempotencyKey);
+			}
 		}
-		const fallbackId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-		const receipt: CappPurchaseReceipt = {
-			transactionId: confirm.transactionId ?? globalThis.crypto?.randomUUID?.() ?? fallbackId,
-			provider: requestedProvider,
-			productId,
-			amountMinor,
-			currency,
-			verified: true
-		};
-		this.receipts.set(idempotencyKey, receipt);
-		return receipt;
 	}
 }
 
@@ -2269,22 +3352,20 @@ export interface RemoteVideoAttachBinding {
 }
 
 const SHA256_K = new Uint32Array([
-	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-	0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-	0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-	0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-	0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-	0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-	0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-	0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+	0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+	0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+	0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+	0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+	0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+	0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 ]);
 
 function rotr(x: number, n: number): number {
 	return (x >>> n) | (x << (32 - n));
 }
 
-export function sha256Hex(input: string): string {
-	const bytes = new TextEncoder().encode(input);
+export function sha256Bytes(input: string | Uint8Array): Uint8Array {
+	const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
 	const bitLen = bytes.byteLength * 8;
 	const paddedLen = Math.ceil((bytes.byteLength + 9) / 64) * 64;
 	const padded = new Uint8Array(paddedLen);
@@ -2329,20 +3410,21 @@ export function sha256Hex(input: string): string {
 		h[6] = (h[6]! + g) >>> 0;
 		h[7] = (h[7]! + hh) >>> 0;
 	}
-	let hex = '';
-	for (let i = 0; i < 8; i++) hex += h[i]!.toString(16).padStart(8, '0');
-	return hex;
+	const out = new Uint8Array(32);
+	const outView = new DataView(out.buffer);
+	for (let i = 0; i < 8; i++) outView.setUint32(i * 4, h[i]!, false);
+	return out;
+}
+
+export function sha256Hex(input: string | Uint8Array): string {
+	return toHex(sha256Bytes(input));
 }
 
 export function deriveScopedVideoParticipantId(appId: string, channelId: string, peerKey: string): string {
 	return sha256Hex(`${appId}:${channelId}:${peerKey}`).slice(0, 32);
 }
 
-export function isRemoteVideoTrackAuthorized(
-	snapshot: RemoteVideoTracksSnapshot,
-	trackId: string,
-	sfuRemoteVideoEnabled: boolean
-): boolean {
+export function isRemoteVideoTrackAuthorized(snapshot: RemoteVideoTracksSnapshot, trackId: string, sfuRemoteVideoEnabled: boolean): boolean {
 	if (!sfuRemoteVideoEnabled || !snapshot.callActive || !trackId) {
 		return false;
 	}
@@ -2790,9 +3872,13 @@ export async function executeCappNetFetch(
 		if (reader) {
 			const chunks: Uint8Array[] = [];
 			let totalBytes = 0;
-			while (true) {
+			let doneReading = false;
+			while (!doneReading) {
 				const { done, value } = await reader.read();
-				if (done) break;
+				if (done) {
+					doneReading = true;
+					continue;
+				}
 				if (value) {
 					totalBytes += value.byteLength;
 					if (totalBytes > MAX_NET_RESPONSE_BYTES) {
@@ -2891,17 +3977,8 @@ export function parseMezonWebAppDataAssertion(
 					const id = typeof obj.id === 'number' || typeof obj.id === 'string' ? String(obj.id) : '';
 					const username = typeof obj.username === 'string' ? obj.username : '';
 					const displayName =
-						typeof obj.display_name === 'string'
-							? obj.display_name
-							: typeof obj.displayName === 'string'
-								? obj.displayName
-								: '';
-					const avatarUrl =
-						typeof obj.avatar_url === 'string'
-							? obj.avatar_url
-							: typeof obj.avatarUrl === 'string'
-								? obj.avatarUrl
-								: '';
+						typeof obj.display_name === 'string' ? obj.display_name : typeof obj.displayName === 'string' ? obj.displayName : '';
+					const avatarUrl = typeof obj.avatar_url === 'string' ? obj.avatar_url : typeof obj.avatarUrl === 'string' ? obj.avatarUrl : '';
 					parsedUser = {
 						id,
 						username,

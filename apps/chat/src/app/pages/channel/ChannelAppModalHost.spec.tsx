@@ -203,4 +203,50 @@ describe('ChannelAppModalHost', () => {
 		expect(mountCount).toBe(5);
 		expect(unmountCount).toBe(4);
 	});
+
+	it('does not dismiss outer modal on Escape when an in-app overlay is open or event is defaultPrevented', () => {
+		const app: ApiChannelAppResponseExtend = {
+			app_id: 'capp-overlay',
+			channel_id: 'chan-overlay',
+			clan_id: 'clan-1',
+			app_name: 'Overlay App',
+			app_url: 'https://cdn.mezon.ai/apps/overlay.mza'
+		};
+
+		const { getByTestId } = render(<ChannelAppModalHost />);
+		act(() => {
+			setMockFocusedApp(app);
+		});
+
+		const inner = getByTestId('channel-apps');
+		const overlayMarker = document.createElement('div');
+		overlayMarker.setAttribute('data-capp-overlay-open', 'true');
+		inner.appendChild(overlayMarker);
+
+		mockDispatch.mockClear();
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(mockDispatch).not.toHaveBeenCalled();
+
+		// When an inner capture listener calls preventDefault() before removing the marker
+		overlayMarker.remove();
+		const prevent = (ev: KeyboardEvent) => {
+			if (ev.key === 'Escape') {
+				ev.preventDefault();
+			}
+		};
+		window.addEventListener('keydown', prevent, true);
+		try {
+			fireEvent.keyDown(window, { key: 'Escape' });
+			expect(mockDispatch).not.toHaveBeenCalled();
+		} finally {
+			window.removeEventListener('keydown', prevent, true);
+		}
+
+		// Once overlay is gone and event is not defaultPrevented, Escape closes outer modal
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'channels/removeAppChannelsListShowOnPopUp',
+			payload: { clanId: 'clan-1', channelId: 'chan-overlay' }
+		});
+	});
 });

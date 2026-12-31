@@ -26,7 +26,9 @@ import {
 	decodeSurface2dFrame,
 	encodeControlAckCommit,
 	encodeControlSurfaceFrameTick,
-	encodeControlUiEvent
+	encodeControlUiEvent,
+	isBlockedIpLiteral,
+	normalizeHttpsOrigin
 } from './cappProtocol';
 
 export const CAPP_SHADOW_CSS = `
@@ -36,13 +38,22 @@ export const CAPP_SHADOW_CSS = `
   --mz-surface-canvas: #ffffff; --mz-surface-card: #f7f8fa; --mz-surface-elevated: #ffffff; --mz-surface-subtle: #eef0f4;
   --mz-text-primary: #111827; --mz-text-secondary: #374151; --mz-text-muted: #6b7280; --mz-text-on-accent: #ffffff; --mz-text-danger: #dc2626;
   --mz-border-subtle: #e5e7eb; --mz-border-strong: #9ca3af; --mz-border-focus: #2563eb;
-  --mz-accent-primary: #2563eb; --mz-status-danger: #dc2626;
+  --mz-accent-primary: #2563eb; --mz-accent-secondary: #4f46e5; --mz-accent-soft: #dbeafe;
+  --mz-status-success: #16a34a; --mz-status-warning: #d97706; --mz-status-danger: #dc2626; --mz-status-info: #0284c7;
 }
 :host([data-theme="dark"]) {
   --mz-surface-canvas: #0f172a; --mz-surface-card: #1e293b; --mz-surface-elevated: #334155; --mz-surface-subtle: #162032;
   --mz-text-primary: #f8fafc; --mz-text-secondary: #cbd5e1; --mz-text-muted: #94a3b8; --mz-text-on-accent: #ffffff; --mz-text-danger: #f87171;
   --mz-border-subtle: #334155; --mz-border-strong: #64748b; --mz-border-focus: #60a5fa;
-  --mz-accent-primary: #3b82f6; --mz-status-danger: #f87171;
+  --mz-accent-primary: #3b82f6; --mz-accent-secondary: #6366f1; --mz-accent-soft: #1e3a8a;
+  --mz-status-success: #4ade80; --mz-status-warning: #fbbf24; --mz-status-danger: #f87171; --mz-status-info: #38bdf8;
+}
+:host([data-theme="high-contrast"]) {
+  --mz-surface-canvas: #000000; --mz-surface-card: #000000; --mz-surface-elevated: #111111; --mz-surface-subtle: #1a1a1a;
+  --mz-text-primary: #ffffff; --mz-text-secondary: #ffffff; --mz-text-muted: #e5e5e5; --mz-text-on-accent: #000000; --mz-text-danger: #ff6b6b;
+  --mz-border-subtle: #ffffff; --mz-border-strong: #ffffff; --mz-border-focus: #ffff00;
+  --mz-accent-primary: #00e5ff; --mz-accent-secondary: #ffff00; --mz-accent-soft: #222222;
+  --mz-status-success: #00ff88; --mz-status-warning: #ffff00; --mz-status-danger: #ff6b6b; --mz-status-info: #00e5ff;
 }
 .mz-root { display: flex; flex-direction: column; width: 100%; }
 .mz-col { display: flex; flex-direction: column; }
@@ -52,11 +63,16 @@ export const CAPP_SHADOW_CSS = `
 .mz-divider { height: 1px; width: 100%; background: var(--mz-border-subtle); border: none; margin: 0; }
 .mz-button { cursor: pointer; border-radius: 8px; padding: 8px 14px; font-weight: 600; border: 1px solid var(--mz-border-subtle); background: var(--mz-surface-elevated); color: var(--mz-text-primary); }
 .mz-button[data-variant="primary"] { background: var(--mz-accent-primary); color: var(--mz-text-on-accent); border-color: transparent; }
+.mz-button[data-variant="secondary"] { background: var(--mz-surface-subtle); color: var(--mz-text-primary); }
 .mz-button[data-variant="danger"] { background: var(--mz-status-danger); color: var(--mz-text-on-accent); border-color: transparent; }
+.mz-button[data-variant="ghost"] { background: transparent; border-color: transparent; color: var(--mz-text-primary); }
+.mz-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .mz-input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--mz-border-strong); background: var(--mz-surface-canvas); color: var(--mz-text-primary); font: inherit; }
+.mz-input:focus { outline: 2px solid var(--mz-border-focus); outline-offset: 1px; }
 .mz-scroll-list { overflow-y: auto; display: flex; flex-direction: column; }
 .mz-surface2d { display: block; width: 100%; height: 200px; border-radius: 8px; background: var(--mz-surface-subtle); }
 .mz-video-tile { display: block; width: 100%; min-height: 120px; border-radius: 8px; background: var(--mz-surface-subtle); object-fit: cover; }
+.mz-video-tile[data-mirror="true"] { transform: scaleX(-1); }
 `;
 
 function spaceDp(id: number): number | undefined {
@@ -75,6 +91,68 @@ function radiusDp(id: number): number | undefined {
 	if (id === TokenId.RADIUS_LG || id === TokenId.SPACE_LG) return 12;
 	if (id === TokenId.RADIUS_XL || id === TokenId.SPACE_XL) return 16;
 	return undefined;
+}
+
+function tokenSurfaceColor(tokenId: number): string | undefined {
+	switch (tokenId) {
+		case TokenId.SURFACE_CANVAS:
+			return 'var(--mz-surface-canvas)';
+		case TokenId.SURFACE_CARD:
+			return 'var(--mz-surface-card)';
+		case TokenId.SURFACE_ELEVATED:
+			return 'var(--mz-surface-elevated)';
+		case TokenId.SURFACE_SUBTLE:
+			return 'var(--mz-surface-subtle)';
+		default:
+			return undefined;
+	}
+}
+
+function tokenTextColor(tokenId: number): string | undefined {
+	switch (tokenId) {
+		case TokenId.TEXT_PRIMARY:
+			return 'var(--mz-text-primary)';
+		case TokenId.TEXT_SECONDARY:
+			return 'var(--mz-text-secondary)';
+		case TokenId.TEXT_MUTED:
+			return 'var(--mz-text-muted)';
+		case TokenId.TEXT_ON_ACCENT:
+			return 'var(--mz-text-on-accent)';
+		case TokenId.TEXT_DANGER:
+		case TokenId.STATUS_DANGER:
+			return 'var(--mz-text-danger)';
+		case TokenId.STATUS_SUCCESS:
+			return 'var(--mz-status-success)';
+		case TokenId.STATUS_WARNING:
+			return 'var(--mz-status-warning)';
+		case TokenId.STATUS_INFO:
+			return 'var(--mz-status-info)';
+		default:
+			return undefined;
+	}
+}
+
+function tokenBorderColor(tokenId: number): string | undefined {
+	switch (tokenId) {
+		case TokenId.BORDER_SUBTLE:
+			return 'var(--mz-border-subtle)';
+		case TokenId.BORDER_STRONG:
+			return 'var(--mz-border-strong)';
+		case TokenId.BORDER_FOCUS:
+			return 'var(--mz-border-focus)';
+		default:
+			return undefined;
+	}
+}
+
+function resolveCappImageProxyUrl(rawSrc: string): string {
+	const customProxy = typeof process !== 'undefined' ? process.env?.NX_CAPP_IMAGE_PROXY_URL?.trim() : '';
+	if (!customProxy) {
+		return rawSrc;
+	}
+	return customProxy.includes('{url}')
+		? customProxy.replace('{url}', encodeURIComponent(rawSrc))
+		: `${customProxy.replace(/\/+$/, '')}?url=${encodeURIComponent(rawSrc)}`;
 }
 
 function clearShadowRoot(shadow: ShadowRoot): void {
@@ -110,14 +188,19 @@ export class CappShadowRenderer {
 	private readonly shadow: ShadowRoot;
 	private readonly tree: CappHostTree;
 	private readonly elements = new Map<number, HTMLElement>();
+	private readonly blobUrls = new Map<number, string>();
 	private readonly inputRevisions = new Map<number, number>();
 	private readonly inputComposing = new Map<number, boolean>();
 	private readonly surfaceFrames = new Map<number, Surface2dFrame>();
 	private readonly surfaceTickSeq = new Map<number, number>();
+	private readonly surfaceNodeIds = new Set<number>();
 	private readonly videoBindings = new Map<number, BoundVideoTileInfo>();
 	private authorizedVideoTrackIds: Set<string> | null = null;
 	public readonly gestures = new CappGestureTokenRegistry();
 	private eventSeq = 1;
+	private rafId: number | null = null;
+	private documentVisible = true;
+	private destroyed = false;
 
 	constructor(
 		private readonly hostEl: HTMLElement,
@@ -147,6 +230,8 @@ export class CappShadowRenderer {
 	}
 
 	destroy(): void {
+		this.destroyed = true;
+		this.stopSurfaceLoop();
 		for (const [nodeId, binding] of this.videoBindings.entries()) {
 			const el = this.elements.get(nodeId) as HTMLVideoElement | undefined;
 			if (el) {
@@ -154,12 +239,24 @@ export class CappShadowRenderer {
 				this.detachVideoElement(nodeId, el, binding.fit, binding.mirror, binding.quality, wasAttached);
 			}
 		}
+		for (const blobUrl of this.blobUrls.values()) {
+			if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+				try {
+					URL.revokeObjectURL(blobUrl);
+				} catch {
+					// ignore revoke errors
+				}
+			}
+		}
+		this.blobUrls.clear();
+		this.hostEl.removeAttribute?.('data-capp-overlay-open');
 		clearShadowRoot(this.shadow);
 		this.elements.clear();
 		this.inputRevisions.clear();
 		this.inputComposing.clear();
 		this.surfaceFrames.clear();
 		this.surfaceTickSeq.clear();
+		this.surfaceNodeIds.clear();
 		this.videoBindings.clear();
 	}
 
@@ -181,31 +278,98 @@ export class CappShadowRenderer {
 		if (root) root.dir = dir;
 	}
 
+	setDocumentVisible(visible: boolean): void {
+		this.documentVisible = visible;
+		if (visible) {
+			this.ensureSurfaceLoop();
+		} else {
+			this.stopSurfaceLoop();
+		}
+	}
+
+	hasOpenOverlay(): boolean {
+		for (const id of this.elements.keys()) {
+			const node = this.tree.getNode(id);
+			if (node && (node.kind === NodeKind.MODAL || node.kind === NodeKind.POPOVER)) {
+				const openVal = node.props.get(PropId.OPEN)?.value;
+				if (openVal?.tag === TypeTag.BOOL && openVal.value) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	dismissTopOverlay(): boolean {
+		let topOverlayId: number | null = null;
+		for (const id of this.elements.keys()) {
+			const node = this.tree.getNode(id);
+			if (node && (node.kind === NodeKind.MODAL || node.kind === NodeKind.POPOVER)) {
+				const openVal = node.props.get(PropId.OPEN)?.value;
+				if (openVal?.tag === TypeTag.BOOL && openVal.value) {
+					topOverlayId = id;
+				}
+			}
+		}
+		if (topOverlayId === null) return false;
+		const node = this.tree.getNode(topOverlayId);
+		const hid = node?.handlers.get(EventKind.DISMISS);
+		if (hid !== undefined) {
+			this.opts.sendControlMessage(encodeControlUiEvent(hid, topOverlayId, EventKind.DISMISS, this.eventSeq++, this.gestures.mint(), []));
+		}
+		const el = this.elements.get(topOverlayId);
+		if (el) {
+			el.style.display = 'none';
+		}
+		if (node) {
+			node.props.set(PropId.OPEN, { propId: PropId.OPEN, typeTag: TypeTag.BOOL, value: { tag: TypeTag.BOOL, value: false } });
+		}
+		this.syncOverlayMarker();
+		return true;
+	}
+
+	private syncOverlayMarker(): void {
+		if (this.hasOpenOverlay()) {
+			this.hostEl.setAttribute('data-capp-overlay-open', 'true');
+		} else {
+			this.hostEl.removeAttribute?.('data-capp-overlay-open');
+		}
+	}
+
+	private stopSurfaceLoop(): void {
+		if (this.rafId !== null && typeof cancelAnimationFrame === 'function') {
+			cancelAnimationFrame(this.rafId);
+		}
+		this.rafId = null;
+	}
+
+	private ensureSurfaceLoop(): void {
+		if (this.destroyed || !this.documentVisible || this.surfaceNodeIds.size === 0) return;
+		if (this.rafId !== null || typeof requestAnimationFrame !== 'function') return;
+		const tick = (ts: number) => {
+			this.rafId = null;
+			if (this.destroyed || !this.documentVisible || this.surfaceNodeIds.size === 0) return;
+			for (const nodeId of Array.from(this.surfaceNodeIds)) {
+				const el = this.elements.get(nodeId) as HTMLCanvasElement | undefined;
+				if (!el) continue;
+				const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+				const w = rect && rect.width > 0 ? rect.width : el.width || 640;
+				const h = rect && rect.height > 0 ? rect.height : el.height || 400;
+				this.dispatchSurfaceFrameTick(nodeId, ts, w, h);
+			}
+			if (!this.destroyed && this.documentVisible && this.surfaceNodeIds.size > 0) {
+				this.rafId = requestAnimationFrame(tick);
+			}
+		};
+		this.rafId = requestAnimationFrame(tick);
+	}
+
 	applyCommit(bytes: Uint8Array): void {
 		const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
 		const diff = this.tree.applyCommitBytes(bytes);
 		const doc = this.hostEl.ownerDocument;
 
-		for (const id of diff.created) {
-			const node = this.tree.getNode(id);
-			if (!node) continue;
-			const el = this.createEl(doc, id, node.kind);
-			this.elements.set(id, el);
-			const parentNode = this.tree.getNode(node.parentId ?? 0);
-			const parentEl = this.elements.get(node.parentId ?? 0);
-			if (parentEl && parentNode) {
-				const idx = parentNode.children.indexOf(id);
-				parentEl.insertBefore(el, parentEl.children.item(idx) ?? null);
-			}
-			if (node.kind === NodeKind.VIDEO_TILE) {
-				this.syncVideoTileBinding(id);
-			}
-		}
-
-		for (const id of diff.updatedProps) this.syncProps(id);
-		for (const id of diff.updatedText) this.syncText(id);
-		for (const pid of diff.reorderedParents) this.syncOrder(pid);
-		for (const mv of diff.moved) this.syncOrder(mv.newParentId);
+		// Destroy removed nodes FIRST so newly created sibling indices match parentEl.children.
 		for (const id of diff.destroyed) {
 			const prevBinding = this.videoBindings.get(id);
 			if (prevBinding) {
@@ -216,13 +380,58 @@ export class CappShadowRenderer {
 				}
 				this.videoBindings.delete(id);
 			}
-			this.elements.get(id)?.remove();
+			const blob = this.blobUrls.get(id);
+			if (blob) {
+				if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+					try {
+						URL.revokeObjectURL(blob);
+					} catch {
+						// ignore revoke errors
+					}
+				}
+				this.blobUrls.delete(id);
+			}
+			this.elements.get(id)?.remove?.();
 			this.elements.delete(id);
 			this.inputRevisions.delete(id);
 			this.inputComposing.delete(id);
 			this.surfaceFrames.delete(id);
 			this.surfaceTickSeq.delete(id);
+			this.surfaceNodeIds.delete(id);
 		}
+		if (this.surfaceNodeIds.size === 0) {
+			this.stopSurfaceLoop();
+		}
+
+		const parentsToSync = new Set<number>();
+		for (const id of diff.created) {
+			const node = this.tree.getNode(id);
+			if (!node) continue;
+			const el = this.createEl(doc, id, node.kind);
+			this.elements.set(id, el);
+			const parentId = node.parentId ?? 0;
+			const parentNode = this.tree.getNode(parentId);
+			const parentEl = this.elements.get(parentId);
+			if (parentEl && parentNode) {
+				const idx = parentNode.children.indexOf(id);
+				parentEl.insertBefore(el, parentEl.children.item(idx) ?? null);
+				parentsToSync.add(parentId);
+			}
+			if (node.kind === NodeKind.VIDEO_TILE) {
+				this.syncVideoTileBinding(id);
+			}
+			if (node.kind === NodeKind.SURFACE_2D) {
+				this.surfaceNodeIds.add(id);
+				this.ensureSurfaceLoop();
+			}
+		}
+
+		for (const id of diff.updatedProps) this.syncProps(id);
+		for (const id of diff.updatedText) this.syncText(id);
+		for (const pid of diff.reorderedParents) parentsToSync.add(pid);
+		for (const mv of diff.moved) parentsToSync.add(mv.newParentId);
+		for (const pid of parentsToSync) this.syncOrder(pid);
+		this.syncOverlayMarker();
 
 		const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
 		this.opts.sendControlMessage(encodeControlAckCommit(this.tree.commitSeq, 1, Math.max(1, Math.round((end - start) * 1000))));
@@ -251,21 +460,46 @@ export class CappShadowRenderer {
 				el = doc.createElement('hr');
 				el.className = 'mz-divider';
 				break;
-			case NodeKind.SCROLL_LIST:
+			case NodeKind.SCROLL_LIST: {
 				el = doc.createElement('div');
 				el.className = 'mz-scroll-list';
+				el.addEventListener?.('scroll', () => {
+					const node = this.tree.getNode(nodeId);
+					const hid = node?.handlers.get(EventKind.VISIBLE_RANGE_CHANGE);
+					if (hid === undefined) return;
+					const estProp = node?.props.get(PropId.ESTIMATED_ITEM_SIZE)?.value;
+					const itemH = estProp?.tag === TypeTag.F32 ? Math.max(1, estProp.value) : 48;
+					const startIndex = Math.max(0, Math.floor(el.scrollTop / itemH));
+					const visibleCount = Math.max(1, Math.ceil((el.clientHeight || 300) / itemH));
+					this.opts.sendControlMessage(
+						encodeControlUiEvent(hid, nodeId, EventKind.VISIBLE_RANGE_CHANGE, this.eventSeq++, 0n, [
+							{ propId: EventFieldId.START_INDEX, value: { tag: TypeTag.I32, value: startIndex } },
+							{ propId: EventFieldId.END_INDEX, value: { tag: TypeTag.I32, value: startIndex + visibleCount } }
+						])
+					);
+				});
 				break;
+			}
 			case NodeKind.TEXT:
 				el = doc.createElement('span');
 				break;
+			case NodeKind.RICH_TEXT:
+				el = doc.createElement('div');
+				break;
 			case NodeKind.IMAGE:
 				el = doc.createElement('img');
+				(el as HTMLImageElement).referrerPolicy = 'no-referrer';
+				el.setAttribute?.('referrerpolicy', 'no-referrer');
+				break;
+			case NodeKind.ICON:
+				el = doc.createElement('span');
+				el.setAttribute?.('aria-hidden', 'true');
 				break;
 			case NodeKind.BUTTON: {
 				const btn = doc.createElement('button');
 				btn.type = 'button';
 				btn.className = 'mz-button';
-				btn.addEventListener('click', () => {
+				btn.addEventListener?.('click', () => {
 					const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.PRESS);
 					if (hid !== undefined) {
 						this.opts.sendControlMessage(encodeControlUiEvent(hid, nodeId, EventKind.PRESS, this.eventSeq++, this.gestures.mint(), []));
@@ -297,16 +531,42 @@ export class CappShadowRenderer {
 						}
 					}
 				};
-				inp.addEventListener('compositionstart', () => {
+				inp.addEventListener?.('compositionstart', () => {
 					this.inputComposing.set(nodeId, true);
 					this.tree.setInputState(nodeId, inp.value, this.inputRevisions.get(nodeId) ?? 0, true);
 				});
-				inp.addEventListener('compositionend', () => {
+				inp.addEventListener?.('compositionend', () => {
 					this.inputComposing.set(nodeId, false);
 					commitInput();
 				});
-				inp.addEventListener('input', () => {
-					if (!this.inputComposing.get(nodeId)) commitInput();
+				inp.addEventListener?.('input', () => {
+					if (this.inputComposing.get(nodeId)) {
+						this.tree.setInputState(nodeId, inp.value, this.inputRevisions.get(nodeId) ?? 0, true);
+						return;
+					}
+					commitInput();
+				});
+				inp.addEventListener?.('keydown', (e: KeyboardEvent) => {
+					if (e.key === 'Enter') {
+						const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.SUBMIT);
+						if (hid !== undefined) {
+							this.opts.sendControlMessage(
+								encodeControlUiEvent(hid, nodeId, EventKind.SUBMIT, this.eventSeq++, this.gestures.mint(), [])
+							);
+						}
+					}
+				});
+				inp.addEventListener?.('focus', () => {
+					const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.FOCUS);
+					if (hid !== undefined) {
+						this.opts.sendControlMessage(encodeControlUiEvent(hid, nodeId, EventKind.FOCUS, this.eventSeq++, 0n, []));
+					}
+				});
+				inp.addEventListener?.('blur', () => {
+					const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.BLUR);
+					if (hid !== undefined) {
+						this.opts.sendControlMessage(encodeControlUiEvent(hid, nodeId, EventKind.BLUR, this.eventSeq++, 0n, []));
+					}
 				});
 				el = inp;
 				break;
@@ -314,8 +574,8 @@ export class CappShadowRenderer {
 			case NodeKind.SWITCH: {
 				const cb = doc.createElement('input');
 				cb.type = 'checkbox';
-				cb.setAttribute('role', 'switch');
-				cb.addEventListener('change', () => {
+				cb.setAttribute?.('role', 'switch');
+				cb.addEventListener?.('change', () => {
 					const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.CHANGE);
 					if (hid !== undefined) {
 						this.opts.sendControlMessage(
@@ -331,13 +591,14 @@ export class CappShadowRenderer {
 			case NodeKind.MODAL:
 			case NodeKind.POPOVER:
 				el = doc.createElement('div');
+				el.setAttribute?.('role', kind === NodeKind.MODAL ? 'dialog' : 'region');
 				el.style.display = 'none';
 				break;
 			case NodeKind.SURFACE_2D: {
 				const canvas = doc.createElement('canvas');
 				canvas.className = 'mz-surface2d';
-				canvas.width = 320;
-				canvas.height = 200;
+				canvas.width = 640;
+				canvas.height = 400;
 				el = canvas;
 				break;
 			}
@@ -347,9 +608,9 @@ export class CappShadowRenderer {
 				video.autoplay = true;
 				video.muted = true;
 				video.controls = false;
-				video.setAttribute('autoplay', '');
-				video.setAttribute('playsinline', '');
-				video.setAttribute('muted', '');
+				video.setAttribute?.('autoplay', '');
+				video.setAttribute?.('playsinline', '');
+				video.setAttribute?.('muted', '');
 				if ('playsInline' in video) {
 					video.playsInline = true;
 				}
@@ -360,7 +621,7 @@ export class CappShadowRenderer {
 				video.dataset.videoFit = 'cover';
 				video.dataset.videoQuality = 'auto';
 				video.dataset.mirror = 'false';
-				video.addEventListener('click', () => {
+				video.addEventListener?.('click', () => {
 					const hid = this.tree.getNode(nodeId)?.handlers.get(EventKind.PRESS);
 					if (hid !== undefined) {
 						this.opts.sendControlMessage(encodeControlUiEvent(hid, nodeId, EventKind.PRESS, this.eventSeq++, this.gestures.mint(), []));
@@ -373,6 +634,7 @@ export class CappShadowRenderer {
 				el = doc.createElement('div');
 		}
 		el.dataset.nodeId = String(nodeId);
+		el.dataset.kind = String(kind);
 		return el;
 	}
 
@@ -395,61 +657,235 @@ export class CappShadowRenderer {
 		return `${v.dp ?? 0}px`;
 	}
 
+	private applyImageSrc(nodeId: number, img: HTMLImageElement, src: string): void {
+		img.referrerPolicy = 'no-referrer';
+		img.setAttribute?.('referrerpolicy', 'no-referrer');
+		if (src.startsWith('asset://')) {
+			const assetPath = src.slice('asset://'.length);
+			try {
+				if (this.opts.bundle?.hasFile(assetPath)) {
+					const bytes = this.opts.bundle.readFile(assetPath);
+					const low = assetPath.toLowerCase();
+					const mime = low.endsWith('.svg')
+						? 'image/svg+xml'
+						: low.endsWith('.jpg') || low.endsWith('.jpeg')
+							? 'image/jpeg'
+							: low.endsWith('.webp')
+								? 'image/webp'
+								: low.endsWith('.gif')
+									? 'image/gif'
+									: 'image/png';
+					const prev = this.blobUrls.get(nodeId);
+					if (prev && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+						URL.revokeObjectURL(prev);
+					}
+					if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined') {
+						const blobUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
+						this.blobUrls.set(nodeId, blobUrl);
+						delete img.dataset.blockedSrc;
+						img.src = blobUrl;
+						return;
+					}
+				}
+			} catch {
+				// Invalid asset path blocked cleanly
+			}
+			img.removeAttribute('src');
+			img.alt = 'Missing asset';
+			return;
+		}
+		try {
+			const u = new URL(src);
+			const allowedOrigins = new Set<string>();
+			for (const entry of this.opts.imageProxyAllowlist ?? []) {
+				const normalized = normalizeHttpsOrigin(entry);
+				if (normalized) allowedOrigins.add(normalized.origin);
+			}
+			if (u.protocol === 'https:' && !u.username && !u.password && !isBlockedIpLiteral(u.hostname) && allowedOrigins.has(u.origin)) {
+				delete img.dataset.blockedSrc;
+				img.src = resolveCappImageProxyUrl(src);
+				return;
+			}
+		} catch {
+			// Invalid URL blocked
+		}
+		img.removeAttribute('src');
+		img.dataset.blockedSrc = src;
+	}
+
 	private syncProps(nodeId: number): void {
 		const node = this.tree.getNode(nodeId);
 		const el = this.elements.get(nodeId);
 		if (!node || !el) return;
 		const p = node.props;
 
-		const w = this.resolveSize(p.get(PropId.WIDTH));
-		if (w !== undefined) el.style.width = w;
-		const h = this.resolveSize(p.get(PropId.HEIGHT));
-		if (h !== undefined) el.style.height = h;
-		const gap = this.resolveSpace(p.get(PropId.GAP));
-		if (gap !== undefined) el.style.gap = gap;
-		const pad = this.resolveSpace(p.get(PropId.PADDING));
-		if (pad !== undefined) el.style.padding = pad;
-		const padStart = this.resolveSpace(p.get(PropId.PADDING_START));
-		if (padStart !== undefined) el.style.paddingInlineStart = padStart;
-		const padEnd = this.resolveSpace(p.get(PropId.PADDING_END));
-		if (padEnd !== undefined) el.style.paddingInlineEnd = padEnd;
+		const wSpec = p.get(PropId.WIDTH);
+		const hSpec = p.get(PropId.HEIGHT);
+		el.style.width = this.resolveSize(wSpec) ?? '';
+		el.style.height = this.resolveSize(hSpec) ?? '';
+
+		if (node.kind === NodeKind.SURFACE_2D) {
+			const canvas = el as HTMLCanvasElement;
+			const wVal = wSpec?.value;
+			const hVal = hSpec?.value;
+			if (wVal?.tag === TypeTag.SIZE_SPEC && wVal.mode === SizeMode.DP && wVal.dp && wVal.dp > 0) {
+				canvas.width = Math.round(wVal.dp);
+			}
+			if (hVal?.tag === TypeTag.SIZE_SPEC && hVal.mode === SizeMode.DP && hVal.dp && hVal.dp > 0) {
+				canvas.height = Math.round(hVal.dp);
+			}
+		}
+
+		el.style.minWidth = this.resolveSize(p.get(PropId.MIN_WIDTH)) ?? '';
+		el.style.maxWidth = this.resolveSize(p.get(PropId.MAX_WIDTH)) ?? '';
+		el.style.minHeight = this.resolveSize(p.get(PropId.MIN_HEIGHT)) ?? '';
+		el.style.maxHeight = this.resolveSize(p.get(PropId.MAX_HEIGHT)) ?? '';
+
+		const weight = p.get(PropId.WEIGHT)?.value;
+		el.style.flex = weight?.tag === TypeTag.F32 ? `${weight.value} 1 0px` : '';
+
+		el.style.gap = this.resolveSpace(p.get(PropId.GAP)) ?? '';
+		el.style.padding = this.resolveSpace(p.get(PropId.PADDING)) ?? '';
+		el.style.paddingInline = this.resolveSpace(p.get(PropId.PADDING_X)) ?? '';
+		el.style.paddingBlock = this.resolveSpace(p.get(PropId.PADDING_Y)) ?? '';
+		el.style.paddingInlineStart = this.resolveSpace(p.get(PropId.PADDING_START)) ?? '';
+		el.style.paddingInlineEnd = this.resolveSpace(p.get(PropId.PADDING_END)) ?? '';
+		el.style.paddingTop = this.resolveSpace(p.get(PropId.PADDING_TOP)) ?? '';
+		el.style.paddingBottom = this.resolveSpace(p.get(PropId.PADDING_BOTTOM)) ?? '';
+
+		const align = p.get(PropId.ALIGN)?.value;
+		if (align?.tag === TypeTag.I32) {
+			const map = ['flex-start', 'center', 'flex-end', 'stretch'];
+			el.style.alignItems = map[align.value] ?? 'stretch';
+		} else {
+			el.style.alignItems = '';
+		}
+
+		const justify = p.get(PropId.JUSTIFY)?.value;
+		if (justify?.tag === TypeTag.I32) {
+			const map = ['flex-start', 'center', 'flex-end', 'space-between'];
+			el.style.justifyContent = map[justify.value] ?? 'flex-start';
+		} else {
+			el.style.justifyContent = '';
+		}
+
+		const overflow = p.get(PropId.OVERFLOW)?.value;
+		if (overflow?.tag === TypeTag.I32) {
+			el.style.overflow = overflow.value === 1 ? 'hidden' : 'visible';
+		} else {
+			el.style.overflow = '';
+		}
+
+		const surface = p.get(PropId.SURFACE)?.value;
+		el.style.backgroundColor = surface?.tag === TypeTag.TOKEN_ID ? (tokenSurfaceColor(surface.value) ?? '') : '';
+
+		const tone = p.get(PropId.TONE)?.value;
+		el.style.color = tone?.tag === TypeTag.TOKEN_ID ? (tokenTextColor(tone.value) ?? '') : '';
+
+		const border = p.get(PropId.BORDER)?.value;
+		if (border?.tag === TypeTag.TOKEN_ID) {
+			const css = tokenBorderColor(border.value);
+			el.style.border = css ? `1px solid ${css}` : '';
+		} else {
+			el.style.border = '';
+		}
+
 		const radius = p.get(PropId.RADIUS)?.value;
 		if (radius?.tag === TypeTag.TOKEN_ID) {
 			const dp = radiusDp(radius.value);
-			if (dp !== undefined) el.style.borderRadius = `${dp}px`;
+			el.style.borderRadius = dp !== undefined ? `${dp}px` : '';
+		} else if (radius?.tag === TypeTag.F32) {
+			el.style.borderRadius = `${radius.value}px`;
+		} else {
+			el.style.borderRadius = '';
 		}
+
+		const variant = p.get(PropId.VARIANT)?.value;
+		if (variant?.tag === TypeTag.STRING_REF) {
+			el.setAttribute('data-variant', variant.text);
+			el.style.fontSize = '';
+			el.style.fontWeight = '';
+			el.style.fontFamily = '';
+		} else if (variant?.tag === TypeTag.TOKEN_ID) {
+			if (node.kind === NodeKind.BUTTON) {
+				if (variant.value === TokenId.TEXT_PRIMARY) el.setAttribute('data-variant', 'primary');
+				else if (variant.value === TokenId.TEXT_SECONDARY) el.setAttribute('data-variant', 'secondary');
+				else if (variant.value === TokenId.TEXT_DANGER) el.setAttribute('data-variant', 'danger');
+				else el.removeAttribute?.('data-variant');
+			} else {
+				el.removeAttribute?.('data-variant');
+				el.style.fontSize = '';
+				el.style.fontWeight = '';
+				el.style.fontFamily = '';
+				if (variant.value === TokenId.TYPE_TITLE) {
+					el.style.fontSize = '18px';
+					el.style.fontWeight = '700';
+				} else if (variant.value === TokenId.TYPE_SUBTITLE) {
+					el.style.fontSize = '15px';
+					el.style.fontWeight = '600';
+				} else if (variant.value === TokenId.TYPE_CAPTION) {
+					el.style.fontSize = '12px';
+				} else if (variant.value === TokenId.TYPE_MONO) {
+					el.style.fontFamily = 'monospace';
+				}
+			}
+		} else {
+			el.removeAttribute?.('data-variant');
+			el.style.fontSize = '';
+			el.style.fontWeight = '';
+			el.style.fontFamily = '';
+		}
+
 		const label = p.get(PropId.LABEL)?.value;
-		if (label?.tag === TypeTag.STRING_REF && node.kind === NodeKind.BUTTON) el.textContent = label.text;
+		if (node.kind === NodeKind.BUTTON) {
+			el.textContent = label?.tag === TypeTag.STRING_REF ? label.text : '';
+		}
 		const placeholder = p.get(PropId.PLACEHOLDER)?.value;
-		if (placeholder?.tag === TypeTag.STRING_REF && node.kind === NodeKind.INPUT) {
-			(el as HTMLInputElement).placeholder = placeholder.text;
+		if (node.kind === NodeKind.INPUT) {
+			(el as HTMLInputElement).placeholder = placeholder?.tag === TypeTag.STRING_REF ? placeholder.text : '';
+		}
+		const maxLen = p.get(PropId.MAX_LENGTH)?.value;
+		if (node.kind === NodeKind.INPUT) {
+			if (maxLen?.tag === TypeTag.I32) {
+				(el as HTMLInputElement).maxLength = maxLen.value;
+			} else {
+				el.removeAttribute?.('maxlength');
+			}
 		}
 		const disabled = p.get(PropId.DISABLED)?.value;
-		if (disabled?.tag === TypeTag.BOOL && 'disabled' in el) {
-			(el as HTMLButtonElement | HTMLInputElement).disabled = disabled.value;
+		if ('disabled' in el) {
+			(el as HTMLButtonElement | HTMLInputElement).disabled = disabled?.tag === TypeTag.BOOL ? disabled.value : false;
 		}
 		const checked = p.get(PropId.CHECKED)?.value;
-		if (checked?.tag === TypeTag.BOOL && node.kind === NodeKind.SWITCH) {
-			(el as HTMLInputElement).checked = checked.value;
+		if (node.kind === NodeKind.SWITCH) {
+			(el as HTMLInputElement).checked = checked?.tag === TypeTag.BOOL ? checked.value : false;
 		}
 		const open = p.get(PropId.OPEN)?.value;
-		if (open?.tag === TypeTag.BOOL && (node.kind === NodeKind.MODAL || node.kind === NodeKind.POPOVER)) {
-			el.style.display = open.value ? 'flex' : 'none';
+		if (node.kind === NodeKind.MODAL || node.kind === NodeKind.POPOVER) {
+			el.style.display = open?.tag === TypeTag.BOOL && open.value ? 'flex' : 'none';
 		}
 		const src = p.get(PropId.SRC)?.value;
-		if (src?.tag === TypeTag.STRING_REF && node.kind === NodeKind.IMAGE) {
-			const img = el as HTMLImageElement;
-			const allowed = this.opts.imageProxyAllowlist ?? [];
-			try {
-				const u = new URL(src.text);
-				if (u.protocol === 'https:' && allowed.includes(u.origin)) {
-					img.src = src.text;
-				} else {
-					img.removeAttribute('src');
-					img.dataset.blockedSrc = src.text;
+		if (node.kind === NodeKind.IMAGE) {
+			if (src?.tag === TypeTag.STRING_REF) {
+				this.applyImageSrc(nodeId, el as HTMLImageElement, src.text);
+			} else {
+				const prev = this.blobUrls.get(nodeId);
+				if (prev && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+					URL.revokeObjectURL(prev);
+					this.blobUrls.delete(nodeId);
 				}
-			} catch {
-				img.removeAttribute('src');
+				(el as HTMLImageElement).removeAttribute('src');
+				delete el.dataset.blockedSrc;
+			}
+		}
+		const iconName = p.get(PropId.ICON_NAME)?.value;
+		if (node.kind === NodeKind.ICON) {
+			if (iconName?.tag === TypeTag.STRING_REF) {
+				el.dataset.icon = iconName.text;
+				el.textContent = `[${iconName.text}]`;
+			} else {
+				delete el.dataset.icon;
+				el.textContent = '';
 			}
 		}
 
@@ -464,6 +900,35 @@ export class CappShadowRenderer {
 			el.dataset.videoQuality = quality;
 			this.syncVideoTileBinding(nodeId);
 		}
+
+		const role = p.get(PropId.ROLE)?.value;
+		if (role?.tag === TypeTag.STRING_REF) {
+			el.setAttribute('role', role.text);
+		} else if (node.kind === NodeKind.MODAL) {
+			el.setAttribute('role', 'dialog');
+		} else if (node.kind === NodeKind.POPOVER) {
+			el.setAttribute('role', 'region');
+		} else if (node.kind === NodeKind.SWITCH) {
+			el.setAttribute('role', 'switch');
+		} else {
+			el.removeAttribute?.('role');
+		}
+
+		const a11yLabel = p.get(PropId.ACCESSIBILITY_LABEL)?.value;
+		if (a11yLabel?.tag === TypeTag.STRING_REF) el.setAttribute('aria-label', a11yLabel.text);
+		else el.removeAttribute?.('aria-label');
+
+		const a11yHint = p.get(PropId.ACCESSIBILITY_HINT)?.value;
+		if (a11yHint?.tag === TypeTag.STRING_REF) el.setAttribute('aria-description', a11yHint.text);
+		else el.removeAttribute?.('aria-description');
+
+		const live = p.get(PropId.LIVE_REGION)?.value;
+		if (live?.tag === TypeTag.STRING_REF) el.setAttribute('aria-live', live.text);
+		else el.removeAttribute?.('aria-live');
+
+		const focusOrder = p.get(PropId.FOCUS_ORDER)?.value;
+		if (focusOrder?.tag === TypeTag.I32) el.tabIndex = focusOrder.value;
+		else el.removeAttribute?.('tabindex');
 	}
 
 	setAuthorizedRemoteVideoTracks(trackIds: Iterable<string> | null): void {
@@ -597,6 +1062,9 @@ export class CappShadowRenderer {
 			if (!this.hasSameStreamTrack(srcHolder.srcObject, stream)) {
 				srcHolder.srcObject = stream;
 			}
+			if (stream && typeof videoEl.play === 'function') {
+				void Promise.resolve(videoEl.play()).catch(() => undefined);
+			}
 			nextState = stream ? 'active' : 'unavailable';
 		}
 		videoEl.dataset.videoState = nextState;
@@ -647,7 +1115,7 @@ export class CappShadowRenderer {
 		return frame;
 	}
 
-	dispatchSurfaceFrameTick(nodeId: number, timestampMs = Date.now(), widthDp = 320, heightDp = 200): boolean {
+	dispatchSurfaceFrameTick(nodeId: number, timestampMs = Date.now(), widthDp = 640, heightDp = 400): boolean {
 		const node = this.tree.getNode(nodeId);
 		const el = this.elements.get(nodeId);
 		if (!node || node.kind !== NodeKind.SURFACE_2D || !el) return false;
@@ -667,70 +1135,101 @@ export class CappShadowRenderer {
 	}
 
 	private paintCanvas2d(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, commands: Surface2dCommand[]): void {
-		for (const cmd of commands) {
-			switch (cmd.op) {
-				case Surface2dOp.CLEAR:
-					ctx.save();
-					ctx.setTransform(1, 0, 0, 1, 0, 0);
-					ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
-					ctx.fillRect(0, 0, canvas.width, canvas.height);
-					ctx.restore();
-					break;
-				case Surface2dOp.SAVE:
-					ctx.save();
-					break;
-				case Surface2dOp.RESTORE:
-					ctx.restore();
-					break;
-				case Surface2dOp.TRANSFORM:
-					ctx.transform(cmd.a, cmd.b, cmd.c, cmd.d, cmd.tx, cmd.ty);
-					break;
-				case Surface2dOp.CLIP_RECT:
-					ctx.beginPath();
-					ctx.rect(cmd.x, cmd.y, cmd.w, cmd.h);
-					ctx.clip();
-					break;
-				case Surface2dOp.FILL_RECT:
-					ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
-					ctx.fillRect(cmd.x, cmd.y, cmd.w, cmd.h);
-					break;
-				case Surface2dOp.STROKE_PATH: {
-					ctx.lineWidth = cmd.strokeWidth;
-					ctx.strokeStyle = this.rgbaToCss(cmd.colorRgba);
-					ctx.beginPath();
-					let pi = 0;
-					for (const v of cmd.verbs) {
-						if (v === PathVerb.MOVE_TO && pi + 1 < cmd.points.length) {
-							ctx.moveTo(cmd.points[pi++]!, cmd.points[pi++]!);
-						} else if (v === PathVerb.LINE_TO && pi + 1 < cmd.points.length) {
-							ctx.lineTo(cmd.points[pi++]!, cmd.points[pi++]!);
-						} else if (v === PathVerb.QUAD_TO && pi + 3 < cmd.points.length) {
-							ctx.quadraticCurveTo(cmd.points[pi++]!, cmd.points[pi++]!, cmd.points[pi++]!, cmd.points[pi++]!);
-						} else if (v === PathVerb.CUBIC_TO && pi + 5 < cmd.points.length) {
-							ctx.bezierCurveTo(
-								cmd.points[pi++]!,
-								cmd.points[pi++]!,
-								cmd.points[pi++]!,
-								cmd.points[pi++]!,
-								cmd.points[pi++]!,
-								cmd.points[pi++]!
-							);
-						} else if (v === PathVerb.CLOSE) {
-							ctx.closePath();
+		ctx.save();
+		let localDepth = 0;
+		try {
+			for (const cmd of commands) {
+				switch (cmd.op) {
+					case Surface2dOp.CLEAR:
+						ctx.save();
+						ctx.setTransform(1, 0, 0, 1, 0, 0);
+						ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
+						ctx.fillRect(0, 0, canvas.width, canvas.height);
+						ctx.restore();
+						break;
+					case Surface2dOp.SAVE:
+						ctx.save();
+						localDepth += 1;
+						break;
+					case Surface2dOp.RESTORE:
+						if (localDepth > 0) {
+							ctx.restore();
+							localDepth -= 1;
 						}
+						break;
+					case Surface2dOp.TRANSFORM:
+						ctx.transform(cmd.a, cmd.b, cmd.c, cmd.d, cmd.tx, cmd.ty);
+						break;
+					case Surface2dOp.CLIP_RECT:
+						ctx.beginPath();
+						ctx.rect(cmd.x, cmd.y, cmd.w, cmd.h);
+						ctx.clip();
+						break;
+					case Surface2dOp.FILL_RECT: {
+						ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
+						const r = Math.min(cmd.radius, cmd.w / 2, cmd.h / 2);
+						if (r > 0 && typeof ctx.roundRect === 'function') {
+							ctx.beginPath();
+							ctx.roundRect(cmd.x, cmd.y, cmd.w, cmd.h, r);
+							ctx.fill();
+						} else {
+							ctx.fillRect(cmd.x, cmd.y, cmd.w, cmd.h);
+						}
+						break;
 					}
-					ctx.stroke();
-					break;
+					case Surface2dOp.STROKE_PATH: {
+						const capIdx = cmd.capJoin & 0x0f;
+						const joinIdx = (cmd.capJoin >> 4) & 0x0f;
+						const caps: CanvasLineCap[] = ['butt', 'round', 'square'];
+						const joins: CanvasLineJoin[] = ['miter', 'round', 'bevel'];
+						ctx.lineCap = caps[capIdx] ?? 'butt';
+						ctx.lineJoin = joins[joinIdx] ?? 'miter';
+						ctx.lineWidth = cmd.strokeWidth;
+						ctx.strokeStyle = this.rgbaToCss(cmd.colorRgba);
+						ctx.beginPath();
+						let pi = 0;
+						for (const v of cmd.verbs) {
+							if (v === PathVerb.MOVE_TO && pi + 1 < cmd.points.length) {
+								ctx.moveTo(cmd.points[pi++]!, cmd.points[pi++]!);
+							} else if (v === PathVerb.LINE_TO && pi + 1 < cmd.points.length) {
+								ctx.lineTo(cmd.points[pi++]!, cmd.points[pi++]!);
+							} else if (v === PathVerb.QUAD_TO && pi + 3 < cmd.points.length) {
+								ctx.quadraticCurveTo(cmd.points[pi++]!, cmd.points[pi++]!, cmd.points[pi++]!, cmd.points[pi++]!);
+							} else if (v === PathVerb.CUBIC_TO && pi + 5 < cmd.points.length) {
+								ctx.bezierCurveTo(
+									cmd.points[pi++]!,
+									cmd.points[pi++]!,
+									cmd.points[pi++]!,
+									cmd.points[pi++]!,
+									cmd.points[pi++]!,
+									cmd.points[pi++]!
+								);
+							} else if (v === PathVerb.CLOSE) {
+								ctx.closePath();
+							}
+						}
+						ctx.stroke();
+						break;
+					}
+					case Surface2dOp.DRAW_TEXT:
+						ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
+						ctx.font = `${cmd.sizeDp}px sans-serif`;
+						ctx.fillText(cmd.text, cmd.x, cmd.y);
+						break;
+					case Surface2dOp.BLIT_ASSET:
+						// Host asset blitting scoped cleanly; alpha never leaks across subsequent ops.
+						ctx.save();
+						ctx.globalAlpha = Math.max(0, Math.min(1, cmd.alpha));
+						ctx.restore();
+						break;
 				}
-				case Surface2dOp.DRAW_TEXT:
-					ctx.fillStyle = this.rgbaToCss(cmd.colorRgba);
-					ctx.font = `${cmd.sizeDp}px sans-serif`;
-					ctx.fillText(cmd.text, cmd.x, cmd.y);
-					break;
-				case Surface2dOp.BLIT_ASSET:
-					ctx.globalAlpha = Math.max(0, Math.min(1, cmd.alpha));
-					break;
 			}
+		} finally {
+			while (localDepth > 0) {
+				ctx.restore();
+				localDepth -= 1;
+			}
+			ctx.restore();
 		}
 	}
 }

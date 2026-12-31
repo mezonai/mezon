@@ -32,10 +32,10 @@ export function isCappBundleUrl(rawUrl?: string | null): boolean {
 
 export function isCappChannelApp(appChannel?: CappChannelAppDescriptor | null): boolean {
 	if (!appChannel) return false;
-	if (appChannel.ui_mode === 'webview') return false;
-	if (appChannel.ui_mode === 'retained') return true;
 	if (appChannel.bundle_url && isCappBundleUrl(appChannel.bundle_url)) return true;
-	return isCappBundleUrl(appChannel.app_url || '');
+	if (isCappBundleUrl(appChannel.app_url || '')) return true;
+	if (appChannel.ui_mode === 'retained') return true;
+	return false;
 }
 
 export function buildChannelAppLaunchUrl(appUrl: string, payload: ChannelAppLaunchParams): string {

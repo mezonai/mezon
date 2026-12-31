@@ -2,7 +2,7 @@ import { channelsActions, selectAppChannelFocus, selectCurrentClanId, useAppDisp
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import { isCappChannelApp } from '@mezon/utils';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { ChannelApps } from './ChannelApp';
 
@@ -23,6 +23,8 @@ export const ChannelAppModalHost = memo(() => {
 		setLaunchState({ app: focusedApp, key: launchKey });
 	}
 
+	const modalContentRef = useRef<HTMLDivElement | null>(null);
+
 	const closeModal = useCallback(() => {
 		if (!focusedApp) return;
 		dispatch(
@@ -36,9 +38,12 @@ export const ChannelAppModalHost = memo(() => {
 	useEffect(() => {
 		if (!focusedApp || !isCappChannelApp(focusedApp)) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') {
-				closeModal();
+			if (event.key !== 'Escape') return;
+			if (event.defaultPrevented) return;
+			if (modalContentRef.current?.querySelector('[data-capp-overlay-open="true"]')) {
+				return;
 			}
+			closeModal();
 		};
 		window.addEventListener('keydown', handleKeyDown);
 		return () => window.removeEventListener('keydown', handleKeyDown);
@@ -57,6 +62,7 @@ export const ChannelAppModalHost = memo(() => {
 			onClick={closeModal}
 		>
 			<div
+				ref={modalContentRef}
 				className="relative flex h-[min(85vh,760px)] w-[min(92vw,980px)] flex-col overflow-hidden rounded-xl border border-theme-primary bg-theme-setting-primary shadow-2xl"
 				onClick={(e) => e.stopPropagation()}
 			>

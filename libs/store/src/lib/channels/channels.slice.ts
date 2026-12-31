@@ -1478,21 +1478,18 @@ export const channelsSlice = createSlice({
 			const { clanId, channelId } = action.payload;
 			const clanState = state.byClans[clanId];
 
-			if (!clanState || !Array.isArray(clanState.appChannelsListShowOnPopUp)) return;
+			if (!clanState) return;
 
-			const appList = clanState.appChannelsListShowOnPopUp;
-			const index = appList.findIndex((app) => app.channel_id === channelId);
+			if (Array.isArray(clanState.appChannelsListShowOnPopUp)) {
+				const index = clanState.appChannelsListShowOnPopUp.findIndex((app) => app.channel_id === channelId);
+				if (index !== -1) {
+					clanState.appChannelsListShowOnPopUp.splice(index, 1);
+				}
+			}
 
-			if (index === -1) return;
-
-			const focusCandidates = index === 0 ? [appList[1]] : [appList[index - 1], appList[index]].filter(Boolean);
-
-			appList.splice(index, 1);
-
-			if (appList.length > 0 && focusCandidates.length > 0) {
-				const newFocusApp = focusCandidates[0];
-				clanState.appFocused = { [newFocusApp.channel_id as string]: { ...newFocusApp, isBlank: false } };
-			} else {
+			if (!channelId || clanState.appFocused?.[channelId]) {
+				clanState.appFocused = {};
+			} else if (clanState.appFocused && Object.keys(clanState.appFocused).length > 0) {
 				clanState.appFocused = {};
 			}
 		},
@@ -1749,7 +1746,19 @@ export const channelsSlice = createSlice({
 						clan.appChannelsListShowOnPopUp = [];
 					}
 				}
-			});
+			})
+			.addMatcher(
+				(action): action is PayloadAction<string> => action.type === 'clans/setCurrentClanId',
+				(state, action) => {
+					const nextClanId = action.payload;
+					for (const [clanId, clan] of Object.entries(state.byClans)) {
+						if (clan && clanId !== nextClanId) {
+							clan.appFocused = {};
+							clan.appChannelsListShowOnPopUp = [];
+						}
+					}
+				}
+			);
 	}
 });
 

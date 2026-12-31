@@ -1,6 +1,7 @@
 /* global globalThis */
 (function () {
 	let initialized = false;
+	let mountedInstance = null;
 	const listeners = [];
 
 	function toU8(v) {
@@ -29,6 +30,32 @@
 		if (ev.data.type === 'mezon:capp:ping') {
 			if (!initialized) {
 				post('mezon:capp:sandbox-ready', { ok: true });
+			}
+			return;
+		}
+		if (ev.data.type === 'mezon:capp:heartbeat') {
+			post('mezon:capp:heartbeat-ack', ev.data.payload ?? { ok: true });
+			return;
+		}
+		if (ev.data.type === 'mezon:capp:lifecycle' && ev.data.payload && typeof ev.data.payload === 'object') {
+			const action = ev.data.payload.action;
+			const rt = mountedInstance && mountedInstance.runtime;
+			if (action === 'suspend' && rt && typeof rt.triggerSuspend === 'function') {
+				Promise.resolve(rt.triggerSuspend()).catch(() => undefined);
+			} else if (action === 'resume' && rt) {
+				if (typeof rt.triggerResume === 'function') rt.triggerResume();
+				if (typeof rt.flushNow === 'function') rt.flushNow();
+			} else if (action === 'unmount') {
+				if (rt && typeof rt.triggerUnmount === 'function') {
+					Promise.resolve(rt.triggerUnmount()).catch(() => undefined);
+				}
+				if (mountedInstance && typeof mountedInstance.dispose === 'function') {
+					try {
+						mountedInstance.dispose();
+					} catch {
+						// ignore dispose errors
+					}
+				}
 			}
 			return;
 		}
@@ -83,12 +110,14 @@
 								scopedId: String(init.channelId || ''),
 								type: 'channel'
 							},
+							...(init.initialHost && typeof init.initialHost === 'object' ? { initialHost: init.initialHost } : {}),
 							bridge: {
 								sendCommit: (b) => bridge.postCommit(b),
 								sendCapCall: (b) => bridge.postCapCall(b),
 								sendSurfaceFrame: (b) => bridge.postSurface2d(b)
 							}
 						});
+						mountedInstance = mounted || null;
 						bridge.onHostMessage((bytes) => {
 							if (mounted && mounted.runtime && typeof mounted.runtime.receiveHostMessage === 'function') {
 								mounted.runtime.receiveHostMessage(bytes);

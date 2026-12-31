@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { Worker } from 'node:worker_threads';
+import zlib from 'node:zlib';
 import { CappIsolatedKvStore, clearCappKvStorage, clearInMemoryCappKvForTests, resolveCappStorageNamespace } from './cappKvStore';
+import { CappPrivateVoiceController } from './cappPrivateVoice';
 import type { CappComputeWorkerLike } from './cappProtocol';
 import {
 	COMMIT_MAGIC,
@@ -14,10 +16,15 @@ import {
 	CappGestureTokenRegistry,
 	CappHostTree,
 	CappPaymentPolicyGuard,
+	CappVersionCodeStore,
 	CappWasmComputeRunner,
 	CappWebViewStageManager,
 	ControlMsgType,
+	Direction,
 	ELEVATED_CAPP_LIMITS,
+	MAX_WASM_INPUT_BYTES,
+	MAX_WASM_MEMORY_PAGES,
+	MAX_WASM_QUEUE_DEPTH,
 	MZA_MAGIC,
 	MZA_TRAILER_MAGIC,
 	NodeKind,
@@ -28,15 +35,25 @@ import {
 	SANDBOX_CSP,
 	SANDBOX_IFRAME_ATTRS,
 	STANDARD_CAPP_LIMITS,
+	SandboxWatchdog,
 	Surface2dOp,
+	ThemeTokenSet,
+	TokenId,
 	TypeTag,
 	VideoFit,
 	VideoQuality,
+	ViewportClass,
+	VisibilityState,
 	buildRetainedSandboxSrcDoc,
 	buildSandboxCsp,
 	buildScopedRemoteVideoState,
+	buildWebViewStageSrcDoc,
 	canonicalizeBundlePath,
+	clearCappVersionCodeStoreForTests,
+	decodeControlCapCall,
 	decodeSurface2dFrame,
+	deriveEd25519KeyIdHex,
+	encodeControlHostUpdate,
 	encodeSurface2dFrame,
 	executeCappNetFetch,
 	isBlockedIpLiteral,
@@ -44,11 +61,15 @@ import {
 	loadAndValidateMzaBundle,
 	normalizeHttpsOrigin,
 	normalizeVoiceRoomKey,
+	parseEd25519KeyMap,
 	parseMezonWebAppDataAssertion,
 	parseMzaArchive,
 	resolveCappFetchUrl,
 	resolveCappWireLimits,
-	sha256Hex
+	resolveRetainedSandboxBootstrapUrl,
+	sha256Hex,
+	validateBundleFetchUrl,
+	validateManifest
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
 
@@ -147,6 +168,124 @@ function buildCommitPacket(commitSeq: number, ops: Array<{ op: number; payload: 
 	return buf;
 }
 
+interface EphemeralTestKeyPair {
+	privateKey: crypto.KeyObject;
+	publicKey: crypto.KeyObject;
+	publicKeyHex: string;
+	keyIdBytes: Buffer;
+	keyIdHex: string;
+}
+
+function generateEphemeralTestEd25519Key(): EphemeralTestKeyPair {
+	const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+	const spkiDer = publicKey.export({ type: 'spki', format: 'der' });
+	const rawPub = spkiDer.subarray(spkiDer.byteLength - 32);
+	const publicKeyHex = Buffer.from(rawPub).toString('hex');
+	const keyIdBytes = crypto.createHash('sha256').update(rawPub).digest().subarray(0, 16);
+	return {
+		privateKey,
+		publicKey,
+		publicKeyHex,
+		keyIdBytes,
+		keyIdHex: Buffer.from(keyIdBytes).toString('hex')
+	};
+}
+
+function compressZstdTestBytes(data: Uint8Array): Uint8Array {
+	return new Uint8Array((zlib as unknown as { zstdCompressSync: (input: Uint8Array) => Uint8Array }).zstdCompressSync(data));
+}
+
+function buildSignedTestMza(opts: {
+	manifest?: Record<string, unknown>;
+	files?: Array<{ path: string; data: Uint8Array; codec?: number; uncompressedSize?: number }>;
+	devKey?: EphemeralTestKeyPair;
+	regKey?: EphemeralTestKeyPair;
+}): Uint8Array {
+	const enc = new TextEncoder();
+	const manifest = enc.encode(
+		JSON.stringify({
+			id: 'ai.mezon.validate',
+			version: '1.0.0',
+			version_code: 1,
+			sdk_api_version: 1,
+			min_host_version: '2.4.0',
+			ui_mode: 'retained',
+			entry: 'dist/app.js',
+			requested_tier: 'standard',
+			capabilities: {
+				kv_local_quota_mb: 1,
+				auth_audiences: [],
+				network_allowlist: [],
+				image_proxy_allowlist: [],
+				chat_card_post: false,
+				sfu_audio_meter: false,
+				payments: false
+			},
+			...opts.manifest
+		})
+	);
+	const files = (opts.files ?? [{ path: 'dist/app.js', data: enc.encode('console.log("ok");'), codec: 0 }]).map((f) => {
+		const codec = f.codec ?? 0;
+		const payload = codec === 1 ? compressZstdTestBytes(f.data) : f.data;
+		const sha = new Uint8Array(crypto.createHash('sha256').update(f.data).digest());
+		return {
+			path: f.path,
+			codec,
+			uncompressedSize: f.uncompressedSize ?? f.data.byteLength,
+			payload,
+			sha
+		};
+	});
+	const tocOffset = 24 + 4 + manifest.byteLength;
+	const tocSize = 4 + files.reduce((s, f) => s + 2 + enc.encode(f.path).byteLength + 49, 0);
+	const chunksStart = tocOffset + tocSize;
+	const chunksTotal = files.reduce((s, f) => s + f.payload.byteLength, 0);
+	const total = chunksStart + chunksTotal + 196;
+	const buf = new Uint8Array(total);
+	const v = new DataView(buf.buffer);
+	v.setUint32(0, MZA_MAGIC, true);
+	v.setUint16(4, 1, true);
+	v.setBigUint64(8, 24n, true);
+	v.setBigUint64(16, BigInt(tocOffset), true);
+	v.setUint32(24, manifest.byteLength, true);
+	buf.set(manifest, 28);
+	let tpos = tocOffset;
+	v.setUint32(tpos, files.length, true);
+	tpos += 4;
+	let cpos = chunksStart;
+	for (const f of files) {
+		const pb = enc.encode(f.path);
+		v.setUint16(tpos, pb.byteLength, true);
+		tpos += 2;
+		buf.set(pb, tpos);
+		tpos += pb.byteLength;
+		v.setBigUint64(tpos, BigInt(cpos), true);
+		tpos += 8;
+		v.setUint32(tpos, f.payload.byteLength, true);
+		tpos += 4;
+		v.setUint32(tpos, f.uncompressedSize, true);
+		tpos += 4;
+		buf[tpos++] = f.codec;
+		buf.set(f.sha, tpos);
+		tpos += 32;
+		buf.set(f.payload, cpos);
+		cpos += f.payload.byteLength;
+	}
+	const trailerOffset = total - 196;
+	v.setUint32(trailerOffset, MZA_TRAILER_MAGIC, true);
+	const signedDigest = crypto.createHash('sha256').update(buf.subarray(0, chunksStart)).digest();
+	if (opts.devKey) {
+		buf.set(opts.devKey.keyIdBytes, trailerOffset + 4);
+		buf.set(crypto.sign(null, signedDigest, opts.devKey.privateKey), trailerOffset + 20);
+	}
+	if (opts.regKey) {
+		buf.set(opts.regKey.keyIdBytes, trailerOffset + 84);
+		buf.set(crypto.sign(null, signedDigest, opts.regKey.privateKey), trailerOffset + 100);
+	}
+	buf.set(signedDigest, trailerOffset + 164);
+	return buf;
+}
+
 describe('mezon-capp Web host protocol', () => {
 	it('classifies Capp bundle URLs and enforces strict sandbox iframe CSP', () => {
 		expect(isCappBundleUrl('https://cdn.mezon.ai/apps/standup.mza')).toBe(true);
@@ -198,6 +337,11 @@ describe('mezon-capp Web host protocol', () => {
 			return { op: Opcode.MOVE_NODE, payload: b };
 		};
 
+		const u16 = (n: number) => {
+			const b = new Uint8Array(2);
+			new DataView(b.buffer).setUint16(0, n, true);
+			return b;
+		};
 		const u32 = (n: number) => {
 			const b = new Uint8Array(4);
 			new DataView(b.buffer).setUint32(0, n, true);
@@ -289,6 +433,7 @@ describe('mezon-capp Web host protocol', () => {
 		mza.set(entryBytes, chunksStart);
 		const trailerOffset = totalSize - 196;
 		view.setUint32(trailerOffset, MZA_TRAILER_MAGIC, true);
+		mza.set(crypto.createHash('sha256').update(mza.subarray(0, chunksStart)).digest(), trailerOffset + 164);
 
 		const parsed = parseMzaArchive(mza);
 		expect(parsed.manifest.id).toBe('ai.mezon.web-poll');
@@ -595,7 +740,7 @@ describe('mezon-capp Web host protocol', () => {
 			},
 			URL: {
 				createObjectURL: () => 'blob:null/mock-iife',
-				revokeObjectURL: () => {}
+				revokeObjectURL: () => undefined
 			},
 			document: {
 				createElement: () => ({}),
@@ -651,7 +796,7 @@ describe('mezon-capp Web host protocol', () => {
 				runtime: {
 					triggerMount: () => cfg.bridge.sendCommit(new Uint8Array([1, 2, 3])),
 					receiveHostMessage: (b: Uint8Array) => receivedHostMsgs.push(b),
-					flushNow: () => {}
+					flushNow: () => undefined
 				}
 			};
 		};
@@ -681,84 +826,42 @@ describe('mezon-capp Web host protocol', () => {
 		expect(parentMessages).toHaveLength(2);
 	});
 
-	it('eagerly reads and validates bundle entry and wasm inside loadAndValidateMzaBundle', () => {
+	it('eagerly reads, verifies Ed25519 signatures, decompresses zstd, and validates wasm inside loadAndValidateMzaBundle', async () => {
+		clearCappVersionCodeStoreForTests();
 		const enc = new TextEncoder();
+		const devKey = generateEphemeralTestEd25519Key();
+		const regKey = generateEphemeralTestEd25519Key();
+		const trust = {
+			trustedDeveloperKeys: devKey.publicKeyHex,
+			trustedRegistryKeys: regKey.publicKeyHex
+		};
 		const buildMza = (opts: { entryCodec?: number; includeEntry?: boolean; wasmBytes?: Uint8Array; wasmCodec?: number }) => {
-			const manifest = enc.encode(
-				JSON.stringify({
-					id: 'ai.mezon.validate',
-					version: '1.0.0',
-					version_code: 1,
-					sdk_api_version: 1,
-					min_host_version: '2.4.0',
-					ui_mode: 'retained',
-					entry: 'dist/app.js',
-					requested_tier: 'standard',
-					capabilities: {
-						kv_local_quota_mb: 1,
-						auth_audiences: [],
-						network_allowlist: [],
-						image_proxy_allowlist: [],
-						chat_card_post: false,
-						sfu_audio_meter: false,
-						payments: false
-					},
-					...(opts.wasmBytes ? { integrity: { hash_algorithm: 'sha256', wasm_compute: 'wasm/mod.wasm' } } : {})
-				})
-			);
-			const files: Array<{ path: string; data: Uint8Array; codec: number }> = [];
+			const files: Array<{ path: string; data: Uint8Array; codec?: number }> = [];
 			if (opts.includeEntry !== false) {
 				files.push({ path: 'dist/app.js', data: enc.encode('console.log("ok");'), codec: opts.entryCodec ?? 0 });
 			}
 			if (opts.wasmBytes) {
 				files.push({ path: 'wasm/mod.wasm', data: opts.wasmBytes, codec: opts.wasmCodec ?? 0 });
 			}
-			const tocOffset = 24 + 4 + manifest.byteLength;
-			const tocSize = 4 + files.reduce((s, f) => s + 2 + enc.encode(f.path).byteLength + 49, 0);
-			const chunksStart = tocOffset + tocSize;
-			const chunksTotal = files.reduce((s, f) => s + f.data.byteLength, 0);
-			const total = chunksStart + chunksTotal + 196;
-			const buf = new Uint8Array(total);
-			const v = new DataView(buf.buffer);
-			v.setUint32(0, MZA_MAGIC, true);
-			v.setUint16(4, 1, true);
-			v.setBigUint64(8, 24n, true);
-			v.setBigUint64(16, BigInt(tocOffset), true);
-			v.setUint32(24, manifest.byteLength, true);
-			buf.set(manifest, 28);
-			let tpos = tocOffset;
-			v.setUint32(tpos, files.length, true);
-			tpos += 4;
-			let cpos = chunksStart;
-			for (const f of files) {
-				const pb = enc.encode(f.path);
-				v.setUint16(tpos, pb.byteLength, true);
-				tpos += 2;
-				buf.set(pb, tpos);
-				tpos += pb.byteLength;
-				v.setBigUint64(tpos, BigInt(cpos), true);
-				tpos += 8;
-				v.setUint32(tpos, f.data.byteLength, true);
-				tpos += 4;
-				v.setUint32(tpos, f.data.byteLength, true);
-				tpos += 4;
-				buf[tpos++] = f.codec;
-				buf.set(new Uint8Array(crypto.createHash('sha256').update(f.data).digest()), tpos);
-				tpos += 32;
-				buf.set(f.data, cpos);
-				cpos += f.data.byteLength;
-			}
-			v.setUint32(total - 196, MZA_TRAILER_MAGIC, true);
-			return buf;
+			return buildSignedTestMza({
+				manifest: opts.wasmBytes ? { integrity: { hash_algorithm: 'sha256', wasm_compute: 'wasm/mod.wasm' } } : undefined,
+				files,
+				devKey,
+				regKey
+			});
 		};
 
-		const valid = loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm() }));
+		const valid = await loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm() }), trust);
 		expect(valid.entryText).toBe('console.log("ok");');
 		expect(valid.wasmBytes?.byteLength).toBeGreaterThan(8);
 
-		expect(() => loadAndValidateMzaBundle(buildMza({ entryCodec: 1 }))).toThrow(/Zstd/);
-		expect(() => loadAndValidateMzaBundle(buildMza({ includeEntry: false }))).toThrow(/not found/);
-		expect(() => loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm(), wasmCodec: 1 }))).toThrow(/Zstd/);
+		clearCappVersionCodeStoreForTests();
+		const compressed = await loadAndValidateMzaBundle(buildMza({ entryCodec: 1, wasmBytes: buildMinimalXorWasm(), wasmCodec: 1 }), trust);
+		expect(compressed.entryText).toBe('console.log("ok");');
+		expect(Array.from(compressed.wasmBytes ?? [])).toEqual(Array.from(buildMinimalXorWasm()));
+
+		clearCappVersionCodeStoreForTests();
+		await expect(loadAndValidateMzaBundle(buildMza({ includeEntry: false }), trust)).rejects.toThrow(/not found/);
 	});
 
 	it('reuses an existing shadowRoot across repeated renderer construction and destroys cleanly', () => {
@@ -845,7 +948,12 @@ describe('mezon-capp Web host protocol', () => {
 		expect(await storeUser1AppA.get('k3')).toBe('zzzzzz');
 
 		await clearCappKvStorage();
-		expect(await storeUser1AppA.get('k3')).toBeNull();
+		await expect(storeUser1AppA.get('k3')).rejects.toThrow(/closed/);
+		const freshAfterLogout = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ userId: 'user-1', hostAppId: 'host-a', bundleUrl: 'https://cdn.mezon.ai/a.mza' }),
+			quotaBytes: 20
+		});
+		expect(await freshAfterLogout.get('k3')).toBeNull();
 
 		// Verify open IndexedDB connection is closed before deleteDatabase runs
 		const originalIndexedDb = (globalThis as { indexedDB?: IDBFactory }).indexedDB;
@@ -1218,7 +1326,7 @@ describe('mezon-capp Web host protocol', () => {
 			}).maxVideoTiles
 		).toBe(0);
 		expect(STANDARD_CAPP_LIMITS.maxVideoTiles).toBe(4);
-		expect(ELEVATED_CAPP_LIMITS.maxVideoTiles).toBe(6);
+		expect(ELEVATED_CAPP_LIMITS.maxVideoTiles).toBe(9);
 
 		const tree = new CappHostTree(STANDARD_CAPP_LIMITS);
 		for (let i = 1; i <= 4; i++) {
@@ -1404,12 +1512,9 @@ describe('mezon-capp Web host protocol', () => {
 		expect(isBlockedIpLiteral('[::1]')).toBe(true);
 		expect(isBlockedIpLiteral('93.184.216.34')).toBe(false);
 
-		await expect(
-			executeCappNetFetch(
-				{ url: 'https://127.0.0.1/secret' },
-				{ allowlist: ['https://127.0.0.1'] }
-			)
-		).rejects.toMatchObject({ code: CapStatus.SSRF_BLOCKED });
+		await expect(executeCappNetFetch({ url: 'https://127.0.0.1/secret' }, { allowlist: ['https://127.0.0.1'] })).rejects.toMatchObject({
+			code: CapStatus.SSRF_BLOCKED
+		});
 
 		await expect(
 			executeCappNetFetch(
@@ -1512,5 +1617,599 @@ describe('mezon-capp Web host protocol', () => {
 				}
 			}).maxVideoTiles
 		).toBe(STANDARD_CAPP_LIMITS.maxVideoTiles);
+	});
+
+	it('rejects tampered digests, bad Ed25519 signatures, revocations, downgrades, zstd zip bombs, and invalid manifests', async () => {
+		clearCappVersionCodeStoreForTests();
+		const devKey = generateEphemeralTestEd25519Key();
+		const regKey = generateEphemeralTestEd25519Key();
+		const otherKey = generateEphemeralTestEd25519Key();
+		const trust = {
+			trustedDeveloperKeys: devKey.publicKeyHex,
+			trustedRegistryKeys: regKey.publicKeyHex
+		};
+		expect(parseEd25519KeyMap(devKey.publicKeyHex, 'dev').get(devKey.keyIdHex)).toBe(devKey.publicKeyHex);
+		expect(deriveEd25519KeyIdHex(devKey.publicKeyHex)).toBe(devKey.keyIdHex);
+
+		const validBytes = buildSignedTestMza({ manifest: { version_code: 5 }, devKey, regKey });
+		await expect(loadAndValidateMzaBundle(validBytes, {})).rejects.toThrow(/NX_CAPP_TRUSTED_DEVELOPER_KEYS/);
+		await expect(
+			loadAndValidateMzaBundle(validBytes, { trustedDeveloperKeys: otherKey.publicKeyHex, trustedRegistryKeys: regKey.publicKeyHex })
+		).rejects.toThrow(/Developer Ed25519/i);
+		await expect(
+			loadAndValidateMzaBundle(validBytes, { trustedDeveloperKeys: devKey.publicKeyHex, trustedRegistryKeys: otherKey.publicKeyHex })
+		).rejects.toThrow(/Registry Ed25519/i);
+
+		// Tampered chunk bytes
+		const tamperedChunk = new Uint8Array(validBytes);
+		tamperedChunk[tamperedChunk.byteLength - 200] ^= 0xff;
+		await expect(loadAndValidateMzaBundle(tamperedChunk, trust)).rejects.toThrow(/Chunk SHA-256 verification failed/i);
+
+		// Tampered signature
+		const tamperedSig = new Uint8Array(validBytes);
+		tamperedSig[tamperedSig.byteLength - 196 + 24] ^= 0x01;
+		await expect(loadAndValidateMzaBundle(tamperedSig, trust)).rejects.toThrow(/signature verification failed/i);
+
+		// Revocation enforcement
+		await expect(
+			loadAndValidateMzaBundle(validBytes, {
+				...trust,
+				revocations: [{ app_id: 'ai.mezon.validate', max_revoked_version_code: 5, reason: 'revoked in test' }]
+			})
+		).rejects.toThrow(/revoked/);
+
+		// Anti-downgrade version store enforcement
+		const versionStore = new CappVersionCodeStore();
+		const v5 = await loadAndValidateMzaBundle(validBytes, { ...trust, versionStore });
+		expect(v5.bundle.manifest.version_code).toBe(5);
+		const downgradeBytes = buildSignedTestMza({ manifest: { version_code: 4 }, devKey, regKey });
+		await expect(loadAndValidateMzaBundle(downgradeBytes, { ...trust, versionStore })).rejects.toThrow(/downgrade/i);
+
+		// Zstd uncompressed size mismatch / zip-bomb guard
+		const zipBombBytes = buildSignedTestMza({
+			files: [{ path: 'dist/app.js', data: new TextEncoder().encode('console.log("small");'), codec: 1, uncompressedSize: 999 }],
+			devKey,
+			regKey
+		});
+		await expect(loadAndValidateMzaBundle(zipBombBytes, trust)).rejects.toThrow(/Zstd size mismatch/i);
+
+		// Manifest validation rejects bad id / missing fields / invalid UI mode
+		expect(() => validateManifest({ id: 'invalid', version: '1.0.0' })).toThrow(/Invalid reverse-DNS app id/i);
+	});
+
+	it('hardens stage srcDoc CSP, SandboxWatchdog, bootstrap origin, bundle URLs, and auth_date TTL', async () => {
+		const csp = buildSandboxCsp({ enableWasm: false, allowWebViewMedia: true });
+		expect(csp).toContain("worker-src 'none'");
+		expect(csp).toContain("child-src 'none'");
+		expect(csp).toContain("object-src 'none'");
+
+		const stageEarlyScript = buildWebViewStageSrcDoc('<script>evil()</script><head><title>x</title></head><body>ok</body>', csp);
+		expect(stageEarlyScript.indexOf('Content-Security-Policy')).toBeLessThan(stageEarlyScript.indexOf('<script>'));
+
+		expect(resolveRetainedSandboxBootstrapUrl('null')).toBe('/assets/capp-sandbox-bootstrap.js');
+		expect(() => validateBundleFetchUrl('http://cdn.mezon.ai/app.mza')).toThrow(/https/);
+		expect(() => validateBundleFetchUrl('https://127.0.0.1/app.mza')).toThrow(/SSRF/);
+
+		let timedOut = false;
+		const watchdog = new SandboxWatchdog(
+			20,
+			() => undefined,
+			() => {
+				timedOut = true;
+			}
+		);
+		watchdog.start();
+		await new Promise((r) => setTimeout(r, 45));
+		watchdog.stop();
+		expect(timedOut).toBe(true);
+
+		const parsedExpired = parseMezonWebAppDataAssertion(
+			'query_id=q-exp&user=%7B%22id%22%3A%2242%22%7D&auth_date=1767000000&hash=abcd',
+			{ id: '42' },
+			240_000,
+			1_767_001_000_000
+		);
+		expect(parsedExpired.expiresAtMs).toBeLessThan(1_767_001_000_000);
+	});
+
+	it('supports ShadowRenderer variant tokens, UNSET clearing, destroy-before-create ordering, Surface2D save/restore/radius, wire caps, and Wasm/gesture caps', async () => {
+		const canvasOps: string[] = [];
+		const ctxStateStack: Array<{ fillStyle: string; globalAlpha: number }> = [];
+		const mockCtx = {
+			fillStyle: '#000',
+			strokeStyle: '#000',
+			lineWidth: 1,
+			lineCap: 'butt',
+			lineJoin: 'miter',
+			font: '12px sans-serif',
+			globalAlpha: 1,
+			save: () => {
+				canvasOps.push('save');
+				ctxStateStack.push({ fillStyle: mockCtx.fillStyle, globalAlpha: mockCtx.globalAlpha });
+			},
+			restore: () => {
+				canvasOps.push('restore');
+				const prev = ctxStateStack.pop();
+				if (prev) {
+					mockCtx.fillStyle = prev.fillStyle;
+					mockCtx.globalAlpha = prev.globalAlpha;
+				}
+			},
+			transform: () => canvasOps.push('transform'),
+			fillRect: () => canvasOps.push('fillRect'),
+			beginPath: () => undefined,
+			roundRect: () => canvasOps.push('roundRect'),
+			fill: () => canvasOps.push(`fill:${mockCtx.fillStyle}:alpha=${mockCtx.globalAlpha}`),
+			moveTo: () => undefined,
+			lineTo: () => undefined,
+			stroke: () => canvasOps.push(`stroke:${mockCtx.lineCap}:${mockCtx.lineJoin}`),
+			fillText: () => undefined,
+			arc: () => undefined,
+			closePath: () => undefined,
+			clip: () => undefined,
+			quadraticCurveTo: () => undefined,
+			bezierCurveTo: () => undefined,
+			rect: () => undefined
+		};
+		const mkDom = (tag: string): Record<string, any> => {
+			const attrs: Record<string, string> = {};
+			const childNodes: Array<Record<string, any>> = [];
+			const el: Record<string, any> = {
+				tagName: tag.toUpperCase(),
+				className: '',
+				style: {},
+				dataset: {},
+				textContent: '',
+				dir: '',
+				disabled: false,
+				width: 0,
+				height: 0,
+				childNodes,
+				children: { item: (idx: number) => childNodes[idx] ?? null },
+				addEventListener: () => undefined,
+				removeEventListener: () => undefined,
+				setAttribute: (k: string, v: string) => {
+					attrs[k] = v;
+				},
+				removeAttribute: (k: string) => {
+					delete attrs[k];
+				},
+				getAttribute: (k: string) => attrs[k] ?? null,
+				appendChild: (c: Record<string, any>) => {
+					childNodes.push(c);
+					return c;
+				},
+				insertBefore: (c: Record<string, any>, ref: Record<string, any> | null) => {
+					const idx = ref ? childNodes.indexOf(ref) : -1;
+					if (idx >= 0) childNodes.splice(idx, 0, c);
+					else childNodes.push(c);
+					return c;
+				},
+				remove: () => undefined,
+				getContext: (kind: string) => (kind === '2d' ? mockCtx : null)
+			};
+			return el;
+		};
+		const hostEl = mkDom('div');
+		hostEl.ownerDocument = { createElement: (t: string) => mkDom(t) };
+		hostEl.attachShadow = () => mkDom('shadow-root');
+
+		const renderer = new CappShadowRenderer(hostEl as unknown as HTMLElement, { sendControlMessage: () => undefined });
+		const u16 = (n: number) => {
+			const b = new Uint8Array(2);
+			new DataView(b.buffer).setUint16(0, n, true);
+			return b;
+		};
+		const u32 = (n: number) => {
+			const b = new Uint8Array(4);
+			new DataView(b.buffer).setUint32(0, n, true);
+			return b;
+		};
+		const mkCreate = (id: number, kind: number, parentId = 0, index = 0) => {
+			const b = new Uint8Array(14);
+			const dv = new DataView(b.buffer);
+			dv.setUint32(0, id, true);
+			dv.setUint16(4, kind, true);
+			dv.setUint32(6, parentId, true);
+			dv.setUint32(10, index, true);
+			return { op: Opcode.CREATE_NODE, payload: b };
+		};
+		const mkDestroy = (id: number) => ({ op: Opcode.DESTROY_SUBTREE, payload: u32(id) });
+		const mkPatch = (nodeId: number, propId: number, tag: number, val: Uint8Array) => {
+			const b = new Uint8Array(9 + val.byteLength);
+			const dv = new DataView(b.buffer);
+			dv.setUint32(0, nodeId, true);
+			dv.setUint16(4, 1, true);
+			dv.setUint16(6, propId, true);
+			b[8] = tag;
+			// Need full prop len encoded in TLV list
+			const full = new Uint8Array(11 + val.byteLength);
+			const fdv = new DataView(full.buffer);
+			fdv.setUint32(0, nodeId, true);
+			fdv.setUint16(4, 1, true);
+			fdv.setUint16(6, propId, true);
+			full[8] = tag;
+			fdv.setUint16(9, val.byteLength, true);
+			full.set(val, 11);
+			return { op: Opcode.PATCH_PROPS, payload: full };
+		};
+
+		// Render button with TokenId.TEXT_DANGER -> 'danger', then update with STRING_REF 'secondary', then UNSET
+		renderer.applyCommit(
+			buildCommitPacket(1, [
+				mkCreate(2, NodeKind.BUTTON, 0, 0),
+				mkPatch(2, PropId.VARIANT, TypeTag.TOKEN_ID, u16(TokenId.TEXT_DANGER)),
+				mkCreate(3, NodeKind.SURFACE_2D, 0, 1)
+			])
+		);
+		expect(renderer.getElement(2)?.getAttribute('data-variant')).toBe('danger');
+		renderer.applyCommit(buildCommitPacket(2, [mkPatch(2, PropId.VARIANT, TypeTag.STRING_REF, u32(0))], ['secondary']));
+		expect(renderer.getElement(2)?.getAttribute('data-variant')).toBe('secondary');
+		renderer.applyCommit(buildCommitPacket(3, [mkPatch(2, PropId.VARIANT, TypeTag.UNSET, new Uint8Array(0))]));
+		expect(renderer.getElement(2)?.getAttribute('data-variant')).toBeNull();
+
+		// Destroy node 2 and recreate node 2 in the SAME commit (destroy-before-create DOM ordering M3)
+		const oldBtn = renderer.getElement(2);
+		renderer.applyCommit(buildCommitPacket(4, [mkDestroy(2), mkCreate(2, NodeKind.BUTTON, 0, 0)]));
+		const newBtn = renderer.getElement(2);
+		expect(newBtn).not.toBe(oldBtn);
+		expect(newBtn?.tagName).toBe('BUTTON');
+
+		// Surface2D roundRect + stroke + state save/restore
+		renderer.applySurface2dPacket(
+			encodeSurface2dFrame({
+				nodeId: 3,
+				frameSeq: 1,
+				commands: [
+					{ op: Surface2dOp.SAVE },
+					{ op: Surface2dOp.TRANSFORM, a: 2, b: 0, c: 0, d: 2, tx: 10, ty: 20 },
+					{ op: Surface2dOp.CLIP_RECT, x: 0, y: 0, w: 50, h: 50 },
+					{ op: Surface2dOp.FILL_RECT, x: 1, y: 2, w: 20, h: 10, radius: 6, colorRgba: 0xff0000ff },
+					{ op: Surface2dOp.RESTORE },
+					{
+						op: Surface2dOp.STROKE_PATH,
+						strokeWidth: 2,
+						capJoin: 0x11,
+						colorRgba: 0x00ff00ff,
+						verbs: [PathVerb.MOVE_TO, PathVerb.LINE_TO],
+						points: [0, 0, 8, 8]
+					}
+				]
+			})
+		);
+		expect(canvasOps).toContain('save');
+		expect(canvasOps).toContain('transform');
+		expect(canvasOps).toContain('roundRect');
+		expect(canvasOps).toContain('restore');
+		expect(canvasOps.some((s) => s.startsWith('stroke:round:round'))).toBe(true);
+
+		// Control & HOST_UPDATE encoding
+		expect(decodeControlCapCall(new Uint8Array(10))).toBeNull();
+		const invalidJsonCap = new Uint8Array(27);
+		const idv = new DataView(invalidJsonCap.buffer);
+		idv.setUint32(0, CONTROL_MAGIC, true);
+		invalidJsonCap[4] = ControlMsgType.CAP_CALL;
+		idv.setUint32(5, 1, true);
+		idv.setUint16(9, 1, true);
+		idv.setUint16(11, 1, true);
+		idv.setUint32(21, 2, true);
+		invalidJsonCap[25] = 0x7b; // '{'
+		invalidJsonCap[26] = 0x20;
+		expect(decodeControlCapCall(invalidJsonCap)?.payloadError).toMatch(/JSON/);
+
+		const hostUpdate = encodeControlHostUpdate({
+			widthDp: 400,
+			heightDp: 600,
+			viewportClass: ViewportClass.COMPACT,
+			themeTokenSet: ThemeTokenSet.DARK,
+			dir: Direction.LTR,
+			visibilityState: VisibilityState.VISIBLE
+		});
+		const hostView = new DataView(hostUpdate.buffer, hostUpdate.byteOffset, hostUpdate.byteLength);
+		expect(hostUpdate[4]).toBe(ControlMsgType.HOST_UPDATE);
+		expect(hostView.getFloat32(6, true)).toBe(400);
+		expect(hostUpdate[30]).toBe(ThemeTokenSet.DARK);
+		expect(hostUpdate[32]).toBe(VisibilityState.VISIBLE);
+
+		// Gesture CSPRNG & TTL pruning
+		const gestures = new CappGestureTokenRegistry();
+		const t1 = gestures.mint(1000);
+		const t2 = gestures.mint(1000);
+		expect(t2 - t1).not.toBe(1n);
+		expect(gestures.consume(t1, 15_000)).toBe(false);
+
+		// Wasm compute caps
+		const wasmBadMem = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x05, 0x04, 0x01, 0x00, 0x80, 0x04]); // initial 512 > 256
+		const badRunner = new CappWasmComputeRunner({ loadBytes: () => wasmBadMem });
+		await expect(badRunner.invoke('fn', new Uint8Array([1]))).rejects.toThrow(new RegExp(String(MAX_WASM_MEMORY_PAGES)));
+		const oversizedRunner = new CappWasmComputeRunner({ loadBytes: () => buildMinimalXorWasm() });
+		await expect(oversizedRunner.invoke('fn', new Uint8Array(MAX_WASM_INPUT_BYTES + 1))).rejects.toThrow(/1024 KB|exceeds/);
+		expect(MAX_WASM_QUEUE_DEPTH).toBe(32);
+		renderer.destroy();
+	});
+
+	it('encrypts KV records with AES-GCM AAD, guards NaN quota & UTF-8 bytes, and rejects post-close ops', async () => {
+		clearInMemoryCappKvForTests();
+		expect(() => new CappIsolatedKvStore({ namespace: 'user:u:app:a', quotaBytes: Number.NaN })).toThrow(/quotaBytes/);
+
+		const rows = new Map<string, { namespace: string; key: string; value: string }>();
+		const originalIndexedDb = (globalThis as { indexedDB?: IDBFactory }).indexedDB;
+		const fakeDb = {
+			objectStoreNames: { contains: (name: string) => name === 'records' },
+			onversionchange: null,
+			close: () => undefined,
+			transaction: () => {
+				const tx: Record<string, any> = {
+					oncomplete: null,
+					objectStore: () => ({
+						get: ([ns, key]: [string, string]) => {
+							const req: Record<string, any> = { result: rows.get(`${ns}\0${key}`) };
+							queueMicrotask(() => {
+								req.onsuccess?.();
+								queueMicrotask(() => tx.oncomplete?.());
+							});
+							return req;
+						},
+						put: (rec: { namespace: string; key: string; value: string }) => {
+							rows.set(`${rec.namespace}\0${rec.key}`, rec);
+							const req: Record<string, any> = { result: undefined };
+							queueMicrotask(() => {
+								req.onsuccess?.();
+								queueMicrotask(() => tx.oncomplete?.());
+							});
+							return req;
+						},
+						index: () => ({
+							getAll: (ns: string) => {
+								const req: Record<string, any> = { result: Array.from(rows.values()).filter((r) => r.namespace === ns) };
+								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							}
+						})
+					})
+				};
+				return tx;
+			}
+		};
+		Object.defineProperty(globalThis, 'indexedDB', {
+			value: {
+				open: () => {
+					const req: Record<string, any> = { result: fakeDb };
+					queueMicrotask(() => req.onsuccess?.());
+					return req;
+				},
+				deleteDatabase: () => {
+					const req: Record<string, any> = {};
+					queueMicrotask(() => req.onsuccess?.());
+					return req;
+				}
+			},
+			configurable: true,
+			writable: true
+		});
+
+		try {
+			const kv = new CappIsolatedKvStore({ namespace: 'user:enc:app:1', quotaBytes: 20 });
+			await kv.set('emoji', '😀'); // 5 + 4 = 9 UTF-8 bytes
+			expect(await kv.usageBytes()).toBe(9);
+			expect(await kv.listKeys('em')).toEqual(['emoji']);
+			expect(await kv.get('emoji')).toBe('😀');
+			const rawStored = rows.get('user:enc:app:1\0emoji')?.value ?? '';
+			expect(rawStored).toContain('v1:');
+			expect(rawStored).not.toContain('😀');
+
+			// Copying ciphertext to another key fails AAD check and throws authentication error
+			rows.set('user:enc:app:1\0forged', { namespace: 'user:enc:app:1', key: 'forged', value: rawStored });
+			await expect(kv.get('forged')).rejects.toThrow(/authentication failed/i);
+		} finally {
+			if (originalIndexedDb !== undefined) {
+				Object.defineProperty(globalThis, 'indexedDB', { value: originalIndexedDb, configurable: true, writable: true });
+			} else {
+				delete (globalThis as Record<string, unknown>).indexedDB;
+			}
+		}
+	});
+
+	it('wires CappPrivateVoiceController SFU signaling, remote audio playback, and clean disposal of pending tracks', async () => {
+		const originalWs = globalThis.WebSocket;
+		const originalRtc = globalThis.RTCPeerConnection;
+		const originalDoc = (globalThis as { document?: unknown }).document;
+		const originalMediaStream = (globalThis as { MediaStream?: unknown }).MediaStream;
+
+		const createdAudios: Array<{
+			autoplay: boolean;
+			playsInline: boolean;
+			srcObject: unknown;
+			play: jest.Mock;
+			pause: jest.Mock;
+			remove: jest.Mock;
+		}> = [];
+		const mockSockets: Array<{ sent: string[]; onopen?: () => void; onmessage?: (ev: { data: string }) => void; close: jest.Mock }> = [];
+		const stoppedTracks: string[] = [];
+
+		class MockWs {
+			static OPEN = 1;
+			readyState = 1;
+			sent: string[] = [];
+			onopen?: () => void;
+			onmessage?: (ev: { data: string }) => void;
+			onerror?: () => void;
+			onclose?: () => void;
+			close = jest.fn();
+			constructor(_url: string) {
+				mockSockets.push(this);
+				queueMicrotask(() => this.onopen?.());
+			}
+			send(data: string) {
+				this.sent.push(data);
+			}
+		}
+		class MockRtc {
+			connectionState = 'connected';
+			ontrack?: (ev: { track: MediaStreamTrack; transceiver?: { mid?: string | null }; streams?: MediaStream[] }) => void;
+			onicecandidate?: (ev: { candidate: RTCIceCandidate | null }) => void;
+			onconnectionstatechange?: () => void;
+			getTransceivers() {
+				return [];
+			}
+			addTransceiver() {
+				return { sender: { replaceTrack: async () => undefined }, setDirection: () => undefined };
+			}
+			async setRemoteDescription() {
+				return undefined;
+			}
+			async createAnswer() {
+				return { sdp: 'v=0', type: 'answer' as const };
+			}
+			async setLocalDescription() {
+				return undefined;
+			}
+			async addIceCandidate() {
+				return undefined;
+			}
+			close() {
+				return undefined;
+			}
+		}
+		class MockMediaStream {
+			constructor(public readonly tracks: MediaStreamTrack[] = []) {}
+			getTracks() {
+				return this.tracks;
+			}
+			getAudioTracks() {
+				return this.tracks;
+			}
+		}
+
+		Object.defineProperty(globalThis, 'WebSocket', { value: MockWs, configurable: true, writable: true });
+		Object.defineProperty(globalThis, 'RTCPeerConnection', { value: MockRtc, configurable: true, writable: true });
+		Object.defineProperty(globalThis, 'MediaStream', { value: MockMediaStream, configurable: true, writable: true });
+		Object.defineProperty(globalThis, 'document', {
+			value: {
+				createElement: (tag: string) => {
+					if (tag === 'audio') {
+						const el = {
+							autoplay: false,
+							muted: false,
+							playsInline: false,
+							srcObject: null,
+							setAttribute: jest.fn(),
+							play: jest.fn(async () => undefined),
+							pause: jest.fn(),
+							remove: jest.fn()
+						};
+						createdAudios.push(el);
+						return el;
+					}
+					return {};
+				},
+				body: null
+			},
+			configurable: true,
+			writable: true
+		});
+
+		try {
+			// Reject JWT scoped to normal channelId rather than private Capp room
+			const normalRoomToken = `h.${Buffer.from(JSON.stringify({ room: 'ch-main' })).toString('base64url')}.s`;
+			const guardCtrl = new CappPrivateVoiceController({
+				appId: 'app-v',
+				channelId: 'ch-main',
+				userId: 'u1',
+				displayName: 'Alice',
+				requestMeetToken: async () => ({ token: normalRoomToken, url: 'wss://sfu.example.com' }),
+				mediaDevices: { getUserMedia: async () => new MockMediaStream([]) as unknown as MediaStream }
+			});
+			await expect(guardCtrl.join({ roomKey: 'm1', audio: false, video: false })).rejects.toThrow(/Private Capp voice token/);
+			guardCtrl.dispose();
+
+			// Dispose during pending getUserMedia stops acquired track immediately
+			let resolveGum!: (s: MediaStream) => void;
+			let notifyGumCalled!: () => void;
+			const gumCalled = new Promise<void>((r) => {
+				notifyGumCalled = r;
+			});
+			const pendingTrack = { id: 'mic-1', kind: 'audio', stop: () => stoppedTracks.push('mic-1') } as unknown as MediaStreamTrack;
+			const pendingCtrl = new CappPrivateVoiceController({
+				appId: 'app-v',
+				channelId: 'ch-main',
+				userId: 'u1',
+				displayName: 'Alice',
+				requestMeetToken: async () => ({ token: 'tok', url: 'https://sfu.example.com' }),
+				mediaDevices: {
+					getUserMedia: () => {
+						notifyGumCalled();
+						return new Promise<MediaStream>((resolve) => {
+							resolveGum = resolve;
+						});
+					}
+				}
+			});
+			const joinProm = pendingCtrl.join({ roomKey: 'm1', audio: true, video: false });
+			await gumCalled;
+			pendingCtrl.dispose();
+			resolveGum(new MockMediaStream([pendingTrack]) as unknown as MediaStream);
+			await expect(joinProm).rejects.toThrow(/cancelled|disposed|destroyed/i);
+			expect(stoppedTracks).toContain('mic-1');
+
+			// Full SFU joined + room_snapshot + ping->pong + audio attachment + peer_left cleanup
+			const ctrl = new CappPrivateVoiceController({
+				appId: 'app-v',
+				channelId: 'ch-main',
+				userId: 'u1',
+				displayName: 'Alice',
+				requestMeetToken: async () => ({ token: 'tok', url: 'https://sfu.example.com' }),
+				mediaDevices: { getUserMedia: async () => new MockMediaStream([]) as unknown as MediaStream }
+			});
+			const activeJoin = ctrl.join({ roomKey: 'm2', audio: false, video: false });
+			await new Promise((r) => setTimeout(r, 10));
+			const ws = mockSockets[mockSockets.length - 1]!;
+			ws.onmessage?.({ data: JSON.stringify({ type: 'joined', peer_id: 'p-self' }) });
+			ws.onmessage?.({
+				data: JSON.stringify({
+					type: 'room_snapshot',
+					self_peer_id: 'p-self',
+					members: [{ peer_id: 'p-2', user_id: 'u2', display_name: 'Bob', audio: true }]
+				})
+			});
+			await activeJoin;
+
+			ws.onmessage?.({ data: JSON.stringify({ type: 'ping', timestamp: 12345 }) });
+			expect(ws.sent.some((s) => JSON.parse(s).type === 'pong' && JSON.parse(s).timestamp === 12345)).toBe(true);
+
+			// Server offer with offer_generation propagates generation cleanly into answer
+			ws.onmessage?.({ data: JSON.stringify({ type: 'offer', sdp: 'v=0', offer_generation: 7 }) });
+			await new Promise((r) => setTimeout(r, 10));
+			expect(ws.sent.some((s) => JSON.parse(s).type === 'answer' && JSON.parse(s).offer_generation === 7)).toBe(true);
+
+			// Simulate remote audio track for peer p-2 -> creates & plays <audio> element, then peer_left cleans it up
+			const remoteAudio = {
+				id: 'rem-aud-1',
+				kind: 'audio',
+				label: '',
+				enabled: true,
+				readyState: 'live',
+				stop: jest.fn()
+			} as unknown as MediaStreamTrack;
+			const pc = (ctrl as unknown as { pc: MockRtc }).pc;
+			pc.ontrack?.({ track: remoteAudio, streams: [{ id: 'p-2' }] as unknown as MediaStream[] });
+			expect(createdAudios).toHaveLength(1);
+			expect(createdAudios[0]!.play).toHaveBeenCalledTimes(1);
+
+			ws.onmessage?.({ data: JSON.stringify({ type: 'peer_left', peer_id: 'p-2' }) });
+			expect(createdAudios[0]!.remove).toHaveBeenCalledTimes(1);
+			ctrl.dispose();
+		} finally {
+			if (originalWs !== undefined) Object.defineProperty(globalThis, 'WebSocket', { value: originalWs, configurable: true, writable: true });
+			else delete (globalThis as Record<string, unknown>).WebSocket;
+			if (originalRtc !== undefined)
+				Object.defineProperty(globalThis, 'RTCPeerConnection', { value: originalRtc, configurable: true, writable: true });
+			else delete (globalThis as Record<string, unknown>).RTCPeerConnection;
+			if (originalMediaStream !== undefined)
+				Object.defineProperty(globalThis, 'MediaStream', { value: originalMediaStream, configurable: true, writable: true });
+			else delete (globalThis as Record<string, unknown>).MediaStream;
+			if (originalDoc !== undefined) Object.defineProperty(globalThis, 'document', { value: originalDoc, configurable: true, writable: true });
+			else delete (globalThis as Record<string, unknown>).document;
+		}
 	});
 });

@@ -14,12 +14,14 @@ export interface CappLiveRemoteVideoEntry {
 export interface CappLiveRemoteVideoState {
 	callActive: boolean;
 	roomId: string | null;
+	clanId?: string | null;
 	entries: CappLiveRemoteVideoEntry[];
 }
 
 const EMPTY_STATE: CappLiveRemoteVideoState = {
 	callActive: false,
 	roomId: null,
+	clanId: null,
 	entries: []
 };
 
@@ -44,6 +46,7 @@ export function publishCappRemoteVideoState(next: CappLiveRemoteVideoState): voi
 	currentState = {
 		callActive: Boolean(next.callActive),
 		roomId: next.roomId ?? null,
+		clanId: next.clanId ?? null,
 		entries: next.entries.map((entry) => ({ ...entry }))
 	};
 	notifyListeners();
