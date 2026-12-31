@@ -1313,8 +1313,15 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 
 			const handleEscapeCapture = (event: KeyboardEvent) => {
 				if (disposed || event.key !== 'Escape') return;
+				if (pendingVoiceConsentRef.current) {
+					event.preventDefault();
+					event.stopPropagation();
+					pendingVoiceConsentRef.current.resolve(false);
+					return;
+				}
 				if (renderer.hasOpenOverlay()) {
 					event.preventDefault();
+					event.stopPropagation();
 					renderer.dismissTopOverlay();
 				}
 			};
@@ -1448,74 +1455,77 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		}
 
 		return (
-			<div className="relative w-full h-full rounded-b-lg overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
-				<iframe
-					key={`${bundleUrl}:${currentUserId}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle?.bundle.manifest.id ?? ''}:${iframeInstanceGen}`}
-					ref={iframeRef}
-					title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
-					sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
-					referrerPolicy="no-referrer"
-					srcDoc={sandboxSrcDoc}
-					onLoad={(ev) => {
-						const el = ev.currentTarget;
-						if (lastLoadedIframeRef.current !== el) {
-							lastLoadedIframeRef.current = el;
-							sandboxLoadCountRef.current = 1;
-							return;
-						}
-						sandboxLoadCountRef.current += 1;
-						if (sandboxLoadCountRef.current > 1) {
-							terminateSandboxRef.current?.('Capp sandbox frame navigated unexpectedly and was terminated');
-						}
-					}}
-					className="hidden"
-				/>
-				{privateVoiceState.state === 'connected' ? (
-					<div
-						data-testid="capp-private-voice-bar"
-						className="mb-2 flex items-center justify-between gap-2 rounded-md border border-theme-primary bg-theme-surface px-3 py-1.5 text-xs"
-					>
-						<div className="flex items-center gap-2">
-							<span className="font-medium">{t('cappPrivateVoice.title')}</span>
-							<span className="opacity-75">
-								{t('cappPrivateVoice.inRoom', { count: Math.max(1, privateVoiceState.participants.length) })}
-							</span>
-							{privateVoiceState.localCameraEnabled ? <span className="opacity-75">{t('cappPrivateVoice.camOn')}</span> : null}
-							{privateVoiceState.localScreenEnabled ? <span className="opacity-75">{t('cappPrivateVoice.screenOn')}</span> : null}
-							{voiceError ? <span className="text-red-500">{voiceError}</span> : null}
+			<div className="relative w-full h-full rounded-b-lg overflow-hidden">
+				<div data-testid="capp-scroll-container" className="w-full h-full overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
+					<iframe
+						key={`${bundleUrl}:${currentUserId}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle?.bundle.manifest.id ?? ''}:${iframeInstanceGen}`}
+						ref={iframeRef}
+						title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
+						sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
+						referrerPolicy="no-referrer"
+						srcDoc={sandboxSrcDoc}
+						onLoad={(ev) => {
+							const el = ev.currentTarget;
+							if (lastLoadedIframeRef.current !== el) {
+								lastLoadedIframeRef.current = el;
+								sandboxLoadCountRef.current = 1;
+								return;
+							}
+							sandboxLoadCountRef.current += 1;
+							if (sandboxLoadCountRef.current > 1) {
+								terminateSandboxRef.current?.('Capp sandbox frame navigated unexpectedly and was terminated');
+							}
+						}}
+						className="hidden"
+					/>
+					{privateVoiceState.state === 'connected' ? (
+						<div
+							data-testid="capp-private-voice-bar"
+							className="mb-2 flex items-center justify-between gap-2 rounded-md border border-theme-primary bg-theme-surface px-3 py-1.5 text-xs"
+						>
+							<div className="flex items-center gap-2">
+								<span className="font-medium">{t('cappPrivateVoice.title')}</span>
+								<span className="opacity-75">
+									{t('cappPrivateVoice.inRoom', { count: Math.max(1, privateVoiceState.participants.length) })}
+								</span>
+								{privateVoiceState.localCameraEnabled ? <span className="opacity-75">{t('cappPrivateVoice.camOn')}</span> : null}
+								{privateVoiceState.localScreenEnabled ? <span className="opacity-75">{t('cappPrivateVoice.screenOn')}</span> : null}
+								{voiceError ? <span className="text-red-500">{voiceError}</span> : null}
+							</div>
+							<div className="flex items-center gap-1.5">
+								<button
+									type="button"
+									aria-label={t('cappPrivateVoice.muteAriaLabel')}
+									disabled={voiceActionPending}
+									onClick={() => void handleTogglePrivateMic()}
+									className="rounded px-2 py-0.5 border border-theme-primary disabled:opacity-50"
+								>
+									{privateVoiceState.localMicEnabled ? t('cappPrivateVoice.mute') : t('cappPrivateVoice.unmute')}
+								</button>
+								<button
+									type="button"
+									aria-label={t('cappPrivateVoice.leaveAriaLabel')}
+									disabled={voiceActionPending}
+									onClick={() => void handleLeavePrivateVoice()}
+									className="rounded px-2 py-0.5 border border-red-500 text-red-500 disabled:opacity-50"
+								>
+									{t('cappPrivateVoice.leave')}
+								</button>
+							</div>
 						</div>
-						<div className="flex items-center gap-1.5">
-							<button
-								type="button"
-								aria-label={t('cappPrivateVoice.muteAriaLabel')}
-								disabled={voiceActionPending}
-								onClick={() => void handleTogglePrivateMic()}
-								className="rounded px-2 py-0.5 border border-theme-primary disabled:opacity-50"
-							>
-								{privateVoiceState.localMicEnabled ? t('cappPrivateVoice.mute') : t('cappPrivateVoice.unmute')}
-							</button>
-							<button
-								type="button"
-								aria-label={t('cappPrivateVoice.leaveAriaLabel')}
-								disabled={voiceActionPending}
-								onClick={() => void handleLeavePrivateVoice()}
-								className="rounded px-2 py-0.5 border border-red-500 text-red-500 disabled:opacity-50"
-							>
-								{t('cappPrivateVoice.leave')}
-							</button>
-						</div>
-					</div>
-				) : null}
-				<div ref={mountRef} className="w-full h-full" />
+					) : null}
+					<div ref={mountRef} className="w-full h-full" />
+				</div>
 				{pendingVoiceConsent ? (
 					<div
 						data-testid="capp-private-voice-consent-dialog"
+						data-capp-overlay-open="true"
 						role="dialog"
 						aria-modal="true"
 						aria-labelledby="capp-private-voice-consent-title"
 						className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-4"
 					>
-						<div className="w-full max-w-sm rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
+						<div className="w-full max-w-sm max-h-full overflow-y-auto rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
 							<h3 id="capp-private-voice-consent-title" className="text-sm font-semibold text-theme-primary-active">
 								{pendingVoiceConsent.kind === 'microphone'
 									? t('cappPrivateVoice.consent.micTitle')

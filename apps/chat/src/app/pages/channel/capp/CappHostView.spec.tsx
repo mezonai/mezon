@@ -1568,6 +1568,316 @@ describe('CappHostView', () => {
 		unmount();
 	});
 
+	it('renders private voice consent dialog outside scroll container and handles Escape before in-app overlays and outer modal', async () => {
+		const mza = makeTestMza('console.log("voice-consent-overlay");', 0, { sfu_voice_room: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		let snap = {
+			state: 'disconnected' as 'disconnected' | 'connecting' | 'connected',
+			roomKey: null as string | null,
+			localMicEnabled: false,
+			localCameraEnabled: false,
+			localScreenEnabled: false,
+			participants: [] as Array<{
+				participantScopedId: string;
+				displayName: string;
+				micEnabled: boolean;
+				cameraEnabled: boolean;
+				screenEnabled: boolean;
+			}>
+		};
+		const listeners = new Set<() => void>();
+		const notify = () => listeners.forEach((fn) => fn());
+		const mockBridge = {
+			join: jest.fn(async ({ roomKey, audio, video }: { roomKey: string; audio: boolean; video: boolean }) => {
+				snap = { ...snap, state: 'connected', roomKey, localMicEnabled: audio, localCameraEnabled: video };
+				notify();
+				return { ...snap };
+			}),
+			leave: jest.fn(async () => {
+				snap = { ...snap, state: 'disconnected', roomKey: null, localMicEnabled: false, localCameraEnabled: false };
+				notify();
+				return { ...snap };
+			}),
+			setMicrophoneEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localMicEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setCameraEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localCameraEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setScreenShareEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localScreenEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			getSnapshot: () => ({ ...snap }),
+			getRemoteVideoState: () => ({ callActive: false, roomId: null, entries: [] }),
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => {
+					listeners.delete(listener);
+				};
+			},
+			dispose: jest.fn()
+		};
+
+		const modalRoot = document.createElement('div');
+		document.body.appendChild(modalRoot);
+		const onOuterModalClose = jest.fn();
+		const outerModalKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape') return;
+			if (event.defaultPrevented) return;
+			if (modalRoot.querySelector('[data-capp-overlay-open="true"]')) return;
+			onOuterModalClose();
+		};
+		// Registered BEFORE mounting CappHostView to mirror ChannelAppModalHost.
+		window.addEventListener('keydown', outerModalKeyDown);
+
+		let unmount: (() => void) | undefined;
+		try {
+			const rendered = render(
+				<CappHostView
+					appChannel={{ app_id: 'app-voice', channel_id: 'ch-overlay' }}
+					bundleUrl="https://cdn.mezon.ai/apps/overlay.mza"
+					voiceBridge={mockBridge}
+				/>,
+				{ container: modalRoot }
+			);
+			unmount = rendered.unmount;
+
+			const iframe = await waitFor(() => {
+				const el = modalRoot.querySelector('iframe');
+				expect(el).not.toBeNull();
+				return el as HTMLIFrameElement;
+			});
+
+			const sent: Array<{ type: string; payload: Uint8Array }> = [];
+			const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
+			Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+			act(() => {
+				window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+			});
+			await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+			// Commit a clickable button (node 20).
+			const enc = new TextEncoder();
+			const lbl = enc.encode('Action');
+			const strStart = 24 + 17 + 13 + 18;
+			const fixedBuf = new Uint8Array(strStart + 8 + lbl.byteLength);
+			const fv = new DataView(fixedBuf.buffer);
+			fv.setUint32(0, COMMIT_MAGIC, true);
+			fv.setUint16(4, PROTOCOL_VERSION, true);
+			fv.setUint16(6, 1, true);
+			fv.setUint32(8, 1, true);
+			fv.setUint32(12, 0, true);
+			fv.setUint32(16, strStart, true);
+			fv.setUint32(20, 3, true);
+			let fp = 24;
+			fixedBuf[fp] = Opcode.CREATE_NODE;
+			fv.setUint16(fp + 1, 14, true);
+			fv.setUint32(fp + 3, 20, true);
+			fv.setUint16(fp + 7, 11, true);
+			fv.setUint32(fp + 9, 0, true);
+			fv.setUint32(fp + 13, 0, true);
+			fp += 17;
+			fixedBuf[fp] = 0x07;
+			fv.setUint16(fp + 1, 10, true);
+			fv.setUint32(fp + 3, 20, true);
+			fv.setUint16(fp + 7, 1, true);
+			fv.setUint32(fp + 9, 1, true);
+			fp += 13;
+			fixedBuf[fp] = Opcode.PATCH_PROPS;
+			fv.setUint16(fp + 1, 15, true);
+			fv.setUint32(fp + 3, 20, true);
+			fv.setUint16(fp + 7, 1, true);
+			fv.setUint16(fp + 9, 30, true);
+			fixedBuf[fp + 11] = TypeTag.STRING_REF;
+			fv.setUint16(fp + 12, 4, true);
+			fv.setUint32(fp + 14, 0, true);
+			fv.setUint32(strStart, 1, true);
+			fv.setUint32(strStart + 4, lbl.byteLength, true);
+			fixedBuf.set(lbl, strStart + 8);
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
+				);
+			});
+
+			const shadowHost = modalRoot.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
+			const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+			const nextGesture = async () => {
+				await act(async () => {
+					btn.click();
+				});
+				const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+				return new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+			};
+			const expectCapRes = async (reqId: number) => {
+				await waitFor(() => {
+					expect(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)).toBeDefined();
+				});
+				return decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)!.payload);
+			};
+			const assertDialogOutsideScrollContainer = () => {
+				const scrollBox = modalRoot.querySelector('[data-testid="capp-scroll-container"]') as HTMLElement;
+				const dlg = modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement;
+				expect(scrollBox).not.toBeNull();
+				expect(dlg).not.toBeNull();
+				expect(scrollBox.className).toContain('overflow-auto');
+				expect(scrollBox.contains(dlg)).toBe(false);
+				const sharedParent = dlg.parentElement as HTMLElement;
+				expect(sharedParent).toBe(scrollBox.parentElement);
+				expect(sharedParent.className).toContain('relative');
+				expect(sharedParent.className).toContain('overflow-hidden');
+				expect(sharedParent.className).not.toContain('overflow-auto');
+				expect(dlg.className).toContain('absolute');
+				expect(dlg.className).toContain('inset-0');
+				expect(dlg.getAttribute('data-capp-overlay-open')).toBe('true');
+			};
+
+			// 1. Join consent dialog: Escape on document.body cancels only the consent prompt.
+			const g1 = await nextGesture();
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: {
+							type: 'mezon:capp:cap-call',
+							payload: encodeCapCall(71, CapId.MEDIA, 5, { roomKey: 'esc-room', audio: true, video: false }, g1)
+						}
+					})
+				);
+			});
+			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+			assertDialogOutsideScrollContainer();
+			const bodyEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+			await act(async () => {
+				document.body.dispatchEvent(bodyEscape);
+			});
+			expect(bodyEscape.defaultPrevented).toBe(true);
+			expect((await expectCapRes(71)).status).toBe(CapStatus.PERMISSION_DENIED);
+			expect(mockBridge.join).not.toHaveBeenCalled();
+			expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+			expect(onOuterModalClose).not.toHaveBeenCalled();
+
+			// 2. Listen-only join -> Allow -> microphone consent dialog: AT_TARGET Escape on window cancels only the consent prompt.
+			const g2 = await nextGesture();
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: {
+							type: 'mezon:capp:cap-call',
+							payload: encodeCapCall(72, CapId.MEDIA, 5, { roomKey: 'esc-room', audio: false, video: false }, g2)
+						}
+					})
+				);
+			});
+			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+			await act(async () => {
+				(modalRoot.querySelector('[data-testid="capp-private-voice-consent-allow"]') as HTMLButtonElement).click();
+			});
+			expect((await expectCapRes(72)).status).toBe(CapStatus.OK);
+
+			const g3 = await nextGesture();
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(73, CapId.MEDIA, 7, { enabled: true }, g3) }
+					})
+				);
+			});
+			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+			assertDialogOutsideScrollContainer();
+			const winEscape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+			await act(async () => {
+				window.dispatchEvent(winEscape);
+			});
+			expect(winEscape.defaultPrevented).toBe(true);
+			expect((await expectCapRes(73)).status).toBe(CapStatus.PERMISSION_DENIED);
+			expect(mockBridge.setMicrophoneEnabled).not.toHaveBeenCalled();
+			expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+			expect(onOuterModalClose).not.toHaveBeenCalled();
+
+			// 3. When both an in-app MODAL overlay and host voice consent dialog are open:
+			//    1st Escape closes consent only, 2nd closes in-app modal, 3rd closes outer modal.
+			const modalCommit = new Uint8Array(24 + 17 + 15);
+			const mv = new DataView(modalCommit.buffer);
+			mv.setUint32(0, COMMIT_MAGIC, true);
+			mv.setUint16(4, PROTOCOL_VERSION, true);
+			mv.setUint16(6, 0, true);
+			mv.setUint32(8, 2, true);
+			mv.setUint32(12, 0, true);
+			mv.setUint32(16, modalCommit.byteLength, true);
+			mv.setUint32(20, 2, true);
+			let mp = 24;
+			modalCommit[mp] = Opcode.CREATE_NODE;
+			mv.setUint16(mp + 1, 14, true);
+			mv.setUint32(mp + 3, 21, true);
+			mv.setUint16(mp + 7, NodeKind.MODAL, true);
+			mv.setUint32(mp + 9, 0, true);
+			mv.setUint32(mp + 13, 1, true);
+			mp += 17;
+			modalCommit[mp] = Opcode.PATCH_PROPS;
+			mv.setUint16(mp + 1, 12, true);
+			mv.setUint32(mp + 3, 21, true);
+			mv.setUint16(mp + 7, 1, true);
+			mv.setUint16(mp + 9, PropId.OPEN, true);
+			modalCommit[mp + 11] = TypeTag.BOOL;
+			mv.setUint16(mp + 12, 1, true);
+			modalCommit[mp + 14] = 1;
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: modalCommit } })
+				);
+			});
+			expect(shadowHost.getAttribute('data-capp-overlay-open')).toBe('true');
+
+			const g4 = await nextGesture();
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(74, CapId.MEDIA, 7, { enabled: true }, g4) }
+					})
+				);
+			});
+			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+
+			await act(async () => {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			});
+			expect((await expectCapRes(74)).status).toBe(CapStatus.PERMISSION_DENIED);
+			expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+			expect(shadowHost.getAttribute('data-capp-overlay-open')).toBe('true');
+			expect(onOuterModalClose).not.toHaveBeenCalled();
+
+			await act(async () => {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			});
+			expect(shadowHost.getAttribute('data-capp-overlay-open')).toBeNull();
+			expect(onOuterModalClose).not.toHaveBeenCalled();
+
+			await act(async () => {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			});
+			expect(onOuterModalClose).toHaveBeenCalledTimes(1);
+		} finally {
+			unmount?.();
+			window.removeEventListener('keydown', outerModalKeyDown);
+			modalRoot.remove();
+		}
+	});
+
 	it('isolates sfu_voice_room when sfu_remote_video is false: omits sfu_remote_video and ignores same-clan/same-channel normal calls', async () => {
 		clearCappRemoteVideoState();
 		try {
