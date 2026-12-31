@@ -93,11 +93,14 @@ export function nextFileIngestChunk(size: number, received: ByteRange[], moov: n
 	return undefined;
 }
 
-function presignedUrlExpiry(url: string): number | undefined {
-	const query = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+export function presignedUrlExpiry(url: string): number | undefined {
+	const queryIndex = url.indexOf('?');
+	if (queryIndex < 0) return undefined;
+	const query = new URLSearchParams(url.slice(queryIndex + 1));
 	const date = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(query.get('X-Amz-Date') ?? '');
-	const expires = Number(query.get('X-Amz-Expires'));
-	if (!date || !query.has('X-Amz-Expires') || !Number.isFinite(expires) || expires < 0) return undefined;
+	const rawExpires = query.get('X-Amz-Expires');
+	const expires = rawExpires === null || rawExpires === '' ? NaN : Number(rawExpires);
+	if (!date || !Number.isFinite(expires) || expires < 0) return undefined;
 	return Date.UTC(+date[1], +date[2] - 1, +date[3], +date[4], +date[5], +date[6]) + expires * 1000;
 }
 

@@ -43,6 +43,7 @@ import {
 	isTikTokLink,
 	isYouTubeLink,
 	mergePresignFinishContent,
+	presignedUrlExpiry,
 	revokePreSendAttachmentUrls,
 	savePendingUpload,
 	scanImageQr,
@@ -140,6 +141,7 @@ export const MESSAGES_FEATURE_KEY = 'messages';
 /** Retry schedule for the presign_finish patch; the last entry means "no more waiting". */
 const PRESIGN_PATCH_BACKOFF_MS = [1000, 3000, 0];
 const PRESIGN_PUT_URL_TTL_MS = 15 * 60 * 1000;
+const PRESIGN_PROGRESS_PATCH_INTERVAL_MS = 3000;
 const SOCKET_MESSAGE_MAX_BYTES = 4 * 1024;
 
 const toList = <T>(value: T): T => (value && !Array.isArray(value) ? ([] as T) : value);
@@ -1586,7 +1588,6 @@ const uploadAttachmentsToMinIO = async (
 	callbacks?: UploadAttachmentsCallbacks
 ): Promise<string[]> => {
 	const keys = new Set<string>();
-	let sawPerAttachmentFailure = false;
 	try {
 		const hasMultipart = attachments.some((attachment) => Boolean(attachment.multipart));
 		let finishMultipart:
@@ -1604,12 +1605,11 @@ const uploadAttachmentsToMinIO = async (
 				attachments,
 				finishMultipart,
 				onAttachmentUploaded: async (key) => {
-					keys.delete(key);
-					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
+					keys.add(key);
+					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 }));
 					await callbacks?.onAttachmentUploaded?.(key);
 				},
 				onAttachmentFailed: async (key, error) => {
-					sawPerAttachmentFailure = true;
 					keys.delete(key);
 					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
 					await callbacks?.onAttachmentFailed?.(key, error);
@@ -1623,7 +1623,7 @@ const uploadAttachmentsToMinIO = async (
 		return uploadedFiles as string[];
 	} finally {
 		keys.forEach((key) => {
-			if (!sawPerAttachmentFailure || !callbacks?.shouldClearProgress || callbacks.shouldClearProgress(key)) {
+			if (!callbacks?.shouldClearProgress || callbacks.shouldClearProgress(key)) {
 				thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
 			}
 		});
@@ -1660,19 +1660,63 @@ const runResumedAttachmentUploads = async (
 	const batchFailedKeys = new Set<string>();
 	let batchSettled = false;
 	let patchChain: Promise<unknown> = Promise.resolve();
+	let patchRunning = false;
+	let pendingPatch = false;
+	let patchTimer: ReturnType<typeof setTimeout> | undefined;
+	let lastPatchAt = 0;
 	let resolveAllSettled: (() => void) | undefined;
 	const allSettled = new Promise<void>((resolve) => {
 		resolveAllSettled = resolve;
 	});
+	const clearPatchTimer = () => {
+		if (!patchTimer) return;
+		clearTimeout(patchTimer);
+		patchTimer = undefined;
+	};
+	const cancelPendingPatch = () => {
+		clearPatchTimer();
+		pendingPatch = false;
+	};
 	const maybeResolveAllSettled = () => {
 		if (inFlightKeys.size === 0) {
+			cancelPendingPatch();
 			resolveAllSettled?.();
 		}
 	};
-	const enqueuePatch = (run: () => Promise<unknown>) => {
-		const next = patchChain.then(run, run);
-		patchChain = next.catch(() => undefined);
-		return next;
+	const runNextPatch = () => {
+		if (patchRunning || !pendingPatch || inFlightKeys.size === 0) return;
+		if (lastPatchAt > 0) {
+			const waitMs = lastPatchAt + PRESIGN_PROGRESS_PATCH_INTERVAL_MS - Date.now();
+			if (waitMs > 0) {
+				if (!patchTimer) {
+					patchTimer = setTimeout(() => {
+						patchTimer = undefined;
+						runNextPatch();
+					}, waitMs);
+				}
+				return;
+			}
+		}
+		clearPatchTimer();
+		pendingPatch = false;
+		patchRunning = true;
+		lastPatchAt = Date.now();
+		const presignFinish = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
+		const presignFailed = [...failedKeys];
+		const next = patchChain.then(
+			() => thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish, presignFailed, deletePending: false })).unwrap(),
+			() => thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish, presignFailed, deletePending: false })).unwrap()
+		);
+		const finish = () => {
+			patchRunning = false;
+			runNextPatch();
+		};
+		patchChain = next.then(finish, finish);
+	};
+	const schedulePatch = () => {
+		if (inFlightKeys.size === 0) return;
+		pendingPatch = true;
+		runNextPatch();
 	};
 	const heartbeat = setInterval(() => void updatePendingUpload(upload.messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
 	try {
@@ -1691,16 +1735,13 @@ const runResumedAttachmentUploads = async (
 				inFlightKeys.delete(key);
 				failedKeys.add(key);
 				if (inFlightKeys.size > 0) {
-					const presignFinish = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
-					const presignFailed = [...failedKeys];
-					void enqueuePatch(() =>
-						thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish, presignFailed, deletePending: false })).unwrap()
-					);
+					schedulePatch();
 				} else if (batchSettled) {
+					cancelPendingPatch();
 					resolveAllSettled?.();
 				}
 			},
-			shouldClearProgress: (key) => !inFlightKeys.has(key)
+			shouldClearProgress: (key) => !inFlightKeys.has(key) && !uploadedKeys.has(key)
 		});
 		batchSettled = true;
 		for (const key of newlyUploaded) {
@@ -1729,18 +1770,18 @@ const runResumedAttachmentUploads = async (
 			for (const key of batchRemainingKeys) {
 				inFlightKeys.delete(key);
 				failedKeys.add(key);
+				thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
 			}
 			batchRemainingKeys.clear();
 			maybeResolveAllSettled();
 		} else if (inFlightKeys.size > 0) {
-			const presignFinish = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
-			const presignFailed = [...failedKeys];
-			void enqueuePatch(() => thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish, presignFailed, deletePending: false })).unwrap());
 			await allSettled;
+			cancelPendingPatch();
 			await patchChain;
 		}
 		return undefined;
 	} finally {
+		cancelPendingPatch();
 		clearInterval(heartbeat);
 	}
 };
@@ -1837,6 +1878,10 @@ const patchPendingUpload = createAsyncThunk(
 		if (deletePending) {
 			await deletePendingUpload(upload.messageId).catch(() => undefined);
 		}
+		if (patched || deletePending) {
+			presignFinish?.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+			presignFailed.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+		}
 		return patched;
 	}
 );
@@ -1844,6 +1889,13 @@ const patchPendingUpload = createAsyncThunk(
 export type PresignUploadStatus = 'failed' | 'retrying';
 
 export type PresignUploadState = { status: PresignUploadStatus; expiresAt?: number };
+
+type PendingStatePatch = {
+	deletePending: boolean;
+	immediate: boolean;
+	promise: Promise<IMessageSendPayload | undefined>;
+	resolve: (patched: IMessageSendPayload | undefined) => void;
+};
 
 type PresignUploadSession = {
 	upload: PendingUpload;
@@ -1858,11 +1910,16 @@ type PresignUploadSession = {
 	failedKeys: Set<string>;
 	presignFinish?: string[];
 	retrying: boolean;
+	retryGeneration: number;
 	finalized: boolean;
 	lastError?: unknown;
 	heartbeat?: ReturnType<typeof setInterval>;
 	releaseLock?: () => void;
 	patchChain: Promise<unknown>;
+	patchRunning: boolean;
+	pendingStatePatch?: PendingStatePatch;
+	patchTimer?: ReturnType<typeof setTimeout>;
+	lastPatchAt: number;
 };
 
 const presignUploadRetries = new Map<string, PresignUploadSession>();
@@ -1873,6 +1930,85 @@ const enqueueSessionPatch = <T>(session: PresignUploadSession, run: () => Promis
 	const next = session.patchChain.then(run, run);
 	session.patchChain = next.catch(() => undefined);
 	return next;
+};
+
+const clearSessionPatchTimer = (session: PresignUploadSession) => {
+	if (!session.patchTimer) return;
+	clearTimeout(session.patchTimer);
+	session.patchTimer = undefined;
+};
+
+const cancelPendingStatePatch = (session: PresignUploadSession) => {
+	clearSessionPatchTimer(session);
+	const pending = session.pendingStatePatch;
+	if (!pending) return;
+	session.pendingStatePatch = undefined;
+	pending.resolve(undefined);
+};
+
+const runNextSessionStatePatch = (thunkAPI: GetThunkAPI<unknown>, session: PresignUploadSession) => {
+	if (session.patchRunning || session.finalized) return;
+	const pending = session.pendingStatePatch;
+	if (!pending) return;
+
+	if (!pending.immediate && session.lastPatchAt > 0) {
+		const waitMs = session.lastPatchAt + PRESIGN_PROGRESS_PATCH_INTERVAL_MS - Date.now();
+		if (waitMs > 0) {
+			if (!session.patchTimer) {
+				session.patchTimer = setTimeout(() => {
+					session.patchTimer = undefined;
+					runNextSessionStatePatch(thunkAPI, session);
+				}, waitMs);
+			}
+			return;
+		}
+	}
+
+	clearSessionPatchTimer(session);
+	session.pendingStatePatch = undefined;
+	session.patchRunning = true;
+	session.lastPatchAt = Date.now();
+
+	const deletePending = pending.deletePending && session.inFlightKeys.size === 0 && !session.retrying;
+	const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
+	const presignFailed = [...session.failedKeys];
+
+	const done = (patched: IMessageSendPayload | undefined) => {
+		session.patchRunning = false;
+		pending.resolve(patched);
+		runNextSessionStatePatch(thunkAPI, session);
+	};
+
+	void enqueueSessionPatch(session, () =>
+		thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending })).unwrap()
+	).then(done, () => done(undefined));
+};
+
+const scheduleSessionStatePatch = (
+	thunkAPI: GetThunkAPI<unknown>,
+	session: PresignUploadSession,
+	{ deletePending = false, immediate = false }: { deletePending?: boolean; immediate?: boolean } = {}
+): Promise<IMessageSendPayload | undefined> => {
+	if (session.finalized) return Promise.resolve(undefined);
+
+	let pending = session.pendingStatePatch;
+	if (!pending) {
+		let resolve!: (patched: IMessageSendPayload | undefined) => void;
+		const promise = new Promise<IMessageSendPayload | undefined>((res) => {
+			resolve = res;
+		});
+		pending = { deletePending, immediate, promise, resolve };
+		session.pendingStatePatch = pending;
+	} else {
+		pending.deletePending = pending.deletePending || deletePending;
+		pending.immediate = pending.immediate || immediate;
+	}
+
+	if (pending.immediate) {
+		clearSessionPatchTimer(session);
+	}
+	runNextSessionStatePatch(thunkAPI, session);
+	return pending.promise;
 };
 
 const ensureSessionHeartbeat = (session: PresignUploadSession) => {
@@ -1892,10 +2028,36 @@ const releaseSessionLock = (session: PresignUploadSession) => {
 	release?.();
 };
 
+const getAttachmentPresignExpiresAt = (attachment: UploadableAttachment): number | undefined => {
+	const urls = attachment.multipart?.urls?.length ? attachment.multipart.urls : attachment.uploadPath ? [attachment.uploadPath] : [];
+	let earliest: number | undefined;
+	for (const url of urls) {
+		const expiry = presignedUrlExpiry(url);
+		if (expiry !== undefined) {
+			earliest = earliest === undefined ? expiry : Math.min(earliest, expiry);
+		}
+	}
+	return earliest;
+};
+
+const getSessionRetryExpiresAt = (session: PresignUploadSession): number | undefined => {
+	if (session.presignFinish) return undefined;
+	const fallback = session.upload.createTimeSeconds * 1000 + PRESIGN_PUT_URL_TTL_MS;
+	const retryable = filterUnfinishedAttachments(session.attachments, session.uploadedKeys, session.inFlightKeys);
+	const candidates = retryable.length > 0 ? retryable : filterUnfinishedAttachments(session.attachments, session.uploadedKeys);
+	let latest: number | undefined;
+	for (const attachment of candidates) {
+		if (!attachment.uploadPath && !attachment.multipart?.urls?.length) continue;
+		const expiry = getAttachmentPresignExpiresAt(attachment) ?? fallback;
+		latest = latest === undefined ? expiry : Math.max(latest, expiry);
+	}
+	return latest ?? fallback;
+};
+
 const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, session: PresignUploadSession) => {
 	const channelId = session.storeChannelId;
 	const { messageId } = session.upload;
-	const expiresAt = session.presignFinish ? undefined : session.upload.createTimeSeconds * 1000 + PRESIGN_PUT_URL_TTL_MS;
+	const expiresAt = getSessionRetryExpiresAt(session);
 	if (expiresAt !== undefined && Date.now() >= expiresAt) {
 		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
 		return;
@@ -1905,6 +2067,7 @@ const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, session: Presig
 };
 
 const runFinalSessionPatch = async (thunkAPI: GetThunkAPI<unknown>, session: PresignUploadSession): Promise<IMessageSendPayload | undefined> => {
+	cancelPendingStatePatch(session);
 	const imageQrInPatch = session.hasImageQr();
 	try {
 		const patched = await enqueueSessionPatch(session, () =>
@@ -1933,7 +2096,9 @@ const runFinalSessionPatch = async (thunkAPI: GetThunkAPI<unknown>, session: Pre
 		markPresignUploadFailed(thunkAPI, session);
 		return undefined;
 	} finally {
-		session.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+		new Set([...session.presignIngest, ...session.uploadedKeys]).forEach((key) =>
+			thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }))
+		);
 		releaseSessionLock(session);
 	}
 };
@@ -1945,6 +2110,7 @@ const finalizeSessionAllUploaded = async (
 ): Promise<IMessageSendPayload | undefined> => {
 	if (session.finalized) return undefined;
 	session.finalized = true;
+	cancelPendingStatePatch(session);
 	stopSessionHeartbeat(session);
 	if (!session.presignFinish) {
 		session.presignFinish = [...session.uploadedKeys];
@@ -1984,7 +2150,7 @@ const runSessionUploadBatch = async (
 	ensureSessionHeartbeat(session);
 	let batchSettled = false;
 
-	const handleLateSettlement = async () => {
+	const handleLateSettlement = async (isFailed: boolean) => {
 		if (session.inFlightKeys.size === 0) {
 			stopSessionHeartbeat(session);
 			if (session.retrying) return;
@@ -1992,23 +2158,17 @@ const runSessionUploadBatch = async (
 				await finalizeSessionAllUploaded(thunkAPI, session);
 				return;
 			}
-			const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
-			const presignFailed = [...session.failedKeys];
+			const generation = session.retryGeneration;
 			void deletePendingUpload(session.upload.messageId).catch(() => undefined);
-			void enqueueSessionPatch(session, () =>
-				thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending: true })).unwrap()
-			).finally(() => {
+			void scheduleSessionStatePatch(thunkAPI, session, { deletePending: true, immediate: true }).finally(() => {
+				if (session.retrying || session.finalized || session.retryGeneration !== generation) return;
 				releaseSessionLock(session);
 				markPresignUploadFailed(thunkAPI, session);
 			});
 			return;
 		}
-		const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
-		const presignFailed = [...session.failedKeys];
-		void enqueueSessionPatch(session, () =>
-			thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending: false })).unwrap()
-		);
-		if (!session.retrying && session.failedKeys.size > 0) {
+		void scheduleSessionStatePatch(thunkAPI, session, { deletePending: false, immediate: false });
+		if (isFailed && !session.retrying && session.failedKeys.size > 0) {
 			markPresignUploadFailed(thunkAPI, session);
 		}
 	};
@@ -2022,7 +2182,7 @@ const runSessionUploadBatch = async (
 				session.uploadedKeys.add(key);
 				await updatePendingUpload(session.upload.messageId, { uploadedKeys: [...session.uploadedKeys] }).catch(() => undefined);
 				if (batchSettled) {
-					await handleLateSettlement();
+					await handleLateSettlement(false);
 				}
 			},
 			onAttachmentFailed: async (key, error) => {
@@ -2032,10 +2192,10 @@ const runSessionUploadBatch = async (
 				session.failedKeys.add(key);
 				session.lastError = error;
 				if (batchSettled) {
-					await handleLateSettlement();
+					await handleLateSettlement(true);
 				}
 			},
-			shouldClearProgress: (key) => !session.inFlightKeys.has(key)
+			shouldClearProgress: (key) => !session.inFlightKeys.has(key) && !session.uploadedKeys.has(key)
 		});
 		batchSettled = true;
 		for (const key of newlyUploaded) {
@@ -2063,6 +2223,7 @@ const runSessionUploadBatch = async (
 			for (const key of batchRemainingKeys) {
 				session.inFlightKeys.delete(key);
 				session.failedKeys.add(key);
+				thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
 			}
 			batchRemainingKeys.clear();
 		}
@@ -2083,12 +2244,14 @@ export const retryPresignUpload = createAsyncThunk(
 		}
 		presignUploadRetries.delete(retryKey);
 		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'retrying' }));
+		session.retryGeneration += 1;
 		session.retrying = true;
-		if (!session.releaseLock) {
-			session.releaseLock = await holdPendingUploadLock(messageId);
-		}
+		cancelPendingStatePatch(session);
 		let result: { error?: unknown } | undefined;
 		try {
+			if (!session.releaseLock) {
+				session.releaseLock = await holdPendingUploadLock(messageId);
+			}
 			if (session.presignFinish) {
 				const patched = await finalizeSessionAllUploaded(thunkAPI, session, { waitBeforePatch: false, awaitPatch: true });
 				if (!patched) {
@@ -2105,17 +2268,11 @@ export const retryPresignUpload = createAsyncThunk(
 		}
 		if (result?.error || session.failedKeys.size > 0) {
 			const hasInFlight = session.inFlightKeys.size > 0;
-			const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
-			const presignFailed = [...session.failedKeys];
 			if (!hasInFlight) {
 				await deletePendingUpload(messageId).catch(() => undefined);
 			}
 			try {
-				await enqueueSessionPatch(session, () =>
-					thunkAPI
-						.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending: !hasInFlight }))
-						.unwrap()
-				);
+				await scheduleSessionStatePatch(thunkAPI, session, { deletePending: !hasInFlight, immediate: true });
 			} finally {
 				if (!hasInFlight) {
 					releaseSessionLock(session);
@@ -2133,9 +2290,7 @@ export const retryPresignUpload = createAsyncThunk(
 		}
 		const presignFinish = [...session.uploadedKeys];
 		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
-		const patched = await enqueueSessionPatch(session, () =>
-			thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed: [], deletePending: false })).unwrap()
-		);
+		const patched = await scheduleSessionStatePatch(thunkAPI, session, { deletePending: false, immediate: true });
 		return patched ?? { ...session.upload.content, presign_finish: presignFinish };
 	}
 );
@@ -2775,9 +2930,12 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					inFlightKeys: new Set<string>(),
 					failedKeys: new Set<string>(),
 					retrying: false,
+					retryGeneration: 0,
 					finalized: false,
 					releaseLock: releaseUpload,
-					patchChain: Promise.resolve()
+					patchChain: Promise.resolve(),
+					patchRunning: false,
+					lastPatchAt: 0
 				};
 				const result = await runSessionUploadBatch(thunkAPI, session, attachments);
 				if (!result.error && session.inFlightKeys.size === 0 && session.failedKeys.size === 0) {
@@ -2788,36 +2946,14 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				} else {
 					console.error('error: ', result.error);
 					const hasInFlight = session.inFlightKeys.size > 0;
-					const finishedSoFar = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
-					const failedSoFar = [...session.failedKeys];
 					if (hasInFlight) {
 						markPresignUploadFailed(thunkAPI, session);
-						void enqueueSessionPatch(session, () =>
-							thunkAPI
-								.dispatch(
-									patchPendingUpload({
-										upload: pendingUpload,
-										presignFinish: finishedSoFar,
-										presignFailed: failedSoFar,
-										deletePending: false
-									})
-								)
-								.unwrap()
-						);
+						void scheduleSessionStatePatch(thunkAPI, session, { deletePending: false, immediate: true });
 					} else {
+						const generation = session.retryGeneration;
 						void deletePendingUpload(pendingUpload.messageId).catch(() => undefined);
-						void enqueueSessionPatch(session, () =>
-							thunkAPI
-								.dispatch(
-									patchPendingUpload({
-										upload: pendingUpload,
-										presignFinish: finishedSoFar,
-										presignFailed: failedSoFar,
-										deletePending: true
-									})
-								)
-								.unwrap()
-						).finally(() => {
+						void scheduleSessionStatePatch(thunkAPI, session, { deletePending: true, immediate: true }).finally(() => {
+							if (session.retrying || session.finalized || session.retryGeneration !== generation) return;
 							releaseSessionLock(session);
 							markPresignUploadFailed(thunkAPI, session);
 						});

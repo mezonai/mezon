@@ -15,6 +15,8 @@ import { AttachmentTypeUpload, ETypeLinkMedia } from '../types';
 import { isMezonMediaUrl, isTenorUrl } from './urlSanitization';
 import { wantsHlsTranscode } from './videoSource';
 
+export { presignedUrlExpiry } from '@mezon/transport';
+
 export const PRESIGN_MULTIPART_MIN_FILE_SIZE = 16 * 1024 * 1024;
 
 export type PreparedMultipartPlan = {
