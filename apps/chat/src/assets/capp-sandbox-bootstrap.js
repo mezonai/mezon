@@ -29,7 +29,7 @@
 		if (ev.source !== window.parent || !ev.data) return;
 		if (ev.data.type === 'mezon:capp:ping') {
 			if (!initialized) {
-				post('mezon:capp:sandbox-ready', { ok: true });
+				post('mezon:capp:sandbox-ready', { ok: true, pong: true });
 			}
 			return;
 		}

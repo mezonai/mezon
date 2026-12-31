@@ -347,6 +347,8 @@ describe('CappHostView', () => {
 
 		const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
 		const initialSrcDoc = iframe.getAttribute('srcdoc') ?? iframe.srcdoc;
+		expect(initialSrcDoc).toContain('capp-sandbox-relay.js');
+		expect(initialSrcDoc).toContain('frame-src &#39;none&#39;');
 		expect(initialSrcDoc).toContain('capp-sandbox-bootstrap.js');
 		expect(initialSrcDoc).not.toContain('window.__ENTRY_RAN__');
 		expect(initialSrcDoc).not.toContain('<body></body>');
@@ -2087,6 +2089,43 @@ describe('CappHostView', () => {
 			expect(v3.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('unexpected origin');
 		});
 		v3.unmount();
+
+		// Case 4: inner frame navigation/reload reported by outer relay terminates app & disables bridge
+		const v4 = render(<CappHostView appChannel={{ app_id: 'app-nav-4', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav4.mza" />);
+		const iframe4 = await waitFor(() => {
+			const el = v4.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+			expect(el).not.toBeNull();
+			return el!;
+		});
+		const sent4: Array<{ type: string; payload: Uint8Array }> = [];
+		const win4 = { postMessage: (m: { type: string; payload: Uint8Array }) => sent4.push(m) };
+		Object.defineProperty(iframe4, 'contentWindow', { value: win4, configurable: true });
+		await act(async () => {
+			window.dispatchEvent(new MessageEvent('message', { source: win4 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+			await new Promise((r) => setTimeout(r, 20));
+		});
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: win4 as unknown as Window,
+					data: { type: 'mezon:capp:sandbox-navigated', payload: { reason: 'inner-reload' } }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(v4.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('navigated unexpectedly');
+		});
+		const sent4Before = sent4.length;
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: win4 as unknown as Window,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(91, CapId.CHAT, 1, {}) }
+				})
+			);
+		});
+		expect(sent4.length).toBe(sent4Before);
+		v4.unmount();
 	});
 
 	it('syncOrder moves only out-of-place children, preserving input focus and DOM nodes when appending siblings', () => {

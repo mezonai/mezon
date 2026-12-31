@@ -59,6 +59,7 @@ import {
 	parseMezonWebAppDataAssertion,
 	resolveCappWireLimits,
 	resolveRetainedSandboxBootstrapUrl,
+	resolveRetainedSandboxRelayUrl,
 	sha256Hex,
 	validateBundleFetchUrl
 } from './cappProtocol';
@@ -774,8 +775,14 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					return;
 				}
 				const msg = ev.data as { type?: string; payload?: unknown };
+				if (msg.type === 'mezon:capp:sandbox-navigated') {
+					terminateForUnexpectedNavigation('Capp sandbox frame navigated unexpectedly and was terminated');
+					return;
+				}
 				if (msg.type === 'mezon:capp:sandbox-ready') {
 					if (sandboxInitSent) {
+						const isPong = typeof msg.payload === 'object' && msg.payload !== null && (msg.payload as { pong?: unknown }).pong === true;
+						if (isPong) return;
 						terminateForUnexpectedNavigation('Capp sandbox frame reloaded unexpectedly and was terminated');
 						return;
 					}
@@ -1352,7 +1359,8 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';
 			return buildRetainedSandboxSrcDoc({
 				enableWasm: Boolean(loadedBundle.wasmBytes),
-				bootstrapUrl: resolveRetainedSandboxBootstrapUrl()
+				bootstrapUrl: resolveRetainedSandboxBootstrapUrl(),
+				relayUrl: resolveRetainedSandboxRelayUrl()
 			});
 		}, [loadedBundle]);
 
