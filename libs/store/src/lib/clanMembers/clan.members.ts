@@ -415,12 +415,18 @@ export const isProfileNotFoundFreshInClan = (state: RootState, clanId?: string |
 
 export const selectIsProfileNotFoundFresh = isProfileNotFoundFreshInClan;
 
+export const selectKnownUser = (state: RootState, userId: string) => {
+	const self = state.account?.userProfile?.user;
+	if (self?.id === userId) return self;
+	const member = selectClanMemberInLoadedClans(state, userId)?.user;
+	const friend = state.friends?.entities[userId]?.user;
+	return !member?.username && friend?.username ? friend : member;
+};
+
 // A shared QR supplies an untrusted ID. The username in the path is the actual friend request target.
 export const selectInviteProfile = (state: RootState, username?: string, userId?: string) => {
 	if (!username || !userId || userId === '0') return undefined;
-	const self = state.account?.userProfile?.user;
-	const friend = state.friends?.entities[userId]?.user;
-	const user = self?.id === userId ? self : friend?.username ? friend : selectClanMemberInLoadedClans(state, userId)?.user;
+	const user = selectKnownUser(state, userId);
 	return user?.id === userId && user.username === username ? user : undefined;
 };
 
