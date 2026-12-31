@@ -1307,7 +1307,7 @@ describe('usersClan paging, selectors, and status fetch', () => {
 		expect(store.getState()[USERS_CLANS_FEATURE_KEY].byClans[CLAN].profileCacheEpoch).toBe(3);
 	});
 
-	it('converts server ban durations from seconds to millisecond expiry timestamps and preserves permanent bans across addBannedUser, upsertBanFromChannel, and fetchListBanUser', async () => {
+	it('converts server ban durations from seconds to millisecond expiry timestamps and preserves known ends across fetchListBanUser', async () => {
 		clearApiCallTracker();
 		let fakeNow = 1_700_000_000_000;
 		const dateSpy = jest.spyOn(Date, 'now').mockImplementation(() => fakeNow);
@@ -1345,19 +1345,20 @@ describe('usersClan paging, selectors, and status fetch', () => {
 			store.dispatch(
 				initClanMembersAction({
 					clanId: CLAN,
-					users: [makeMemberEntity('me-1'), makeMemberEntity('perm-1')],
+					users: [makeMemberEntity('me-1'), makeMemberEntity('perm-1'), makeMemberEntity('unknown-end-1')],
 					page: 1,
-					totalCount: 2,
+					totalCount: 3,
 					hasMore: false
 				})
 			);
 
+			const knownExpiryMs = fakeNow + 900_000;
 			store.dispatch(
 				usersClanActions.addBannedUser({
 					clanId: CLAN,
 					channelId: CHANNEL,
 					userIds: ['me-1'],
-					banner_id: 'mod-1',
+					banner_id: '',
 					ban_time: 900
 				})
 			);
@@ -1372,24 +1373,41 @@ describe('usersClan paging, selectors, and status fetch', () => {
 			);
 
 			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toEqual({
-				banner_id: 'mod-1',
-				ban_time: fakeNow + 900_000
+				banner_id: '',
+				ban_time: knownExpiryMs
 			});
 			expect(selectBanMeInChannel(store.getState() as unknown as RootState, OTHER_CHANNEL)).toEqual({
 				banner_id: 'mod-1',
 				ban_time: undefined
 			});
 
+			// ListBannedUsers sends the Unix creation timestamp in seconds (not duration);
+			// fetchListBanUser must keep the already-known expiry rather than shifting it ~57 years ahead.
+			const banCreatedAtUnixSec = Math.floor(fakeNow / 1000);
+			fakeNow += 30_000;
+
 			const listBannedUsers = jest
 				.fn()
 				.mockResolvedValueOnce({
 					banned_users: [
-						{ banned_id: 'me-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: 600 },
-						{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: 0 }
+						{ banned_id: 'me-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: banCreatedAtUnixSec },
+						{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: banCreatedAtUnixSec },
+						{ banned_id: 'unknown-end-1', channel_id: CHANNEL, banner_id: 'mod-2', ban_time: banCreatedAtUnixSec }
 					]
 				})
 				.mockResolvedValueOnce({
-					banned_users: [{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: 0 }]
+					// Slight clock skew: local expiry just passed, server still has 1s left on me-1
+					banned_users: [
+						{ banned_id: 'me-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: banCreatedAtUnixSec },
+						{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: banCreatedAtUnixSec },
+						{ banned_id: 'unknown-end-1', channel_id: CHANNEL, banner_id: 'mod-2', ban_time: banCreatedAtUnixSec }
+					]
+				})
+				.mockResolvedValueOnce({
+					banned_users: [
+						{ banned_id: 'perm-1', channel_id: CHANNEL, banner_id: 'mod-1', ban_time: banCreatedAtUnixSec },
+						{ banned_id: 'unknown-end-1', channel_id: CHANNEL, banner_id: 'mod-2', ban_time: banCreatedAtUnixSec }
+					]
 				});
 			jest.mocked(ensureSession).mockResolvedValue({ client: { listBannedUsers }, session: { token: 't-sec' } } as never);
 
@@ -1397,20 +1415,37 @@ describe('usersClan paging, selectors, and status fetch', () => {
 			expect(listBannedUsers).toHaveBeenCalledTimes(1);
 			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toEqual({
 				banner_id: 'mod-1',
-				ban_time: fakeNow + 600_000
+				ban_time: knownExpiryMs
 			});
 			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'perm-1')).toEqual({
 				banner_id: 'mod-1',
 				ban_time: undefined
 			});
+			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'unknown-end-1')).toEqual({
+				banner_id: 'mod-2',
+				ban_time: undefined
+			});
 
-			// Once the 10-minute ban expires locally, fetchListBanUser bypasses cache and drops the expired ban
-			fakeNow += 601_000;
+			// If local clock crosses knownExpiryMs slightly before server (clock skew), keeping knownExpiryMs
+			// ensures subsequent fetchListBanUser calls keep bypassing cache until server drops the ban
+			fakeNow = knownExpiryMs + 500;
 			await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: CHANNEL }) as never);
 			expect(listBannedUsers).toHaveBeenCalledTimes(2);
+			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toEqual({
+				banner_id: 'mod-1',
+				ban_time: knownExpiryMs
+			});
+
+			fakeNow = knownExpiryMs + 2_000;
+			await store.dispatch(fetchListBanUser({ clanId: CLAN, channelId: CHANNEL }) as never);
+			expect(listBannedUsers).toHaveBeenCalledTimes(3);
 			expect(selectBanMeInChannel(store.getState() as unknown as RootState, CHANNEL)).toBeUndefined();
 			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'perm-1')).toEqual({
 				banner_id: 'mod-1',
+				ban_time: undefined
+			});
+			expect(selectBanMemberCurrentClanById(store.getState() as unknown as RootState, CHANNEL, 'unknown-end-1')).toEqual({
+				banner_id: 'mod-2',
 				ban_time: undefined
 			});
 		} finally {

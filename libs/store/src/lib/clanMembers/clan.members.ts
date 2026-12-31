@@ -1587,12 +1587,14 @@ export const UsersClanSlice = createSlice({
 					const clan = state.byClans[clanId];
 					const grouped: Record<string, Record<string, BanEntry>> = {};
 
-					const now = Date.now();
 					for (const user of ban_list) {
 						if (!user.banned_id || !user.channel_id) continue;
+						const existingBan =
+							clan.entities?.entities?.[user.banned_id]?.ban_list?.[user.channel_id] ??
+							clan.bansByUserId?.[user.banned_id]?.[user.channel_id];
 						const nextBanEntry: BanEntry = {
-							banner_id: user.banner_id || '',
-							ban_time: resolveBanExpiryMs(user?.ban_time, now)
+							banner_id: user.banner_id || existingBan?.banner_id || '',
+							ban_time: existingBan?.ban_time
 						};
 						if (grouped[user.banned_id]) {
 							grouped[user.banned_id][user.channel_id] = nextBanEntry;
