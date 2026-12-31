@@ -313,5 +313,11 @@
 			"annually": "Anualmente",
 			"everyWeekday": "Todos los días laborables"
 		}
+	},
+	"bankTransfer": {
+		"bankName": "Banco {{name}}",
+		"unknownBank": "Banco ({{bin}})",
+		"scanToTransfer": "Escanea para transferir dinero",
+		"close": "Cerrar"
 	}
 }

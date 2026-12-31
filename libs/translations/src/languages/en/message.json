@@ -313,5 +313,11 @@
 			"annually": "Annually",
 			"everyWeekday": "Every weekday"
 		}
+	},
+	"bankTransfer": {
+		"bankName": "Bank {{name}}",
+		"unknownBank": "Bank ({{bin}})",
+		"scanToTransfer": "Scan to transfer money",
+		"close": "Close"
 	}
 }
