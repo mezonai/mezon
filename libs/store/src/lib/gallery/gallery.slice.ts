@@ -54,6 +54,7 @@ export interface GalleryPaginationState {
 	isLoading: boolean;
 	limit: number;
 	oldestFetched?: number;
+	newestFetched?: number;
 	emptyOlderPages?: Partial<Record<MediaFilterType, number>>;
 	audio?: AudioFeedState;
 	video?: AudioFeedState;
@@ -96,6 +97,7 @@ type FetchGalleryFulfilledPayload = {
 	hasMoreBefore?: boolean;
 	hasMoreAfter?: boolean;
 	oldestFetched?: number;
+	newestFetched?: number;
 	emptyOlderPagesCount?: number;
 	feedOldest?: number;
 	feedExhausted?: boolean;
@@ -119,6 +121,7 @@ const DEFAULT_GALLERY_PAGINATION: GalleryPaginationState = {
 	isLoading: false,
 	limit: GALLERY_PAGE_LIMIT,
 	oldestFetched: undefined,
+	newestFetched: undefined,
 	emptyOlderPages: {},
 	audio: DEFAULT_AUDIO_FEED,
 	video: DEFAULT_AUDIO_FEED
@@ -188,15 +191,17 @@ export const olderPageHasMore = (rawCount: number, limit: number, previousOldest
 export const keepsPagingPastEmptyPage = (added: number, hasMoreBefore: boolean, emptyPages: number): boolean =>
 	added === 0 && hasMoreBefore && emptyPages < GALLERY_EMPTY_PAGE_CHAIN;
 
-const getRawPageOldestTimestamp = (rawAttachments: Array<{ create_time_seconds?: number | string }>): number | undefined => {
-	let minTs: number | undefined;
+const getRawPageBounds = (rawAttachments: Array<{ create_time_seconds?: number | string }>) => {
+	let oldest: number | undefined;
+	let newest: number | undefined;
 	for (const att of rawAttachments) {
 		const ts = Number(att.create_time_seconds);
-		if (Number.isFinite(ts) && ts > 0 && (minTs === undefined || ts < minTs)) {
-			minTs = ts;
+		if (Number.isFinite(ts) && ts > 0) {
+			if (oldest === undefined || ts < oldest) oldest = ts;
+			if (newest === undefined || ts > newest) newest = ts;
 		}
 	}
-	return minTs;
+	return { oldest, newest };
 };
 
 const mapToGalleryEntity = (attachmentRes: AttachmentEntity, channelId: string, clanId: string) => ({
@@ -291,7 +296,7 @@ export const fetchGalleryAttachments = createAsyncThunk(
 			const dedicatedMode: 'audio' | 'video' | null = mediaFilter === 'audio' || mediaFilter === 'video' ? mediaFilter : null;
 			const feedState = (dedicatedMode ? existingChannel?.pagination[dedicatedMode] : undefined) ?? DEFAULT_AUDIO_FEED;
 			const useDedicatedFeed =
-				dedicatedMode !== null && (direction === 'initial' || direction === 'after' || (direction === 'before' && !feedState.exhausted));
+				dedicatedMode !== null && (direction === 'initial' || ((direction === 'before' || direction === 'after') && !feedState.exhausted));
 
 			if (useDedicatedFeed && dedicatedMode) {
 				const feedBefore = direction === 'before' && feedState.oldest !== undefined ? olderPageCursor(feedState.oldest) : before;
@@ -330,7 +335,7 @@ export const fetchGalleryAttachments = createAsyncThunk(
 					const page = (response.attachments ?? []) as AttachmentEntity[];
 					if (initialPageHasMore(page.length, limit)) {
 						anyFullPage = true;
-						const pageMin = getRawPageOldestTimestamp(page);
+						const { oldest: pageMin } = getRawPageBounds(page);
 						if (!isForward && pageMin !== undefined && (nextOldest === undefined || pageMin > nextOldest)) {
 							nextOldest = pageMin;
 						}
@@ -382,6 +387,7 @@ export const fetchGalleryAttachments = createAsyncThunk(
 			}
 
 			let previousOldest = isReset ? undefined : existingChannel?.pagination.oldestFetched;
+			let previousNewest = isReset ? undefined : existingChannel?.pagination.newestFetched;
 			let currentBefore =
 				direction === 'before'
 					? before !== undefined
@@ -390,10 +396,11 @@ export const fetchGalleryAttachments = createAsyncThunk(
 							? olderPageCursor(previousOldest)
 							: undefined
 					: before;
+			let currentAfter = direction === 'after' ? (after ?? previousNewest) : after;
 			let emptyPages = isReset ? 0 : (existingChannel?.pagination.emptyOlderPages?.[mediaFilter] ?? 0);
 
 			const accumulated: AttachmentEntity[] = [];
-			let hasMoreBefore = existingChannel?.pagination.hasMoreBefore ?? true;
+			let hasMoreBefore = isReset ? !hasOnlyFromDate : (existingChannel?.pagination.hasMoreBefore ?? true);
 			let hasMoreAfter = isReset ? hasOnlyFromDate : (existingChannel?.pagination.hasMoreAfter ?? true);
 			let fromCache = false;
 			let step = 0;
@@ -413,19 +420,18 @@ export const fetchGalleryAttachments = createAsyncThunk(
 					undefined,
 					limit,
 					currentBefore,
-					after,
+					currentAfter,
 					noCache || step > 0
 				);
 
 				fromCache = step === 0 && Boolean(response.fromCache);
 				const rawList = (response.attachments ?? []) as AttachmentEntity[];
 				const rawCount = rawList.length;
-				const pageOldest = getRawPageOldestTimestamp(rawList);
+				const { oldest: pageOldest, newest: pageNewest } = getRawPageBounds(rawList);
 
 				const mappedPage = rawList.filter((att) => isGalleryItem(att)).map((att) => mapToGalleryEntity(att, channelId, clanId));
 
 				let addedForFilter = 0;
-				let addedAny = 0;
 				for (const item of mappedPage) {
 					const idKey = item.id ? `id:${item.id}` : '';
 					const urlKey = item.url ? `url:${item.url}` : '';
@@ -434,7 +440,6 @@ export const fetchGalleryAttachments = createAsyncThunk(
 						if (idKey) knownKeys.add(idKey);
 						if (urlKey) knownKeys.add(urlKey);
 						accumulated.push(item);
-						addedAny += 1;
 						if (matchesGalleryMediaFilter(item, mediaFilter)) {
 							addedForFilter += 1;
 						}
@@ -445,28 +450,46 @@ export const fetchGalleryAttachments = createAsyncThunk(
 					break;
 				}
 
-				if (direction === 'after') {
-					hasMoreAfter = initialPageHasMore(rawCount, limit) && addedAny > 0;
-					break;
-				}
-
 				const nextOldest =
 					previousOldest !== undefined && pageOldest !== undefined ? Math.min(previousOldest, pageOldest) : (pageOldest ?? previousOldest);
+				const nextNewest =
+					previousNewest !== undefined && pageNewest !== undefined ? Math.max(previousNewest, pageNewest) : (pageNewest ?? previousNewest);
 
-				if (isReset && step === 0) {
-					hasMoreBefore = initialPageHasMore(rawCount, limit);
+				if (isForward) {
+					if (isReset && step === 0) {
+						hasMoreAfter = initialPageHasMore(rawCount, limit);
+					} else {
+						hasMoreAfter =
+							initialPageHasMore(rawCount, limit) &&
+							pageNewest !== undefined &&
+							(previousNewest === undefined || pageNewest > previousNewest);
+					}
+					previousOldest = nextOldest;
+					previousNewest = nextNewest;
+					emptyPages = addedForFilter === 0 ? emptyPages + 1 : 0;
+					step += 1;
+
+					if (!keepsPagingPastEmptyPage(addedForFilter, hasMoreAfter, emptyPages) || pageNewest === undefined) {
+						shouldContinue = false;
+					} else {
+						currentAfter = pageNewest;
+					}
 				} else {
-					hasMoreBefore = olderPageHasMore(rawCount, limit, previousOldest, pageOldest);
-				}
+					if (isReset && step === 0) {
+						hasMoreBefore = initialPageHasMore(rawCount, limit);
+					} else {
+						hasMoreBefore = olderPageHasMore(rawCount, limit, previousOldest, pageOldest);
+					}
+					previousOldest = nextOldest;
+					previousNewest = nextNewest;
+					emptyPages = addedForFilter === 0 ? emptyPages + 1 : 0;
+					step += 1;
 
-				previousOldest = nextOldest;
-				emptyPages = addedForFilter === 0 ? emptyPages + 1 : 0;
-				step += 1;
-
-				if (hasOnlyFromDate || !keepsPagingPastEmptyPage(addedForFilter, hasMoreBefore, emptyPages) || pageOldest === undefined) {
-					shouldContinue = false;
-				} else {
-					currentBefore = olderPageCursor(pageOldest);
+					if (!keepsPagingPastEmptyPage(addedForFilter, hasMoreBefore, emptyPages) || pageOldest === undefined) {
+						shouldContinue = false;
+					} else {
+						currentBefore = olderPageCursor(pageOldest);
+					}
 				}
 			}
 
@@ -479,6 +502,7 @@ export const fetchGalleryAttachments = createAsyncThunk(
 				hasMoreBefore,
 				hasMoreAfter,
 				oldestFetched: previousOldest,
+				newestFetched: previousNewest,
 				emptyOlderPagesCount: emptyPages,
 				mediaFilter
 			};
@@ -566,6 +590,7 @@ const getInitialChannelGalleryState = () => ({
 		isLoading: false,
 		limit: GALLERY_PAGE_LIMIT,
 		oldestFetched: undefined as number | undefined,
+		newestFetched: undefined as number | undefined,
 		emptyOlderPages: {} as Partial<Record<MediaFilterType, number>>,
 		audio: { ...DEFAULT_AUDIO_FEED },
 		video: { ...DEFAULT_AUDIO_FEED }
@@ -627,6 +652,7 @@ export const gallerySlice = createSlice({
 			if (channelGallery) {
 				channelGallery.attachments = [];
 				channelGallery.pagination.oldestFetched = undefined;
+				channelGallery.pagination.newestFetched = undefined;
 				channelGallery.pagination.emptyOlderPages = {};
 				channelGallery.pagination.audio = { ...DEFAULT_AUDIO_FEED };
 				channelGallery.pagination.video = { ...DEFAULT_AUDIO_FEED };
@@ -644,6 +670,7 @@ export const gallerySlice = createSlice({
 			channelGallery.pagination.hasMoreBefore = true;
 			channelGallery.pagination.hasMoreAfter = true;
 			channelGallery.pagination.oldestFetched = undefined;
+			channelGallery.pagination.newestFetched = undefined;
 			channelGallery.pagination.emptyOlderPages = {};
 			channelGallery.pagination.audio = { ...DEFAULT_AUDIO_FEED };
 			channelGallery.pagination.video = { ...DEFAULT_AUDIO_FEED };
@@ -705,7 +732,7 @@ export const gallerySlice = createSlice({
 				const videoFeed = (pagination.video ??= { ...DEFAULT_AUDIO_FEED });
 				if (mediaFilter === 'audio' || mediaFilter === 'video') {
 					const feed = mediaFilter === 'audio' ? audioFeed : videoFeed;
-					if (direction === 'initial' || direction === 'after' || (direction === 'before' && !feed.exhausted)) {
+					if (direction === 'initial' || ((direction === 'before' || direction === 'after') && !feed.exhausted)) {
 						feed.isLoading = true;
 					}
 				}
@@ -734,24 +761,26 @@ export const gallerySlice = createSlice({
 					const feed = mode === 'audio' ? audioFeed : videoFeed;
 					feed.isLoading = false;
 					feed.failed = Boolean(payload.feedFailed);
+					feed.exhausted = Boolean(payload.feedExhausted);
 					if (direction !== 'after') {
-						feed.exhausted = Boolean(payload.feedExhausted);
 						feed.oldest = payload.feedOldest;
 					}
 
 					if (direction === 'initial') {
+						const hasOnlyFromDate = action.meta.arg.after !== undefined && action.meta.arg.before === undefined;
 						channelGallery.attachments = [...attachments].sort(compareAttachmentsDescending);
 						pagination.oldestFetched = undefined;
+						pagination.newestFetched = undefined;
 						pagination.emptyOlderPages = {};
-						pagination.hasMoreBefore = true;
-						pagination.hasMoreAfter = action.meta.arg.after !== undefined && action.meta.arg.before === undefined;
+						pagination.hasMoreBefore = !hasOnlyFromDate;
+						pagination.hasMoreAfter = hasOnlyFromDate;
 						channelGallery.cache = undefined;
 					} else {
-						if (direction === 'after') {
-							const allItemsAlreadyExist =
-								attachments.length > 0 &&
-								attachments.every((att) => channelGallery.attachments.some((existing) => existing.id && existing.id === att.id));
-							pagination.hasMoreAfter = !payload.feedExhausted && !allItemsAlreadyExist;
+						if (direction === 'after' && attachments.length > 0) {
+							const allItemsAlreadyExist = attachments.every((att) =>
+								channelGallery.attachments.some((existing) => existing.id && existing.id === att.id)
+							);
+							if (allItemsAlreadyExist) feed.exhausted = true;
 						}
 						const newAttachments = dedupeGalleryAttachments(channelGallery.attachments, attachments);
 						if (newAttachments.length) {
@@ -774,6 +803,7 @@ export const gallerySlice = createSlice({
 					pagination.hasMoreBefore = payload.hasMoreBefore ?? true;
 					pagination.hasMoreAfter = payload.hasMoreAfter ?? false;
 					pagination.oldestFetched = payload.oldestFetched;
+					pagination.newestFetched = payload.newestFetched;
 					pagination.emptyOlderPages = payload.emptyOlderPagesCount ? { [mediaFilter]: payload.emptyOlderPagesCount } : {};
 					const exhausted = !(pagination.hasMoreBefore || pagination.hasMoreAfter);
 					pagination.audio = { isLoading: false, exhausted, failed: false, oldest: undefined };
@@ -802,6 +832,19 @@ export const gallerySlice = createSlice({
 							attachments.length > 0 &&
 							attachments.every((att) => channelGallery.attachments.some((existing) => existing.id && existing.id === att.id));
 						pagination.hasMoreAfter = Boolean(payload.hasMoreAfter) && !allItemsAlreadyExist;
+						if (payload.newestFetched !== undefined) {
+							pagination.newestFetched =
+								pagination.newestFetched !== undefined
+									? Math.max(pagination.newestFetched, payload.newestFetched)
+									: payload.newestFetched;
+						}
+						if (payload.emptyOlderPagesCount !== undefined) {
+							emptyOlderPages[mediaFilter] = payload.emptyOlderPagesCount;
+						}
+						if (!pagination.hasMoreAfter && !pagination.hasMoreBefore) {
+							audioFeed.exhausted = true;
+							videoFeed.exhausted = true;
+						}
 					}
 
 					const newAttachments = dedupeGalleryAttachments(channelGallery.attachments, attachments);

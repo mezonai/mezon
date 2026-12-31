@@ -140,13 +140,47 @@ describe('GalleryModal date range', () => {
 		expect(apply.disabled).toBe(false);
 	});
 
-	it('reloads the shared feed when clearing dates on the Audio tab', async () => {
+	it('reloads the shared feed when clearing dates on the Audio tab and refetches the new tab while a date is set', async () => {
+		const { galleryActions } = jest.requireMock<{ galleryActions: { fetchGalleryAttachments: jest.Mock } }>('@mezon/store');
+		galleryActions.fetchGalleryAttachments.mockClear();
+
 		render(<GalleryModal onClose={jest.fn()} />);
 		fireEvent.click(screen.getByText('gallery.filters.audio'));
+		expect(galleryActions.fetchGalleryAttachments).not.toHaveBeenCalled();
+
 		fireEvent.click(screen.getByText('gallery.sentDate'));
+		const from = await screen.findByLabelText('gallery.fromDate');
+		const to = screen.getByLabelText('gallery.toDate');
+		fireEvent.change(from, { target: { value: '01/01/2024' } });
+		fireEvent.change(to, { target: { value: '15/01/2024' } });
+		fireEvent.click(screen.getByRole('button', { name: 'gallery.buttons.apply' }));
+
+		fireEvent.click(screen.getByText('gallery.filters.images'));
+		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				channelId: 'c1',
+				mediaFilter: 'image',
+				direction: 'initial',
+				noCache: true,
+				after: expect.any(Number),
+				before: expect.any(Number)
+			})
+		);
+
+		fireEvent.click(screen.getByText('gallery.filters.audio'));
+		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				channelId: 'c1',
+				mediaFilter: 'audio',
+				direction: 'initial',
+				noCache: true,
+				after: expect.any(Number),
+				before: expect.any(Number)
+			})
+		);
+		fireEvent.click(screen.getByText('gallery.dateRange.range'));
 		fireEvent.click(await screen.findByRole('button', { name: 'gallery.buttons.clearAll' }));
 
-		const { galleryActions } = jest.requireMock<{ galleryActions: { fetchGalleryAttachments: jest.Mock } }>('@mezon/store');
 		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				channelId: 'c1',

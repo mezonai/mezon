@@ -514,7 +514,7 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 	});
 
 	it('keeps hasMoreAfter true with only a From date, ignores stale replies on reopen, and queries filetype video', async () => {
-		// 1. From-only date filter loads all 252 photos via 'after' paging
+		// 1. From-only date filter loads all 252 photos via 'after' paging, and skips 60 PDFs in a row before 190 photos
 		const asc = Array.from({ length: 252 }, (_, i) => ({ ...makeAttachment(i + 1), create_time_seconds: 1001 + i }));
 		const fromStore = setupGalleryStore(
 			jest.fn(async (_s, _c, _ch, _ft, _st, limit = 50, _before?: number, after = 0) => ({
@@ -526,10 +526,35 @@ describe('gallery slice (Desktop parity & live updates)', () => {
 		);
 		expect(selectGalleryPaginationByChannel(fromStore.getState(), 'from').hasMoreAfter).toBe(true);
 		while (selectGalleryPaginationByChannel(fromStore.getState(), 'from').hasMoreAfter) {
-			const newest = Number(selectGalleryAttachmentsByChannel(fromStore.getState(), 'from')[0]?.create_time_seconds);
+			const newest = selectGalleryPaginationByChannel(fromStore.getState(), 'from').newestFetched;
 			await fromStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'from', limit: 50, after: newest, direction: 'after' }));
 		}
 		expect(selectGalleryAttachmentsByChannel(fromStore.getState(), 'from')).toHaveLength(252);
+
+		const pdfsThenPhotos = [
+			...Array.from({ length: 60 }, (_, i) => ({
+				id: `pdf-${i + 1}`,
+				url: `https://cdn.example/doc-${i + 1}.pdf`,
+				filetype: 'application/pdf',
+				message_id: `mpdf-${i + 1}`,
+				create_time_seconds: 1001 + i
+			})),
+			...Array.from({ length: 190 }, (_, i) => ({ ...makeAttachment(i + 1), create_time_seconds: 1061 + i }))
+		];
+		const pdfStore = setupGalleryStore(
+			jest.fn(async (_s, _c, _ch, _ft, _st, limit = 50, _before?: number, after = 0) => ({
+				attachments: pdfsThenPhotos.filter((r) => r.create_time_seconds > after).slice(0, limit)
+			}))
+		);
+		await pdfStore.dispatch(
+			fetchGalleryAttachments({ clanId: 'c', channelId: 'pdf-from', limit: 50, after: 1000, direction: 'initial', noCache: true })
+		);
+		expect(selectGalleryAttachmentsByChannel(pdfStore.getState(), 'pdf-from')).toHaveLength(40);
+		while (selectGalleryPaginationByChannel(pdfStore.getState(), 'pdf-from').hasMoreAfter) {
+			const newest = selectGalleryPaginationByChannel(pdfStore.getState(), 'pdf-from').newestFetched;
+			await pdfStore.dispatch(fetchGalleryAttachments({ clanId: 'c', channelId: 'pdf-from', limit: 50, after: newest, direction: 'after' }));
+		}
+		expect(selectGalleryAttachmentsByChannel(pdfStore.getState(), 'pdf-from')).toHaveLength(190);
 
 		// 2. Stale older request reply after gallery reopen is ignored so oldestFetched is not lowered
 		const photos = Array.from({ length: 150 }, (_, i) => ({ ...makeAttachment(150 - i), create_time_seconds: 150 - i }));

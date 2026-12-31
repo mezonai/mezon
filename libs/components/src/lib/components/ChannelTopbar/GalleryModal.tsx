@@ -266,6 +266,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	const hasMoreBeforeForTab = dedicatedFeed
 		? !dedicatedExhausted || Boolean(paginationState.hasMoreBefore)
 		: Boolean(paginationState.hasMoreBefore);
+	const hasMoreAfterForTab = dedicatedFeed ? !dedicatedExhausted || Boolean(paginationState.hasMoreAfter) : Boolean(paginationState.hasMoreAfter);
+	const isForwardOnly = Boolean(startDate && !endDate);
+	const activeDirection: 'before' | 'after' = isForwardOnly ? 'after' : 'before';
+	const hasMoreForTab = isForwardOnly ? hasMoreAfterForTab : hasMoreBeforeForTab;
 	const autofillsForTab = !dedicatedFeed || !(dedicatedExhausted || dedicatedFeed.failed);
 
 	const rangeAttachments = useMemo(() => {
@@ -387,7 +391,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			if (direction === 'before' && !hasMoreBeforeForTab) {
 				return;
 			}
-			if (direction === 'after' && !paginationState.hasMoreAfter) {
+			if (direction === 'after' && !hasMoreAfterForTab) {
 				return;
 			}
 			dispatch(galleryActions.setGalleryLoading({ channelId: currentChannelId, isLoading: true }));
@@ -395,14 +399,10 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			try {
 				const range = getRangeBounds(startDate, endDate);
 				const newestEdge = attachments?.[0];
-				const afterCursor = newestEdge?.create_time_seconds ? Number(newestEdge.create_time_seconds) : undefined;
-				const beforeCursor =
-					paginationState.oldestFetched !== undefined
-						? paginationState.oldestFetched
-						: rangeAttachments[rangeAttachments.length - 1]?.create_time_seconds
-							? Number(rangeAttachments[rangeAttachments.length - 1].create_time_seconds)
-							: undefined;
-				const isDedicatedFeedLoad = Boolean(dedicatedFeed && direction === 'before' && !dedicatedExhausted);
+				const newestEdgeTs = newestEdge?.create_time_seconds ? Number(newestEdge.create_time_seconds) : undefined;
+				const isDedicatedFeedLoad = Boolean(dedicatedFeed && !dedicatedExhausted);
+				const afterCursor = isDedicatedFeedLoad ? newestEdgeTs : (paginationState.newestFetched ?? newestEdgeTs);
+				const beforeCursor = paginationState.oldestFetched;
 
 				await dispatch(
 					galleryActions.fetchGalleryAttachments({
@@ -424,15 +424,15 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 		[
 			isLoadingForTab,
 			paginationState.limit,
-			paginationState.hasMoreAfter,
 			paginationState.oldestFetched,
+			paginationState.newestFetched,
 			hasMoreBeforeForTab,
+			hasMoreAfterForTab,
 			dedicatedFeed,
 			dedicatedExhausted,
 			currentChannelId,
 			currentClanId,
 			attachments,
-			rangeAttachments,
 			startDate,
 			endDate,
 			mediaFilter,
@@ -441,7 +441,7 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 	);
 
 	useEffect(() => {
-		if (isDateDropdownOpen || isLoadingForTab || !hasMoreBeforeForTab || autofillRemaining <= 0) {
+		if (isDateDropdownOpen || isLoadingForTab || !hasMoreForTab || autofillRemaining <= 0) {
 			return;
 		}
 		if (!autofillsForTab) {
@@ -457,11 +457,12 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			return;
 		}
 		setAutofillByTab((prev) => ({ ...prev, [mediaFilter]: Math.max(0, (prev[mediaFilter] ?? 0) - 1) }));
-		void handleLoadMoreAttachments('before');
+		void handleLoadMoreAttachments(activeDirection);
 	}, [
 		isDateDropdownOpen,
 		isLoadingForTab,
-		hasMoreBeforeForTab,
+		hasMoreForTab,
+		activeDirection,
 		autofillsForTab,
 		autofillRemaining,
 		filteredAttachments.length,
@@ -616,8 +617,11 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 			if (filter === mediaFilter) return;
 			setIsDateDropdownOpen(false);
 			setMediaFilter(filter);
+			if ((startDate || endDate) && !validateDateRange(startDate, endDate)) {
+				fetchGalleryView(filter, startDate, endDate);
+			}
 		},
-		[mediaFilter]
+		[mediaFilter, startDate, endDate, validateDateRange, fetchGalleryView]
 	);
 
 	const getDateRangeText = useCallback(() => {
@@ -860,17 +864,12 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 				<div className="flex flex-col gap-4 py-4 px-[16px] min-h-0 flex-1 overflow-hidden">
 					{virtualData.length === 0 ? (
 						<div className="flex flex-col items-center justify-center h-64 text-center">
-							{isLoadingForTab || (hasMoreBeforeForTab && autofillsForTab && autofillRemaining > 0) ? (
+							{isLoadingForTab || (hasMoreForTab && autofillsForTab && autofillRemaining > 0) ? (
 								<div className="flex items-center justify-center py-4 text-theme-secondary text-sm">
 									<div className="animate-spin rounded-full h-4 w-4 border-b-2 border-theme-primary mr-2"></div>
 									{t('gallery.loading.filterChange')}
 								</div>
-							) : !(
-									autofillRemaining === 0 &&
-									!isDateDropdownOpen &&
-									hasMoreBeforeForTab &&
-									(!dedicatedFeed || !dedicatedExhausted)
-							  ) ? (
+							) : !(autofillRemaining === 0 && !isDateDropdownOpen && hasMoreForTab && (!dedicatedFeed || !dedicatedExhausted)) ? (
 								<>
 									<MezonIcon
 										icon={mediaFilter === 'audio' ? MzIcons48.mzFileAudio : MzIcons48.mzFileImage}
@@ -909,16 +908,16 @@ export function GalleryModal({ onClose, rootRef }: GalleryModalProps) {
 							onLoadMore={handleLoadMoreAttachments}
 							isLoading={isLoadingForTab}
 							hasMoreBefore={hasMoreBeforeForTab}
-							hasMoreAfter={paginationState.hasMoreAfter}
+							hasMoreAfter={hasMoreAfterForTab}
 							t={t}
 							jumpLabel={tCommon('jumpTo')}
 						/>
 					)}
-					{autofillRemaining === 0 && !isDateDropdownOpen && hasMoreBeforeForTab && !isLoadingForTab && (
+					{autofillRemaining === 0 && !isDateDropdownOpen && hasMoreForTab && !isLoadingForTab && (
 						<div className="flex shrink-0 items-center justify-center pt-1">
 							<button
 								type="button"
-								onClick={() => void handleLoadMoreAttachments('before')}
+								onClick={() => void handleLoadMoreAttachments(activeDirection)}
 								className="px-3 py-1 text-xs rounded bg-theme-surface text-theme-primary hover:bg-theme-surface-hover transition-colors"
 							>
 								{t('screenShare:loadMore')}
