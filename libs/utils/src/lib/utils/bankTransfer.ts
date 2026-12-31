@@ -314,7 +314,7 @@ const GROUPED_AMOUNT = '[1-9]\\d{0,2}(?:(?:\\.\\d{3})+(?!\\.?\\d)|(?:,\\d{3})+(?
 const ATTACHED_MULTIPLIED_AMOUNT = '[1-9]\\d{0,3}(?:[.,]\\d+)?(?:k|cu|ngan|nghin|trieu|tr)';
 const SPACED_MULTIPLIED_AMOUNT = '[1-9]\\d{0,2}(?:[.,]\\d+)? (?:nghin|trieu|tr|k(?! ?\\?))';
 const WHOLE_AMOUNT = '[1-9]\\d*(?:[.,]\\d+)?(?:dong|d| ?(?:vnd|usd|\\$))';
-const ROUND_AMOUNT = '[1-9]\\d*000 d';
+const ROUND_AMOUNT = '[1-9]\\d*000 d(?!/c\\b)';
 const AMOUNT_WITH_CURRENCY = `(?:${ATTACHED_MULTIPLIED_AMOUNT}|${SPACED_MULTIPLIED_AMOUNT}|${WHOLE_AMOUNT}|${ROUND_AMOUNT})\\d{0,3}(?![a-z0-9])`;
 const DASHED_DATE = '(?<= )(?:0?[1-9]|[12]\\d|3[01])-(?:0?[1-9]|1[0-2])(?:-\\d{4})?(?![.-]?\\d)';
 const CLOCK_TIME = '\\d{1,2}h(?:\\d{2})?(?![a-z0-9])';
@@ -354,6 +354,9 @@ const PAIR_LABEL_WORDS_REGEX = new RegExp(
 );
 const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?<![A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
+const SPACED_DONG_REGEX =
+	/((?:(?<!\d)[1-9]\d{0,8}|000) )(?:đồng|đ)(?= *(?:$|\(|[.,;!)-](?!\p{L})| (?:tiền|nhé|nha|ạ|cho|để|mua)(?!\p{L})))/gimu;
+
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
 
 function utf8Bytes(input: string): Uint8Array {
@@ -372,8 +375,7 @@ export function foldVietnameseDiacritics(text: string): string {
 function clarifyCurrencyWords(text: string): string {
 	return text
 		.normalize('NFC')
-		.replace(/(000 ?)(?:đồng|đ)(?!\p{L})/giu, '$1vnd')
-		.replace(/(?<!\d)([1-9]\d{0,8} )(?:đồng|đ)(?!\p{L}|\/c(?!\p{L})| (?:ý|nghiệp|chí))/gu, '$1vnd')
+		.replace(SPACED_DONG_REGEX, '$1vnd')
 		.replace(/(\d ?)ngàn(?!\p{L})/giu, '$1nghin')
 		.replace(/(\d ?)củ(?!\p{L})/giu, '$1trieu');
 }
