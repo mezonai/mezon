@@ -40,7 +40,6 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedUserIds, setSelectedUserIds] = useState<Record<string, boolean>>({});
-	const { users: remoteUsers, pending: remotePending, profilesOf } = useRemoteClanMembers(isOpen ? searchTerm : '');
 
 	const selectedRole = useMemo(() => {
 		return RolesClan.find((role) => role.id === selectedRoleId);
@@ -61,6 +60,8 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 		}
 		return usersClan.filter((user) => !userIdsInSelectedRole[user.id]);
 	}, [usersClan, userIdsInSelectedRole]);
+
+	const { users: remoteUsers, pending: remotePending, profilesOf, saveSelectedUsers } = useRemoteClanMembers(isOpen ? searchTerm : '');
 
 	const displayUsers = useMemo(() => {
 		const needle = searchNeedle(searchTerm);
@@ -94,6 +95,7 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 			return;
 		}
 		const userIds = Object.keys(selectedUserIds);
+		saveSelectedUsers?.(userIds);
 		const addedProfiles = profilesOf(userIds);
 		for (const member of displayUsers) {
 			if (member.id && selectedUserIds[member.id] && !addedProfiles[member.id]) {
@@ -138,6 +140,7 @@ export const AddMembersModal: React.FC<ModalProps> = ({ isOpen, RolesClan, onClo
 		selectedUserIds,
 		hasPermissionEdit,
 		profilesOf,
+		saveSelectedUsers,
 		displayUsers,
 		onAddMemberProfiles,
 		currentRoleIcon,

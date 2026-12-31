@@ -11,8 +11,17 @@ import { useEffect, useMemo, useRef } from 'react';
 
 const DEFAULT_PROFILE_LOOKUP_BATCH_SIZE = 100;
 
-const getProfileLookupBatchSize = () =>
-	typeof CLAN_PROFILE_LOOKUP_MAX === 'number' && CLAN_PROFILE_LOOKUP_MAX > 0 ? CLAN_PROFILE_LOOKUP_MAX : DEFAULT_PROFILE_LOOKUP_BATCH_SIZE;
+const getProfileLookupBatchSize = (requestedBatchSize?: number) => {
+	const maxBatchSize =
+		typeof CLAN_PROFILE_LOOKUP_MAX === 'number' && CLAN_PROFILE_LOOKUP_MAX > 0 ? CLAN_PROFILE_LOOKUP_MAX : DEFAULT_PROFILE_LOOKUP_BATCH_SIZE;
+	if (typeof requestedBatchSize === 'number' && Number.isFinite(requestedBatchSize)) {
+		const normalized = Math.floor(requestedBatchSize);
+		if (normalized > 0) {
+			return Math.min(maxBatchSize, normalized);
+		}
+	}
+	return maxBatchSize;
+};
 
 const isPromiseLike = (value: unknown): value is PromiseLike<unknown> => Boolean(value && typeof (value as PromiseLike<unknown>).then === 'function');
 
@@ -20,9 +29,10 @@ const dispatchMissingMemberBatches = async (
 	dispatch: ReturnType<typeof useAppDispatch>,
 	clanId: string,
 	userIds: string[],
-	isCancelled: () => boolean
+	isCancelled: () => boolean,
+	requestedBatchSize?: number
 ) => {
-	const batchSize = getProfileLookupBatchSize();
+	const batchSize = getProfileLookupBatchSize(requestedBatchSize);
 	for (let offset = 0; offset < userIds.length; offset += batchSize) {
 		if (isCancelled()) return;
 		const result = dispatch(
@@ -41,6 +51,9 @@ export const useEnsureClanMember = (clanId?: string | null, userId?: string | nu
 	const dispatch = useAppDispatch();
 	const valid = Boolean(enabled && isRealClanId(clanId) && userId && userId !== '0');
 	const member = useAppSelector((state) => (valid ? selectMemberByIdAndClanId(state, clanId as string, userId as string) : null));
+	const isPartial = useAppSelector((state) =>
+		valid ? Boolean(state?.usersClan?.byClans?.[clanId as string]?.partialProfileIds?.[userId as string]) : false
+	);
 	const notFound = useAppSelector((state) => (valid ? isProfileNotFoundFreshInClan(state, clanId as string, userId as string) : false));
 	const cacheEpochKey = useAppSelector((state) => {
 		const reconnectEpoch = state?.usersClan?.reconnectEpoch ?? 0;
@@ -49,15 +62,21 @@ export const useEnsureClanMember = (clanId?: string | null, userId?: string | nu
 	});
 
 	useEffect(() => {
-		if (!valid || member || notFound) return;
+		if (!valid || (member && !isPartial) || notFound) return;
 		dispatch(usersClanActions.fetchClanUserById({ clanId: clanId as string, userId: userId as string }));
-	}, [dispatch, valid, clanId, userId, member, notFound, cacheEpochKey]);
+	}, [dispatch, valid, clanId, userId, member, isPartial, notFound, cacheEpochKey]);
 
 	return member;
 };
 
-export const useEnsureClanMembers = (clanId?: string | null, userIds?: ReadonlyArray<string | null | undefined>, enabled = true) => {
+export const useEnsureClanMembers = (
+	clanId?: string | null,
+	userIds?: ReadonlyArray<string | null | undefined>,
+	enabled = true,
+	batchSize?: number
+) => {
 	const dispatch = useAppDispatch();
+	const effectiveBatchSize = getProfileLookupBatchSize(batchSize);
 	const { userIdsKey, orderedIds } = useMemo(() => {
 		if (!enabled || !isRealClanId(clanId) || !userIds?.length) {
 			return { userIdsKey: '', orderedIds: [] as string[] };
@@ -87,11 +106,11 @@ export const useEnsureClanMembers = (clanId?: string | null, userIds?: ReadonlyA
 	useEffect(() => {
 		if (!userIdsKey || !isRealClanId(clanId)) return;
 		let cancelled = false;
-		void dispatchMissingMemberBatches(dispatch, clanId, orderedIdsRef.current, () => cancelled);
+		void dispatchMissingMemberBatches(dispatch, clanId, orderedIdsRef.current, () => cancelled, effectiveBatchSize);
 		return () => {
 			cancelled = true;
 		};
-	}, [dispatch, clanId, userIdsKey, cacheEpochKey]);
+	}, [dispatch, clanId, userIdsKey, cacheEpochKey, effectiveBatchSize]);
 };
 
 export const useEnsureClanMembersByClan = (entries?: ReadonlyArray<{ clanId?: string | null; userId?: string | null }>, enabled = true) => {

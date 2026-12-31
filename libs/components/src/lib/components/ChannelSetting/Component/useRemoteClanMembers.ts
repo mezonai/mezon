@@ -1,5 +1,5 @@
 import type { AddedChannelUserProfile } from '@mezon/store';
-import { selectClanRosterCapped, selectCurrentClanId, useAppSelector } from '@mezon/store';
+import { selectClanRosterCapped, selectCurrentClanId, useAppDispatch, useAppSelector, usersClanActions } from '@mezon/store';
 import type { UsersClanEntity } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
@@ -44,6 +44,7 @@ export const listingProfileOf = (user: ApiMentionUser): AddedChannelUserProfile 
  */
 export const useRemoteClanMembers = (query: string) => {
 	const clanId = useSelector(selectCurrentClanId) ?? '';
+	const dispatch = useAppDispatch();
 	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, clanId));
 	const enabled = rosterCapped && isRealClanId(clanId);
 	const { searchMembers, isSearching, lateAnswers } = useRemoteMentionSearch({ clanId, channelId: CLAN_SCOPE, enabled });
@@ -86,5 +87,25 @@ export const useRemoteClanMembers = (query: string) => {
 		return profiles;
 	}, []);
 
-	return { users, pending, profilesOf };
+	const saveSelectedUsers = useCallback(
+		(userIds: string[]) => {
+			if (!isRealClanId(clanId) || !userIds.length) return;
+			const toSave: ApiMentionUser[] = [];
+			const seen = new Set<string>();
+			for (const userId of userIds) {
+				if (!userId || seen.has(userId)) continue;
+				const found = known.current.get(userId);
+				if (found) {
+					seen.add(userId);
+					toSave.push(found);
+				}
+			}
+			if (toSave.length > 0) {
+				dispatch(usersClanActions.upsertMentionUsers({ clanId, users: toSave }));
+			}
+		},
+		[clanId, dispatch]
+	);
+
+	return { users, pending, profilesOf, saveSelectedUsers };
 };
