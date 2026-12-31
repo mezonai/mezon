@@ -14,21 +14,21 @@ export async function callApiAdmin<T>({
 }): Promise<T> {
 	try {
 		let session = await getAdminSession(thunkAPI);
-		const request = (token: string) =>
-			fetch(`${getAdminApiUrl()}${path}`, {
+		const request = (currentSession: typeof session) =>
+			fetch(`${getAdminApiUrl(currentSession)}${path}`, {
 				method: 'POST',
 				headers: {
-					Authorization: `Bearer ${token}`,
+					Authorization: `Bearer ${currentSession.token.trim()}`,
 					Accept: 'application/proto',
 					'Content-Type': 'application/proto'
 				},
 				body: Uint8Array.from(data)
 			});
-		let response = await request(session.token);
+		let response = await request(session);
 
 		if (response.status === 401 || response.status === 403) {
 			session = await getAdminSession(thunkAPI, { rejectedSession: session });
-			response = await request(session.token);
+			response = await request(session);
 		}
 		if (response.status === 401) {
 			expireAdminSession(thunkAPI, session, `HTTP ${path} 401`);

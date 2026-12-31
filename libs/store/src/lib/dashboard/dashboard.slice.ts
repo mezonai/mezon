@@ -21,8 +21,7 @@ export const fetchAllClansMetrics = createAsyncThunk(
 		try {
 			const base = API_BASE || '';
 			const url = `${base}/dashboard/all-clans/metrics?start_date=${start}&end_date=${end}${rangeType ? `&rangeType=${rangeType}` : ''}`;
-			const headers = await authHeadersForDashboard(thunkAPI);
-			const res = await fetch(url, { headers });
+			const res = await fetchDashboardWithAuth(url, thunkAPI);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
 				return thunkAPI.rejectWithValue(text || res.statusText);
@@ -56,7 +55,6 @@ export const fetchClansList = createAsyncThunk(
 	) => {
 		try {
 			const base = API_BASE || '';
-			const headers = await authHeadersForDashboard(thunkAPI);
 			let url = `${base}/dashboard/list-all-clans/metrics?start_date=${start}&end_date=${end}&page=${page}&limit=${limit}${rangeType ? `&rangeType=${rangeType}` : ''}`;
 			if (sortBy) {
 				url += `&sort_by=${sortBy}`;
@@ -64,7 +62,7 @@ export const fetchClansList = createAsyncThunk(
 					url += `&sort=${sort}`;
 				}
 			}
-			const res = await fetch(url, { headers });
+			const res = await fetchDashboardWithAuth(url, thunkAPI);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
 				return thunkAPI.rejectWithValue(text || res.statusText);
@@ -85,12 +83,9 @@ export const fetchClanMetrics = createAsyncThunk(
 	async ({ clanId, start, end, rangeType }: { clanId: string; start: string; end: string; rangeType?: string }, thunkAPI) => {
 		try {
 			const base = API_BASE || '';
-			const headers = await authHeadersForDashboard(thunkAPI);
-			const res = await fetch(
+			const res = await fetchDashboardWithAuth(
 				`${base}/dashboard/${clanId}/metrics?start_date=${start}&end_date=${end}${rangeType ? `&rangeType=${rangeType}` : ''}`,
-				{
-					headers
-				}
+				thunkAPI
 			);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
@@ -120,7 +115,6 @@ export const fetchClanChannels = createAsyncThunk(
 	) => {
 		try {
 			const base = API_BASE || '';
-			const headers = await authHeadersForDashboard(thunkAPI);
 			let url = `${base}/dashboard/${clanId}/channels?start_date=${start}&end_date=${end}${page ? `&page=${page}` : ''}${limit ? `&limit=${limit}` : ''}`;
 			if (sortBy) {
 				url += `&sort_by=${sortBy}`;
@@ -128,7 +122,7 @@ export const fetchClanChannels = createAsyncThunk(
 					url += `&sort=${sort}`;
 				}
 			}
-			const res = await fetch(url, { headers });
+			const res = await fetchDashboardWithAuth(url, thunkAPI);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
 				return thunkAPI.rejectWithValue(text || res.statusText);
@@ -158,7 +152,6 @@ export const fetchChannelUsers = createAsyncThunk(
 	) => {
 		try {
 			const base = API_BASE || '';
-			const headers = await authHeadersForDashboard(thunkAPI);
 			let url = `${base}/dashboard/${clanId}/users?start_date=${start}&end_date=${end}&page=${page}&limit=${limit}`;
 			if (sortBy) {
 				url += `&sort_by=${sortBy}`;
@@ -166,7 +159,7 @@ export const fetchChannelUsers = createAsyncThunk(
 					url += `&sort=${sort}`;
 				}
 			}
-			const res = await fetch(url, { headers });
+			const res = await fetchDashboardWithAuth(url, thunkAPI);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
 				return thunkAPI.rejectWithValue(text || res.statusText);
@@ -194,16 +187,12 @@ export const exportClansCsv = createAsyncThunk(
 	) => {
 		try {
 			const base = API_BASE || '';
-			const headers: Record<string, string> = {
-				'Content-Type': 'application/json',
-				...(await authHeadersForDashboard(thunkAPI))
-			};
 			const body: any = { start_date: start, end_date: end, range_type: rangeType, columns };
 			if (sortBy) body.sort_by = sortBy;
 			if (sort) body.sort = sort;
-			const res = await fetch(`${base}/dashboard/list-all-clans/export-csv`, {
+			const res = await fetchDashboardWithAuth(`${base}/dashboard/list-all-clans/export-csv`, thunkAPI, {
 				method: 'POST',
-				headers,
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(body)
 			});
 			if (!res.ok) {
@@ -234,16 +223,12 @@ export const exportChannelsCsv = createAsyncThunk(
 	) => {
 		try {
 			const base = API_BASE || '';
-			const headers: Record<string, string> = {
-				'Content-Type': 'application/json',
-				...(await authHeadersForDashboard(thunkAPI))
-			};
 			const body: any = { start_date: start, end_date: end, range_type: rangeType, columns };
 			if (sortBy) body.sort_by = sortBy;
 			if (sort) body.sort = sort;
-			const res = await fetch(`${base}/dashboard/${clanId}/channels/export-csv`, {
+			const res = await fetchDashboardWithAuth(`${base}/dashboard/${clanId}/channels/export-csv`, thunkAPI, {
 				method: 'POST',
-				headers,
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(body)
 			});
 			if (!res.ok) {
@@ -274,16 +259,12 @@ export const exportUsersCsv = createAsyncThunk(
 	) => {
 		try {
 			const base = API_BASE || '';
-			const headers: Record<string, string> = {
-				'Content-Type': 'application/json',
-				...(await authHeadersForDashboard(thunkAPI))
-			};
 			const body: any = { clan_id: clanId, start_date: start, end_date: end, range_type: rangeType, columns };
 			if (sortBy) body.sort_by = sortBy;
 			if (sort) body.sort = sort;
-			const res = await fetch(`${base}/dashboard/${clanId}/users/export-csv`, {
+			const res = await fetchDashboardWithAuth(`${base}/dashboard/${clanId}/users/export-csv`, thunkAPI, {
 				method: 'POST',
-				headers,
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(body)
 			});
 			if (!res.ok) {
@@ -411,9 +392,27 @@ function unwrapDashboardJson<T>(json: unknown): T {
 	return json as T;
 }
 
-async function authHeadersForDashboard(thunkAPI: AdminSessionContext): Promise<Record<string, string>> {
-	const { token } = await getAdminSession(thunkAPI);
-	return { Authorization: `Bearer ${token}` };
+export async function fetchDashboardWithAuth(
+	url: string,
+	thunkAPI: AdminSessionContext,
+	init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {}
+): Promise<Response> {
+	let session = await getAdminSession(thunkAPI);
+	const doFetch = (token: string) =>
+		fetch(url, {
+			...init,
+			headers: {
+				...init.headers,
+				Authorization: `Bearer ${token.trim()}`
+			}
+		});
+
+	let res = await doFetch(session.token);
+	if (res.status === 401) {
+		session = await getAdminSession(thunkAPI, { rejectedSession: session });
+		res = await doFetch(session.token);
+	}
+	return res;
 }
 
 export const fetchRooms = createAsyncThunk<
@@ -422,7 +421,6 @@ export const fetchRooms = createAsyncThunk<
 >('dashboard/fetchRooms', async ({ status, search, startDate, endDate, limit = 10, page = 1 }, thunkAPI) => {
 	try {
 		const base = API_BASE || '';
-		const headers = await authHeadersForDashboard(thunkAPI);
 
 		const params = new URLSearchParams();
 		if (status) params.append('status', status);
@@ -432,7 +430,7 @@ export const fetchRooms = createAsyncThunk<
 		params.append('limit', String(limit));
 		params.append('page', String(page));
 
-		const res = await fetch(`${base}/dashboard/rooms?${params.toString()}`, { headers });
+		const res = await fetchDashboardWithAuth(`${base}/dashboard/rooms?${params.toString()}`, thunkAPI);
 		if (!res.ok) {
 			const text = await res.text().catch(() => '');
 			return thunkAPI.rejectWithValue(text || res.statusText);
@@ -449,7 +447,7 @@ export const fetchRoomStatisticsByRoomId = createAsyncThunk(
 		try {
 			const base = API_BASE || '';
 			const url = `${base}/dashboard/rooms/${encodeURIComponent(roomId)}/statistics`;
-			const res = await fetch(url, { headers: await authHeadersForDashboard(thunkAPI) });
+			const res = await fetchDashboardWithAuth(url, thunkAPI);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
 				return thunkAPI.rejectWithValue({ roomId, message: text || res.statusText });
@@ -467,7 +465,7 @@ export const fetchRoomSummaryByRoomId = createAsyncThunk('dashboard/fetchRoomSum
 	try {
 		const base = API_BASE || '';
 		const url = `${base}/dashboard/room/${encodeURIComponent(roomId)}/summary`;
-		const res = await fetch(url, { headers: await authHeadersForDashboard(thunkAPI) });
+		const res = await fetchDashboardWithAuth(url, thunkAPI);
 		if (!res.ok) {
 			if (res.status === 404) {
 				return { roomId, summary: null };
@@ -489,7 +487,7 @@ export const fetchRoomParticipantsByRoomId = createAsyncThunk(
 		try {
 			const base = API_BASE || '';
 			const url = `${base}/dashboard/rooms/${encodeURIComponent(roomId)}/participants`;
-			const res = await fetch(url, { headers: await authHeadersForDashboard(thunkAPI) });
+			const res = await fetchDashboardWithAuth(url, thunkAPI);
 			if (!res.ok) {
 				const text = await res.text().catch(() => '');
 				return thunkAPI.rejectWithValue({ roomId, message: text || res.statusText });
@@ -571,6 +569,14 @@ export const initialDashboardState: DashboardState = {
 	transcriptRoomDetailsById: {}
 };
 
+function toErrorMessage(payload: unknown): string | null {
+	if (typeof payload === 'string') return payload;
+	if (payload && typeof payload === 'object' && 'message' in payload && typeof (payload as { message?: unknown }).message === 'string') {
+		return (payload as { message: string }).message;
+	}
+	return null;
+}
+
 export const dashboardSlice = createSlice({
 	name: DASHBOARD_FEATURE_KEY,
 	initialState: initialDashboardState,
@@ -619,7 +625,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(fetchAllClansMetrics.rejected, (state, action) => {
 				state.chartLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(fetchClansList.pending, (state) => {
@@ -653,7 +659,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(fetchClansList.rejected, (state, action) => {
 				state.tableLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(fetchClanMetrics.pending, (state) => {
@@ -678,7 +684,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(fetchClanMetrics.rejected, (state, action) => {
 				state.chartLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(fetchClanChannels.pending, (state) => {
@@ -695,7 +701,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(fetchClanChannels.rejected, (state, action) => {
 				state.channelsLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(fetchChannelUsers.pending, (state) => {
@@ -714,7 +720,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(fetchChannelUsers.rejected, (state, action) => {
 				state.usersLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(exportClansCsv.pending, (state) => {
@@ -726,7 +732,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(exportClansCsv.rejected, (state, action) => {
 				state.exportLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(exportChannelsCsv.pending, (state) => {
@@ -738,7 +744,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(exportChannelsCsv.rejected, (state, action) => {
 				state.exportLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(exportUsersCsv.pending, (state) => {
@@ -750,7 +756,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(exportUsersCsv.rejected, (state, action) => {
 				state.exportLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(fetchRooms.pending, (state) => {
@@ -779,7 +785,7 @@ export const dashboardSlice = createSlice({
 			})
 			.addCase(fetchRooms.rejected, (state, action) => {
 				state.roomsLoading = false;
-				state.error = action.payload as string | null;
+				state.error = toErrorMessage(action.payload);
 			})
 
 			.addCase(fetchRoomStatisticsByRoomId.pending, (state, action) => {

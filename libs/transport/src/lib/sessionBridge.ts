@@ -49,3 +49,7 @@ export function getLastSessionSnapshot(): SessionUpdate | null {
 export function getSessionUpdateSequence(): number {
 	return lastSequence;
 }
+
+export function resetSessionBridge(): void {
+	lastSnapshot = null;
+}

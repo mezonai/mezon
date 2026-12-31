@@ -182,12 +182,21 @@ errorListenerMiddleware.startListening({
 				return;
 			}
 
+			const errorName =
+				(action?.error as { name?: string } | undefined)?.name || (action?.payload as { name?: string } | undefined)?.name || '';
+			const lowerToastMessage = typeof toast.message === 'string' ? toast.message.toLowerCase().trim() : '';
 			const isAuthTokenError =
-				toast.message &&
-				typeof toast.message === 'string' &&
-				(toast.message.toLowerCase().includes('auth token') ||
-					toast.message.toLowerCase().includes('malformed') ||
-					toast.message.toLowerCase().includes('token expired'));
+				errorName === 'AdminSessionExpiredError' ||
+				Boolean(
+					lowerToastMessage &&
+						(lowerToastMessage === 'session empty' ||
+							lowerToastMessage === 'empty session' ||
+							lowerToastMessage.includes('adminsessionexpirederror') ||
+							lowerToastMessage.includes('auth token') ||
+							lowerToastMessage.includes('malformed') ||
+							lowerToastMessage.includes('token expired') ||
+							lowerToastMessage.includes('session has expired'))
+				);
 
 			if (isAuthTokenError) {
 				return;

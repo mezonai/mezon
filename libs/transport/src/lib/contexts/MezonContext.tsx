@@ -30,8 +30,12 @@ import {
 import { isRealtimeServerPinned, pinnedRealtimeServerHost } from '../realtimeServer';
 import { publishSessionUpdate, subscribeSessionUpdate } from '../sessionBridge';
 import {
+	clearServerIssuedToken,
 	isDifferentSessionAccount,
+	isExplicitlyLoggedOutInStorage,
 	isSameSessionAccount,
+	isServerIssuedTokenFresh,
+	noteServerIssuedToken,
 	persistSessionTokens,
 	readStoredSession,
 	withSessionRecoveryLock
@@ -64,8 +68,31 @@ const markSessionIdRefused = (sessionId: string) => {
 const isSessionIdRefused = (sessionId: string | undefined): boolean =>
 	!!sessionId && sessionId === refusedSessionId && Date.now() - refusedSessionIdAt < REFUSED_SESSION_ID_HOLD_MS;
 
+const readJwtExpClaim = (token: string | undefined): number | null => {
+	const trimmed = token?.trim();
+	if (!trimmed) return null;
+	try {
+		const claims = JSON.parse(atob(trimmed.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+		return typeof claims?.exp === 'number' ? claims.exp : null;
+	} catch {
+		return null;
+	}
+};
+
 const isTokenFresh = (token: string | undefined): token is string =>
-	!!token && ((token === renewedToken && Date.now() - renewedTokenAt < RENEWED_TOKEN_TRUST_MS) || !isJwtExpired(token));
+	!!token &&
+	((token === renewedToken && Date.now() - renewedTokenAt < RENEWED_TOKEN_TRUST_MS) ||
+		isServerIssuedTokenFresh(token, RENEWED_TOKEN_TRUST_MS) ||
+		!isJwtExpired(token));
+
+const shouldAdoptSocketEventToken = (incomingToken: string | undefined, baseToken: string | undefined): incomingToken is string => {
+	const trimmed = incomingToken?.trim();
+	if (!trimmed || isJwtExpired(trimmed)) return false;
+	if (!isTokenFresh(baseToken)) return true;
+	const incomingExp = readJwtExpClaim(trimmed);
+	const baseExp = readJwtExpClaim(baseToken);
+	return incomingExp !== null && baseExp !== null ? incomingExp >= baseExp : trimmed === baseToken.trim();
+};
 
 export function resolveSessionApiCredential(session: Pick<ApiSession, 'session_id' | 'token'>): string | undefined {
 	const sessionId = session.session_id?.trim();
@@ -242,10 +269,10 @@ export const isAllowedWsUrl = (wsUrl: string | undefined): boolean => {
 // The session's api host, as long as it is one we talk to; otherwise the configured host, the way
 // desktop falls back.
 export const allowedApiUrl = (session: Pick<ApiSession, 'api_url'>): string | null => {
-	const configuredHost = process.env.NX_CHAT_APP_API_HOST;
-	const configured = configuredHost
-		? `${process.env.NX_CHAT_APP_API_SECURE === 'true' ? 'https' : 'http'}://${configuredHost}:${process.env.NX_CHAT_APP_API_PORT}`
-		: '';
+	const configuredHost = process.env.NX_CHAT_APP_API_HOST?.trim();
+	const configuredPort = process.env.NX_CHAT_APP_API_PORT?.trim();
+	const scheme = process.env.NX_CHAT_APP_API_SECURE === 'true' ? 'https' : 'http';
+	const configured = configuredHost ? `${scheme}://${configuredHost}${configuredPort ? `:${configuredPort}` : ''}` : '';
 	for (const apiUrl of [session.api_url?.trim(), configured]) {
 		if (!apiUrl) continue;
 		let host = '';
@@ -454,26 +481,43 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 
 		client.onrefreshsession = (sessionNew: ApiSession) => {
 			const prev = sessionRef.current;
-			const nextSid = sessionNew?.session_id;
+			const nextSid = sessionNew?.session_id?.trim();
 			if (!prev || !nextSid) {
 				return;
 			}
 
-			const updated: ApiSession = { ...prev, session_id: nextSid };
+			if (isExplicitlyLoggedOutInStorage()) {
+				return;
+			}
+			const stored = readStoredSession();
+			if (stored && !isSameAccount(stored, prev)) {
+				return;
+			}
+			// Preserve tokens rotated by Admin or another tab before its storage event reached sessionRef,
+			// and do not let a socket refresh_session_event echoing an older/expired JWT downgrade fresher tokens.
+			const base: ApiSession = stored && isSameAccount(stored, prev) ? { ...prev, ...stored } : prev;
+			const candidateToken = sessionNew.token?.trim();
+			const adoptToken = shouldAdoptSocketEventToken(candidateToken, base.token);
+			const incomingToken = adoptToken ? candidateToken : undefined;
+			const rawIncomingRt = sessionNew.refresh_token?.trim();
+			const incomingRefreshToken =
+				rawIncomingRt && (adoptToken || !base.refresh_token?.trim()) && !isJwtExpired(rawIncomingRt) ? rawIncomingRt : undefined;
+			if (incomingToken && incomingToken !== base.token) {
+				noteServerIssuedToken(incomingToken);
+			}
+			const updated: ApiSession = {
+				...base,
+				...(incomingToken ? { token: incomingToken } : {}),
+				...(incomingRefreshToken ? { refresh_token: incomingRefreshToken } : {}),
+				session_id: nextSid
+			};
 
 			if (lastPersistedSidRef.current !== nextSid) {
-				try {
-					const raw = localStorage.getItem('persist:auth');
-					const outer = raw ? JSON.parse(raw) : {};
-					outer.session = JSON.stringify(updated);
-					localStorage.setItem('persist:auth', JSON.stringify(outer));
-					lastPersistedSidRef.current = nextSid;
-				} catch (err) {
-					console.error('[SessionFix] onrefreshsession localStorage write failed', err);
-				}
+				persistSessionTokens(updated);
+				lastPersistedSidRef.current = nextSid;
 			}
 
-			if (prev.session_id !== nextSid) {
+			if (prev.session_id !== nextSid || prev.token !== updated.token || prev.refresh_token !== updated.refresh_token) {
 				sessionRef.current = updated;
 				publishSessionUpdate(updated, 'refresh');
 			}
@@ -527,6 +571,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			const session = await clientRef.current.authenticateMezon(token, undefined, undefined, isFromMobile ? true : (isRemember ?? false));
 			const wsUrl = resolveSessionWsUrl(session);
 			const merged: ApiSession = { ...session, ws_url: wsUrl };
+			noteServerIssuedToken(merged.token);
 			sessionRef.current = merged;
 
 			if (!merged.token && !merged.session_id) {
@@ -552,6 +597,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			const session = await clientRef.current.authenticateEmail(email, password, undefined, isFromMobile ? { m: 'true' } : undefined);
 			const wsUrl = resolveSessionWsUrl(session);
 			const merged: ApiSession = { ...session, ws_url: wsUrl };
+			noteServerIssuedToken(merged.token);
 			sessionRef.current = merged;
 
 			if (!merged.token && !merged.session_id) {
@@ -584,6 +630,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			const session = await clientRef.current.confirmAuthenticateOTP(data);
 			const wsUrl = resolveSessionWsUrl(session);
 			const merged: ApiSession = { ...session, ws_url: wsUrl };
+			noteServerIssuedToken(merged.token);
 			sessionRef.current = merged;
 
 			if (!merged.token && !merged.session_id) {
@@ -746,10 +793,25 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			const recovered = reuseNewerTokens();
 			if (recovered) return { tokens: recovered, refused: false };
 			if (tokens) {
-				const nextSession = { ...current, ...tokens };
+				let safeApiUrl = current.api_url;
+				if (tokens.api_url) {
+					try {
+						if (isAllowedHost(new URL(tokens.api_url).hostname)) {
+							safeApiUrl = tokens.api_url;
+						}
+					} catch {
+						// Ignore malformed api_url and keep existing one.
+					}
+				}
+				const nextSession: ApiSession = {
+					...current,
+					...tokens,
+					api_url: safeApiUrl
+				};
 				if (!isSameAccount(nextSession, session)) return { tokens: null, refused: false };
 				renewedToken = tokens.token;
 				renewedTokenAt = Date.now();
+				noteServerIssuedToken(tokens.token, renewedTokenAt);
 				adoptSession(nextSession);
 			}
 			return { tokens, refused: !tokens && isRefreshRefused(status) };
@@ -1037,6 +1099,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 		connectInFlight = null;
 		refusedSessionId = '';
 		renewedToken = '';
+		clearServerIssuedToken();
 		refreshTokenRotated = false;
 		refreshTokenRotationTriedAt = 0;
 		clearSessionRefreshFromStorage();
@@ -1054,6 +1117,7 @@ const MezonContextProvider: React.FC<MezonContextProviderProps> = ({ children, m
 			}
 			const wsUrl = resolveSessionWsUrl(session);
 			const merged: ApiSession = { ...session, ws_url: wsUrl };
+			noteServerIssuedToken(merged.token);
 			sessionRef.current = merged;
 			extractAndSaveConfig(merged, isFromMobile);
 
