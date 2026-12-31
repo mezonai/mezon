@@ -1,7 +1,7 @@
 import type { IBeforeRenderCb } from '@mezon/chat-scroll';
 import { ELoadMoreDirection } from '@mezon/chat-scroll';
 import { MessageContextMenuProvider, MessageWithUser, useMessageContextMenu } from '@mezon/components';
-import { useMessageObservers, usePermissionChecker } from '@mezon/core';
+import { useMessageObservers, usePermissionChecker, useQuickReactionEmoji } from '@mezon/core';
 import type { MessagesEntity, RootState } from '@mezon/store';
 import {
 	channelMetaActions,
@@ -9,6 +9,7 @@ import {
 	getStore,
 	messagesActions,
 	selectAllAccount,
+	selectBanMeInChannel,
 	selectChannelDraftMessage,
 	selectChannelMessageCache,
 	selectCurrentChannelId,
@@ -21,6 +22,7 @@ import {
 	selectIdMessageToJump,
 	selectIsChannelManuallyUnread,
 	selectIsMessageIdExist,
+	selectIsQuickReactionEnabled,
 	selectLastMessageByChannelId,
 	selectLastSentMessageStateByChannelId,
 	selectLatestMessageId,
@@ -44,12 +46,14 @@ import {
 	Direction_Mode,
 	EOverriddenPermission,
 	LoadMoreDirection,
+	TypeMessage,
 	animateScroll,
 	buildClassName,
 	debounce,
 	forceMeasure,
 	isAnimatingScroll,
 	isBackgroundModeActive,
+	isDMStreamMode,
 	requestForcedReflow,
 	requestMeasure,
 	resetScroll,
@@ -115,6 +119,7 @@ type ChannelMessagesProps = {
 	isTopicBox?: boolean;
 	topicId?: string;
 	isDM?: boolean;
+	isBlocked?: boolean;
 	isPrivate?: number;
 };
 
@@ -122,6 +127,21 @@ const MESSAGE_LIST_SLICE = 50;
 const MESSAGE_ANIMATION_DURATION = 500;
 const BOTTOM_THRESHOLD = 100;
 const BOTTOM_FOCUS_MARGIN = 20;
+const QUICK_REACTION_SETTLE_DELAY = 1500;
+const QUICK_REACTION_OLD_MESSAGE = 60000;
+const QUICK_REACTION_BOTTOM_THRESHOLD = 48;
+const NO_QUICK_REACTION_CODES = [
+	TypeMessage.Indicator,
+	TypeMessage.Welcome,
+	TypeMessage.CreateThread,
+	TypeMessage.DeleteThread,
+	TypeMessage.CreatePin,
+	TypeMessage.AuditLog,
+	TypeMessage.UpcomingEvent,
+	TypeMessage.SendToken,
+	TypeMessage.Ephemeral,
+	TypeMessage.Poll
+];
 const hasScrolledToUnreadMap = new Map<string, boolean>();
 
 export const isOwnMessage = (entities: Record<string, MessagesEntity>, messageIds: string[], index: number, userId?: string) => {
@@ -137,6 +157,23 @@ export const isOwnMessage = (entities: Record<string, MessagesEntity>, messageId
 			pending.attachments?.[0]?.url === message.attachments?.[0]?.url
 		);
 	});
+};
+
+export const getQuickReactionCandidateId = (entities: Record<string, MessagesEntity>, messageIds: string[], userId?: string) => {
+	const index = messageIds.length - 1;
+	const message = entities[messageIds[index]];
+	if (
+		!userId ||
+		!message ||
+		message.isSending ||
+		message.isError ||
+		NO_QUICK_REACTION_CODES.includes(message.code) ||
+		message.content?.callLog?.callLogType ||
+		isOwnMessage(entities, messageIds, index, userId)
+	) {
+		return undefined;
+	}
+	return message.id;
 };
 
 const DMMessageWrapper = ({ channelId, children }: { channelId: string; children: React.ReactNode }) => {
@@ -187,6 +224,7 @@ function ChannelMessages({
 	isThreadBox = false,
 	isTopicBox,
 	isDM,
+	isBlocked,
 	topicId,
 	isPrivate
 }: ChannelMessagesProps) {
@@ -427,6 +465,7 @@ function ChannelMessages({
 				<DMMessageWrapper channelId={channelId}>
 					<ChatMessageList
 						key={effectiveChannelId}
+						isBlocked={isBlocked}
 						messageIds={messageIds}
 						chatRef={chatRef}
 						isLoadingMoreBottomRef={isLoadingMoreBottomRef}
@@ -667,6 +706,7 @@ type ChatMessageListProps = {
 	idMessageNotified: string;
 	avatarDM?: string;
 	username?: string;
+	isBlocked?: boolean;
 	isPrivate?: number;
 	channelId: string;
 	topicId?: string;
@@ -733,6 +773,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 		anchorIdRef,
 		anchorTopRef,
 		setAnchor,
+		isBlocked,
 		isPrivate,
 		onScrollDownToggle,
 		onNotchToggle,
@@ -1165,7 +1206,33 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 			skipCalculateScroll
 		]);
 
+		const quickReaction = useQuickReactionEmoji();
+		const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
+		const isBanned = useAppSelector((state) => selectBanMeInChannel(state, channelId));
 		const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], channelId);
+		const canReact = isDMStreamMode(mode) ? !isBlocked : canSendMessage;
+		const canQuickReact = isQuickReactionEnabled && !!quickReaction?.id && canReact && !isBanned && !hasMoreBottom;
+		const quickReactionCandidateId = canQuickReact ? getQuickReactionCandidateId(entities, messageIds, user?.user?.id) : undefined;
+		const [settledQuickReactionId, setSettledQuickReactionId] = useState(quickReactionCandidateId);
+		const isQuickReactionSettled =
+			!quickReactionCandidateId ||
+			quickReactionCandidateId === settledQuickReactionId ||
+			Date.now() - (entities[quickReactionCandidateId].create_time_seconds ?? 0) * 1000 >= QUICK_REACTION_OLD_MESSAGE;
+		const quickReactionTargetId = isQuickReactionSettled ? quickReactionCandidateId : undefined;
+
+		useEffect(() => {
+			if (isQuickReactionSettled) return;
+			const timeoutId = setTimeout(() => setSettledQuickReactionId(quickReactionCandidateId), QUICK_REACTION_SETTLE_DELAY);
+			return () => clearTimeout(timeoutId);
+		}, [isQuickReactionSettled, quickReactionCandidateId]);
+
+		useLayoutEffect(() => {
+			const container = chatRef.current;
+			if (!quickReactionTargetId || !container) return;
+			if (container.scrollHeight - container.clientHeight - container.scrollTop <= QUICK_REACTION_BOTTOM_THRESHOLD) {
+				resetScroll(container, container.scrollHeight);
+			}
+		}, [chatRef, quickReactionTargetId]);
 
 		const { showMessageContextMenu, selectedMessageId } = useMessageContextMenu();
 		const manualUnreadMessageId = useAppSelector((state) => selectManualUnreadMessageId(state, effectiveChannelId));
@@ -1215,6 +1282,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 						isSelected={isSelected}
 						isEditing={isEditing}
 						shouldShowUnreadBreak={!!shouldShowUnreadBreak}
+						isQuickReactionTarget={messageId === quickReactionTargetId}
 					/>
 				);
 			});
@@ -1241,7 +1309,8 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 			user,
 			observeIntersectionForLoading,
 			showMessageContextMenu,
-			isPrivate
+			isPrivate,
+			quickReactionTargetId
 		]);
 
 		useEffect(() => {
@@ -1303,7 +1372,8 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 			prev.idMessageNotified === curr.idMessageNotified &&
 			prev.appearanceTheme === curr.appearanceTheme &&
 			prev.avatarDM === curr.avatarDM &&
-			prev.channelLabel === curr.channelLabel
+			prev.channelLabel === curr.channelLabel &&
+			prev.isBlocked === curr.isBlocked
 		);
 	}
 );
@@ -1311,7 +1381,11 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 const MemoizedChannelMessages = memo(
 	ChannelMessages,
 	(prev, cur) =>
-		prev.channelId === cur.channelId && prev.topicId === cur.topicId && prev.avatarDM === cur.avatarDM && prev.channelLabel === cur.channelLabel
+		prev.channelId === cur.channelId &&
+		prev.topicId === cur.topicId &&
+		prev.avatarDM === cur.avatarDM &&
+		prev.channelLabel === cur.channelLabel &&
+		prev.isBlocked === cur.isBlocked
 ) as unknown as typeof ChannelMessages & {
 	Skeleton: typeof ChannelMessages.Skeleton;
 };

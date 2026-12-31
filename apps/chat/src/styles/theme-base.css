@@ -2720,7 +2720,8 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-chat-scroll-stage .messages-wrap {
-		padding-top: calc(72px + var(--mz-audio-bar-shift, 0px));
+		--mz-messages-top: calc(72px + var(--mz-audio-bar-shift, 0px));
+		padding-top: var(--mz-messages-top);
 		padding-bottom: var(--mz-composer-dock-h, 92px);
 	}
 
@@ -2755,12 +2756,12 @@ html[data-mz-material='liquid-glass'][data-mz-glass-suppressed='hc'] .mz-account
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-banner-below-topbar:not(:empty) + .mz-chat-scroll-stage .messages-wrap {
-		padding-top: 12px;
+		--mz-messages-top: 12px;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-voice-chat-panel .mz-chat-scroll-stage .messages-wrap,
 	html[data-mz-material='liquid-glass'] .mz-side-island .mz-chat-scroll-stage .messages-wrap {
-		padding-top: 12px;
+		--mz-messages-top: 12px;
 	}
 
 	html[data-mz-material='liquid-glass'] .mz-voice-chat-panel .mz-banner-below-topbar:not(:empty),

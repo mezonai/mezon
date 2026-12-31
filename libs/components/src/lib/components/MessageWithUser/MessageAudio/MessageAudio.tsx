@@ -20,7 +20,6 @@ type MessageAudioProps = {
 	posInPopUp?: boolean;
 	/** The row exists but the object is not on the CDN yet. */
 	isPresignPending?: boolean;
-	quickReaction?: React.ReactNode;
 };
 
 function AudioUploadingPill() {
@@ -40,7 +39,7 @@ export const getAudioTrackKind = (attachment: ApiMessageAttachment): AudioTrackK
 	isVoiceMessageFile(attachment.filename) || isSoundStickerFile(attachment.filetype, attachment.filename) ? 'voice' : 'music';
 
 export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
-	({ attachment, src, cover, channelId, topicId, messageId, senderName, kind, posInPopUp = false, isPresignPending = false, quickReaction }) => {
+	({ attachment, src, cover, channelId, topicId, messageId, senderName, kind, posInPopUp = false, isPresignPending = false }) => {
 		const url = attachment.url || src;
 		const id = getAudioTrackId(messageId, url);
 		const status = useAppSelector((state) => selectAudioTrackStatus(state, id));
@@ -107,7 +106,6 @@ export const MessageAudio: React.FC<MessageAudioProps> = React.memo(
 				onSeek={handleSeek}
 				onDownload={handleDownload}
 				posInPopUp={posInPopUp}
-				quickReaction={quickReaction}
 			/>
 		);
 	}

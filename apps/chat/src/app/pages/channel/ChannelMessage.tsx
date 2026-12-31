@@ -37,6 +37,7 @@ export type MessageProps = {
 	isSelected?: boolean;
 	isEditing?: boolean;
 	shouldShowUnreadBreak?: boolean;
+	isQuickReactionTarget?: boolean;
 };
 
 export type MessageRef = {
@@ -70,7 +71,8 @@ export const ChannelMessage: ChannelMessageComponent = ({
 	showMessageContextMenu,
 	isSelected,
 	isEditing,
-	shouldShowUnreadBreak
+	shouldShowUnreadBreak,
+	isQuickReactionTarget
 }: Readonly<MessageProps>) => {
 	const isSameUser =
 		message?.user?.id === previousMessage?.user?.id &&
@@ -169,6 +171,7 @@ export const ChannelMessage: ChannelMessageComponent = ({
 					isSelected={isSelected}
 					previousMessage={previousMessage}
 					allowTranslation={true}
+					isQuickReactionTarget={isQuickReactionTarget}
 				/>
 			)}
 		</>
@@ -191,7 +194,8 @@ export const MemorizedChannelMessage = memo(ChannelMessage, (prev, curr) => {
 		prev.isSelected === curr.isSelected &&
 		prev.isEditing === curr.isEditing &&
 		prev.message?.isError === curr.message?.isError &&
-		prev.shouldShowUnreadBreak === curr.shouldShowUnreadBreak
+		prev.shouldShowUnreadBreak === curr.shouldShowUnreadBreak &&
+		prev.isQuickReactionTarget === curr.isQuickReactionTarget
 	);
 });
 

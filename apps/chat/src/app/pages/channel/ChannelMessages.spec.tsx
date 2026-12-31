@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { ReactElement, Ref, RefObject } from 'react';
-import ChannelMessages, { isOwnMessage, resolveShouldShowUnreadBreak } from './ChannelMessages';
+import ChannelMessages, { getQuickReactionCandidateId, isOwnMessage, resolveShouldShowUnreadBreak } from './ChannelMessages';
 
 const mockDispatch = jest.fn();
 const mockScroll = jest.fn();
@@ -34,6 +34,19 @@ jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons20: {} }));
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../../libs/utils/src/lib/hooks/useSyncEffect'),
 	useLastCallback: jest.requireActual('../../../../../../libs/utils/src/lib/hooks/useLastCallback').default,
+	TypeMessage: {
+		Chat: 0,
+		Indicator: 4,
+		Welcome: 5,
+		CreateThread: 6,
+		CreatePin: 7,
+		AuditLog: 10,
+		SendToken: 11,
+		Ephemeral: 12,
+		UpcomingEvent: 13,
+		Poll: 18,
+		DeleteThread: 19
+	},
 	debounce: jest.fn(),
 	animateScroll: (...args: unknown[]) => mockScroll(...args)
 }));
@@ -218,6 +231,24 @@ it('dispatches UpdateChannelLastMessage and clearManualUnreadMarker on unmount a
 	const dispatched = mockDispatch.mock.calls.map(([action]) => action);
 	expect(dispatched).toContainEqual({ type: 'lastMessage', payload: { channelId: 'parent', messageId: '101' } });
 	expect(dispatched).toContainEqual({ type: 'clearManualUnreadMarker', payload: { channelId: 'parent' } });
+});
+
+it.each([
+	['a message from another person', { sender_id: 'other' }, true],
+	['an own message', { sender_id: 'self' }, false],
+	['an own anonymous message', { sender_id: 'anonymous', isMe: true }, false],
+	['a message that is being sent', { sender_id: 'other', isSending: true }, false],
+	['a failed message', { sender_id: 'other', isError: true }, false],
+	['a poll', { sender_id: 'other', code: 18 }, false],
+	['a token or coffee message', { sender_id: 'other', code: 11 }, false],
+	['a message only the user can see', { sender_id: 'other', code: 12 }, false],
+	['a system message', { sender_id: 'other', code: 7 }, false],
+	['a call log', { sender_id: 'other', content: { callLog: { callLogType: 1 } } }, false]
+])('offers the quick reaction under the newest message only when allowed: %s', (_name, newest, isOffered) => {
+	const entities = { first: { id: 'first', code: 0, sender_id: 'other' }, last: { id: 'last', code: 0, ...newest } };
+	expect(getQuickReactionCandidateId(entities as never, ['first', 'last'], 'self')).toBe(isOffered ? 'last' : undefined);
+	expect(getQuickReactionCandidateId(entities as never, ['first', 'last'])).toBeUndefined();
+	expect(getQuickReactionCandidateId(entities as never, [], 'self')).toBeUndefined();
 });
 
 it('shows NEW divider for the first message and own messages when manualUnreadMessageId matches, and hides it once cleared', () => {

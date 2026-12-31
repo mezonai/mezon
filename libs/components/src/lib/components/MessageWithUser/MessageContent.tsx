@@ -47,7 +47,6 @@ type IMessageContentProps = {
 	isInTopic?: boolean;
 	isEphemeral?: boolean;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
-	quickReaction?: React.ReactNode;
 	activeTranslatedText?: string;
 	activeTranslatedContent?: IExtendedMessage;
 };
@@ -60,7 +59,6 @@ const MessageContent = ({
 	isEphemeral,
 	isSending,
 	onContextMenu,
-	quickReaction,
 	activeTranslatedText,
 	activeTranslatedContent
 }: IMessageContentProps) => {
@@ -93,12 +91,11 @@ const MessageContent = ({
 			isEphemeral={isEphemeral}
 			isSending={isSending}
 			onContextMenu={onContextMenu}
-			quickReaction={quickReaction}
 		/>
 	);
 };
 
-export const TopicViewButton = ({ message, quickReaction }: { message: IMessageWithUser; quickReaction?: React.ReactNode }) => {
+export const TopicViewButton = ({ message }: { message: IMessageWithUser }) => {
 	const { t, i18n } = useTranslation('message');
 	const dispatch = useAppDispatch();
 	const topicMeata = useAppSelector((state) => selectTopicMetaById(state, message.content.tp || ''));
@@ -135,7 +132,7 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 
 	return (
 		<div
-			className={`relative border-theme-primary min-w-250 text-theme-primary bg-item-theme text-theme-primary-hover rounded-lg gap-1 my-1 p-1  flex justify-between items-center cursor-pointer group/view-topic-btn  ${isShowCreateThread || isShowCreateTopic ? '' : 'w-fit'} group/mzi`}
+			className={`border-theme-primary min-w-250 text-theme-primary bg-item-theme text-theme-primary-hover rounded-lg gap-1 my-1 p-1  flex justify-between items-center cursor-pointer group/view-topic-btn  ${isShowCreateThread || isShowCreateTopic ? '' : 'w-fit'} group/mzi`}
 			onClick={handleOpenTopic}
 			data-e2e={generateE2eId('chat.topic.button.view_topic')}
 		>
@@ -167,7 +164,6 @@ export const TopicViewButton = ({ message, quickReaction }: { message: IMessageW
 				icon={MzIcons20.mzChevronRight}
 				className="flex-shrink-0 text-center text-[var(--mz-icon)] group-hover/mzi:text-[var(--mz-icon-selected)]"
 			/>
-			{quickReaction}
 		</div>
 	);
 };
@@ -218,8 +214,7 @@ const MessageText = ({
 	onCopy,
 	isEphemeral,
 	isSending,
-	onContextMenu,
-	quickReaction
+	onContextMenu
 }: {
 	message: IMessageWithUser;
 	lines: string;
@@ -233,7 +228,6 @@ const MessageText = ({
 	isEphemeral?: boolean;
 	isSending?: boolean;
 	onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
-	quickReaction?: React.ReactNode;
 }) => {
 	const patchedContent = patchLinkTokens(content);
 
@@ -284,7 +278,6 @@ const MessageText = ({
 					onContextMenu={onContextMenu}
 					senderId={message.sender_id}
 					topicId={isInTopic ? message.channel_id : undefined}
-					quickReaction={quickReaction}
 				/>
 			) : null}
 		</>
