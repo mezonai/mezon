@@ -485,6 +485,29 @@ describe('DiscoverPage verifiedOnly default behavior', () => {
 		expect(fakeRobotsMeta?.getAttribute('content')).toBe('index,follow');
 	});
 
+	it('uses clan logos or initials for avatars in the list and orbit, even when banners are available', async () => {
+		mockListClanDiscover.mockResolvedValue({
+			clan_discover: [
+				makeClan({ clan_logo: 'logo.png', banner: 'banner.jpg' }),
+				makeClan({ clan_id: 'clan-2', short_url: 'pixel-art', clan_name: 'Pixel Art', banner: 'art.jpg' })
+			],
+			page_count: 1
+		});
+
+		const renderer = await mount(
+			<DiscoverProvider>
+				<DiscoverPage />
+			</DiscoverProvider>
+		);
+
+		const list = renderer.root.findByProps({ id: 'explore-communities' });
+		const orbit = renderer.root.findByProps({ 'aria-labelledby': 'orbit-heading' });
+		for (const section of [list, orbit]) {
+			expect(section.findAllByType('img').map((img) => img.props.src)).toEqual(['logo.png']);
+			expect(getTextContent(section)).toContain('PA');
+		}
+	});
+
 	it('renders checkbox unchecked, shows verified and unverified clans, and sets noindex,follow when verified=0', async () => {
 		mockSearch = 'verified=0';
 		mockListClanDiscover.mockResolvedValue({

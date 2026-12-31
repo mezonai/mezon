@@ -62,7 +62,7 @@ const IndexRow = ({
 	const { t } = useTranslation(['discover', 'onBoardingClan']);
 	const [error, setError] = useState(false);
 	const name = clan.clan_name || t('detail.unnamed');
-	const src = clan.banner || clan.clan_logo;
+	const src = clan.clan_logo;
 	const tags = getClanHashtags(clan).slice(0, 2);
 
 	return (
