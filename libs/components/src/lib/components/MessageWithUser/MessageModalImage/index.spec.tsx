@@ -27,6 +27,7 @@ const { act, create } = jest.requireActual<{
 
 let mockCurrentAttachment: Partial<AttachmentEntity> | undefined;
 let mockAttachmentUrl = '';
+let mockSignature = '';
 let mockDirectId: string | undefined;
 let mockTopicId: string | undefined;
 let mockListChannelId: string | undefined;
@@ -41,7 +42,7 @@ jest.mock(
 	() => ({
 		useAppParams: () => ({ directId: mockDirectId }),
 		useAttachments: () => ({ setOpenModalAttachment: jest.fn() }),
-		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => url ?? '' }),
+		useCdnUrlSigner: () => ({ signCdnUrl: (url?: string) => (url ?? '') + mockSignature }),
 		useEnsureClanMember: () => undefined
 	}),
 	{ virtual: true }
@@ -142,6 +143,7 @@ jest.mock('./listAttachment', () => ({ __esModule: true, default: () => null }))
 beforeEach(() => {
 	mockCurrentAttachment = undefined;
 	mockAttachmentUrl = '';
+	mockSignature = '';
 	mockDirectId = undefined;
 	mockTopicId = undefined;
 	mockListChannelId = undefined;
@@ -332,6 +334,79 @@ describe('MessageModalImage jump to message', () => {
 		});
 		expect(getMainImg().props.src).toBe(`proxy:${url2}:${JSON.stringify(originalOptions)}`);
 
+		renderer.unmount();
+	});
+
+	it('keeps the original on screen when its signature is renewed, and resizes again once an expired one is renewed', () => {
+		const url = 'https://cdn.mezon.ai/1/large-108mp.png';
+		mockCurrentAttachment = { id: 'a-signed', url, filetype: 'image/png', message_id: 'm1' };
+		mockSignature = '?sig=1';
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		const mainImg = () => renderer.root.findAllByType('img')[0].props;
+		const fail = () => act(() => (mainImg().onError as () => void)());
+		const renew = (signature: string) => {
+			mockSignature = signature;
+			act(() => renderer.update(<MessageModalImage />));
+		};
+
+		fail();
+		renew('?sig=2');
+		expect(mainImg().src).toBe(`${url}?sig=1`);
+		fail();
+		expect(mainImg().src).toContain(`proxy:${url}?sig=2`);
+		fail();
+		expect(mainImg().src).toBe(`${url}?sig=2`);
+		fail();
+		expect(mainImg().src).toBe(`${url}?sig=2`);
+		renderer.unmount();
+	});
+
+	it.each([1, 2])('opens the signed picture when the signature arrives after %s refused unsigned tries', (tries) => {
+		const url = 'https://cdn.mezon.ai/1/late-signature.png';
+		mockCurrentAttachment = { id: `a-late-${tries}`, url, filetype: 'image/png', message_id: 'm1' };
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		const mainImg = () => renderer.root.findAllByType('img')[0].props;
+		const fail = () => act(() => (mainImg().onError as () => void)());
+
+		for (let count = 0; count < tries; count++) fail();
+		mockSignature = '?sig=1';
+		act(() => renderer.update(<MessageModalImage />));
+		if (mainImg().src === url) fail();
+		expect(mainImg().src).toContain(`proxy:${url}?sig=1`);
+		renderer.unmount();
+	});
+
+	it('opens the original when the resized image is refused and stops when the original fails too', () => {
+		const boundedOptions = { width: 1600, height: 1600, resizeType: 'fit', enlarge: false };
+		const large = 'https://cdn.mezon.ai/1/large-108mp.png';
+		const other = 'https://cdn.mezon.ai/1/photo.png';
+		mockCurrentAttachment = { id: 'a-large', url: large, filetype: 'image/png', message_id: 'm1' };
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageModalImage />);
+		});
+		const mainImg = () => renderer.root.findAllByType('img')[0].props;
+		const fail = () => act(() => (mainImg().onError as () => void)());
+
+		fail();
+		expect(mainImg().src).toBe(large);
+		expect(mainImg().className).toContain('opacity-0');
+		fail();
+		expect(mainImg().src).toBe(large);
+		expect(mainImg().className).toContain('opacity-100');
+
+		mockCurrentAttachment = { id: 'a-other', url: other, filetype: 'image/png', message_id: 'm2' };
+		act(() => {
+			renderer.update(<MessageModalImage />);
+		});
+		expect(mainImg().src).toBe(`proxy:${other}:${JSON.stringify(boundedOptions)}`);
 		renderer.unmount();
 	});
 
