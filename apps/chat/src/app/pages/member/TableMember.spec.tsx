@@ -510,4 +510,88 @@ describe('TableMember', () => {
 
 		act(() => renderer.unmount());
 	});
+
+	it('requests only the 2 last-page rows once and shows their hydrated dates without requesting other rows', () => {
+		const members = [
+			...makeMembers(2).map((member, idx) => ({
+				...member,
+				id: `l-${idx + 1}`,
+				user: { ...member.user, id: `l-${idx + 1}` }
+			})),
+			...Array.from({ length: 50 }, (_, idx) => ({
+				id: `r-${idx}`,
+				prioritizeName: `Alice Remote ${idx}`,
+				user: { id: `r-${idx}`, username: `alice_remote_${idx}` }
+			}))
+		] as unknown as IUsersClan[];
+		mockListElement = { scrollTop: 0, scrollHeight: 96, clientHeight: 720 };
+		mockSearchQuery = 'alice';
+		mockIsSearching = false;
+		mockSortField = 'memberSince';
+		mockSortDirection = 'asc';
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<TableMember currentPage={2} pageSize={50} dataMember={members} />, createOptions);
+		});
+
+		expect(mockUseEnsureClanMembers).toHaveBeenLastCalledWith('clan-1', [], true, 10);
+		mockUseEnsureClanMembers.mockClear();
+
+		act(() => {
+			jest.advanceTimersByTime(500);
+		});
+
+		const ensureCallsAfterDebounce = mockUseEnsureClanMembers.mock.calls.filter((call) => Array.isArray(call[1]) && call[1].length > 0);
+		expect(ensureCallsAfterDebounce).toHaveLength(1);
+		expect(ensureCallsAfterDebounce[0]).toEqual(['clan-1', ['r-48', 'r-49'], true, 10]);
+
+		mockUseEnsureClanMembers.mockClear();
+		mockRenderedRows.length = 0;
+		const hydratedMembers = members.map((member) => {
+			if (member.id === 'r-48') {
+				return {
+					...member,
+					user: {
+						...member.user,
+						create_time_seconds: 1690000050,
+						join_time_seconds: 1700000150
+					}
+				} as unknown as IUsersClan;
+			}
+			if (member.id === 'r-49') {
+				return {
+					...member,
+					user: {
+						...member.user,
+						create_time_seconds: 1690000150,
+						join_time_seconds: 1700000120
+					}
+				} as unknown as IUsersClan;
+			}
+			return member;
+		});
+
+		act(() => {
+			renderer.update(<TableMember currentPage={2} pageSize={50} dataMember={hydratedMembers} />);
+		});
+
+		expect(mockRenderedRows).toHaveLength(2);
+		expect(mockRenderedRows[0]).toMatchObject({
+			userId: 'r-48',
+			mezonJoinTime: new Date(1690000050 * 1000).toISOString(),
+			clanJoinTime: new Date(1700000150 * 1000).toISOString()
+		});
+		expect(mockRenderedRows[1]).toMatchObject({
+			userId: 'r-49',
+			mezonJoinTime: new Date(1690000150 * 1000).toISOString(),
+			clanJoinTime: new Date(1700000120 * 1000).toISOString()
+		});
+		const callsAfterHydration = mockUseEnsureClanMembers.mock.calls.filter(
+			(call) => !Array.isArray(call[1]) || call[1].length !== 2 || call[1][0] !== 'r-48' || call[1][1] !== 'r-49'
+		);
+		expect(callsAfterHydration).toHaveLength(0);
+
+		act(() => renderer.unmount());
+	});
 });

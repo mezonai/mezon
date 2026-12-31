@@ -418,7 +418,7 @@ describe('MemberProvider remote member search', () => {
 		renderer.unmount();
 	});
 
-	it('keeps remaining unhydrated remote search hits last after hydrating the first 10 when sorted by memberSince', async () => {
+	it('keeps row order stable while hydrating rows when sorted by memberSince and re-sorts on header click', async () => {
 		mockLocalMembers = [
 			{
 				id: 'l-1',
@@ -462,12 +462,12 @@ describe('MemberProvider remote member search', () => {
 			latestCtx.setSort('memberSince');
 		});
 
+		const initialOrder = ['l-1', 'l-2', ...Array.from({ length: 50 }, (_, idx) => `r-${idx}`)];
 		expect(latestCtx.filteredMembers).toHaveLength(52);
-		expect(latestCtx.filteredMembers.slice(0, 2).map((m) => m.id)).toEqual(['l-1', 'l-2']);
-		expect(latestCtx.filteredMembers.slice(2).map((m) => m.id)).toEqual(Array.from({ length: 50 }, (_, idx) => `r-${idx}`));
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(initialOrder);
 
 		mockProfileCache = Object.fromEntries(
-			Array.from({ length: 10 }, (_, idx) => [
+			[...Array.from({ length: 10 }, (_, idx) => idx), 48, 49].map((idx) => [
 				`r-${idx}`,
 				{
 					id: `r-${idx}`,
@@ -490,12 +490,392 @@ describe('MemberProvider remote member search', () => {
 			);
 		});
 
-		expect(latestCtx.filteredMembers.slice(0, 12).map((m) => m.id)).toEqual([
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(initialOrder);
+		expect(latestCtx.filteredMembers.slice(50).map((m) => m.id)).toEqual(['r-48', 'r-49']);
+		expect(latestCtx.filteredMembers[50].user?.join_time_seconds).toBe(1700000158);
+		expect(latestCtx.filteredMembers[51].user?.join_time_seconds).toBe(1700000159);
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.sortDirection).toBe('desc');
+		expect(latestCtx.filteredMembers.slice(0, 14).map((m) => m.id)).toEqual([
+			'l-2',
+			'r-49',
+			'r-48',
+			...Array.from({ length: 10 }, (_, idx) => `r-${9 - idx}`),
+			'l-1'
+		]);
+		expect(latestCtx.filteredMembers.slice(14).map((m) => m.id)).toEqual(Array.from({ length: 38 }, (_, idx) => `r-${idx + 10}`));
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.sortDirection).toBe('asc');
+		expect(latestCtx.filteredMembers.slice(0, 14).map((m) => m.id)).toEqual([
 			'l-1',
 			...Array.from({ length: 10 }, (_, idx) => `r-${idx}`),
+			'r-48',
+			'r-49',
 			'l-2'
 		]);
-		expect(latestCtx.filteredMembers.slice(12).map((m) => m.id)).toEqual(Array.from({ length: 40 }, (_, idx) => `r-${idx + 10}`));
+		expect(latestCtx.filteredMembers.slice(14).map((m) => m.id)).toEqual(Array.from({ length: 38 }, (_, idx) => `r-${idx + 10}`));
+
+		renderer.unmount();
+	});
+
+	it('keeps last-page row order stable while dates load across memberSince and joinedMezon until header click or new search results', async () => {
+		mockLocalMembers = [
+			{
+				id: 'l-1',
+				clan_nick: 'Alice Local One',
+				user: {
+					id: 'l-1',
+					username: 'alice_local_1',
+					display_name: 'Alice Local One',
+					join_time_seconds: 1700000100,
+					create_time_seconds: 1690000100
+				}
+			},
+			{
+				id: 'l-2',
+				clan_nick: 'Alice Local Two',
+				user: {
+					id: 'l-2',
+					username: 'alice_local_2',
+					display_name: 'Alice Local Two',
+					join_time_seconds: 1700000200,
+					create_time_seconds: 1690000200
+				}
+			}
+		];
+		mockRemoteResult = {
+			users: Array.from({ length: 50 }, (_, idx) => ({
+				id: `r-${idx}`,
+				username: `alice_remote_${idx}`,
+				display_name: `Alice Remote ${idx}`
+			}))
+		};
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSearchQuery('alice');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		act(() => {
+			latestCtx.setSort('joinedMezon');
+		});
+
+		const initialOrder = ['l-1', 'l-2', ...Array.from({ length: 50 }, (_, idx) => `r-${idx}`)];
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(initialOrder);
+
+		mockProfileCache = {
+			'r-48': {
+				id: 'r-48',
+				clan_id: 'clan-1',
+				user: {
+					id: 'r-48',
+					username: 'alice_remote_48',
+					display_name: 'Alice Remote 48',
+					join_time_seconds: 1700000150,
+					create_time_seconds: 1690000050
+				}
+			},
+			'r-49': {
+				id: 'r-49',
+				clan_id: 'clan-1',
+				user: {
+					id: 'r-49',
+					username: 'alice_remote_49',
+					display_name: 'Alice Remote 49',
+					join_time_seconds: 1700000120,
+					create_time_seconds: 1690000150
+				}
+			}
+		};
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(initialOrder);
+		expect(latestCtx.filteredMembers[50].user?.create_time_seconds).toBe(1690000050);
+		expect(latestCtx.filteredMembers[51].user?.create_time_seconds).toBe(1690000150);
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.filteredMembers.slice(0, 4).map((m) => m.id)).toEqual(['l-1', 'r-49', 'r-48', 'l-2']);
+		expect(latestCtx.filteredMembers.slice(4).map((m) => m.id)).toEqual(Array.from({ length: 48 }, (_, idx) => `r-${idx}`));
+
+		mockRemoteResult = {
+			users: [
+				{ id: 'r-49', username: 'alice_remote_49', display_name: 'Alice Remote 49' },
+				{ id: 'r-48', username: 'alice_remote_48', display_name: 'Alice Remote 48' },
+				{ id: 'r-0', username: 'alice_remote_0', display_name: 'Alice Remote 0' }
+			]
+		};
+
+		act(() => {
+			latestCtx.setSearchQuery('alice_');
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['l-1', 'r-49', 'r-48', 'l-2', 'r-0']);
+
+		mockProfileCache = {
+			...mockProfileCache,
+			'r-0': {
+				id: 'r-0',
+				clan_id: 'clan-1',
+				user: {
+					id: 'r-0',
+					username: 'alice_remote_0',
+					display_name: 'Alice Remote 0',
+					join_time_seconds: 1700000050,
+					create_time_seconds: 1690000010
+				}
+			}
+		};
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['l-1', 'r-49', 'r-48', 'l-2', 'r-0']);
+		expect(latestCtx.filteredMembers[4].user?.join_time_seconds).toBe(1700000050);
+
+		mockTotalCount = 149;
+		mockRemoteResult = {
+			users: [
+				{ id: 'r-0', username: 'alice_remote_0', display_name: 'Alice Remote 0' },
+				{ id: 'r-48', username: 'alice_remote_48', display_name: 'Alice Remote 48' },
+				{ id: 'r-49', username: 'alice_remote_49', display_name: 'Alice Remote 49' }
+			]
+		};
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		await act(async () => {
+			jest.advanceTimersByTime(250);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['r-0', 'l-1', 'r-49', 'r-48', 'l-2']);
+
+		renderer.unmount();
+	});
+
+	it('keeps row order stable during partial profile hydration in usersClan for memberSince and roles sorting', async () => {
+		mockPartialProfileIds = {
+			'u-partial-a': true,
+			'u-partial-b': true
+		};
+		mockLocalMembers = [
+			{
+				id: 'u-dated',
+				clan_nick: 'Alice Dated',
+				role_id: ['r-1', 'r-2'],
+				user: { id: 'u-dated', username: 'alice_dated', display_name: 'Alice Dated', join_time_seconds: 1700000200 }
+			},
+			{
+				id: 'u-partial-a',
+				clan_nick: 'Alice Partial A',
+				user: { id: 'u-partial-a', username: 'alice_partial_a', display_name: 'Alice Partial A' }
+			},
+			{
+				id: 'u-partial-b',
+				clan_nick: 'Alice Partial B',
+				user: { id: 'u-partial-b', username: 'alice_partial_b', display_name: 'Alice Partial B' }
+			}
+		];
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-dated', 'u-partial-a', 'u-partial-b']);
+
+		mockPartialProfileIds = { 'u-partial-b': true };
+		mockLocalMembers = [
+			mockLocalMembers[0],
+			{
+				id: 'u-partial-a',
+				clan_nick: 'Alice Partial A',
+				role_id: ['r-1'],
+				user: { id: 'u-partial-a', username: 'alice_partial_a', display_name: 'Alice Partial A', join_time_seconds: 1700000050 }
+			},
+			mockLocalMembers[2]
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-dated', 'u-partial-a', 'u-partial-b']);
+		expect(latestCtx.filteredMembers[1].user?.join_time_seconds).toBe(1700000050);
+
+		act(() => {
+			latestCtx.setSort('roles');
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-partial-a', 'u-dated', 'u-partial-b']);
+
+		mockPartialProfileIds = undefined;
+		mockLocalMembers = [
+			mockLocalMembers[0],
+			mockLocalMembers[1],
+			{
+				id: 'u-partial-b',
+				clan_nick: 'Alice Partial B',
+				role_id: [],
+				user: { id: 'u-partial-b', username: 'alice_partial_b', display_name: 'Alice Partial B', join_time_seconds: 1700000010 }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-partial-a', 'u-dated', 'u-partial-b']);
+		expect(latestCtx.filteredMembers[2].role_id).toEqual([]);
+
+		act(() => {
+			latestCtx.setSort('roles');
+		});
+		expect(latestCtx.sortDirection).toBe('desc');
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-dated', 'u-partial-a', 'u-partial-b']);
+
+		renderer.unmount();
+	});
+
+	it('omits removed members and appends newly added members sorted among themselves without reshuffling existing rows', async () => {
+		mockLocalMembers = [
+			{
+				id: 'u-1',
+				clan_nick: 'One',
+				user: { id: 'u-1', username: 'one', display_name: 'One', join_time_seconds: 1700000100 }
+			},
+			{
+				id: 'u-2',
+				clan_nick: 'Two',
+				user: { id: 'u-2', username: 'two', display_name: 'Two', join_time_seconds: 1700000300 }
+			},
+			{
+				id: 'u-3',
+				clan_nick: 'Three',
+				user: { id: 'u-3', username: 'three', display_name: 'Three' }
+			}
+		];
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+
+		act(() => {
+			latestCtx.setSort('memberSince');
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-1', 'u-2', 'u-3']);
+
+		mockLocalMembers = [
+			mockLocalMembers[0],
+			{
+				id: 'u-3',
+				clan_nick: 'Three',
+				user: { id: 'u-3', username: 'three', display_name: 'Three', join_time_seconds: 1700000050 }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-1', 'u-3']);
+
+		mockLocalMembers = [
+			...mockLocalMembers,
+			{
+				id: 'u-4',
+				clan_nick: 'Four',
+				user: { id: 'u-4', username: 'four', display_name: 'Four', join_time_seconds: 1700000200 }
+			},
+			{
+				id: 'u-5',
+				clan_nick: 'Five',
+				user: { id: 'u-5', username: 'five', display_name: 'Five', join_time_seconds: 1700000010 }
+			},
+			{
+				id: 'u-6',
+				clan_nick: 'Six',
+				user: { id: 'u-6', username: 'six', display_name: 'Six' }
+			}
+		];
+
+		act(() => {
+			renderer.update(
+				<MemberProvider>
+					<Probe />
+				</MemberProvider>
+			);
+		});
+		expect(latestCtx.filteredMembers.map((m) => m.id)).toEqual(['u-1', 'u-3', 'u-5', 'u-4', 'u-6']);
 
 		renderer.unmount();
 	});

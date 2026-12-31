@@ -54,6 +54,17 @@ interface MemberContextType {
 	isSearching?: boolean;
 }
 
+type SortOrderSnapshot = {
+	clanId: string | null | undefined;
+	queryKey: string;
+	remoteSearchActive: boolean;
+	remoteState: { key: string; users: ApiMentionUser[] };
+	sortField: SortField;
+	sortDirection: SortDirection;
+	sortVersion: number;
+	orderedIds: string[];
+};
+
 const MemberContext = createContext<MemberContextType | undefined>(undefined);
 
 const getMemberDateSeconds = (member: UsersClanEntity, field: 'memberSince' | 'joinedMezon'): number | null => {
@@ -121,6 +132,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	const [searchQuery, setSearchQuery] = useState('');
 	const [sortField, setSortField] = useState<SortField | null>(null);
 	const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+	const [sortVersion, setSortVersion] = useState(0);
 	const [remoteState, setRemoteState] = useState<{ key: string; users: ApiMentionUser[] }>({ key: '', users: [] });
 	const [isSearching, setIsSearching] = useState(false);
 	const [refreshNonce, setRefreshNonce] = useState(0);
@@ -130,19 +142,20 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 	const seqRef = useRef(0);
 	const prevClanIdRef = useRef(currentClanId);
 	const prevTotalRef = useRef(totalClanMembers);
+	const sortOrderRef = useRef<SortOrderSnapshot | null>(null);
 
 	useEffect(() => {
 		if (prevClanIdRef.current !== currentClanId) {
 			prevClanIdRef.current = currentClanId;
 			prevTotalRef.current = totalClanMembers;
 			cacheRef.current.clear();
-			setRemoteState({ key: '', users: [] });
+			setRemoteState((prev) => (prev.key === '' && prev.users.length === 0 ? prev : { key: '', users: [] }));
 			setIsSearching(false);
 			return;
 		}
 		if (totalClanMembers < prevTotalRef.current) {
 			cacheRef.current.clear();
-			setRemoteState({ key: '', users: [] });
+			setRemoteState((prev) => (prev.key === '' && prev.users.length === 0 ? prev : { key: '', users: [] }));
 			setRefreshNonce((n) => n + 1);
 		}
 		prevTotalRef.current = totalClanMembers;
@@ -163,7 +176,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 			queryCharLen > MAX_REMOTE_QUERY_CHARS ||
 			Date.now() < unsupportedUntilRef.current
 		) {
-			setRemoteState({ key: '', users: [] });
+			setRemoteState((prev) => (prev.key === '' && prev.users.length === 0 ? prev : { key: '', users: [] }));
 			setIsSearching(false);
 			return;
 		}
@@ -231,7 +244,9 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 		return map;
 	}, [usersWithPrioritizeName]);
 
-	const filteredMembers = useMemo(() => {
+	const remoteSearchActive = remoteSearchEnabled && queryCharLen >= MIN_REMOTE_QUERY_CHARS;
+
+	const { combined, unhydratedIds } = useMemo(() => {
 		const foldedQuery = foldSearchText(trimmedQuery);
 
 		const localFiltered = foldedQuery
@@ -244,17 +259,17 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 				})
 			: usersWithPrioritizeName;
 
-		const unhydratedIds = new Set<string>();
+		const nextUnhydratedIds = new Set<string>();
 		if (partialProfileIds) {
 			for (const member of localFiltered) {
 				if (member.id && partialProfileIds[member.id]) {
-					unhydratedIds.add(member.id);
+					nextUnhydratedIds.add(member.id);
 				}
 			}
 		}
 
-		let combined: Array<UsersClanEntity & { prioritizeName?: string }> = localFiltered;
-		if (remoteSearchEnabled && queryCharLen >= MIN_REMOTE_QUERY_CHARS && remoteState.users.length > 0) {
+		let nextCombined: Array<UsersClanEntity & { prioritizeName?: string }> = localFiltered;
+		if (remoteSearchActive && remoteState.users.length > 0) {
 			const activeRemote =
 				remoteState.key === queryKey ? remoteState.users : remoteState.users.filter((user) => matchesMentionUser(user, foldedQuery));
 			if (activeRemote.length > 0) {
@@ -266,7 +281,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 					const existing = usersClanById.get(remoteUser.id);
 					if (existing) {
 						if (partialProfileIds?.[existing.id]) {
-							unhydratedIds.add(existing.id);
+							nextUnhydratedIds.add(existing.id);
 						}
 						appended.push(existing);
 					} else {
@@ -281,7 +296,7 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 								)
 							});
 						} else {
-							unhydratedIds.add(remoteUser.id);
+							nextUnhydratedIds.add(remoteUser.id);
 							appended.push({
 								id: remoteUser.id,
 								clan_id: currentClanId ?? undefined,
@@ -303,16 +318,12 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 					}
 				}
 				if (appended.length > 0) {
-					combined = [...localFiltered, ...appended];
+					nextCombined = [...localFiltered, ...appended];
 				}
 			}
 		}
 
-		if (!sortField) {
-			return combined;
-		}
-
-		return [...combined].sort((a, b) => compareMembers(a, b, sortField, sortDirection, unhydratedIds));
+		return { combined: nextCombined, unhydratedIds: nextUnhydratedIds };
 	}, [
 		usersWithPrioritizeName,
 		usersClanById,
@@ -320,15 +331,92 @@ export const MemberProvider = ({ children }: { children: React.ReactNode }) => {
 		partialProfileIds,
 		trimmedQuery,
 		queryKey,
-		queryCharLen,
-		remoteSearchEnabled,
+		remoteSearchActive,
 		remoteState,
-		currentClanId,
-		sortField,
-		sortDirection
+		currentClanId
 	]);
 
+	const { filteredMembers, nextSortOrder } = useMemo(() => {
+		if (!sortField) {
+			return { filteredMembers: combined, nextSortOrder: null as SortOrderSnapshot | null };
+		}
+
+		const prevOrder = sortOrderRef.current;
+		const canKeepOrder =
+			prevOrder !== null &&
+			prevOrder.clanId === currentClanId &&
+			prevOrder.queryKey === queryKey &&
+			prevOrder.remoteSearchActive === remoteSearchActive &&
+			prevOrder.remoteState === remoteState &&
+			prevOrder.sortField === sortField &&
+			prevOrder.sortDirection === sortDirection &&
+			prevOrder.sortVersion === sortVersion;
+
+		if (!canKeepOrder) {
+			const sorted = [...combined].sort((a, b) => compareMembers(a, b, sortField, sortDirection, unhydratedIds));
+			return {
+				filteredMembers: sorted,
+				nextSortOrder: {
+					clanId: currentClanId,
+					queryKey,
+					remoteSearchActive,
+					remoteState,
+					sortField,
+					sortDirection,
+					sortVersion,
+					orderedIds: sorted.map((member) => member.id).filter(Boolean)
+				}
+			};
+		}
+
+		const combinedById = new Map<string, UsersClanEntity & { prioritizeName?: string }>();
+		for (const member of combined) {
+			if (member.id) {
+				combinedById.set(member.id, member);
+			}
+		}
+
+		const ordered: Array<UsersClanEntity & { prioritizeName?: string }> = [];
+		const seen = new Set<string>();
+		for (const id of prevOrder.orderedIds) {
+			if (!id || seen.has(id)) continue;
+			const member = combinedById.get(id);
+			if (member) {
+				ordered.push(member);
+				seen.add(id);
+			}
+		}
+
+		const added = combined.filter((member) => !member.id || !seen.has(member.id));
+		if (added.length > 0) {
+			added.sort((a, b) => compareMembers(a, b, sortField, sortDirection, unhydratedIds));
+			ordered.push(...added);
+		}
+
+		const sameOrder = added.length === 0 && ordered.length === prevOrder.orderedIds.length;
+		return {
+			filteredMembers: ordered,
+			nextSortOrder: sameOrder
+				? prevOrder
+				: {
+						clanId: currentClanId,
+						queryKey,
+						remoteSearchActive,
+						remoteState,
+						sortField,
+						sortDirection,
+						sortVersion,
+						orderedIds: ordered.map((member) => member.id).filter(Boolean)
+					}
+		};
+	}, [combined, unhydratedIds, currentClanId, queryKey, remoteSearchActive, remoteState, sortField, sortDirection, sortVersion]);
+
+	useEffect(() => {
+		sortOrderRef.current = nextSortOrder;
+	}, [nextSortOrder]);
+
 	const setSort = (field: SortField) => {
+		setSortVersion((prev) => prev + 1);
 		if (sortField === field) {
 			setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
 			return;
