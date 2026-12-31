@@ -53,6 +53,7 @@ import {
 	forceMeasure,
 	isAnimatingScroll,
 	isBackgroundModeActive,
+	isDMStreamMode,
 	requestForcedReflow,
 	requestMeasure,
 	resetScroll,
@@ -118,6 +119,7 @@ type ChannelMessagesProps = {
 	isTopicBox?: boolean;
 	topicId?: string;
 	isDM?: boolean;
+	isBlocked?: boolean;
 	isPrivate?: number;
 };
 
@@ -222,6 +224,7 @@ function ChannelMessages({
 	isThreadBox = false,
 	isTopicBox,
 	isDM,
+	isBlocked,
 	topicId,
 	isPrivate
 }: ChannelMessagesProps) {
@@ -462,6 +465,7 @@ function ChannelMessages({
 				<DMMessageWrapper channelId={channelId}>
 					<ChatMessageList
 						key={effectiveChannelId}
+						isBlocked={isBlocked}
 						messageIds={messageIds}
 						chatRef={chatRef}
 						isLoadingMoreBottomRef={isLoadingMoreBottomRef}
@@ -702,6 +706,7 @@ type ChatMessageListProps = {
 	idMessageNotified: string;
 	avatarDM?: string;
 	username?: string;
+	isBlocked?: boolean;
 	isPrivate?: number;
 	channelId: string;
 	topicId?: string;
@@ -768,6 +773,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 		anchorIdRef,
 		anchorTopRef,
 		setAnchor,
+		isBlocked,
 		isPrivate,
 		onScrollDownToggle,
 		onNotchToggle,
@@ -1203,7 +1209,9 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 		const quickReaction = useQuickReactionEmoji();
 		const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
 		const isBanned = useAppSelector((state) => selectBanMeInChannel(state, channelId));
-		const canQuickReact = isQuickReactionEnabled && !!quickReaction?.id && !isBanned && !hasMoreBottom;
+		const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], channelId);
+		const canReact = isDMStreamMode(mode) ? !isBlocked : canSendMessage;
+		const canQuickReact = isQuickReactionEnabled && !!quickReaction?.id && canReact && !isBanned && !hasMoreBottom;
 		const quickReactionCandidateId = canQuickReact ? getQuickReactionCandidateId(entities, messageIds, user?.user?.id) : undefined;
 		const [settledQuickReactionId, setSettledQuickReactionId] = useState(quickReactionCandidateId);
 		const isQuickReactionSettled =
@@ -1225,8 +1233,6 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 				resetScroll(container, container.scrollHeight);
 			}
 		}, [chatRef, quickReactionTargetId]);
-
-		const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], channelId);
 
 		const { showMessageContextMenu, selectedMessageId } = useMessageContextMenu();
 		const manualUnreadMessageId = useAppSelector((state) => selectManualUnreadMessageId(state, effectiveChannelId));
@@ -1366,7 +1372,8 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 			prev.idMessageNotified === curr.idMessageNotified &&
 			prev.appearanceTheme === curr.appearanceTheme &&
 			prev.avatarDM === curr.avatarDM &&
-			prev.channelLabel === curr.channelLabel
+			prev.channelLabel === curr.channelLabel &&
+			prev.isBlocked === curr.isBlocked
 		);
 	}
 );
@@ -1374,7 +1381,11 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 const MemoizedChannelMessages = memo(
 	ChannelMessages,
 	(prev, cur) =>
-		prev.channelId === cur.channelId && prev.topicId === cur.topicId && prev.avatarDM === cur.avatarDM && prev.channelLabel === cur.channelLabel
+		prev.channelId === cur.channelId &&
+		prev.topicId === cur.topicId &&
+		prev.avatarDM === cur.avatarDM &&
+		prev.channelLabel === cur.channelLabel &&
+		prev.isBlocked === cur.isBlocked
 ) as unknown as typeof ChannelMessages & {
 	Skeleton: typeof ChannelMessages.Skeleton;
 };

@@ -356,6 +356,7 @@ const DirectMessage = () => {
 									<ChannelMessages
 										clanId="0"
 										isDM={true}
+										isBlocked={isBlocked}
 										channelId={resolvedDirectId}
 										isPrivate={currentDmGroup?.channel_private}
 										channelLabel={currentDmGroup?.channel_label}
