@@ -316,31 +316,6 @@
 		"message": "¡Estás enviando mensajes muy rápido!",
 		"button": "Entrar a la zona chill"
 	},
-	"appDirectory": {
-		"title": "Directorio de Apps",
-		"heading": "Personaliza tu clan con Apps",
-		"searchPlaceholder": "Busca miles de apps",
-		"enterToSearch": "ENTER para buscar",
-		"learnMore": "Saber más",
-		"viewApp": "Ver app",
-		"categories": {
-			"all": "Todos",
-			"entertainment": "Entretenimiento",
-			"games": "Juegos",
-			"moderation": "Moderación y Herramientas",
-			"social": "Social",
-			"utilities": "Utilidades"
-		},
-		"featured": {
-			"listenTogether": "Escuchar juntos",
-			"rythm": "Rythm",
-			"description": "Escucha música con tus amigos en cualquier lugar en Mezon."
-		},
-		"footer": {
-			"title": "¿Nuevas apps?",
-			"description": "¡Revisa nuestra guía de inicio para familiarizarte con todo lo cool que pueden hacer las apps!"
-		}
-	},
 	"login": {
 		"welcomeBack": "BIENVENIDO DE NUEVO",
 		"gladToMeetAgain": "¡Qué gusto verte de nuevo!",

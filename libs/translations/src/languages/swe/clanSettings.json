@@ -66,15 +66,6 @@
 		"anoDesc": "Hinder användare från att använda anonym-läge",
 		"privateWelcome": "Välkomstkanalen har ställts in som en privat kanal."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Gaming Companion Applikationer",
-			"popularTrending": "Populära & Trendande Applikationer",
-			"serverMiniGames": "Server Mini-Games",
-			"rolePlayingFavorites": "Rollspelsfavoriter"
-		},
-		"inServers": "i {{count}} servrar"
-	},
 	"emoji": {
 		"uploadInstructions": "UPPLADDNINGSGUID",
 		"title": "Uttryck",

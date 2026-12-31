@@ -66,15 +66,6 @@
 		"anoDesc": "Кулланучыларга аноним режимны куллануны тыю.",
 		"privateWelcome": "Сәламләү каналы шәхси канал итеп көйләнде."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Уен кушымталары",
-			"popularTrending": "Популяр кушымталар",
-			"serverMiniGames": "Клан мини-уеннары",
-			"rolePlayingFavorites": "Клан роль уеннары"
-		},
-		"inServers": "{{count}} кланда"
-	},
 	"emoji": {
 		"uploadInstructions": "ЙӨКЛӘҮ КҮРСӘТМӘЛӘРЕ",
 		"title": "Эмодзилар",

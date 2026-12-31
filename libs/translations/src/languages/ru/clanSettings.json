@@ -66,15 +66,6 @@
 		"anoDesc": "Запрещать пользователям использовать анонимный режим.",
 		"privateWelcome": "Приветственный канал был настроен как приватный канал."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Игровые приложения",
-			"popularTrending": "Популярные приложения",
-			"serverMiniGames": "Мини-игры клана",
-			"rolePlayingFavorites": "Ролевые игры клана"
-		},
-		"inServers": "в {{count}} кланах"
-	},
 	"emoji": {
 		"uploadInstructions": "ИНСТРУКЦИИ ПО ЗАГРУЗКЕ",
 		"title": "Эмодзи",

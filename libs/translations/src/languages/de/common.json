@@ -316,31 +316,6 @@
 		"message": "Du sendest Nachrichten zu schnell!",
 		"button": "Modus zur Entspannung aktivieren"
 	},
-	"appDirectory": {
-		"title": "App-Verzeichnis",
-		"heading": "Personalisiere deinen Clan mit Apps",
-		"searchPlaceholder": "Tausende von Apps durchsuchen",
-		"enterToSearch": "'ENTER' zum Suchen",
-		"learnMore": "Mehr erfahren",
-		"viewApp": "App ansehen",
-		"categories": {
-			"all": "Alle",
-			"entertainment": "Unterhaltung",
-			"games": "Spiele",
-			"moderation": "Moderation & Tools",
-			"social": "Soziales",
-			"utilities": "Tools"
-		},
-		"featured": {
-			"listenTogether": "Gemeinsam hören",
-			"rythm": "Rythm",
-			"description": "Höre Musik gemeinsam mit deinen Freunden, wo auch immer du auf Mezon bist."
-		},
-		"footer": {
-			"title": "Neu bei den Apps?",
-			"description": "Schau dir die Anleitung an, um alle großartigen Funktionen der Apps kennenzulernen!"
-		}
-	},
 	"login": {
 		"welcomeBack": "WILLKOMMEN ZURÜCK",
 		"gladToMeetAgain": "Schön, dich wiederzusehen!",
