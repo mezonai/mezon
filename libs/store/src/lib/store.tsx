@@ -148,7 +148,6 @@ const persistedAppReducer = persistReducer(
 			'isFromFcmMobile',
 			'hasInternetMobile',
 			'isShowChatStream',
-			'chatStreamWidth',
 			'isShowCanvas',
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
