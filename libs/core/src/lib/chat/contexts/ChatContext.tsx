@@ -441,7 +441,9 @@ const ChatContextProvider: React.FC<ChatContextProviderProps> = ({ children, isM
 						clan_id: voice.clan_id,
 						user_id: voice.user_id,
 						user_name: voice.participant,
-						user_avatar: voice.last_screenshot
+						user_avatar: voice.last_screenshot,
+						peer_id: voice.peer_id,
+						device_type: voice.device_type
 					})
 				);
 			}

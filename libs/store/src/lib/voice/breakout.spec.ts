@@ -219,6 +219,20 @@ describe('breakout domain logic', () => {
 				'202': [],
 				'203': []
 			});
+			expect(
+				voiceMembersByChannelId({
+					'201': {
+						ids: ['61:desktop', '61:mobile', '62:desktop'],
+						entities: {
+							'61:desktop': { user_id: '61' },
+							'61:mobile': { user_id: '61' },
+							'62:desktop': { user_id: '62' }
+						}
+					}
+				})
+			).toEqual({
+				'201': ['61', '62']
+			});
 			expect(voiceMembersByChannelId(undefined)).toEqual({});
 		});
 	});

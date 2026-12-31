@@ -111,6 +111,7 @@ export const mergeRemotePeerState = (participant: SfuRemoteMedia, peer: SfuPeer)
 		...current,
 		peerId,
 		userId: peer.user_id ?? current.userId,
+		deviceType: peer.device_type ?? current.deviceType,
 		role: peer.role ?? current.role,
 		cameraRequested: peer.camera_requested ?? current.cameraRequested,
 		cameraActive: peer.camera_active ?? current.cameraActive,
