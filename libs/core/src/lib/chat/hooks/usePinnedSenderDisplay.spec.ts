@@ -173,4 +173,160 @@ describe('usePinnedSenderDisplay', () => {
 			displayAvatar: 'pin.jpg'
 		});
 	});
+
+	it.each([ChannelStreamMode.STREAM_MODE_CHANNEL, ChannelStreamMode.STREAM_MODE_THREAD, undefined])(
+		'prefers channel member nickname and clan avatar over loaded message username and general avatar for mode %s',
+		(mode) => {
+			expect(
+				renderPin({
+					mode,
+					senderId: 'channel-only',
+					message: { username: 'msg-user', display_name: 'msg-display', avatar: 'msg-general.jpg' },
+					pinAvatar: 'pin-clan.jpg',
+					pinUsername: 'pin-clan-name'
+				})
+			).toMatchObject({
+				displayName: 'Channel Nick',
+				displayAvatar: 'channel-clan.jpg'
+			});
+		}
+	);
+
+	it.each([ChannelStreamMode.STREAM_MODE_CHANNEL, ChannelStreamMode.STREAM_MODE_THREAD, undefined])(
+		'prefers pin clan profile over loaded message username and general avatar when members are missing for mode %s',
+		(mode) => {
+			expect(
+				renderPin({
+					mode,
+					senderId: 'left-channel',
+					message: { username: 'msg-user', display_name: 'msg-display', avatar: 'msg-general.jpg' },
+					pinAvatar: 'pin-clan.jpg',
+					pinUsername: 'pin-clan-name'
+				})
+			).toMatchObject({
+				displayName: 'pin-clan-name',
+				displayAvatar: 'pin-clan.jpg'
+			});
+			expect(
+				renderPin({
+					mode,
+					senderId: 'left-channel',
+					message: { username: 'msg-user', display_name: 'msg-display', avatar: 'msg-general.jpg' }
+				})
+			).toMatchObject({
+				displayName: 'msg-display',
+				displayAvatar: 'msg-general.jpg'
+			});
+			expect(
+				renderPin({
+					mode,
+					senderId: 'left-channel',
+					message: { username: 'msg-user', avatar: 'msg-general.jpg' }
+				})
+			).toMatchObject({
+				displayName: 'msg-user',
+				displayAvatar: 'msg-general.jpg'
+			});
+		}
+	);
+
+	it('prefers loaded clan member profile over loaded message username and general avatar', () => {
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'other',
+				message: { username: 'msg-user', display_name: 'msg-display', avatar: 'msg-general.jpg' },
+				pinAvatar: 'pin-clan.jpg',
+				pinUsername: 'pin-clan-name'
+			})
+		).toMatchObject({
+			displayName: 'Current Clan Nick',
+			displayAvatar: 'current-clan.jpg'
+		});
+	});
+
+	it('keeps message clan_nick and clan_avatar ahead of channel member profile', () => {
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'channel-only',
+				message: {
+					clan_nick: 'Msg Clan Nick',
+					display_name: 'msg-display',
+					username: 'msg-user',
+					clan_avatar: 'msg-clan.jpg',
+					avatar: 'msg-general.jpg'
+				},
+				pinAvatar: 'pin-clan.jpg',
+				pinUsername: 'pin-clan-name'
+			})
+		).toMatchObject({
+			displayName: 'Msg Clan Nick',
+			displayAvatar: 'msg-clan.jpg'
+		});
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'other',
+				message: {
+					clan_nick: 'Msg Clan Nick',
+					display_name: 'msg-display',
+					username: 'msg-user',
+					clan_avatar: 'msg-clan.jpg',
+					avatar: 'msg-general.jpg'
+				},
+				pinAvatar: 'pin-clan.jpg',
+				pinUsername: 'pin-clan-name'
+			})
+		).toMatchObject({
+			displayName: 'Msg Clan Nick',
+			displayAvatar: 'current-clan.jpg'
+		});
+	});
+
+	it('keeps anonymous pin order unchanged when message is loaded', () => {
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'channel-only',
+				isAnonymous: true,
+				message: { username: 'AnonMsg', avatar: 'anon-msg.jpg' },
+				pinAvatar: 'pin-clan.jpg',
+				pinUsername: 'pin-clan-name'
+			})
+		).toMatchObject({
+			displayName: 'AnonMsg',
+			displayAvatar: 'anon-msg.jpg'
+		});
+		expect(
+			renderPin({
+				mode: ChannelStreamMode.STREAM_MODE_CHANNEL,
+				senderId: 'anonymous',
+				message: { username: '', avatar: '' },
+				pinAvatar: 'pin-clan.jpg',
+				pinUsername: 'pin-clan-name'
+			})
+		).toMatchObject({
+			displayName: 'Anonymous',
+			displayAvatar: ''
+		});
+	});
+
+	it.each([ChannelStreamMode.STREAM_MODE_DM, ChannelStreamMode.STREAM_MODE_GROUP])(
+		'keeps direct mode %i order unchanged when message is loaded',
+		(mode) => {
+			expect(
+				renderPin({
+					mode,
+					senderId: 'channel-only',
+					message: { username: 'dm-msg-user', avatar: 'dm-msg.jpg' },
+					pinAvatar: 'pin.jpg',
+					pinUsername: 'pin-name'
+				})
+			).toMatchObject({
+				displayName: 'dm-msg-user',
+				displayAvatar: 'dm-msg.jpg'
+			});
+		}
+	);
 });

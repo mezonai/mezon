@@ -56,13 +56,18 @@ export function usePinnedSenderDisplay({
 			return nameFromMessage || directName || namePriority || pinUsername || '';
 		}
 
-		return nameFromMessage || namePriority || channelMemberName || pinUsername || '';
+		if (isAnonymous) {
+			return nameFromMessage || namePriority || pinUsername || '';
+		}
+
+		return message?.clan_nick || namePriority || channelMemberName || pinUsername || message?.display_name || message?.username || '';
 	}, [
 		message?.clan_nick,
 		message?.display_name,
 		message?.username,
 		senderId,
 		isDirectMode,
+		isAnonymous,
 		directName,
 		namePriority,
 		channelMemberName,
@@ -76,7 +81,7 @@ export function usePinnedSenderDisplay({
 		if (isDirectMode) {
 			return groupAvatar || priorityAvatar || message?.avatar || pinAvatar || '';
 		}
-		return priorityAvatar || channelMemberAvatar || message?.clan_avatar || message?.avatar || pinAvatar || '';
+		return priorityAvatar || message?.clan_avatar || channelMemberAvatar || pinAvatar || message?.avatar || '';
 	}, [isAnonymous, isDirectMode, groupAvatar, message?.avatar, message?.clan_avatar, pinAvatar, priorityAvatar, channelMemberAvatar]);
 
 	return {
