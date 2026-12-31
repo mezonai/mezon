@@ -320,7 +320,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 			)}
 			{!canSendMessage ? (
 				<div
-					className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 py-2 pl-2 w-widthInputViewChannelPermission rounded one-line"
+					className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded truncate"
 					data-e2e={generateE2eId('chat.message_box.input.no_permission')}
 				>
 					{canSendMessage === false && t('noPermissionToSendMessage')}

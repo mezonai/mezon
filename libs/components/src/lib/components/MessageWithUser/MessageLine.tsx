@@ -63,7 +63,6 @@ interface RenderContentProps {
 	isAnonymous?: boolean;
 	topicId?: string;
 	onCloseTooltip?: () => void;
-	quickReaction?: React.ReactNode;
 }
 
 export interface ElementToken {
@@ -179,10 +178,9 @@ type InvitePreviewCardProps = {
 	invite: Extract<MezonInviteLink, { kind: 'clan' }>;
 	element: ElementToken;
 	url: string;
-	quickReaction?: React.ReactNode;
 };
 
-const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePreviewCardProps) => {
+const InvitePreviewCard = ({ element, url, invite }: InvitePreviewCardProps) => {
 	const { t } = useTranslation('linkMessageInvite');
 	const dispatch = useAppDispatch();
 	const location = useLocation();
@@ -279,11 +277,10 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 	if (isInvalidInvite) {
 		const invalidInviteMessage = element.description || t('invalidInvite.message');
 		return (
-			<div className="relative flex flex-col gap-0.5 max-w-[350px]">
+			<div className="flex flex-col gap-0.5 max-w-[350px]">
 				<div className="mz-glass-surface relative rounded-lg p-2.5 border border-red-400/30 bg-theme-setting-nav">
 					<p className="text-sm text-red-300">{invalidInviteMessage}</p>
 				</div>
-				{quickReaction}
 			</div>
 		);
 	}
@@ -307,16 +304,15 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 
 	if (invite.qrValue) {
 		return (
-			<div className="relative w-full max-w-[350px] rounded-2xl bg-item-theme p-4">
+			<div className="w-full max-w-[350px] rounded-2xl bg-item-theme p-4">
 				<QrLinkPreview invite={invite} title={clanTitle} image={clanImage} memberCount={element.member_count} />
 				{joinControls}
-				{quickReaction}
 			</div>
 		);
 	}
 
 	return (
-		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
+		<div className="flex flex-col gap-0.5 max-w-[350px]">
 			<div className="mz-glass-surface relative rounded-2xl overflow-hidden border border-theme-primary bg-item-theme">
 				<div className="h-[76px] relative overflow-hidden bg-theme-setting-nav bg-theme-chat">
 					{element.banner ? (
@@ -362,7 +358,6 @@ const InvitePreviewCard = ({ element, url, invite, quickReaction }: InvitePrevie
 					{joinControls}
 				</div>
 			</div>
-			{quickReaction}
 		</div>
 	);
 };
@@ -442,15 +437,14 @@ const MessageLineComponent = ({
 	senderId,
 	isAnonymous = senderId === NX_CHAT_APP_ANNONYMOUS_USER_ID,
 	topicId,
-	onCloseTooltip,
-	quickReaction
+	onCloseTooltip
 }: RenderContentProps) => {
 	const { t: translate } = useTranslation('common');
 	mode = mode ?? ChannelStreamMode.STREAM_MODE_CHANNEL;
 	const { t, mentions, hg, ej, mk, lk, vk, lky } = content || {};
 	const [revealedSpoilers, setRevealedSpoilers] = useState<number[]>([]);
 
-	const { styleTokens, mkm, elements, prefixMaxEnd } = useMemo(() => {
+	const { styleTokens, elements, prefixMaxEnd } = useMemo(() => {
 		const nextStyleTokens = Array.isArray(mk) ? mk.filter((item) => isInlineStyleType(item.type)) : [];
 		const hgm = Array.isArray(hg) ? hg.map((item) => ({ ...item, kindOf: ETokenMessage.HASHTAGS })) : [];
 		const ejm = Array.isArray(ej) ? ej.map((item) => ({ ...item, kindOf: ETokenMessage.EMOJIS })) : [];
@@ -490,7 +484,7 @@ const MessageLineComponent = ({
 			if (end > maxEnd) maxEnd = end;
 			nextPrefixMaxEnd[i] = maxEnd;
 		}
-		return { styleTokens: nextStyleTokens, mkm: nextMkm, elements: nextElements, prefixMaxEnd: nextPrefixMaxEnd };
+		return { styleTokens: nextStyleTokens, elements: nextElements, prefixMaxEnd: nextPrefixMaxEnd };
 	}, [mk, hg, ej, lk, lky, vk, mentions, isAnonymous, t]);
 
 	const isDeletedMessage = code === TypeMessage.ChatRemove || t === 'Original message was deleted';
@@ -504,24 +498,6 @@ const MessageLineComponent = ({
 		const linkElements = elements.filter((el) => el.kindOf === ETokenMessage.MARKDOWNS && isLinkMarkdownType(el.type));
 		return findNamedLinks(t, linkElements, elements);
 	}, [t, elements]);
-	const isQuickReactionAtEnd = !!quickReaction && !isEditted;
-	const trailingOgpStart =
-		isQuickReactionAtEnd && !isSending
-			? mkm.find((item) => item.type === EBacktickType.OGP_PREVIEW && (item.s ?? 0) >= (t?.length ?? 0))?.s
-			: undefined;
-	const trailingSocialStart =
-		isQuickReactionAtEnd && trailingOgpStart === undefined
-			? mkm.find(
-					(item) =>
-						(item.type === EBacktickType.LINKYOUTUBE ||
-							item.type === EBacktickType.LINKFACEBOOK ||
-							item.type === EBacktickType.LINKTIKTOK) &&
-						!namedLinks.has(item.s ?? 0) &&
-						!t?.slice(item.e ?? 0).trim()
-				)?.s
-			: undefined;
-	const isQuickReactionInCard = trailingOgpStart !== undefined || trailingSocialStart !== undefined;
-	const cardQuickReaction = isQuickReactionInCard ? <span className="absolute right-4 bottom-0 w-0 h-0">{quickReaction}</span> : undefined;
 	const wrapWithStyle = (node: React.ReactNode, style: InlineStyleFlags, key: string): React.ReactNode => {
 		let wrapped = node;
 		if (style.strike) {
@@ -620,7 +596,10 @@ const MessageLineComponent = ({
 				const contentHasChannelLink = contentInElement?.includes(basePath) && contentInElement?.includes('/channels/');
 				let componentToRender: React.ReactNode = null;
 
-				const ids = extractIdsFromUrl(contentInElement as string);
+				const appOrigin = process.env.NX_CHAT_APP_REDIRECT_URI;
+				const isJumpLink = /[?&](messageId|topicId)=/.test(contentInElement || '');
+				const isNamedJumpLink = isJumpLink && namedLinks.has(s);
+				const ids = !isNamedJumpLink && contentInElement?.startsWith(`${appOrigin}${basePath}`) ? extractIdsFromUrl(contentInElement) : null;
 
 				if (ids) {
 					const { clanId, channelId, canvasId } = ids;
@@ -649,7 +628,7 @@ const MessageLineComponent = ({
 								isJumMessageEnabled={isJumMessageEnabled}
 							/>
 						);
-					} else if (!isCanvas && contentHasChannelLink && !/[?&](messageId|topicId)=/.test(contentInElement || '')) {
+					} else if (!isCanvas && contentHasChannelLink) {
 						const isSentForThisLink =
 							(!element.clanId || element.clanId === clanId) && (!element.channelId || element.channelId === channelId);
 						componentToRender = (
@@ -658,15 +637,39 @@ const MessageLineComponent = ({
 								isTokenClickAble={isTokenClickAble}
 								isJumMessageEnabled={isJumMessageEnabled}
 								channelHashtagId={channelId}
-								channelLabel={(isSentForThisLink && element.channelLabel) || contentInElement}
+								channelLabel={
+									(isSentForThisLink && element.channelLabel) || (isJumpLink ? translate('channelLabel') : contentInElement)
+								}
 								channelType={isSentForThisLink ? element.channelType : undefined}
 								clanId={clanId}
 								parentId={isSentForThisLink ? element.parentId : undefined}
 								channelId={channelId}
 								isLink={true}
+								linkUrl={isJumpLink ? contentInElement : undefined}
+								messageId={messageId}
 							/>
 						);
 					}
+				}
+
+				const directLink =
+					!isNamedJumpLink &&
+					/[?&]messageId=/.test(contentInElement || '') &&
+					contentInElement?.startsWith(`${appOrigin}/chat/direct/message/`)
+						? contentInElement.match(/\/chat\/direct\/message\/(\d+)\/(\d+)\?/)
+						: null;
+				if (directLink) {
+					componentToRender = (
+						<ChannelHashtag
+							key={`${keyPrefix}linkDirect${s}-${messageId}`}
+							isTokenClickAble={isTokenClickAble}
+							isJumMessageEnabled={isJumMessageEnabled}
+							channelHashtagId={directLink[1]}
+							directType={Number(directLink[2])}
+							linkUrl={contentInElement}
+							messageId={messageId}
+						/>
+					);
 				}
 
 				const namedLink = !componentToRender ? namedLinks.get(s) : undefined;
@@ -748,7 +751,6 @@ const MessageLineComponent = ({
 						typeOfBacktick={element.type}
 						messageId={messageId}
 						onContextMenu={onContextMenu}
-						quickReaction={s === trailingSocialStart ? cardQuickReaction : undefined}
 					/>
 				);
 				rangeNodes.push(wrapWithStyle(linkNode, styleAt(styleTokens, s, e), `${keyPrefix}link-${s}-${messageId}`));
@@ -871,16 +873,9 @@ const MessageLineComponent = ({
 					if (!isSending && !isReply) {
 						const url = element.url || '';
 						const invite = parseMezonInviteUrl(url);
-						const ogpQuickReaction = s === trailingOgpStart ? cardQuickReaction : undefined;
 						if (invite?.kind === 'clan') {
 							rangeNodes.push(
-								<InvitePreviewCard
-									invite={invite}
-									key={`${keyPrefix}invite-${s}-${messageId}`}
-									element={element}
-									url={url}
-									quickReaction={ogpQuickReaction}
-								/>
+								<InvitePreviewCard invite={invite} key={`${keyPrefix}invite-${s}-${messageId}`} element={element} url={url} />
 							);
 						} else {
 							rangeNodes.push(
@@ -895,7 +890,6 @@ const MessageLineComponent = ({
 									messageId={messageId}
 									topicId={topicId}
 									isSearchMessage={isSearchMessage}
-									quickReaction={ogpQuickReaction}
 								/>
 							);
 						}
@@ -944,38 +938,13 @@ const MessageLineComponent = ({
 	};
 	const content2 = (() => {
 		const textLen = t?.length ?? 0;
-		const contentEnd = elements.reduce(
-			(end, element) => ((element.s ?? 0) < end && (element.e ?? 0) > end ? (element.e ?? 0) : end),
-			t?.trimEnd().length ?? 0
-		);
 		const formattedContent: React.ReactNode[] = [];
-		const lastBlockLine = blockLines[blockLines.length - 1];
-		const isEndOnBlockLine = isQuickReactionAtEnd && !isQuickReactionInCard && !!lastBlockLine && lastBlockLine.lineEnd >= contentEnd;
-		const isAnchorBeforeTrailing = isQuickReactionAtEnd && !isQuickReactionInCard && !isEndOnBlockLine && contentEnd < textLen;
-		const isEndOnCodeBlock =
-			isQuickReactionAtEnd &&
-			!isQuickReactionInCard &&
-			!isEndOnBlockLine &&
-			mkm.some((item) => (item.type === EBacktickType.TRIPLE || item.type === EBacktickType.PRE) && !t?.slice(item.e ?? 0).trim());
-		const quickReactionAnchor = quickReaction ? (
-			<span
-				key={`quick-reaction-${messageId}`}
-				className={`relative w-0 h-0 ${isEndOnCodeBlock ? 'block ml-auto -left-4 -top-1' : 'inline-block align-middle left-2.5'}`}
-			>
-				{quickReaction}
-			</span>
-		) : null;
 
 		if (blockLines.length === 0) {
-			if (isAnchorBeforeTrailing) {
-				formattedContent.push(...renderRange(0, contentEnd), quickReactionAnchor, ...renderRange(contentEnd, textLen, 'tail-', true));
-			} else {
-				formattedContent.push(...renderRange(0, textLen, '', true));
-			}
+			formattedContent.push(...renderRange(0, textLen, '', true));
 		} else if (t) {
 			let cursor = 0;
 			blockLines.forEach((block, blockIdx) => {
-				const blockQuickReaction = isEndOnBlockLine && block === lastBlockLine ? quickReactionAnchor : null;
 				if (cursor < block.lineStart) {
 					const plainEnd = block.lineStart - 1;
 					if (cursor < plainEnd) {
@@ -997,7 +966,6 @@ const MessageLineComponent = ({
 						>
 							<span className="hidden">{t.slice(block.markerStart, block.contentStart)}</span>
 							{renderRange(block.contentStart, block.lineEnd, `b${blockIdx}-`)}
-							{blockQuickReaction}
 						</div>
 					);
 				} else if (block.kind === 'hr') {
@@ -1005,7 +973,6 @@ const MessageLineComponent = ({
 						<div key={`hr-${block.lineStart}-${messageId}`} className="flex items-center py-1.5">
 							<span className="hidden">{t.slice(block.lineStart, block.lineEnd)}</span>
 							<hr className="flex-1 border-[var(--border-primary)]" />
-							{blockQuickReaction}
 						</div>
 					);
 				} else if (block.kind === 'table') {
@@ -1089,7 +1056,6 @@ const MessageLineComponent = ({
 									table
 								)}
 							</div>
-							{blockQuickReaction && <span className="pb-4">{blockQuickReaction}</span>}
 						</div>
 					);
 				} else {
@@ -1122,10 +1088,7 @@ const MessageLineComponent = ({
 								</span>
 							)}
 							<span className="hidden">{t.slice(markerEnd, block.contentStart)}</span>
-							<div className="min-w-0 flex-1">
-								{renderRange(block.contentStart, block.lineEnd, `b${blockIdx}-`)}
-								{blockQuickReaction}
-							</div>
+							<div className="min-w-0 flex-1">{renderRange(block.contentStart, block.lineEnd, `b${blockIdx}-`)}</div>
 						</div>
 					);
 				}
@@ -1142,9 +1105,7 @@ const MessageLineComponent = ({
 				}
 			});
 
-			if (isAnchorBeforeTrailing) {
-				formattedContent.push(...renderRange(cursor, contentEnd, 'post-'), quickReactionAnchor, ...renderRange(contentEnd, textLen, 'tail-'));
-			} else if (cursor < textLen) {
+			if (cursor < textLen) {
 				formattedContent.push(...renderRange(cursor, textLen, 'post-'));
 			}
 			formattedContent.push(...renderRange(textLen, textLen, 'trail-', true));
@@ -1159,10 +1120,6 @@ const MessageLineComponent = ({
 					({translate('message.edited')})
 				</p>
 			);
-		}
-
-		if (quickReactionAnchor && !isEndOnBlockLine && !isQuickReactionInCard && !isAnchorBeforeTrailing) {
-			formattedContent.push(quickReactionAnchor);
 		}
 
 		return formattedContent;

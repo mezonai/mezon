@@ -3,11 +3,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 
 const MAX_ROWS = 10;
 
-type RowFlags = MentionData & { isRole?: boolean; isRemote?: boolean; username?: string; displayName?: string; subText?: string };
+type RowFlags = MentionData & { isRole?: boolean; isRemote?: boolean; username?: string; displayName?: string; clanNick?: string; subText?: string };
 
 const matchesQuery = (item: MentionData, normalizedQuery: string) => {
 	const row = item as RowFlags;
-	return [row.display, row.username, row.displayName, row.subText].some((field) => normalizeSearchString(field || '').includes(normalizedQuery));
+	return [row.display, row.username, row.displayName, row.clanNick, row.subText].some((field) =>
+		normalizeSearchString(field || '').includes(normalizedQuery)
+	);
 };
 
 export interface MentionData {

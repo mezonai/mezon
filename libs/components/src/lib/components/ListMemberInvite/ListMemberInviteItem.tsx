@@ -64,6 +64,16 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 						}
 					])
 				);
+				onSend(
+					dmGroup
+						? { ...dmGroup, channel_id: response.channel_id }
+						: {
+								id: userId,
+								channel_id: response.channel_id,
+								user_ids: [userId],
+								type: type ?? ChannelType.CHANNEL_TYPE_DM
+							}
+				);
 			}
 			return Boolean(response?.channel_id);
 		}

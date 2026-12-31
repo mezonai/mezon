@@ -43,8 +43,9 @@ interface SearchSession {
 	// The query whose search outlasted HOLD_MS and is still running.
 	slow: string | null;
 	inFlight: number;
-	// Every member the server listed for this channel, kept past the answer cache for the thread add-member check.
-	members: Set<string>;
+	// Every member the server listed for this channel, kept past the answer cache for the thread add-member check and
+	// for saving selected remote members into the local clan roster.
+	members: Map<string, ApiMentionUser>;
 	// When a query that failed for a passing reason may be asked again.
 	retryAt: Map<string, number>;
 	// Queries already asked a second time, and those waiting for it.
@@ -98,6 +99,8 @@ export const appendRemoteMembers = (local: MentionData[], users: ApiMentionUser[
 		remote.push({
 			id: user.id,
 			display: getNameForPrioritize(user.clan_nick, user.display_name, user.username) ?? '',
+			displayName: user.display_name,
+			clanNick: user.clan_nick,
 			avatarUrl: user.clan_avatar || user.avatar_url || '',
 			username: user.username,
 			isRemote: true
@@ -127,7 +130,7 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 			latest: '',
 			slow: null,
 			inFlight: 0,
-			members: new Set(),
+			members: new Map(),
 			retryAt: new Map(),
 			retried: new Set(),
 			retrying: new Set(),
@@ -165,7 +168,7 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 				const answer: Answer = 'users' in result ? { users: result.users } : null;
 				if (answer) {
 					for (const user of answer.users) {
-						if (user.id) session.members.add(user.id);
+						if (user.id) session.members.set(user.id, user);
 					}
 				}
 				session.answers.set(key, answer);
@@ -260,5 +263,7 @@ export const useRemoteMentionSearch = ({ clanId, channelId, enabled }: UseRemote
 	// Whether the server listed this user for the current channel, i.e. as a member the store may lack.
 	const isRemoteMember = useCallback((userId: string) => session.members.has(userId), [session]);
 
-	return { searchMembers, isRemoteMember, isSearching, lateAnswers };
+	const getRemoteMember = useCallback((userId: string) => session.members.get(userId), [session]);
+
+	return { searchMembers, isRemoteMember, getRemoteMember, isSearching, lateAnswers };
 };

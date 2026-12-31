@@ -84,7 +84,7 @@ const TransferOwnership = () => {
 
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedMember, setSelectedMember] = useState<UsersClanEntity | null>(null);
-	const { users: remoteUsers, pending: remotePending } = useRemoteClanMembers(searchTerm);
+	const { users: remoteUsers, pending: remotePending, saveSelectedUsers } = useRemoteClanMembers(searchTerm);
 	const parentRef = useRef<HTMLDivElement>(null);
 	const scrollRAF = useRef(0);
 	const isFetchingRef = useRef(false);
@@ -134,9 +134,16 @@ const TransferOwnership = () => {
 		setSearchTerm(e.target.value);
 	}, []);
 
-	const handleSelectMember = useCallback((member: UsersClanEntity) => {
-		setSelectedMember(member);
-	}, []);
+	const handleSelectMember = useCallback(
+		(member: UsersClanEntity) => {
+			const memberId = member?.user?.id || member?.id || '';
+			if (memberId) {
+				saveSelectedUsers?.([memberId]);
+			}
+			setSelectedMember(member);
+		},
+		[saveSelectedUsers]
+	);
 
 	const handleCloseModal = useCallback(() => {
 		setSelectedMember(null);

@@ -17,6 +17,7 @@ import { MessageSelect } from '../../MessageActionsPanel/components/MessageSelec
 import { EmbedAnimation } from './EmbedAnimation';
 import { EmbedGrid } from './EmbedGrid';
 import { EmbedOptionRatio } from './EmbedOptionRatio';
+import { EmbedTaggedText } from './EmbedTaggedText';
 interface EmbedFieldsProps {
 	fields: IFieldEmbed[];
 	message_id: string;
@@ -53,7 +54,9 @@ export function EmbedFields({ fields, message_id, senderId, channelId, observeIn
 						>
 							<div className="flex flex-col gap-1 break-words">
 								<div className="font-semibold text-sm">{field.name}</div>
-								<div className="text-sm whitespace-pre-wrap">{field.value}</div>
+								<div className="text-sm whitespace-pre-wrap">
+									<EmbedTaggedText text={field.value} />
+								</div>
 							</div>
 							{field.inputs && (
 								<div className="flex flex-col gap-1 w-max-[500px]">

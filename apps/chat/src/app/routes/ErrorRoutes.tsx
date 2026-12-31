@@ -36,6 +36,7 @@ const ErrorRoutes = () => {
 			'persist:emojiRecent',
 			'mezon-icon-motion',
 			'mezon:surface-material:v1',
+			'side-panel-widths',
 			...listPersonalRemindersStorageKeys()
 		]);
 

@@ -22,9 +22,9 @@ const BUTTON_CLASS =
 	'relative z-[2] flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-theme-primary hover:text-theme-secondary bg-item-hover';
 
 const PLACE_CLASS: Record<string, string> = {
-	thread: 'xl:left-[344px] xl:right-[510px] xl:w-auto',
-	topic: 'xl:left-[344px] xl:right-[500px] xl:w-auto',
-	stream: 'xl:left-[344px] xl:right-[500px] xl:w-auto'
+	thread: 'xl:left-[344px] xl:right-[var(--mz-thread-panel-w,510px)] xl:w-auto',
+	topic: 'xl:left-[344px] xl:right-[var(--mz-topic-panel-w,500px)] xl:w-auto',
+	stream: 'xl:left-[344px] xl:right-[var(--mz-stream-panel-w,500px)] xl:w-auto'
 };
 
 const AudioBarVolume = () => {

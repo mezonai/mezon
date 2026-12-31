@@ -171,4 +171,131 @@ describe('AdminGate', () => {
 		expect(replaceMock).not.toHaveBeenCalled();
 		renderer.unmount();
 	});
+
+	it('does not re-verify or unmount the portal when tokens rotate after authorization', async () => {
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).toHaveBeenCalledTimes(1);
+		mockSession = { token: 'rotated-tok', refresh_token: 'rotated-ref' };
+		mockEnsurePromise = async () => {
+			throw new Error('SessionRefresh HTTP 503');
+		};
+
+		await act(async () => {
+			renderer = create(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+
+		// Re-rendering an already-authorized gate on token rotation must not re-run ensureAdminSession.
+		mockSession = { token: 'rotated-tok-2', refresh_token: 'rotated-ref-2' };
+		let authorizedRenderer!: TestRenderer;
+		mockEnsurePromise = async () => ({ token: 'ok' });
+		await act(async () => {
+			authorizedRenderer = create(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+		mockDispatch.mockClear();
+		mockSession = { token: 'rotated-tok-3', refresh_token: 'rotated-ref-3' };
+		await act(async () => {
+			(authorizedRenderer as unknown as { update: (el: ReactElement) => void }).update(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(authorizedRenderer.root.findAllByType('main')).toHaveLength(1);
+		renderer.unmount();
+		authorizedRenderer.unmount();
+	});
+
+	it('rejects guest sessions without refresh_token and redirects to login', async () => {
+		mockSession = { token: 'guest-tok', refresh_token: '' };
+		localStore.set('persist:auth', JSON.stringify({ session: JSON.stringify(mockSession), isLogin: 'true' }));
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+
+		expect(renderer.root.findAllByType('main')).toHaveLength(0);
+		expect(replaceMock).toHaveBeenCalledWith('https://mezon.ai/login?redirect=%2Fdevelopers%2Fapplications%3Ftab%3Doauth%23top');
+		renderer.unmount();
+	});
+
+	it('does not wipe brand-new sibling tokens persisted in localStorage when an older session expires', async () => {
+		mockSession = { token: 'old-tok', refresh_token: 'old-ref' };
+		const freshSibling = { token: 'sibling-new-tok', refresh_token: 'sibling-new-ref' };
+		localStore.set('persist:auth', JSON.stringify({ session: JSON.stringify(freshSibling), isLogin: 'true' }));
+		mockEnsurePromise = async () => {
+			const error = new Error('Your session has expired. Please sign in again.');
+			error.name = 'AdminSessionExpiredError';
+			throw error;
+		};
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+
+		const persistedAfter = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(JSON.parse(persistedAfter.session)).toEqual(freshSibling);
+		expect(persistedAfter.isLogin).toBe('true');
+		renderer.unmount();
+	});
+
+	it('preserves int64 uid precision when checking if another account signed in before clearing persistence', async () => {
+		const jwtForInt64 = (rawUid: string, jti: string) => `header.${Buffer.from(`{"uid":${rawUid},"jti":"${jti}"}`).toString('base64url')}.sig`;
+		// Two adjacent int64 IDs that round to the same IEEE-754 double if parsed naively:
+		mockSession = { token: jwtForInt64('1767478432163199777', 'old'), refresh_token: 'old-ref' };
+		const adjacentAccount = { token: jwtForInt64('1767478432163199778', 'old'), refresh_token: 'old-ref' };
+		localStore.set('persist:auth', JSON.stringify({ session: JSON.stringify(adjacentAccount), isLogin: 'true' }));
+		mockEnsurePromise = async () => {
+			const error = new Error('Your session has expired. Please sign in again.');
+			error.name = 'AdminSessionExpiredError';
+			throw error;
+		};
+
+		let renderer!: TestRenderer;
+		await act(async () => {
+			renderer = create(
+				<AdminGate>
+					<main>Portal</main>
+				</AdminGate>
+			);
+			await Promise.resolve();
+		});
+
+		const persistedAfter = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(JSON.parse(persistedAfter.session)).toEqual(adjacentAccount);
+		renderer.unmount();
+	});
 });

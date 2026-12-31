@@ -2521,7 +2521,7 @@ export function MezonSfuVoiceRoom({
 					sessionToken = newToken;
 					signalingTokenRef.current = newToken;
 					tokenRejected = false;
-					dispatch(voiceActions.setToken(newToken));
+					dispatch(isExternalCalling ? voiceActions.setExternalToken(newToken) : voiceActions.setToken(newToken));
 					onReady();
 				})
 				.catch(() => {
@@ -2572,6 +2572,7 @@ export function MezonSfuVoiceRoom({
 					room: roomId,
 					token: sessionToken,
 					role: joinRole,
+					device_type: 'desktop',
 					screen_codec: SCREEN_CODEC.toLowerCase(),
 					media_pool_version: SFU_MEDIA_POOL_VERSION
 				};
@@ -2980,7 +2981,7 @@ export function MezonSfuVoiceRoom({
 					signalingTokenRef.current = nextToken;
 					tokenRejected = false;
 					reconnectAttempts = 0;
-					dispatch(voiceActions.setToken(nextToken));
+					dispatch(isExternalCalling ? voiceActions.setExternalToken(nextToken) : voiceActions.setToken(nextToken));
 					reconnect();
 				});
 		};

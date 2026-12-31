@@ -6,6 +6,7 @@ import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
 import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { createAuthPersistStorage, setAuthPersistPaused } from './auth/authPersistStorage';
 import { setupAuthStorageSync } from './auth/authStorageSync';
 import { categoriesReducer } from './categories/categories.slice';
 import { channelMembersReducer } from './channelmembers/channel.members';
@@ -125,7 +126,7 @@ const persistedPollsReducer = persistReducer(
 const persistedReducer = persistReducer(
 	{
 		key: 'auth',
-		storage
+		storage: createAuthPersistStorage(storage)
 	},
 	authReducer
 );
@@ -148,7 +149,6 @@ const persistedAppReducer = persistReducer(
 			'isFromFcmMobile',
 			'hasInternetMobile',
 			'isShowChatStream',
-			'chatStreamWidth',
 			'isShowCanvas',
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
@@ -489,6 +489,7 @@ const _storeReadyPromise: Promise<typeof storeInstance> = new Promise((resolve) 
 
 // Singleton guards — prevent duplicate listener registration on HMR / repeated initStore calls.
 let _storageListenerActive = false;
+let _sessionSyncCleanup: (() => void) | null = null;
 let _friendSyncCleanup: (() => void) | null = null;
 
 export type RootState = ReturnType<typeof storeInstance.getState>;
@@ -546,6 +547,7 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 	});
 
 	captureAndScrubLegacyWalletStorage();
+	setAuthPersistPaused(false);
 
 	const persistor = persistStore(store);
 
@@ -554,7 +556,8 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 		_storageListenerActive = true;
 	}
 
-	setupSessionSyncListener(store);
+	_sessionSyncCleanup?.();
+	_sessionSyncCleanup = setupSessionSyncListener(store);
 
 	if (!_friendSyncCleanup) {
 		_friendSyncCleanup = initFriendRelationCrossTabSync(store.dispatch);

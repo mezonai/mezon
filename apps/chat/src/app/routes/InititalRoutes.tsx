@@ -1,3 +1,4 @@
+import * as mezonStore from '@mezon/store';
 import { selectIsLogin } from '@mezon/store';
 import {
 	QUICK_CHAT_AUTH_COMPLETE_MESSAGE,
@@ -6,6 +7,7 @@ import {
 	consumePostLoginRedirect,
 	consumeQuickChatAuthFlow,
 	createOAuthState,
+	isDeveloperPortalPath,
 	isDiscoverQuickChatPath,
 	isDiscoverQuickChatPopupPath,
 	isExternalPostLoginPath,
@@ -40,9 +42,40 @@ function completeQuickChatPopupAuth(): boolean {
 	return true;
 }
 
+function ensurePersistedSessionBeforeRedirect(session: { token?: string; refresh_token?: string } | null | undefined): void {
+	if (!session || (!session.token?.trim() && !session.refresh_token?.trim())) return;
+	try {
+		if (typeof localStorage === 'undefined') return;
+		const raw = localStorage.getItem('persist:auth');
+		const outer = raw ? JSON.parse(raw) : {};
+		const existing =
+			typeof outer?.session === 'string' && outer.session !== 'null'
+				? (JSON.parse(outer.session) as { token?: string; refresh_token?: string } | null)
+				: null;
+		// Keep existing persisted session if it already holds valid credentials (e.g. freshly rotated by Admin);
+		// only populate storage when redux-persist has not flushed this tab's login yet.
+		if (!existing || (!existing.token?.trim() && !existing.refresh_token?.trim())) {
+			outer.session = JSON.stringify(session);
+		}
+		outer.isLogin = 'true';
+		if (!outer._persist) {
+			outer._persist = JSON.stringify({ version: -1, rehydrated: true });
+		}
+		localStorage.setItem('persist:auth', JSON.stringify(outer));
+	} catch {
+		return;
+	}
+}
+
+const selectOptionalSession = (state: unknown) =>
+	typeof mezonStore.selectAllSession === 'function'
+		? (mezonStore.selectAllSession(state as never) as { token?: string; refresh_token?: string } | null)
+		: undefined;
+
 const InitialRoutes = () => {
 	const { t } = useTranslation('common');
-	const isLogin = useSelector(selectIsLogin);
+	const isLoginStore = useSelector(selectIsLogin);
+	const session = useSelector(selectOptionalSession);
 	const { state: locationState } = useLocation();
 	const { redirectTarget, quickChatReturn, quickChatPopup } = useMemo(() => {
 		if (typeof window === 'undefined') {
@@ -58,6 +91,13 @@ const InitialRoutes = () => {
 			quickChatPopup: params.get(QUICK_CHAT_POPUP_QUERY_PARAM) === '1'
 		};
 	}, []);
+	const isDeveloperRedirect = isDeveloperPortalPath(redirectTarget);
+	const isLogin =
+		session === undefined
+			? isLoginStore
+			: isDeveloperRedirect
+				? Boolean(isLoginStore && session?.refresh_token?.trim())
+				: Boolean(isLoginStore && (session?.token?.trim() || session?.refresh_token?.trim()));
 	const isExternalRedirect = isExternalPostLoginPath(redirectTarget) || Boolean(quickChatReturn);
 	const isQuickChatPopupRedirect = isDiscoverQuickChatPopupPath(redirectTarget) || quickChatPopup;
 	const quickChatFallbackHref = quickChatReturn || (redirectTarget ? stripQuickChatPopupParam(redirectTarget) : '/?openChat=1');
@@ -74,6 +114,7 @@ const InitialRoutes = () => {
 
 	useEffect(() => {
 		if (isLogin && isQuickChatPopupRedirect) {
+			ensurePersistedSessionBeforeRedirect(session);
 			consumePostLoginRedirect();
 			consumeQuickChatAuthFlow();
 			if (!completeQuickChatPopupAuth()) {
@@ -82,15 +123,17 @@ const InitialRoutes = () => {
 			return;
 		}
 		if (isLogin && quickChatReturn) {
+			ensurePersistedSessionBeforeRedirect(session);
 			consumeQuickChatAuthFlow();
 			window.location.replace(quickChatReturn);
 			return;
 		}
 		if (isLogin && isExternalRedirect && redirectTarget) {
+			ensurePersistedSessionBeforeRedirect(session);
 			consumePostLoginRedirect();
 			window.location.replace(redirectTarget);
 		}
-	}, [isLogin, isExternalRedirect, isQuickChatPopupRedirect, redirectTarget, quickChatReturn, quickChatFallbackHref]);
+	}, [isLogin, session, isExternalRedirect, isQuickChatPopupRedirect, redirectTarget, quickChatReturn, quickChatFallbackHref]);
 
 	if (!isLogin && landingDesktopAppLink && !continueInBrowser && !locationState?.skipDesktopApp && !isExternalRedirect && !quickChatPopup) {
 		return <OpenInDesktopAppPage link={landingDesktopAppLink} onContinueInBrowser={() => setContinueInBrowser(true)} />;

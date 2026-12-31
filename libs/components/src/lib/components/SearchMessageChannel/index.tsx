@@ -25,6 +25,7 @@ const SearchMessageChannel = ({ mode }: SearchMessageChannelProps) => {
 		currentClanId,
 		searchedRequest,
 		valueInputSearch,
+		isSearchMessage,
 		handleInputClick,
 		handleChange,
 		handleKeyDown,
@@ -34,7 +35,7 @@ const SearchMessageChannel = ({ mode }: SearchMessageChannelProps) => {
 	} = useSearchLogic(mode);
 
 	return (
-		<div className="relative hidden sbm:block " ref={inputRef}>
+		<div className="relative hidden sbm:block " ref={inputRef} data-results={isSearchMessage || undefined}>
 			<SearchBar
 				expanded={expanded}
 				valueInputSearch={valueInputSearch}

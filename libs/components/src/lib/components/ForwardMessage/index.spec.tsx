@@ -8,9 +8,10 @@ let mockModeResponsive = 1;
 let mockCurrentClanId = 'clan-1';
 let mockClanEntities: Record<string, unknown> = {};
 let mockRemoteUsers: Array<Record<string, unknown>> = [];
-let mockAttachments: Array<{ filetype: string; url: string }> = [];
+let mockAttachments: Array<{ filetype: string; url: string; thumbnail?: string }> = [];
 let mockSignaturePending = false;
-let mockUploadPending = false;
+let mockPresignFinish: string[] | undefined;
+const mockImgproxyUrl = jest.fn<(url: string, options?: object) => string>();
 const mockUseRemoteClanMembers = jest.fn();
 const mockUseEnsureVisibleClanMembers = jest.fn();
 const mockListSearchForward = jest.fn();
@@ -39,7 +40,7 @@ jest.mock(
 		getSelectedMessage: () => ({
 			id: 'm-1',
 			channel_id: '101',
-			content: { t: 'hello', presign_finish: mockUploadPending ? [] : undefined },
+			content: { t: 'hello', presign_finish: mockPresignFinish },
 			attachments: mockAttachments
 		}),
 		getStore: () => ({ getState: () => ({ messages: { channelMessages: {} } }) }),
@@ -73,56 +74,65 @@ jest.mock(
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons16: {}, MzIcons20: {}, MzIcons32: {}, SpinningIcon: () => null }), { virtual: true });
 jest.mock(
 	'@mezon/utils',
-	() => ({
-		...jest.requireActual<object>('../../../../../utils/src/lib/constant'),
-		...jest.requireActual<object>('../../../../../utils/src/lib/utils/cdnSignature'),
-		...jest.requireActual<object>('../../../../../utils/src/lib/utils/presignFinish'),
-		MAX_FORWARD_MESSAGE_LENGTH: 2000,
-		ModeResponsive: { MODE_CLAN: 1, MODE_DM: 2 },
-		TypeSearch: { Dm_Type: 1, Channel_Type: 2 },
-		addAttributesSearchList: (data: Array<Record<string, unknown>>) =>
-			data.map((item) => ({ ...item, prioritizeName: item.clanNick || item.displayName || item.name })),
-		filterListByName: (list: Array<Record<string, unknown>>, q: string) =>
-			!q.trim()
-				? list
-				: list.filter((i) =>
-						[i.prioritizeName, i.name, i.displayName].some((v) =>
-							String(v || '')
-								.toLowerCase()
-								.includes(q.toLowerCase())
-						)
-					),
-		forwardableServerChannels: () => [],
-		generateE2eId: (p: string) => p.replace(/\./g, '-'),
-		getAvatarForPrioritize: (clanAv?: string, userAv?: string) => clanAv || userAv || '',
-		isRealClanId: (id?: string) => Boolean(id && id !== '0'),
-		normalizeString: (s: string) => s,
-		pickRecentSuggestions: (
-			recent: string[],
-			items: Array<Record<string, unknown>>,
-			getId: (i: Record<string, unknown>) => string | undefined,
-			fallback: Array<Record<string, unknown>>
-		) => {
-			const out: Array<Record<string, unknown>> = [];
-			const seen = new Set<string>();
-			for (const id of recent) {
-				const found = items.find((i) => getId(i) === id);
-				if (found && !seen.has(id)) {
-					seen.add(id);
-					out.push(found);
+	() => {
+		const { isMezonCdnUrl } = jest.requireActual<{ isMezonCdnUrl: (url?: string) => boolean }>(
+			'../../../../../utils/src/lib/utils/urlSanitization'
+		);
+		return {
+			...jest.requireActual<object>('../../../../../utils/src/lib/constant'),
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/cdnSignature'),
+			...jest.requireActual<object>('../../../../../utils/src/lib/utils/presignFinish'),
+			MAX_FORWARD_MESSAGE_LENGTH: 2000,
+			ModeResponsive: { MODE_CLAN: 1, MODE_DM: 2 },
+			TypeSearch: { Dm_Type: 1, Channel_Type: 2 },
+			addAttributesSearchList: (data: Array<Record<string, unknown>>) =>
+				data.map((item) => ({ ...item, prioritizeName: item.clanNick || item.displayName || item.name })),
+			createImgproxyUrl: (url: string, options?: object) => {
+				mockImgproxyUrl(url, options);
+				return url && isMezonCdnUrl(url) ? `proxy:${url}` : url;
+			},
+			filterListByName: (list: Array<Record<string, unknown>>, q: string) =>
+				!q.trim()
+					? list
+					: list.filter((i) =>
+							[i.prioritizeName, i.name, i.displayName].some((v) =>
+								String(v || '')
+									.toLowerCase()
+									.includes(q.toLowerCase())
+							)
+						),
+			forwardableServerChannels: () => [],
+			generateE2eId: (p: string) => p.replace(/\./g, '-'),
+			getAvatarForPrioritize: (clanAv?: string, userAv?: string) => clanAv || userAv || '',
+			isRealClanId: (id?: string) => Boolean(id && id !== '0'),
+			normalizeString: (s: string) => s,
+			pickRecentSuggestions: (
+				recent: string[],
+				items: Array<Record<string, unknown>>,
+				getId: (i: Record<string, unknown>) => string | undefined,
+				fallback: Array<Record<string, unknown>>
+			) => {
+				const out: Array<Record<string, unknown>> = [];
+				const seen = new Set<string>();
+				for (const id of recent) {
+					const found = items.find((i) => getId(i) === id);
+					if (found && !seen.has(id)) {
+						seen.add(id);
+						out.push(found);
+					}
 				}
-			}
-			for (const item of fallback) {
-				const id = getId(item);
-				if (id && !seen.has(id)) {
-					seen.add(id);
-					out.push(item);
+				for (const item of fallback) {
+					const id = getId(item);
+					if (id && !seen.has(id)) {
+						seen.add(id);
+						out.push(item);
+					}
 				}
-			}
-			return out;
-		},
-		removeDuplicatesById: (list: Array<Record<string, unknown>>) => list
-	}),
+				return out;
+			},
+			removeDuplicatesById: (list: Array<Record<string, unknown>>) => list
+		};
+	},
 	{ virtual: true }
 );
 jest.mock('mezon-js', () => ({
@@ -148,7 +158,7 @@ jest.mock('../ChannelSetting/Component/useRemoteClanMembers', () => ({
 	}),
 	useRemoteClanMembers: (q: string) => {
 		mockUseRemoteClanMembers(q);
-		return { users: q ? mockRemoteUsers : [], pending: false };
+		return { users: q ? mockRemoteUsers : [], pending: false, saveSelectedUsers: jest.fn() };
 	}
 }));
 jest.mock('./ListSearchForwardMessage', () => ({
@@ -174,37 +184,67 @@ describe('ForwardMessageModal attachment previews', () => {
 		cleanup();
 		mockAttachments = [];
 		mockSignaturePending = false;
-		mockUploadPending = false;
+		mockPresignFinish = undefined;
+		mockImgproxyUrl.mockClear();
 	});
 
-	it.each([
-		['image', 'img', 'legacy/photo.jpg', '101'],
-		['video', 'video', '000000000000002a/clip.mp4', '42']
-	])('waits for the CDN signature before loading a web %s preview', (filetype, tag, path, channelId) => {
-		const url = `${cdnOrigin}/${path}`;
-		mockAttachments = [{ filetype, url }];
+	it('waits for the CDN signature before proxying a web image preview (including .heic)', () => {
+		const url = `${cdnOrigin}/legacy/photo.heic`;
+		mockAttachments = [{ filetype: 'image', url }];
+		mockSignaturePending = true;
+		const { container, rerender } = render(<ForwardMessageModal />);
+		expect(container.querySelector('img, video')).toBeNull();
+		expect(mockImgproxyUrl).not.toHaveBeenCalled();
+
+		mockSignaturePending = false;
+		rerender(<ForwardMessageModal />);
+		expect(container.querySelector('img')?.getAttribute('src')).toBe(`proxy:${url}?sig=101`);
+		expect(mockImgproxyUrl).toHaveBeenCalledWith(`${url}?sig=101`, { width: 160, height: 160, resizeType: 'fill' });
+		expect(mockAttachments[0].url).toBe(url);
+	});
+
+	it('previews a video via its signed and proxied thumbnail rather than the original video URL', () => {
+		const url = `${cdnOrigin}/000000000000002a/2120_clip.mp4`;
+		const thumbnail = `${cdnOrigin}/000000000000002a/2121_clip_thumb.jpg`;
+		mockAttachments = [{ filetype: 'video', url, thumbnail }];
+		mockPresignFinish = ['2120_clip'];
 		mockSignaturePending = true;
 		const { container, rerender } = render(<ForwardMessageModal />);
 		expect(container.querySelector('img, video')).toBeNull();
 
 		mockSignaturePending = false;
 		rerender(<ForwardMessageModal />);
-		expect(container.querySelector(tag)?.getAttribute('src')).toBe(`${url}?sig=${channelId}`);
-		expect(mockAttachments[0].url).toBe(url);
+		expect(container.querySelector('video')).toBeNull();
+		expect(container.querySelector('img')?.getAttribute('src')).toBe(`proxy:${thumbnail}?sig=42`);
+		expect(mockImgproxyUrl).toHaveBeenCalledWith(`${thumbnail}?sig=42`, { width: 160, height: 160, resizeType: 'fill' });
 	});
 
-	it('keeps the preview hidden while the upload is pending even with a cached signature', () => {
-		mockAttachments = [{ filetype: 'image/png', url: `${cdnOrigin}/legacy/photo.png` }];
-		mockUploadPending = true;
+	it('keeps image and video previews hidden while the upload is pending even with a cached signature', () => {
+		mockAttachments = [
+			{
+				filetype: 'video',
+				url: `${cdnOrigin}/000000000000002a/2120_clip.mp4`,
+				thumbnail: `${cdnOrigin}/000000000000002a/2121_clip_thumb.jpg`
+			}
+		];
+		mockPresignFinish = [];
 		const { container } = render(<ForwardMessageModal />);
-		expect(container.querySelector('img')).toBeNull();
+		expect(container.querySelector('img, video')).toBeNull();
+		expect(mockImgproxyUrl).not.toHaveBeenCalled();
 	});
 
-	it('leaves a public preview URL unchanged', () => {
-		const url = 'https://example.org/clip.mp4';
-		mockAttachments = [{ filetype: 'video/mp4', url }];
+	it('does not request the original video URL when a video has no thumbnail', () => {
+		mockAttachments = [{ filetype: 'video/mp4', url: `${cdnOrigin}/000000000000002a/clip.mp4` }];
 		const { container } = render(<ForwardMessageModal />);
-		expect(container.querySelector('video')?.getAttribute('src')).toBe(url);
+		expect(container.querySelector('img, video')).toBeNull();
+	});
+
+	it('leaves a public video thumbnail URL unchanged', () => {
+		const thumbnail = 'https://example.org/poster.jpg';
+		mockAttachments = [{ filetype: 'video/mp4', url: 'https://example.org/clip.mp4', thumbnail }];
+		const { container } = render(<ForwardMessageModal />);
+		expect(container.querySelector('video')).toBeNull();
+		expect(container.querySelector('img')?.getAttribute('src')).toBe(thumbnail);
 	});
 });
 
@@ -261,6 +301,9 @@ describe('ForwardMessageModal member completion and lookups', () => {
 		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Remote Clan Nick');
 		expect(mockUseEnsureVisibleClanMembers).toHaveBeenLastCalledWith('clan-1', []);
 		expect(screen.queryByTestId('row-u-outsider')).toBeNull();
+
+		fireEvent.change(input, { target: { value: 'Friend Clan Nick' } });
+		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Friend Clan Nick');
 
 		fireEvent.change(input, { target: { value: '#general' } });
 		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('');

@@ -15,6 +15,7 @@ type TestRenderer = {
 		find: (predicate: (node: TestInstance) => boolean) => TestInstance;
 		findAllByType: (type: unknown) => TestInstance[];
 	};
+	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
 
@@ -23,12 +24,14 @@ const { act, create } = jest.requireActual<{
 	create: (element: ReactElement) => TestRenderer;
 }>('react-test-renderer');
 
+let mockSignature = '';
+
 jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { keyDown: 'keydown' } }), { virtual: true });
 jest.mock(
 	'@mezon/core',
 	() => ({
 		useCdnUrlSigner: () => ({
-			signCdnUrl: (url?: string) => url ?? '',
+			signCdnUrl: (url?: string) => (url ?? '') + mockSignature,
 			isAwaitingSignature: () => false
 		})
 	}),
@@ -70,6 +73,7 @@ jest.mock('../MessageWithUser/useVideoSource', () => ({
 }));
 
 beforeEach(() => {
+	mockSignature = '';
 	Object.assign(globalThis, { window: { addEventListener: () => undefined, removeEventListener: () => undefined } });
 });
 
@@ -103,6 +107,27 @@ describe('MediaImage and MediaImageModal video extension handling', () => {
 			expect(renderer.root.findAllByType('img')).toHaveLength(1);
 			renderer.unmount();
 		}
+	});
+
+	it('keeps a tile clickable when its small picture fails, so the viewer can still open the original', () => {
+		const onClick = jest.fn();
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(
+				<MediaImage
+					src="https://cdn.mezon.ai/1/huge.png"
+					imgProxyOptions={{ width: 300, height: 300, resizeType: 'fill' }}
+					onClick={onClick}
+				/>
+			);
+		});
+		act(() => {
+			(renderer.root.findAllByType('img')[0].props.onError as () => void)();
+		});
+		expect(renderer.root.findAllByType('img')).toHaveLength(0);
+		(renderer.root.find((node) => node.type === 'div' && typeof node.props.onClick === 'function').props.onClick as () => void)();
+		expect(onClick).toHaveBeenCalledTimes(1);
+		renderer.unmount();
 	});
 
 	it('classifies modal main media and thumbnails accurately for m2ts/mts/flv vs ts/avif', () => {
@@ -195,6 +220,83 @@ describe('MediaImage and MediaImageModal video extension handling', () => {
 		});
 		expect(getMainImg().props.src).toBe(`proxy:${url2}:${JSON.stringify(originalOptions)}`);
 
+		renderer.unmount();
+	});
+
+	it('keeps the original on screen when its signature is renewed, and stops for a picture that is never resized', () => {
+		const url = 'https://cdn.mezon.ai/1/large-108mp.png';
+		const attachments = [{ id: '21', file_url: url, file_type: 'image/png', file_name: 'large.png' }] as ChannelTimelineAttachment[];
+		const modal = () => <MediaImageModal attachments={attachments} initialIndex={0} onClose={jest.fn()} />;
+		mockSignature = '?sig=1';
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(modal());
+		});
+		const mainImg = () => renderer.root.find((node) => node.type === 'img' && typeof node.props.onWheel === 'function').props;
+		const fail = () => act(() => (mainImg().onError as () => void)());
+		const renew = (signature: string) => {
+			mockSignature = signature;
+			act(() => renderer.update(modal()));
+		};
+
+		fail();
+		renew('?sig=2');
+		expect(mainImg().src).toBe(`${url}?sig=1`);
+		fail();
+		expect(mainImg().src).toContain(`proxy:${url}?sig=2`);
+
+		const { createImgproxyUrl } = jest.requireMock('@mezon/utils') as { createImgproxyUrl: jest.Mock };
+		createImgproxyUrl.mockImplementation((source) => source);
+		renew('?sig=3');
+		expect(mainImg().src).toBe(`${url}?sig=3`);
+		expect(mainImg().className).toContain('opacity-100');
+		renderer.unmount();
+		act(() => {
+			renderer = create(modal());
+		});
+		expect(mainImg().className).toContain('opacity-0');
+		fail();
+		expect(mainImg().className).toContain('opacity-100');
+		renderer.unmount();
+		createImgproxyUrl.mockImplementation((source, options) => `proxy:${source}:${JSON.stringify(options ?? {})}`);
+	});
+
+	it.each([1, 2])('opens the signed picture when the signature arrives after %s refused unsigned tries', (tries) => {
+		const url = 'https://cdn.mezon.ai/1/late-signature.png';
+		const attachments = [{ id: '22', file_url: url, file_type: 'image/png', file_name: 'late.png' }] as ChannelTimelineAttachment[];
+		const modal = () => <MediaImageModal attachments={attachments} initialIndex={0} onClose={jest.fn()} />;
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(modal());
+		});
+		const mainImg = () => renderer.root.find((node) => node.type === 'img' && typeof node.props.onWheel === 'function').props;
+		const fail = () => act(() => (mainImg().onError as () => void)());
+
+		for (let count = 0; count < tries; count++) fail();
+		mockSignature = '?sig=1';
+		act(() => renderer.update(modal()));
+		if (mainImg().src === url) fail();
+		expect(mainImg().src).toContain(`proxy:${url}?sig=1`);
+		renderer.unmount();
+	});
+
+	it('opens the original when the resized image is refused and stops when the original fails too', () => {
+		const url = 'https://cdn.mezon.ai/1/large-108mp.png';
+		const attachments = [{ id: '20', file_url: url, file_type: 'image/png', file_name: 'large.png' }] as ChannelTimelineAttachment[];
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MediaImageModal attachments={attachments} initialIndex={0} onClose={jest.fn()} />);
+		});
+		const mainImg = () => renderer.root.find((node) => node.type === 'img' && typeof node.props.onWheel === 'function').props;
+		const fail = () => act(() => (mainImg().onError as () => void)());
+
+		expect(mainImg().src).toContain('proxy:');
+		fail();
+		expect(mainImg().src).toBe(url);
+		expect(mainImg().className).toContain('opacity-0');
+		fail();
+		expect(mainImg().src).toBe(url);
+		expect(mainImg().className).toContain('opacity-100');
 		renderer.unmount();
 	});
 });

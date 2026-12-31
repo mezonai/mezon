@@ -22,13 +22,20 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockExternalToken: string | null = null;
+let mockExternalSfuUrl: string | undefined = undefined;
+let mockGuestAccessToken: string | null = null;
+let mockGuestUserId: string | undefined = undefined;
+let mockAvatarUrl = 'https://cdn.example/avatar.png';
+let mockUserId = 'user-1';
 let mockLandingMeetingLink: string | null = 'mezonapp://meeting/room-123';
 let mockIsLogin = true;
 let mockDisplayName = 'alice';
+const mockSetSession = jest.fn();
+const mockCheckSessionWithToken = jest.fn();
 const mockRequestNotification = jest.fn();
 const mockStopMicTest = jest.fn();
 const mockEnsureMediaPermission = jest.fn<(device: string, action?: () => void) => Promise<boolean>>();
-let mockJoinPayload: { token?: string; guest_user_id?: string } = { token: 'sfu-token' };
+let mockJoinPayload: { token?: string; guest_user_id?: string; url?: string } = { token: 'sfu-token' };
 let mockJoinStatusResults: { type: string; payload?: unknown }[] = [];
 let mockJoinRejection: unknown = null;
 let mockCode = 'room-123';
@@ -39,6 +46,10 @@ const mockResetExternalCall = jest.fn(() => ({ type: 'voice/resetExternalCall' }
 const mockSetExternalToken = jest.fn((token: string) => {
 	mockExternalToken = token;
 	return { type: 'voice/setExternalToken', payload: token };
+});
+const mockSetExternalSfuUrl = jest.fn((url: string | undefined) => {
+	mockExternalSfuUrl = url;
+	return { type: 'voice/setExternalSfuUrl', payload: url };
 });
 const mockDispatch = jest.fn((action: { type?: string }) => {
 	if (action?.type === 'meet/generateMeetTokenExternal') {
@@ -117,21 +128,32 @@ jest.mock(
 		return {
 			VOICE_JOIN_WAITING_TIMEOUT_MS: 600_000,
 			getMeetJoinStatus,
+			normalizeSfuWsUrl: (raw?: string) => {
+				const v = raw?.trim() ?? '';
+				if (!v) return '';
+				const u = new URL(v.includes('://') ? v : `wss://${v}`);
+				if (u.protocol === 'https:') u.protocol = 'wss:';
+				if (u.pathname === '' || u.pathname === '/') u.pathname = '/ws';
+				return u.toString();
+			},
 			authActions: {
-				setSession: jest.fn(),
-				checkSessionWithToken: jest.fn()
+				setSession: (...args: unknown[]) => mockSetSession(...args),
+				checkSessionWithToken: (...args: unknown[]) => mockCheckSessionWithToken(...args)
 			},
 			generateMeetTokenExternal,
 			selectAllAccount: () => ({
 				user: {
+					id: mockUserId,
 					display_name: mockDisplayName,
 					username: mockDisplayName,
-					avatar_url: 'https://cdn.example/avatar.png'
+					avatar_url: mockAvatarUrl
 				}
 			}),
 			selectIsLogin: () => mockIsLogin,
 			selectExternalToken: () => mockExternalToken,
-			selectGuestAccessToken: () => null,
+			selectExternalSfuUrl: () => mockExternalSfuUrl,
+			selectGuestAccessToken: () => mockGuestAccessToken,
+			selectGuestUserId: () => mockGuestUserId,
 			selectJoinCallExtStatus: () => null,
 			selectShowCamera: () => false,
 			selectVoiceFullScreen: () => false,
@@ -142,6 +164,7 @@ jest.mock(
 				setFullScreen: jest.fn(),
 				resetExternalCall: () => mockResetExternalCall(),
 				setExternalToken: (token: string) => mockSetExternalToken(token),
+				setExternalSfuUrl: (url: string | undefined) => mockSetExternalSfuUrl(url),
 				setToggleChatBox: jest.fn()
 			}
 		};
@@ -197,6 +220,13 @@ jest.mock('../../layouts/OpenInDesktopAppPrompt', () => ({
 describe('PreJoinCalling (external meeting page)', () => {
 	beforeEach(() => {
 		mockExternalToken = null;
+		mockExternalSfuUrl = undefined;
+		mockGuestAccessToken = null;
+		mockGuestUserId = undefined;
+		mockAvatarUrl = 'https://cdn.example/avatar.png';
+		mockUserId = 'user-1';
+		mockSetSession.mockClear();
+		mockCheckSessionWithToken.mockClear();
 		mockJoinPayload = { token: 'sfu-token' };
 		mockJoinStatusResults = [];
 		mockCode = 'room-123';
@@ -205,6 +235,7 @@ describe('PreJoinCalling (external meeting page)', () => {
 		mockGetMeetJoinStatus.mockClear();
 		mockResetExternalCall.mockClear();
 		mockSetExternalToken.mockClear();
+		mockSetExternalSfuUrl.mockClear();
 		mockLandingMeetingLink = 'mezonapp://meeting/room-123';
 		mockIsLogin = true;
 		mockDisplayName = 'alice';
@@ -617,15 +648,140 @@ describe('PreJoinCalling (external meeting page)', () => {
 			renderer.unmount();
 		});
 
-		it('turns on the host waiting list when admitted directly', () => {
+		it('turns on the host waiting list when admitted directly (including protobuf guest_user_id "0") and disables it for real guestIds', () => {
 			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
 			mockExternalToken = 'host-token';
+			mockGuestUserId = '0';
 			let renderer!: TestRenderer;
 			act(() => {
 				renderer = create(<PreJoinCalling />);
 			});
 			expect(mockHostWaitingRoom).toHaveBeenLastCalledWith('42');
+
+			mockGuestUserId = 'guest-fallback-99';
+			act(() => {
+				renderer.update(<PreJoinCalling />);
+			});
+			expect(mockHostWaitingRoom).toHaveBeenLastCalledWith(undefined);
+			act(() => {
+				renderer.unmount();
+			});
+		});
+
+		it('returns undefined without calling generateMeetTokenExternal when getMeetJoinStatus fails for an approved guest', async () => {
+			mockIsLogin = false;
+			mockCode = `${btoa('1700000000000000000:42').replace(/=+$/, '')}.sig`;
+			mockJoinStatusResults = [
+				{ type: 'meet/getMeetJoinStatus/fulfilled', payload: { status: 1, token: 'approved-token', url: 'https://sfu2.mezon.vn' } }
+			];
+			const renderer = await joinAndWait();
+			await advance(2_000);
+			act(() => renderer.update(<PreJoinCalling />));
+
+			mockGenerateMeetTokenExternal.mockClear();
+			mockJoinStatusResults = [{ type: 'meet/getMeetJoinStatus/rejected', payload: { status: 500 } }];
+
+			await expect((mockVoiceRoomProps.onRefreshToken as () => Promise<string | undefined>)()).resolves.toBeUndefined();
+			expect(mockGenerateMeetTokenExternal).not.toHaveBeenCalled();
+			act(() => {
+				renderer.unmount();
+			});
+		});
+	});
+
+	describe('session isolation, SFU URL precedence, isUser detection, and room code lifecycle', () => {
+		it('never overwrites auth.session with guestAccessToken', () => {
+			mockGuestAccessToken = 'header.eyJ1aWQiOiI5OTkiLCJleHAiOjE5MDAwMDAwMDB9.sig';
+			let renderer!: TestRenderer;
+			act(() => {
+				renderer = create(<PreJoinCalling />);
+			});
+
+			expect(mockSetSession).not.toHaveBeenCalled();
+			expect(mockCheckSessionWithToken).not.toHaveBeenCalled();
 			renderer.unmount();
+		});
+
+		it('treats logged-in users without avatar_url as authenticated (isGuest: false) and logged-out users with cached profile as guest (isGuest: true)', async () => {
+			mockEnsureMediaPermission.mockResolvedValue(true);
+			mockIsLogin = true;
+			mockAvatarUrl = '';
+
+			let renderer!: TestRenderer;
+			act(() => {
+				renderer = create(<PreJoinCalling />);
+			});
+			await act(async () => {
+				await (renderer.root.findByProps({ 'data-join-speaker': 'true' }).props.onClick as () => Promise<void>)();
+			});
+			expect(mockGenerateMeetTokenExternal).toHaveBeenLastCalledWith(expect.objectContaining({ isGuest: false }));
+			renderer.unmount();
+
+			mockGenerateMeetTokenExternal.mockClear();
+			mockIsLogin = false;
+			mockAvatarUrl = 'https://cdn.example/cached-avatar.png';
+			mockUserId = 'cached-user-id';
+			mockDisplayName = 'alice';
+
+			act(() => {
+				renderer = create(<PreJoinCalling />);
+			});
+			await act(async () => {
+				await (renderer.root.findByProps({ 'data-join-speaker': 'true' }).props.onClick as () => Promise<void>)();
+			});
+			expect(mockGenerateMeetTokenExternal).toHaveBeenLastCalledWith(expect.objectContaining({ isGuest: true }));
+			renderer.unmount();
+		});
+
+		it('prefers NX_CHAT_APP_SFU_WS_URL over externalSfuUrl on PROD and falls back to externalSfuUrl when env var is unset', () => {
+			const originalSfuWsUrl = process.env.NX_CHAT_APP_SFU_WS_URL;
+			try {
+				process.env.NX_CHAT_APP_SFU_WS_URL = 'wss://sfu.mezon.vn/ws';
+				mockExternalToken = 'active-sfu-token';
+				mockExternalSfuUrl = 'wss://sfu.mezon.ai/ws';
+				let renderer!: TestRenderer;
+				act(() => {
+					renderer = create(<PreJoinCalling />);
+				});
+				expect(mockVoiceRoomProps.serverUrl).toBe('wss://sfu.mezon.vn/ws');
+
+				delete process.env.NX_CHAT_APP_SFU_WS_URL;
+				mockExternalSfuUrl = 'wss://sfu2.mezon.vn/ws';
+				act(() => {
+					renderer.update(<PreJoinCalling />);
+				});
+				expect(mockVoiceRoomProps.serverUrl).toBe('wss://sfu2.mezon.vn/ws');
+				act(() => {
+					renderer.unmount();
+				});
+			} finally {
+				if (originalSfuWsUrl === undefined) {
+					delete process.env.NX_CHAT_APP_SFU_WS_URL;
+				} else {
+					process.env.NX_CHAT_APP_SFU_WS_URL = originalSfuWsUrl;
+				}
+			}
+		});
+
+		it('resets external call state when route :code changes and on unmount', () => {
+			mockCode = 'room-123';
+			mockExternalToken = 'room-123-token';
+			let renderer!: TestRenderer;
+			act(() => {
+				renderer = create(<PreJoinCalling />);
+			});
+			expect(mockResetExternalCall).not.toHaveBeenCalled();
+
+			mockCode = 'room-456';
+			act(() => {
+				renderer.update(<PreJoinCalling />);
+			});
+			expect(mockResetExternalCall).toHaveBeenCalledTimes(1);
+
+			act(() => {
+				renderer.unmount();
+			});
+			expect(mockResetExternalCall).toHaveBeenCalledTimes(2);
 		});
 	});
 });

@@ -1523,6 +1523,23 @@ export const selectMemberDMByUserId = createSelector([selectAllUserDM, (state, u
 	return entities.find((item) => item?.id === userId);
 });
 
+const selectDirectPeers = createSelector(
+	selectAllDirectMessages,
+	(directMessages) =>
+		new Map(
+			directMessages
+				.filter(({ type }) => type === ChannelType.CHANNEL_TYPE_DM)
+				.flatMap(({ user_ids = [], usernames, display_names, avatars }) =>
+					user_ids.map((id, index) => {
+						const pick = (values?: string[]) => values?.[index] ?? values?.[0];
+						return [id, { id, username: pick(usernames), display_name: pick(display_names), avatar_url: pick(avatars) }] as const;
+					})
+				)
+		)
+);
+
+export const selectDirectPeer = (state: RootState, userId: string) => selectDirectPeers(state).get(userId);
+
 export const selectBuzzStateByDirectId = createSelector(
 	[getDirectState, (state, channelId: string) => channelId],
 	(state, channelId) => state.buzzStateDirect?.[channelId]

@@ -1,5 +1,6 @@
 import {
 	getTagById,
+	selectShownUser,
 	useAppNavigation,
 	useAuth,
 	useDirect,
@@ -11,8 +12,7 @@ import {
 	useOnClickOutside,
 	useSendInviteMessage,
 	useSettingFooter,
-	useUserById,
-	useUserByUserId
+	useUserById
 } from '@mezon/core';
 import type { RootState } from '@mezon/store';
 import {
@@ -23,6 +23,7 @@ import {
 	selectCloseMenu,
 	selectCurrentClanId,
 	selectCurrentDM,
+	selectDmGroupCurrentId,
 	selectFriendById,
 	selectIsProUser,
 	selectProfileBannerByUserId,
@@ -160,8 +161,20 @@ const ModalUserProfile = ({
 	const status = useMemberStatus(userID || '');
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	useEnsureClanMember(currentClanId, userID, Boolean(!isDM && !isFooterProfile && !isUserRemoved && !checkAnonymous));
-	const userById = useUserById(userID);
-	const currentUserId = useUserByUserId(userID);
+	const memberById = useUserById(userID);
+	const currentUserId = useAppSelector((state: RootState) =>
+		userID ? selectShownUser(state, userID, isDM ? selectDmGroupCurrentId(state) : undefined) : undefined
+	);
+	const userById = useMemo(() => {
+		if (!isDM || !currentUserId?.username) return memberById;
+		const { username, display_name } = currentUserId;
+		const avatar_url = currentUserId.avatar_url || (isOwnProfile ? '' : memberById?.user?.avatar_url);
+		return {
+			...memberById,
+			id: userID,
+			user: { ...memberById?.user, id: userID, username, display_name, avatar_url }
+		} as ChannelMembersEntity;
+	}, [memberById, isDM, isOwnProfile, currentUserId, userID]);
 	const isClanRosterCapped = useAppSelector((state: RootState) =>
 		isRealClanId(currentClanId) ? selectClanRosterCapped(state, currentClanId) : false
 	);
@@ -216,7 +229,7 @@ const ModalUserProfile = ({
 	const date = new Date(createTimeMs || 0);
 	const { timeFormatted } = useFormatDate({ date });
 
-	const avatarByUserId = isDM ? userById?.user?.avatar_url : userById?.clan_avatar || userById?.user?.avatar_url;
+	const avatarByUserId = userById ? (!isDM && userById.clan_avatar) || userById.user?.avatar_url : currentUserId?.avatar_url;
 
 	const [content, setContent] = useState<string>('');
 	useEffect(() => {
@@ -451,7 +464,8 @@ const ModalUserProfile = ({
 												userById?.user?.display_name ||
 												userById?.user?.username ||
 												currentUserId?.display_name ||
-												usernameShow}
+												usernameShow ||
+												currentUserId?.username}
 							</p>
 							{showVerified && <VerifiedBadge className="w-[18px] h-[18px]" label={t('verifiedAccount')} />}
 							<ProNameBadge userId={effectiveUserId} anonymous={Boolean(isUserRemoved || checkAnonymous)} large />

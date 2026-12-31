@@ -8,7 +8,7 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import type { EmojiDataOptionals, IMessageWithUser } from '@mezon/utils';
-import type { CSSProperties, MutableRefObject } from 'react';
+import type { CSSProperties } from 'react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactionItem from '../../ContextMenu/ReactionItem';
 import ItemEmoji, { REACTION_POP_KEYFRAMES } from './ItemEmoji';
@@ -18,6 +18,7 @@ import ReactionBottom from './ReactionBottom';
 type MessageReactionProps = {
 	message: IMessageWithUser;
 	isTopic: boolean;
+	isQuickReactionTarget?: boolean;
 };
 
 const QUICK_REACTION_BURST = Array.from({ length: 8 }, (_, index) => {
@@ -26,18 +27,19 @@ const QUICK_REACTION_BURST = Array.from({ length: 8 }, (_, index) => {
 	return { x: Math.round(Math.cos(angle) * distance), y: Math.round(Math.sin(angle) * distance) };
 });
 
-export const QuickReaction = ({
-	message,
-	isTopic,
-	className,
-	isBurstingRef
-}: MessageReactionProps & { className: string; isBurstingRef: MutableRefObject<boolean> }) => {
+type QuickReactionProps = {
+	message: IMessageWithUser;
+	isTopic: boolean;
+	reactions?: EmojiDataOptionals[];
+};
+
+export const QuickReaction = ({ message, isTopic, reactions }: QuickReactionProps) => {
 	const quickReaction = useQuickReactionEmoji();
 	const isBanned = useAppSelector((state) => selectBanMeInChannel(state, message.channel_id));
 	const isEnabled = useAppSelector(selectIsQuickReactionEnabled);
 	const popRef = useRef<HTMLSpanElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
-	const [burst, setBurst] = useState<{ key: number; src: string } | null>(null);
+	const [burst, setBurst] = useState<{ key: number; src: string; left: number; top: number } | null>(null);
 	const dispatch = useAppDispatch();
 
 	useEffect(() => {
@@ -48,38 +50,46 @@ export const QuickReaction = ({
 		return null;
 	}
 
-	const handleClick = (event: React.MouseEvent) => {
+	const isReacted = !!reactions?.some(({ emojiId }) => emojiId === quickReaction.id);
+
+	const handleClick = (event: React.MouseEvent<HTMLElement>) => {
 		event.stopPropagation();
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		popRef.current?.animate(REACTION_POP_KEYFRAMES, { duration: 420, easing: 'ease-out' });
 		const image = imageRef.current;
 		if (!image?.naturalWidth) return;
-		isBurstingRef.current = true;
-		setBurst({ key: Date.now(), src: image.currentSrc || image.src });
-	};
-
-	const handleBurstEnd = () => {
-		isBurstingRef.current = false;
-		setBurst(null);
+		const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = event.currentTarget;
+		setBurst({
+			key: Date.now(),
+			src: image.currentSrc || image.src,
+			left: offsetLeft + offsetWidth / 2,
+			top: offsetTop + offsetHeight / 2
+		});
 	};
 
 	return (
-		<span className={`absolute invisible group-hover:visible select-none ${className}`} onClick={handleClick}>
-			<span ref={popRef} className="flex">
-				<ReactionItem
-					imageRef={imageRef}
-					emojiShortCode={quickReaction.shortname || ''}
-					emojiId={quickReaction.id}
-					messageId={message.id}
-					isOption={false}
-					message={message}
-					isTopic={isTopic}
-					openSettingOnLongPress
-					className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer bg-theme-contexify border-theme-primary shadow-md transition-transform duration-100 hover:scale-110 [&>*]:w-4 [&>*]:h-4"
-				/>
-			</span>
+		<>
+			{!isReacted && (
+				<span ref={popRef} className="flex select-none" onClick={handleClick}>
+					<ReactionItem
+						imageRef={imageRef}
+						emojiShortCode={quickReaction.shortname || ''}
+						emojiId={quickReaction.id}
+						messageId={message.id}
+						isOption={!reactions}
+						message={message}
+						isTopic={isTopic}
+						openSettingOnLongPress
+						className={
+							reactions
+								? 'mz-reaction-add w-6 h-6 rounded-md flex items-center justify-center cursor-pointer bg-theme-primary [&>*]:w-4 [&>*]:h-4 [&>*]:grayscale [&>*]:opacity-60'
+								: undefined
+						}
+					/>
+				</span>
+			)}
 			{burst && (
-				<span key={burst.key} className="pointer-events-none absolute left-1/2 top-1/2 visible">
+				<span key={burst.key} className="pointer-events-none absolute" style={{ left: burst.left, top: burst.top }}>
 					{QUICK_REACTION_BURST.map(({ x, y }, index) => (
 						<img
 							key={index}
@@ -87,16 +97,16 @@ export const QuickReaction = ({
 							alt=""
 							className="absolute z-[100] left-0 top-0 w-3.5 h-3.5 max-w-none object-scale-down animate-reaction_burst"
 							style={{ '--reaction-burst-x': `${x}px`, '--reaction-burst-y': `${y}px` } as CSSProperties}
-							onAnimationEnd={index === 0 ? handleBurstEnd : undefined}
+							onAnimationEnd={index === 0 ? () => setBurst(null) : undefined}
 						/>
 					))}
 				</span>
 			)}
-		</span>
+		</>
 	);
 };
 
-const ReactionContent: React.FC<MessageReactionProps> = ({ message, isTopic }) => {
+const ReactionContent: React.FC<MessageReactionProps> = ({ message, isTopic, isQuickReactionTarget }) => {
 	const smileButtonRef = useRef<HTMLDivElement | null>(null);
 	const [showIconSmile, setShowIconSmile] = useState<boolean>(false);
 	const shouldRender = useIdleRender();
@@ -112,7 +122,10 @@ const ReactionContent: React.FC<MessageReactionProps> = ({ message, isTopic }) =
 				message?.reactions?.map((emoji, index) => (
 					<ItemEmoji key={`${index}-${message.id}`} message={message} emoji={emoji as any} isTopic={isTopic} />
 				))}
-			{showIconSmile && (
+			{isQuickReactionTarget && (
+				<QuickReaction message={message} isTopic={isTopic} reactions={message.reactions as unknown as EmojiDataOptionals[]} />
+			)}
+			{showIconSmile && !!message.reactions?.length && (
 				<div className="mz-reaction-add w-6 h-6 flex justify-center items-center cursor-pointer relative bg-item-hover hover:bg-item-theme rounded-md text-theme-primary text-theme-primary-hover">
 					<ReactionBottom messageIdRefReaction={message.id} smileButtonRef={smileButtonRef} />
 				</div>
@@ -121,7 +134,7 @@ const ReactionContent: React.FC<MessageReactionProps> = ({ message, isTopic }) =
 	);
 };
 
-const MessageReaction: React.FC<MessageReactionProps> = ({ message, isTopic }) => {
+const MessageReaction: React.FC<MessageReactionProps> = ({ message, isTopic, isQuickReactionTarget }) => {
 	const messageReaction = useAppSelector((state) => selectMessageByMessageId(state, message.channel_id, message.id));
 
 	const combinedReactions = useMemo(() => {
@@ -132,14 +145,14 @@ const MessageReaction: React.FC<MessageReactionProps> = ({ message, isTopic }) =
 	}, [messageReaction?.reactions, message.id]);
 
 	const messageWithReactions = useMemo(() => {
-		if (!combinedReactions) {
+		if (!combinedReactions && !isQuickReactionTarget) {
 			return null;
 		}
-		return { ...message, reactions: combinedReactions };
-	}, [message, combinedReactions]);
+		return { ...message, reactions: combinedReactions ?? [] };
+	}, [message, combinedReactions, isQuickReactionTarget]);
 
 	if (messageWithReactions) {
-		return <ReactionContent message={messageWithReactions} isTopic={isTopic} />;
+		return <ReactionContent message={messageWithReactions} isTopic={isTopic} isQuickReactionTarget={isQuickReactionTarget} />;
 	}
 	return null;
 };

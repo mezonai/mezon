@@ -30,6 +30,7 @@ import {
 	ModeResponsive,
 	TypeSearch,
 	addAttributesSearchList,
+	createImgproxyUrl,
 	filterListByName,
 	forwardableServerChannels,
 	generateE2eId,
@@ -103,15 +104,6 @@ const ForwardMessageModal = () => {
 	const handleCloseModal = () => {
 		dispatch(toggleIsShowPopupForwardFalse());
 	};
-	const handleToggle = useCallback((id: string, type: number, isPublic: boolean, clanId?: string, channelLabel?: string, isFriend?: boolean) => {
-		setSelectedObjectIdSends((prevItems) => {
-			const existingIndex = prevItems.findIndex((item) => item.id === id && item.type === type);
-			if (existingIndex !== -1) {
-				return [...prevItems.slice(0, existingIndex), ...prevItems.slice(existingIndex + 1)];
-			}
-			return [...prevItems, { id, type, clanId, channelLabel, isPublic, isFriend }];
-		});
-	}, []);
 
 	const handleForward = () => {
 		return isForwardAll ? handleForwardAllMessage() : sentToMessage();
@@ -343,12 +335,33 @@ const ForwardMessageModal = () => {
 	const currentClanId = useSelector(selectCurrentClanId) ?? '';
 	const isInClan = modeResponsive === ModeResponsive.MODE_CLAN && isRealClanId(currentClanId);
 	const clanMemberEntities = useSelector(selectClanMemberPointEntities);
-	const { users: remoteUsers, pending: isSearchingRemote } = useRemoteClanMembers(!isInClan || searchText.trim().startsWith('#') ? '' : searchText);
+	const {
+		users: remoteUsers,
+		pending: isSearchingRemote,
+		saveSelectedUsers
+	} = useRemoteClanMembers(!isInClan || searchText.trim().startsWith('#') ? '' : searchText);
 	const friends = useSelector(selectAllFriends);
 
 	const blockedUserIds = useMemo(() => {
 		return new Set(friends.filter((friend) => friend.state === EStateFriend.BLOCK).map((friend) => friend.id));
 	}, [friends]);
+
+	const handleToggle = useCallback(
+		(id: string, type: number, isPublic: boolean, clanId?: string, channelLabel?: string, isFriend?: boolean) => {
+			const exists = selectedObjectIdSends.some((item) => item.id === id && item.type === type);
+			if (!exists && type === ChannelType.CHANNEL_TYPE_DM) {
+				saveSelectedUsers?.([id]);
+			}
+			setSelectedObjectIdSends((prevItems) => {
+				const existingIndex = prevItems.findIndex((item) => item.id === id && item.type === type);
+				if (existingIndex !== -1) {
+					return [...prevItems.slice(0, existingIndex), ...prevItems.slice(existingIndex + 1)];
+				}
+				return [...prevItems, { id, type, clanId, channelLabel, isPublic, isFriend }];
+			});
+		},
+		[selectedObjectIdSends, saveSelectedUsers]
+	);
 
 	const listMemSearch = useMemo(() => {
 		const listDMSearch = listDM.length
@@ -609,10 +622,12 @@ const ForwardMessageModal = () => {
 			: undefined
 	);
 	const previewMessage = previewOwnerMessage ?? selectedMessage;
-	const previewUrl = previewAttachment?.attachment.url;
+	const previewUrl = previewAttachment?.isVideo ? previewAttachment.attachment.thumbnail : previewAttachment?.attachment.url;
 	const { signCdnUrl, isAwaitingSignature } = useCdnUrlSigner([previewUrl], previewMessage?.channel_id || previewChannelId);
 	const previewSrc =
-		isAttachmentPresignPendingForMessage(previewUrl, previewMessage) || isAwaitingSignature(previewUrl) ? undefined : signCdnUrl(previewUrl);
+		!previewUrl || isAttachmentPresignPendingForMessage(previewAttachment?.attachment.url, previewMessage) || isAwaitingSignature(previewUrl)
+			? undefined
+			: createImgproxyUrl(signCdnUrl(previewUrl), { width: 160, height: 160, resizeType: 'fill' });
 
 	return (
 		<ModalLayout onClose={handleCloseModal}>
@@ -721,21 +736,19 @@ const ForwardMessageModal = () => {
 						</div>
 						{previewAttachment && (
 							<div className="relative w-20 h-20 rounded overflow-hidden bg-theme-input flex-shrink-0">
-								{!previewSrc ? (
-									<div className="w-full h-full" />
-								) : previewAttachment.isVideo ? (
-									<>
-										<video src={previewSrc} className="w-full h-full object-cover" />
-										<div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
-											<MezonIcon icon={MzIcons32.mzPlay} className="text-white" />
-										</div>
-									</>
-								) : (
+								{previewSrc ? (
 									<img
 										src={previewSrc}
 										alt={previewAttachment.attachment.filename || 'attachment'}
 										className="w-full h-full object-cover"
 									/>
+								) : (
+									<div className="w-full h-full" />
+								)}
+								{previewAttachment.isVideo && (
+									<div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
+										<MezonIcon icon={MzIcons32.mzPlay} className="text-white" />
+									</div>
 								)}
 								{allForwardAttachments.length > 1 && (
 									<div className="absolute bottom-1 right-1 bg-black/70 rounded-full w-6 h-6 flex items-center justify-center text-[10px] text-white font-semibold">

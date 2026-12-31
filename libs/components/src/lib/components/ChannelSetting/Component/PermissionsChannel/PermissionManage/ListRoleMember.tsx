@@ -28,7 +28,8 @@ import {
 	pageCount,
 	pageSlice,
 	rankByMatch,
-	searchNeedle
+	searchNeedle,
+	serverRowsFor
 } from '../permissionMemberList';
 
 export type PermissionEntityRow = {
@@ -231,7 +232,7 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 		setAppliedSearch(value);
 	}, PERMISSION_SEARCH_DEBOUNCE_MS);
 	// The roster stops at the newest 1000 members: the server finds the rest, ranked with the local matches.
-	const { users: remoteUsers, pending: remotePending, profilesOf } = useRemoteClanMembers(search);
+	const { users: remoteUsers, pending: remotePending, profilesOf, saveSelectedUsers } = useRemoteClanMembers(search);
 	const channelUserIds = useAppSelector((state) => selectUserChannelIds(state, channelIdInStore ?? ''));
 	const addRole = useCallback(
 		async (roleId: string) => {
@@ -248,6 +249,7 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 
 	const addUser = useCallback(
 		async (userId: string) => {
+			saveSelectedUsers?.([userId]);
 			const body = {
 				channelId: channelIdInStore,
 				channelType,
@@ -257,7 +259,7 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 			};
 			await dispatch(channelUsersActions.addChannelUsers(body));
 		},
-		[currentClanId, channelIdInStore, channelType, dispatch, profilesOf]
+		[currentClanId, channelIdInStore, channelType, dispatch, profilesOf, saveSelectedUsers]
 	);
 
 	const handleSearchChange = useCallback(
@@ -280,22 +282,23 @@ const HeaderAddRoleMember = memo((props: HeaderAddRoleMemberProps) => {
 	}, [appliedSearch, listRolesNotInChannel]);
 
 	// Members already on the channel are left out: adding them again would do nothing.
+	const appliedNeedle = searchNeedle(appliedSearch);
 	const localMemberCanAdd = useMemo(() => {
-		if (!appliedSearch) {
+		if (!appliedNeedle) {
 			return listUsersNotInChannel;
 		}
-		return listUsersNotInChannel.filter(
-			(user) =>
-				searchNormalizeText(user?.clan_nick || '', appliedSearch) ||
-				searchNormalizeText(user.user?.display_name || '', appliedSearch) ||
-				searchNormalizeText(user.user?.username || '', appliedSearch)
-		);
-	}, [appliedSearch, listUsersNotInChannel]);
+		const named = listUsersNotInChannel.map((user) => ({
+			...user,
+			display_name: user.user?.display_name,
+			username: user.user?.username
+		}));
+		return serverRowsFor({ needle: '', users: named }, appliedNeedle);
+	}, [appliedNeedle, listUsersNotInChannel]);
 	const listMemberCanAdd = useMemo(() => {
 		const skipped = new Set([...localMemberCanAdd.map((user) => user.id), ...channelUserIds]);
 		const remote = remoteUsers.filter((user) => !!user.id && !skipped.has(user.id)).map(clanUserFromMentionUser);
-		return rankByMatch([...localMemberCanAdd, ...remote], searchNeedle(appliedSearch), memberNames);
-	}, [localMemberCanAdd, remoteUsers, channelUserIds, appliedSearch]);
+		return rankByMatch([...localMemberCanAdd, ...remote], appliedNeedle, memberNames);
+	}, [localMemberCanAdd, remoteUsers, channelUserIds, appliedNeedle]);
 
 	// Only the button opens the panel: the whole header used to, so a click on the label alone popped it up.
 	const togglePopup = useCallback(() => {
