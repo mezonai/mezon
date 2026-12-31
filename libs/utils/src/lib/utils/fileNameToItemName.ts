@@ -7,7 +7,7 @@ export function fileNameToItemName(fileName: string, disallowedPattern?: RegExp,
 	const base = lastDot >= 0 ? fileName.slice(0, lastDot) : fileName;
 	let normalized = base
 		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
 		.normalize('NFC')
 		.replace(/đ/g, 'd')
 		.replace(/Đ/g, 'D')

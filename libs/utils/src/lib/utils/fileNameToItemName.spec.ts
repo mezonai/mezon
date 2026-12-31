@@ -20,6 +20,10 @@ describe('fileNameToItemName', () => {
 		['\u306d\u3053\u3061\u3083\u3093.png', '', '\u306d\u3053\u3061\u3083\u3093'],
 		['\u30d0\u30ba\u30fc\u30ab.mp3', '', '\u30d0\u30ba\u30fc\u30ab'],
 		['\u30cf\u3099\u30b9\u3099\u30fc\u30ab.mp3', '', '\u30d0\u30ba\u30fc\u30ab'],
+		['\u041c\u043e\u0439 \u043a\u043e\u0442.mp3', '', '\u041c\u043e\u0439_\u043a\u043e\u0442'],
+		['\u041c\u043e\u0438\u0306 \u043a\u043e\u0442.mp3', '', '\u041c\u043e\u0439_\u043a\u043e\u0442'],
+		['\u03bc\u03ad\u03c1\u03b1.mp3', '', '\u03bc\u03ad\u03c1\u03b1'],
+		['Caf\u00e9 Z\u00fcrich.mp3', 'Cafe_Zurich', 'Cafe_Zurich'],
 		['a   b   c.png', 'a_b_c', 'a_b_c'],
 		['  ab  .png', '', ''],
 		['   .png', '', '']
