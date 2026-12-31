@@ -269,7 +269,8 @@ const BANK_CONTEXT_WORDS = [
 	'so tai khoan',
 	'thu huong',
 	'nhan tien',
-	'chuyen tien'
+	'chuyen tien',
+	'account number'
 ];
 
 const BANK_PREPOSITIONS = ['vao', 'qua', 'sang'];
@@ -296,8 +297,8 @@ const CONTEXT_REQUIRED_ALIASES = new Set([
 ]);
 
 const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'call'];
-const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'so tk', 'stk', 'tk'];
-const ACCOUNT_NUMBER_LABELS = ['so tai khoan', 'so tk', 'stk'];
+const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'bank account number', 'account number', 'so tk', 'stk', 'tk'];
+const ACCOUNT_NUMBER_LABELS = ['so tai khoan', 'account number', 'so tk', 'stk'];
 const NON_ACCOUNT_NUMBER_WORDS = ['so du', 'otp', 'ma xac thuc', 'ma xac nhan', 'ma dang nhap', 'ma giao dich', 'ma pin', 'mat khau'];
 const CLAUSE_BREAK_REGEX = /[\n,;.!?\d]/;
 const GENERIC_BANK_WORDS_REGEX = /\b(?:ngan hang|bank)\b/g;
@@ -329,8 +330,8 @@ const ACCOUNT_CANDIDATE_REGEX = new RegExp(
 	`(?:^|[^A-Za-z0-9/])(${COMPLETE_ACCOUNT}|${SHORT_OR_TWO_PART_ACCOUNT}|${GROUPED_ACCOUNT})(?![A-Za-z0-9/])`,
 	'g'
 );
-const BANK_ACCOUNT_LINK_REGEX = /^(?:[ \t:]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
-const BANK_PHRASE_LINK_REGEX = /^(?:[\s:,-]|\b(?:so tai khoan|tai khoan|so tk|stk|tk|ngan hang|bank)\b)*$/;
+const BANK_ACCOUNT_LINK_REGEX = /^(?:[ \t:]|\b(?:so tai khoan|tai khoan|account number|so tk|stk|tk|ngan hang|bank)\b)*$/;
+const BANK_PHRASE_LINK_REGEX = /^(?:[\s:,-]|\b(?:so tai khoan|tai khoan|account number|so tk|stk|tk|ngan hang|bank)\b)*$/;
 const ROUND_NUMBER = '[1-9]\\d{2}(?:\\d{0,2}| )000(?!\\d)';
 const SHORT_ACCOUNT = `(?!${ROUND_NUMBER})(?:\\d{6,8}|\\d{3,4}[ .-]\\d{3,4})(?![a-z0-9])`;
 const SPLIT_ACCOUNT = `(?=(?:\\d[ .-]?){9})(?:\\d{3,5}[ .-]\\d{5,9}|\\d{1,4}([ .-])\\d{1,4}(?:\\1\\d{1,4}){1,3})`;
@@ -356,7 +357,8 @@ const PAIR_LABEL_WORDS_REGEX = new RegExp(
 	`\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')}|${BANK_MARKERS}|bank|va phat trien nong thon|viet nam)\\b`,
 	'g'
 );
-const LABELED_ALPHANUMERIC_ACCOUNT_REGEX = /(?:^|[^A-Za-z0-9])(?:so\s+tai\s+khoan|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
+const LABELED_ALPHANUMERIC_ACCOUNT_REGEX =
+	/(?:^|[^A-Za-z0-9])(?:so\s+tai\s+khoan|account\s+number|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
 const SPACED_DONG_REGEX =
 	/((?:(?:^|\D)[1-9]\d{0,8}|000) )(?:đồng|đ)(?= *(?:$|\(|[.,;!)-](?!\p{L})| (?:tiền|nhé|nha|ạ|cho|để|mua)(?!\p{L})))/gimu;
