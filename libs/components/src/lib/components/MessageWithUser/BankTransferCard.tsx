@@ -10,9 +10,10 @@ import ModalLayout from '../Modal';
 
 const CARD_QR_SIZE = 99;
 const MODAL_QR_SIZE = 264;
+const IMAGES_URL = `${process.env.NODE_ENV === 'production' ? '/chat' : ''}/assets/images`;
 const CARD_BACKGROUND: CSSProperties = {
 	backgroundColor: '#1c1d21',
-	backgroundImage: 'url("/assets/images/bank-card-pattern.svg"), linear-gradient(135deg, #35373d, #1c1d21)',
+	backgroundImage: `url("${IMAGES_URL}/bank-card-pattern.svg"), linear-gradient(135deg, #35373d, #1c1d21)`,
 	backgroundOrigin: 'border-box',
 	backgroundRepeat: 'no-repeat',
 	backgroundSize: 'cover'
@@ -31,7 +32,7 @@ const BankTitle = ({ transfer, className }: BankTransferProps & { className: str
 		<div className="flex items-center gap-2 flex-1 min-w-0">
 			{bank ? (
 				<img
-					src={`/assets/images/banks/${bank.bin}.png`}
+					src={`${IMAGES_URL}/banks/${bank.bin}.png`}
 					alt=""
 					draggable={false}
 					className="size-8 shrink-0 rounded-lg bg-white object-cover select-none"
