@@ -1,7 +1,9 @@
-import { usePermissionChecker } from '@mezon/core';
+import { useEnsureClanMembers, usePermissionChecker } from '@mezon/core';
 import {
+	selectAccountProPlan,
 	selectAudioByClanId,
 	selectCurrentClanId,
+	selectCurrentClanProPlan,
 	selectCurrentUserId,
 	selectMemberClanByUserId,
 	soundEffectActions,
@@ -9,8 +11,8 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16, MzIcons20, MzIcons40 } from '@mezon/ui';
-import { EPermission, createImgproxyUrl, generateE2eId } from '@mezon/utils';
-import { useEffect, useState } from 'react';
+import { EPermission, createImgproxyUrl, generateE2eId, getClanUploadLimits } from '@mezon/utils';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { toast } from 'react-toastify';
@@ -32,10 +34,15 @@ const SettingSoundEffect = () => {
 	const [soundToDelete, setSoundToDelete] = useState<SoundType | null>(null);
 	const dispatch = useAppDispatch();
 	const currentClanId = useAppSelector(selectCurrentClanId) || '';
+	const isClanPro = useAppSelector(selectCurrentClanProPlan);
+	const isUserPro = useAppSelector(selectAccountProPlan);
+	const { sounds: soundLimit, soundMb: maxSizeMb } = getClanUploadLimits(isClanPro, isUserPro);
 	const currentUserId = useAppSelector(selectCurrentUserId) || '';
 	const [canManageClan] = usePermissionChecker([EPermission.manageClan]);
 
 	const sounds = useAppSelector((state) => selectAudioByClanId(state, currentClanId));
+	const usedSoundCount = sounds.filter((sound) => !sound.is_for_sale).length;
+	const left = Math.max(0, soundLimit - usedSoundCount);
 
 	const soundList: SoundType[] = sounds.map((sound) => ({
 		id: sound.id || '',
@@ -43,6 +50,8 @@ const SettingSoundEffect = () => {
 		url: sound.source || '',
 		creator_id: sound.creator_id || ''
 	}));
+	const creatorIds = useMemo(() => sounds.map((sound) => sound.creator_id), [sounds]);
+	useEnsureClanMembers(currentClanId, creatorIds);
 
 	useEffect(() => {
 		dispatch(soundEffectActions.fetchSoundByUserId({ noCache: false, clanId: currentClanId }));
@@ -103,7 +112,7 @@ const SettingSoundEffect = () => {
 				<div className="flex items-center text-theme-primary-active gap-2 font-bold text-xs uppercase">
 					<span>{t('main.uploadInstructions')}</span>
 				</div>
-				<p className="text-theme-primary">{t('main.fileRequirements')}</p>
+				<p className="text-theme-primary">{t('main.fileRequirements', { size: maxSizeMb })}</p>
 			</div>
 			<div className="flex p-4 bg-theme-setting-nav rounded-lg shadow-sm hover:shadow-md transition duration-200  border-theme-primary">
 				<div className="flex-1 w-full flex flex-col">
@@ -123,6 +132,7 @@ const SettingSoundEffect = () => {
 					<span className="flex items-center gap-2">{t('main.uploadSound')}</span>
 				</button>
 			</div>
+			<p className="font-bold text-xs uppercase text-theme-primary-active">{t('main.slotsAvailable', { left })}</p>
 			<div className="flex flex-col gap-4">
 				<div className="flex items-center gap-2 font-semibold text-sm text-theme-primary-active">
 					<MezonIcon icon={MzIcons20.mzSpeaker} className="text-[var(--mz-icon)]" />

@@ -61,10 +61,6 @@ export const LoadingContext = createContext<{
 
 export const useLoading = () => useContext(LoadingContext);
 
-const AppInitializer = () => {
-	return null;
-};
-
 export function App() {
 	const mezon = useMezon();
 
@@ -94,7 +90,6 @@ export function App() {
 				<LanguageSyncProvider />
 				<PopupManagerProvider>
 					<PermissionProvider>
-						<AppInitializer />
 						<Routes />
 						<MediaPermissionPrompt />
 					</PermissionProvider>

@@ -15,6 +15,7 @@ export type SfuMediaSlots = Partial<Record<SfuMediaKind, SfuPoolSlot | null>>;
 export type SfuPeer = {
 	peer_id: number | string;
 	user_id?: string;
+	device_type?: string;
 	ufrag?: string;
 	role?: SfuJoinRole;
 	is_mute?: boolean;
@@ -75,6 +76,7 @@ export type SfuRemoteMedia = {
 	id: string;
 	peerId?: string;
 	userId?: string;
+	deviceType?: string;
 	role?: SfuJoinRole;
 	audio?: MediaStreamTrack;
 	video?: MediaStreamTrack;

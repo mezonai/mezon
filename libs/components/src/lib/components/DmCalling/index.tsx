@@ -415,7 +415,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 				<div className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs font-medium text-white backdrop-blur-sm">
 					{isMicMuted && <MezonIcon icon={MzIcons16.mzMicOff} className="shrink-0 text-white" />}
 					<span className="truncate">{label}</span>
-					<ProNameBadge userId={tileUserId} />
+					<ProNameBadge userId={tileUserId} onDark />
 				</div>
 				{mode !== 'pip' && (
 					<div className="absolute top-2 left-2 rounded-md bg-black/60 p-1.5 text-white opacity-0 transition-opacity duration-200 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
@@ -438,7 +438,7 @@ const DmCalling = forwardRef<{ triggerCall: (isVideoCall?: boolean, isAnswer?: b
 			className={
 				isCallBannerHidden
 					? 'fixed left-0 top-0 -z-50 h-px w-px overflow-hidden opacity-0 pointer-events-none'
-					: `flex flex-col group fixed top-0 left-0 right-0 sbm:left-auto sbm:right-0 sbm:w-widthThumnailAttachment w-full ${isVideoAreaHidden ? 'h-[200px] min-h-[200px] sbm:h-[240px] sbm:min-h-[240px]' : 'h-[380px] sbm:h-[510px] max-h-[510px]'} z-50 sbm:z-10 p-2 sbm:p-3 min-w-0 items-center shadow border-b-[1px] border-theme-primary bg-theme-setting-primary flex-shrink`
+					: `flex flex-col group fixed top-0 md:top-[var(--mz-audio-bar-bottom,0px)] left-0 right-0 sbm:left-auto sbm:right-0 sbm:w-widthThumnailAttachment w-full ${isVideoAreaHidden ? 'h-[200px] min-h-[200px] sbm:h-[240px] sbm:min-h-[240px]' : 'h-[380px] sbm:h-[510px] max-h-[510px]'} z-50 sbm:z-10 p-2 sbm:p-3 min-w-0 items-center shadow border-b-[1px] border-theme-primary bg-theme-setting-primary flex-shrink`
 			}
 		>
 			{!isCallBannerHidden && isInCall && isRemoteAudioBlocked && (

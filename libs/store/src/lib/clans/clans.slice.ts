@@ -221,8 +221,8 @@ export const fetchClansCached = async (
 		ensuredMezon.session = rootState.auth.session;
 	}
 
-	const token = rootState.auth?.session?.token;
-	if (token && !ensuredMezon.clientRef?.current) {
+	const hasAdminCredentials = Boolean(rootState.auth?.session?.token?.trim() || rootState.auth?.session?.refresh_token?.trim());
+	if (hasAdminCredentials && !ensuredMezon.clientRef?.current) {
 		const response = await callApiAdmin({
 			path: '/mezon.api.Mezon/ListClanDescs',
 			data: ListClanDescRequest.encode(ListClanDescRequest.fromPartial({ limit, state: 1, cursor: cursor || '' })).finish(),
@@ -307,7 +307,9 @@ export const fetchClans = createAsyncThunk(
 			};
 			return payload;
 		} catch (error) {
-			captureSentryError(error, 'clans/fetchClans');
+			if ((error as { name?: string } | null)?.name !== 'AdminSessionExpiredError') {
+				captureSentryError(error, 'clans/fetchClans');
+			}
 			return thunkAPI.rejectWithValue(error);
 		}
 	}

@@ -14,9 +14,17 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockIsLogin = false;
+let mockSession: { token?: string; refresh_token?: string } | null | undefined = undefined;
 let mockLocationState: unknown = null;
 
-jest.mock('@mezon/store', () => ({ selectIsLogin: () => mockIsLogin }), { virtual: true });
+jest.mock(
+	'@mezon/store',
+	() => ({
+		selectIsLogin: () => mockIsLogin,
+		selectAllSession: () => mockSession
+	}),
+	{ virtual: true }
+);
 jest.mock(
 	'@mezon/utils',
 	() => ({
@@ -66,6 +74,7 @@ const setLocation = (search: string, withOpener = false) => {
 
 beforeEach(() => {
 	mockIsLogin = false;
+	mockSession = undefined;
 	mockLocationState = null;
 	replaceMock = jest.fn();
 	closeMock = jest.fn();
@@ -241,6 +250,48 @@ describe('InitialRoutes', () => {
 
 		expect(replaceMock).not.toHaveBeenCalled();
 		expect(renderer.root.findAllByProps({ 'data-navigate': '/chat/direct/friends' })).toHaveLength(1);
+		renderer.unmount();
+	});
+
+	it('prevents infinite /login <-> /developers redirect loop when isLogin drifted true with null or guest (no refresh_token) session', () => {
+		mockIsLogin = true;
+		mockSession = null;
+		setLocation('?redirect=%2Fdevelopers%2Fapplications');
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(sessionStore.get('mezon_post_login_redirect')).toBe('/developers/applications');
+		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining('https://oauth2.mezon.ai/oauth2/auth?client_id=client-1'));
+		renderer.unmount();
+
+		replaceMock.mockClear();
+		sessionStore.clear();
+		mockSession = { token: 'guest-meeting-jwt', refresh_token: '' };
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+		expect(sessionStore.get('mezon_post_login_redirect')).toBe('/developers/applications');
+		expect(replaceMock).toHaveBeenCalledWith(expect.stringContaining('https://oauth2.mezon.ai/oauth2/auth?client_id=client-1'));
+		renderer.unmount();
+	});
+
+	it('flushes unpersisted Redux session to persist:auth before full-page redirect back to /developers', () => {
+		mockIsLogin = true;
+		mockSession = { token: 'jwt-1', refresh_token: 'rt-1' };
+		setLocation('?redirect=%2Fdevelopers%2Fdashboard');
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<InitialRoutes />);
+		});
+
+		expect(replaceMock).toHaveBeenCalledWith('/developers/dashboard');
+		const outer = JSON.parse(localStore.get('persist:auth') ?? '{}');
+		expect(outer.isLogin).toBe('true');
+		expect(JSON.parse(outer.session)).toEqual({ token: 'jwt-1', refresh_token: 'rt-1' });
 		renderer.unmount();
 	});
 });

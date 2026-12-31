@@ -38,11 +38,15 @@ jest.mock('@mezon/core', () => ({ useInvite: () => ({ inviteUser: mockJoin }) })
 jest.mock('../../../../../store/src/lib/invite/linkInviteApi', () => ({
 	fetchLinkInviteById: (inviteId: string) => mockGetInvite(inviteId)
 }));
+const mockEnsureCdnSignature = jest.fn(async () => '1791271179-mock%3D');
+
 jest.mock(
 	'@mezon/store',
 	() => ({
 		...jest.requireActual<object>('../../../../../store/src/lib/messages/ogpPreview'),
 		clansActions: { fetchClans: (args: unknown) => mockFetchClans(args) },
+		ensureCdnSignature: (...args: unknown[]) => mockEnsureCdnSignature(...(args as [])),
+		getStore: () => ({ getState: () => ({}) }),
 		selectOgpPreview: () => mockLink,
 		selectInviteProfile: (...args: unknown[]) => mockInviteProfile(...args),
 		selectCurrentChannelId: () => mockCurrentChannelId,
@@ -58,6 +62,7 @@ jest.mock(
 	() => ({
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/chatInviteData'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/urlSanitization'),
+		...jest.requireActual<object>('../../../../../utils/src/lib/utils/cdnSignature'),
 		createImgproxyUrl: (url: string) => url,
 		generateE2eId: (id: string) => id,
 		isTikTokLink: () => false,

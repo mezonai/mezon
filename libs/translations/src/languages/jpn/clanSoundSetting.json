@@ -19,17 +19,18 @@
 	},
 	"main": {
 		"uploadInstructions": "アップロードガイドライン",
-		"fileRequirements": ".mp3、.wavファイルのみ許可、最大1MB。サウンドエフェクトに覚えやすい名前をつけましょう。サウンドエフェクトはクランの通知またはイベントで使用されます。",
+		"fileRequirements": ".mp3、.wavファイルのみ許可、最大{{size}}MB。サウンドエフェクトに覚えやすい名前をつけましょう。サウンドエフェクトはクランの通知またはイベントで使用されます。",
 		"uploadHere": "ここでアップロード!",
 		"personalizeDescription": "クランのサウンドエフェクトをパーソナライズしましょう!",
 		"uploadSound": "サウンドをアップロード",
 		"soundEffectList": "サウンドエフェクトリスト",
+		"slotsAvailable": "{{left}} スロットのサウンドスタンプが利用可能",
 		"noSoundEffects": "まだサウンドエフェクトはありません。\"サウンドをアップロード\"をクリックして追加しましょう!"
 	},
 	"modal": {
 		"titleEdit": "サウンドエフェクトを編集",
 		"titleUpload": "サウンドエフェクトをアップロード",
-		"subtitle": "MP3、WAV形式をサポート • 最大1MB",
+		"subtitle": "MP3、WAV形式をサポート • 最大{{size}}MB",
 		"preview": "プレビュー",
 		"audioFile": "オーディオファイル",
 		"soundName": "サウンド名",
@@ -45,7 +46,8 @@
 		"errorFileSize": "ファイルが大きすぎます、最大1MB",
 		"errorUploadFailed": "サウンドをアップロードできません",
 		"characters": "名前は3〜64文字である必要があります",
-		"errorName": "サウンドエフェクト名は{{min}}から{{max}}文字、文字、数字、_および-のみを含む必要があります"
+		"errorName": "サウンドエフェクト名は{{min}}から{{max}}文字、文字、数字、_および-のみを含む必要があります",
+		"maxDuration": "最大時間は{{seconds}}秒です。"
 	},
 	"deleteModal": {
 		"title": "サウンドエフェクトを削除",

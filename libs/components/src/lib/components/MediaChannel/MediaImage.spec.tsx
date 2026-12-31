@@ -4,9 +4,17 @@ import type { ReactElement } from 'react';
 import { MediaImage } from './MediaImage';
 import { MediaImageModal } from './MediaImageModal';
 
-type TestInstance = { type: unknown; props: Record<string, unknown> };
+type TestInstance = {
+	type: unknown;
+	props: Record<string, unknown>;
+	parent: TestInstance | null;
+	find: (predicate: (node: TestInstance) => boolean) => TestInstance;
+};
 type TestRenderer = {
-	root: { findAllByType: (type: string) => TestInstance[] };
+	root: {
+		find: (predicate: (node: TestInstance) => boolean) => TestInstance;
+		findAllByType: (type: unknown) => TestInstance[];
+	};
 	unmount: () => void;
 };
 
@@ -52,7 +60,7 @@ jest.mock(
 	() => ({
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/videoSource'),
 		ETypeLinkMedia: { VIDEO_PREFIX: 'video', VIDEO_TS_FILE: 'vnd.dlna.mpeg-tts' },
-		createImgproxyUrl: (url: string) => `proxy:${url}`,
+		createImgproxyUrl: jest.fn((url: string, options?: Record<string, unknown>) => `proxy:${url}:${JSON.stringify(options ?? {})}`),
 		handleSaveImage: jest.fn()
 	}),
 	{ virtual: true }
@@ -118,6 +126,75 @@ describe('MediaImage and MediaImageModal video extension handling', () => {
 		});
 		expect(renderer.root.findAllByType('video')).toHaveLength(2);
 		expect(renderer.root.findAllByType('img')).toHaveLength(3);
+		renderer.unmount();
+	});
+
+	it('loads bounded 1600x1600 fit initially, switches to original size on zoom, and resets when switching attachments', () => {
+		const { createImgproxyUrl } = jest.requireMock('@mezon/utils') as { createImgproxyUrl: jest.Mock };
+		const { MzIcons20 } = jest.requireMock('@mezon/ui') as { MzIcons20: { mzZoomIn: unknown; mzAspectRatio: unknown } };
+		const boundedOptions = { width: 1600, height: 1600, resizeType: 'fit', enlarge: false };
+		const originalOptions = { width: 0, height: 0, resizeType: 'force' };
+		const url1 = 'https://cdn.mezon.ai/1/large.png';
+		const url2 = 'https://cdn.mezon.ai/1/large-2.png';
+		const attachments = [
+			{ id: '10', file_url: url1, file_type: 'image/png', file_name: 'large.png' },
+			{ id: '11', file_url: url2, file_type: 'image/png', file_name: 'large-2.png' }
+		] as ChannelTimelineAttachment[];
+
+		createImgproxyUrl.mockClear();
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MediaImageModal attachments={attachments} initialIndex={0} onClose={jest.fn()} />);
+		});
+
+		const getMainImg = () => renderer.root.find((node) => node.type === 'img' && typeof node.props.onWheel === 'function');
+		expect(createImgproxyUrl).toHaveBeenCalledWith(url1, boundedOptions);
+		expect(createImgproxyUrl).not.toHaveBeenCalledWith(url1, originalOptions);
+		expect(getMainImg().props.src).toBe(`proxy:${url1}:${JSON.stringify(boundedOptions)}`);
+
+		// Scrolling down at 1x scale must keep the bounded image.
+		createImgproxyUrl.mockClear();
+		act(() => {
+			(getMainImg().props.onWheel as (event: { deltaY: number }) => void)({ deltaY: 100 });
+		});
+		expect(createImgproxyUrl).not.toHaveBeenCalledWith(url1, originalOptions);
+		expect(getMainImg().props.src).toBe(`proxy:${url1}:${JSON.stringify(boundedOptions)}`);
+
+		// Zooming in via wheel switches the main modal image to original size.
+		createImgproxyUrl.mockClear();
+		act(() => {
+			(getMainImg().props.onWheel as (event: { deltaY: number }) => void)({ deltaY: -100 });
+		});
+		expect(createImgproxyUrl).toHaveBeenCalledWith(url1, originalOptions);
+		expect(getMainImg().props.src).toBe(`proxy:${url1}:${JSON.stringify(originalOptions)}`);
+
+		// Navigating to the second attachment resets back to bounded size without requesting original size for url2.
+		createImgproxyUrl.mockClear();
+		const secondThumbWrapper = renderer.root.find((node) => node.props['data-index'] === 1);
+		const secondThumbButton = secondThumbWrapper.find((node) => typeof node.props.onClick === 'function');
+		act(() => {
+			(secondThumbButton.props.onClick as () => void)();
+		});
+		expect(createImgproxyUrl).toHaveBeenCalledWith(url2, boundedOptions);
+		expect(createImgproxyUrl).not.toHaveBeenCalledWith(url2, originalOptions);
+		expect(getMainImg().props.src).toBe(`proxy:${url2}:${JSON.stringify(boundedOptions)}`);
+
+		// Zooming in via the toolbar button switches to original size, and resetting scale keeps original size for the same image.
+		createImgproxyUrl.mockClear();
+		const zoomInButton = renderer.root.find((node) => node.props.icon === MzIcons20.mzZoomIn).parent;
+		act(() => {
+			(zoomInButton?.props.onClick as () => void)();
+		});
+		expect(createImgproxyUrl).toHaveBeenCalledWith(url2, originalOptions);
+		expect(getMainImg().props.src).toBe(`proxy:${url2}:${JSON.stringify(originalOptions)}`);
+
+		createImgproxyUrl.mockClear();
+		const resetZoomButton = renderer.root.find((node) => node.props.icon === MzIcons20.mzAspectRatio).parent;
+		act(() => {
+			(resetZoomButton?.props.onClick as () => void)();
+		});
+		expect(getMainImg().props.src).toBe(`proxy:${url2}:${JSON.stringify(originalOptions)}`);
+
 		renderer.unmount();
 	});
 });

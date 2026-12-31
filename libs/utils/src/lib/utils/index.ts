@@ -20,7 +20,6 @@ import { CURRENCY, ID_MENTION_HERE } from '../constant';
 import { reportMediaAccessGranted } from '../hooks/mediaPermissions';
 import type {
 	ChannelMembersEntity,
-	IAttachmentEntity,
 	IChannel,
 	IEmojiOnMessage,
 	IExtendedMessage,
@@ -31,7 +30,6 @@ import type {
 	IRolesClan,
 	MentionDataProps,
 	MentionItem,
-	MessagesEntity,
 	NotificationEntity,
 	SearchItemProps,
 	SenderInfoOptionals,
@@ -44,9 +42,10 @@ import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
-import { isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl } from './urlSanitization';
+import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
+export * from './audioMessage';
 export * from './avatarFrames';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
@@ -77,6 +76,7 @@ export * from './mediaDimensions';
 export * from './mergeRefs';
 export * from './oauthState';
 export * from './parseHtmlAsFormattedText';
+export * from './planLimits';
 export * from './presignFinish';
 export * from './presignUpload';
 export * from './processEntitiesDirectly';
@@ -234,6 +234,7 @@ export {
 	type MezonInviteLink
 } from './chatInviteData';
 export {
+	US_CDN_DOMAINS,
 	isFromAllowedDomain,
 	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
@@ -246,6 +247,7 @@ export {
 	sanitizeHref,
 	sanitizeUrl as sanitizeUrlSecure,
 	toCssUrl,
+	toQrUrl,
 	type SecureURLOptions
 } from './urlSanitization';
 
@@ -317,13 +319,12 @@ export const markCdnPrimaryFailed = (url: string) => {
 };
 
 const idAddressedMediaUrl = (folder: 'emojis' | 'stickers', id: string, wrap: (source: string) => string) => {
-	const primary = wrap(`${process.env.NX_MEZON_CDN_URL}/${folder}/${id}.webp`);
-	const fallback = wrap(`${process.env.NX_CLOUDFLARE_CDN_URL}/${folder}/${id}.webp`);
-	if (failedPrimaryUrls.has(primary)) {
-		return fallback;
-	}
-	cdnFallbackByUrl.set(primary, fallback);
-	return primary;
+	const urls = [process.env.NX_MEZON_CDN_URL, process.env.NX_CLOUDFLARE_CDN_URL, ...US_CDN_DOMAINS].map((cdn) =>
+		wrap(`${cdn}/${folder}/${id}.webp`)
+	);
+	const current = urls.findIndex((url, index) => index === urls.length - 1 || !failedPrimaryUrls.has(url));
+	urls.slice(current + 1).forEach((fallback, index) => cdnFallbackByUrl.set(urls[current + index], fallback));
+	return urls[current];
 };
 
 export const getSrcEmoji = (id: string, src?: string) => {
@@ -861,6 +862,11 @@ export const blankReferenceObj: ApiMessageRef = {
 	channel_label: ''
 };
 
+export const getPanelProfileTopStyle = (top = 0) => ({
+	top: `${top}px`,
+	translate: `0 clamp(${-top}px, calc(100dvh - 100% - ${top + 8}px), 0px)`
+});
+
 export const handleShowShortProfile = (
 	ref: React.RefObject<HTMLElement>,
 	WIDTH_PANEL_PROFILE: number,
@@ -944,6 +950,7 @@ type ImgproxyOptions = {
 	width?: number;
 	height?: number;
 	resizeType?: string;
+	enlarge?: boolean;
 };
 
 export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptions = { width: 100, height: 100, resizeType: 'fit' }) => {
@@ -955,14 +962,18 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
-	const { width, height, resizeType } = options;
-	const processingOptions = `rs:${resizeType}:${width}:${height}:1/mb:2097152`;
+	const isUsCdn = isUsCdnUrl(sourceImageUrl);
+	const proxyBaseUrl = isUsCdn ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
+	if (isUsCdn && !proxyBaseUrl) return sourceImageUrl;
+	const { width, height, resizeType, enlarge = true } = options;
+	const enlargeFlag = enlarge ? 1 : 0;
+	const processingOptions = `rs:${resizeType}:${width}:${height}:${enlargeFlag}/mb:2097152`;
 	// imgproxy reads a plain source url up to its own `?` / `@`, so a CDN url that
 	// carries its signature as a query string has to be escaped to reach the CDN whole.
 	const source = /[?@]/.test(sourceImageUrl) ? encodeURIComponent(sourceImageUrl) : sourceImageUrl;
 	const path = `/${processingOptions}/plain/${source}@webp`;
 
-	return `${process.env.NX_IMGPROXY_BASE_URL}/${process.env.NX_IMGPROXY_KEY}${path}`;
+	return `${proxyBaseUrl}/${process.env.NX_IMGPROXY_KEY}${path}`;
 };
 
 export function copyChannelLink(clanId: string, channelId: string) {
@@ -1173,42 +1184,6 @@ export const getChannelMode = (chatType: number) => {
 		default:
 			return ChannelStreamMode.STREAM_MODE_CHANNEL;
 	}
-};
-
-export const getAttachmentDataForWindow = (
-	imageList: IAttachmentEntity[],
-	currentChatUsersEntities: Record<string, ChannelMembersEntity> | Record<string, UsersClanEntity>,
-	currentChatMessageEntities?: Record<string, MessagesEntity>
-) => {
-	return imageList.map((image) => {
-		let uploader = currentChatUsersEntities?.[image.uploader as string];
-		const isVideo = image?.isVideo || image?.filetype?.startsWith('video') || image.filetype?.includes('mp4') || image?.filetype?.includes('mov');
-
-		if (!uploader && currentChatMessageEntities) {
-			uploader = {
-				clan_nick: currentChatMessageEntities[image?.message_id as string]?.clan_nick,
-				id: image?.uploader as string,
-				clan_avatar: currentChatMessageEntities[image?.message_id as string]?.clan_avatar,
-				user: {
-					display_name: currentChatMessageEntities[image?.message_id as string]?.display_name,
-					username: currentChatMessageEntities[image?.message_id as string]?.username,
-					avatar_url: currentChatMessageEntities[image?.message_id as string]?.avatar
-				}
-			};
-		}
-		return {
-			...image,
-			uploaderData: {
-				avatar: (uploader?.clan_avatar ||
-					uploader?.user?.avatar_url ||
-					`${window.location.origin}/assets/images/anonymous-avatar.jpg`) as string,
-				name: uploader?.clan_nick || uploader?.user?.display_name || uploader?.user?.username || 'Anonymous'
-			},
-			url: image.url,
-			realUrl: image.url || '',
-			isVideo
-		};
-	});
 };
 
 type Payload = Record<string, any>;

@@ -10,15 +10,28 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockIsLogin = false;
-let mockSession: { token: string } | null = null;
+let mockSession: { token: string; session_id?: string } | null = null;
+let mockIsSocketConnected = true;
+const mockConnectSocket = jest.fn<(opts?: { useToken?: boolean }) => Promise<unknown>>();
+let mockAskHealthyEndpoint: jest.Mock<() => Promise<string>> | undefined = undefined;
 const mockNavigate = jest.fn();
+const mockLogOut = jest.fn((payload: unknown) => ({ type: 'auth/logOut', payload }));
 const mockCreateMeeting = jest.fn(() => ({ type: 'meet/createExternalMezonMeet' }));
-const mockDispatch = jest.fn(() => ({ unwrap: async () => 'https://mezon.ai/meeting/new-room' }));
+let mockUnwrapImpl: () => Promise<string | undefined> = async () => 'https://mezon.ai/meeting/new-room';
+const mockDispatch = jest.fn((action: { type?: string }) => {
+	if (action?.type === 'auth/logOut') {
+		return Promise.resolve(action);
+	}
+	return { unwrap: () => mockUnwrapImpl() };
+});
 
 jest.mock('@mezon/components', () => ({ ModalInvite: () => null }), { virtual: true });
 jest.mock(
 	'@mezon/store',
 	() => ({
+		authActions: {
+			logOut: (payload: unknown) => mockLogOut(payload)
+		},
 		createExternalMezonMeet: () => mockCreateMeeting(),
 		selectIsLogin: () => mockIsLogin,
 		useAppDispatch: () => mockDispatch
@@ -28,8 +41,16 @@ jest.mock(
 jest.mock(
 	'@mezon/transport',
 	() => ({
-		socketState: { isConnected: true },
-		useMezon: () => ({ sessionRef: { current: mockSession }, connectSocket: jest.fn() })
+		socketState: {
+			get isConnected() {
+				return mockIsSocketConnected;
+			}
+		},
+		useMezon: () => ({
+			sessionRef: { current: mockSession },
+			connectSocket: (opts?: { useToken?: boolean }) => mockConnectSocket(opts),
+			askHealthyEndpoint: mockAskHealthyEndpoint
+		})
 	}),
 	{ virtual: true }
 );
@@ -43,7 +64,23 @@ jest.mock('react-router-dom', () => ({
 	useNavigate: () => mockNavigate
 }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }), { virtual: true });
-jest.mock('../../loaders/socketUtils', () => ({ connectSocketWithBackoff: async () => undefined }));
+jest.mock('../../loaders/socketUtils', () => ({
+	connectSocketWithBackoff: async ({
+		connect,
+		isConnected,
+		isCancelled
+	}: {
+		connect: () => Promise<unknown>;
+		isConnected: () => boolean;
+		isCancelled: () => boolean;
+	}) => {
+		for (let i = 0; i < 3; i++) {
+			if (isConnected() || isCancelled()) break;
+			await connect().catch(() => undefined);
+		}
+		return isConnected();
+	}
+}));
 
 const renderPage = async () => {
 	let renderer!: TestRenderer;
@@ -57,8 +94,14 @@ describe('MeetPage', () => {
 	beforeEach(() => {
 		mockIsLogin = false;
 		mockSession = null;
+		mockIsSocketConnected = true;
+		mockConnectSocket.mockReset();
+		mockAskHealthyEndpoint = undefined;
 		mockNavigate.mockClear();
+		mockLogOut.mockClear();
 		mockCreateMeeting.mockClear();
+		mockDispatch.mockClear();
+		mockUnwrapImpl = async () => 'https://mezon.ai/meeting/new-room';
 	});
 
 	it('sends a logged-out user to login with the meet page as the return target', async () => {
@@ -84,6 +127,75 @@ describe('MeetPage', () => {
 		const renderer = await renderPage();
 
 		expect(mockCreateMeeting).toHaveBeenCalledTimes(1);
+		expect(mockNavigate).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('recovers disconnected socket via useToken and askHealthyEndpoint when session_id and 10-min JWT expired', async () => {
+		mockIsLogin = true;
+		mockSession = { token: 'expired-jwt', session_id: 'evicted-sid' };
+		mockIsSocketConnected = false;
+
+		let healthyRenewed = false;
+		mockConnectSocket.mockImplementation(async () => {
+			if (!healthyRenewed) {
+				throw new Error('No Mezon credential the server would accept yet');
+			}
+			mockIsSocketConnected = true;
+			return mockSession;
+		});
+		mockAskHealthyEndpoint = jest.fn(async () => {
+			healthyRenewed = true;
+			return 'renewed';
+		});
+
+		const renderer = await renderPage();
+
+		expect(mockAskHealthyEndpoint).toHaveBeenCalledWith({ force: true });
+		expect(mockIsSocketConnected).toBe(true);
+		expect(mockCreateMeeting).toHaveBeenCalledTimes(1);
+		expect(mockNavigate).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('logs out stale isLogin state and redirects immediately to login with return path when askHealthyEndpoint confirms refresh_token is rejected', async () => {
+		mockIsLogin = true;
+		mockSession = { token: 'expired-jwt', session_id: 'evicted-sid' };
+		mockIsSocketConnected = false;
+		mockConnectSocket.mockRejectedValue(new Error('Unauthorized'));
+		mockAskHealthyEndpoint = jest.fn(async () => 'rejected');
+
+		const renderer = await renderPage();
+
+		expect(mockAskHealthyEndpoint).toHaveBeenCalledTimes(1);
+		expect(mockLogOut).toHaveBeenCalledWith({ skipServerRevoke: true });
+		expect(mockLogOut.mock.invocationCallOrder[0]).toBeLessThan(mockNavigate.mock.invocationCallOrder[0]);
+		expect(mockNavigate).toHaveBeenCalledWith('/mezon?redirect=%2Fmeet%3Fsource%3Ddiscover', { replace: true });
+		expect(mockCreateMeeting).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('recovers and retries createExternalMezonMeet once if the RPC rejects with an unauthenticated token error', async () => {
+		mockIsLogin = true;
+		mockSession = { token: 'jwt', session_id: 'sid' };
+		mockIsSocketConnected = true;
+		mockConnectSocket.mockResolvedValue(mockSession);
+		mockAskHealthyEndpoint = jest.fn(async () => 'renewed');
+
+		let calls = 0;
+		mockUnwrapImpl = async () => {
+			calls += 1;
+			if (calls === 1) {
+				const err = Object.assign(new Error('invalid token'), { code: 16 });
+				throw err;
+			}
+			return 'https://mezon.ai/meeting/recovered-room';
+		};
+
+		const renderer = await renderPage();
+
+		expect(mockAskHealthyEndpoint).toHaveBeenCalledWith({ force: true });
+		expect(mockCreateMeeting).toHaveBeenCalledTimes(2);
 		expect(mockNavigate).not.toHaveBeenCalled();
 		renderer.unmount();
 	});

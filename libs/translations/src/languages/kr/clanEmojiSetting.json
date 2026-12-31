@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "이모지 목록",
+		"slotsAvailable": "{{left}} 개의 이모지 슬롯 사용 가능",
 		"delete": "삭제"
 	},
 	"image": "이미지",

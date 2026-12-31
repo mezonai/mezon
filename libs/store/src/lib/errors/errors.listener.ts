@@ -1,6 +1,8 @@
 import { grpcCodeFromEnvelopeStatus } from '@mezon/transport';
-import { LIMIT_CLAN_ITEM, trackError } from '@mezon/utils';
+import { LIMIT_CLAN_ITEM, isPlanLimitError, trackError } from '@mezon/utils';
 import { createListenerMiddleware } from '@reduxjs/toolkit';
+import type { PlanLimitKind } from '../planLimit/planLimit.slice';
+import { planLimitActions } from '../planLimit/planLimit.slice';
 import type { EErrorType, Toast, ToastPayload } from '../toasts';
 import { toastActions } from '../toasts';
 import { triggerClanLimitModal } from './errors.slice';
@@ -21,6 +23,13 @@ interface ErrorAction {
 	config?: { toast?: boolean | string | object };
 	action?: ErrorAction;
 }
+
+const PLAN_LIMIT_KINDS: Record<string, PlanLimitKind | undefined> = {
+	'settingClanEmoji/createEmoji/rejected': 'emoji',
+	'settingClanSticker/createSticker/rejected': 'sticker',
+	'settingClanSticker/createSound/rejected': 'sound',
+	'channels/createNewChannel/rejected': 'channel'
+};
 
 export const errorListenerMiddleware = createListenerMiddleware({
 	onError: (error, _listenerApi) => {
@@ -119,6 +128,12 @@ errorListenerMiddleware.startListening({
 		trackError(error);
 		if (error.config?.toast === false) return;
 
+		const planLimitKind = PLAN_LIMIT_KINDS[action.type];
+		if (planLimitKind && isPlanLimitError(action.payload)) {
+			listenerApi.dispatch(planLimitActions.show(planLimitKind));
+			return;
+		}
+
 		const toast = createErrorToast(error);
 
 		if (action.payload) {
@@ -167,12 +182,21 @@ errorListenerMiddleware.startListening({
 				return;
 			}
 
+			const errorName =
+				(action?.error as { name?: string } | undefined)?.name || (action?.payload as { name?: string } | undefined)?.name || '';
+			const lowerToastMessage = typeof toast.message === 'string' ? toast.message.toLowerCase().trim() : '';
 			const isAuthTokenError =
-				toast.message &&
-				typeof toast.message === 'string' &&
-				(toast.message.toLowerCase().includes('auth token') ||
-					toast.message.toLowerCase().includes('malformed') ||
-					toast.message.toLowerCase().includes('token expired'));
+				errorName === 'AdminSessionExpiredError' ||
+				Boolean(
+					lowerToastMessage &&
+						(lowerToastMessage === 'session empty' ||
+							lowerToastMessage === 'empty session' ||
+							lowerToastMessage.includes('adminsessionexpirederror') ||
+							lowerToastMessage.includes('auth token') ||
+							lowerToastMessage.includes('malformed') ||
+							lowerToastMessage.includes('token expired') ||
+							lowerToastMessage.includes('session has expired'))
+				);
 
 			if (isAuthTokenError) {
 				return;

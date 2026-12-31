@@ -1,5 +1,13 @@
 import { useAuth } from '@mezon/core';
-import { clansActions, selectCurrentClanId, selectCurrentClanName, selectMemberClanByUserId, useAppDispatch, useAppSelector } from '@mezon/store';
+import {
+	clansActions,
+	isFailedPreconditionError,
+	selectCurrentClanId,
+	selectCurrentClanName,
+	selectMemberClanByUserId,
+	useAppDispatch,
+	useAppSelector
+} from '@mezon/store';
 import { Button, ButtonLoading, MezonIcon, Modal, MzIcons16, MzIcons48 } from '@mezon/ui';
 import { generateE2eId, type ChannelMembersEntity, type UsersClanEntity } from '@mezon/utils';
 import { useState } from 'react';
@@ -26,7 +34,14 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 
 	const currentOwnerId = dataInClan?.user?.id || userProfile?.user?.id;
 	const newOwnerId = member?.user?.id || member?.id;
-	const currentOwnerName = dataInClan?.clan_nick || dataInClan?.user?.display_name || dataInClan?.user?.username;
+	const currentOwnerName =
+		dataInClan?.clan_nick ||
+		dataInClan?.user?.display_name ||
+		dataInClan?.user?.username ||
+		userProfile?.user?.display_name ||
+		userProfile?.user?.username ||
+		'';
+	const currentOwnerAvatar = dataInClan?.clan_avatar || dataInClan?.user?.avatar_url || userProfile?.user?.avatar_url || '';
 	const newOwnerName = member?.clan_nick || member?.user?.display_name || member?.user?.username;
 
 	const handleCheckInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -44,8 +59,14 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 			}
 			toast.success(tCommon('transferredSuccessfully'));
 			onClose();
-		} catch {
-			toast.error(tClanOverview('permissions.toast.transferOwnershipFailed'));
+		} catch (error) {
+			toast.error(
+				tClanOverview(
+					isFailedPreconditionError(error)
+						? 'permissions.toast.transferOwnershipInactiveMember'
+						: 'permissions.toast.transferOwnershipFailed'
+				)
+			);
 		}
 	};
 
@@ -66,8 +87,8 @@ const TransferOwnerModal = ({ onClose, member }: TransferOwnerModalProps) => {
 						<UserAvatarFrame userId={currentOwnerId}>
 							<AvatarImage
 								username={currentOwnerName}
-								srcImgProxy={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
-								src={dataInClan?.clan_avatar || dataInClan?.user?.avatar_url}
+								srcImgProxy={currentOwnerAvatar}
+								src={currentOwnerAvatar}
 								alt="Avatar"
 								className="w-20 h-20 rounded-full"
 							/>

@@ -65,7 +65,7 @@ export const SfuParticipantTile = ({ participant, displayName, avatar, speaking:
 				<span className="truncate whitespace-nowrap py-0.5" data-e2e={generateE2eId('clan_page.screen.voice_room.username')}>
 					{displayName}
 				</span>
-				<ProNameBadge userId={participant.userId} />
+				<ProNameBadge userId={participant.userId} onDark />
 			</div>
 			{participant.role === 'audience' && (
 				<span className="absolute right-2 top-2 rounded-md bg-[#00000080] p-[5px] text-xs text-white">Audience</span>

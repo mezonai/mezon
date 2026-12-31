@@ -1,5 +1,8 @@
+/** @jest-environment jsdom */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { AttachmentEntity } from '@mezon/store';
+import type { DatePicker } from '@mezon/ui';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { GalleryModal } from './GalleryModal';
 
@@ -18,29 +21,9 @@ const { act, create } = jest.requireActual<{
 }>('react-test-renderer');
 
 let mockGalleryAttachments: AttachmentEntity[] = [];
+let mockDirectId: string | undefined;
 const mockDispatch = jest.fn();
 
-jest.mock(
-	'@floating-ui/react',
-	() => ({
-		FloatingFocusManager: ({ children }: { children: ReactElement }) => children,
-		FloatingPortal: ({ children }: { children: ReactElement }) => children,
-		autoUpdate: jest.fn(),
-		flip: jest.fn(),
-		offset: jest.fn(),
-		shift: jest.fn(),
-		useClick: () => ({}),
-		useDismiss: () => ({}),
-		useFloating: () => ({
-			refs: { setReference: jest.fn(), setFloating: jest.fn(), reference: { current: null }, floating: { current: null } },
-			floatingStyles: {},
-			context: {}
-		}),
-		useInteractions: () => ({ getReferenceProps: () => ({}), getFloatingProps: () => ({}) }),
-		useRole: () => ({})
-	}),
-	{ virtual: true }
-);
 jest.mock(
 	'@mezon/core',
 	() => ({
@@ -61,11 +44,14 @@ jest.mock(
 			setChannelAttachments: jest.fn()
 		},
 		galleryActions: { fetchGalleryAttachments: jest.fn(), setGalleryLoading: jest.fn() },
+		getAudioTrackId: (_messageId: string, url: string) => url,
+		selectAudioTrackStatus: () => undefined,
+		selectLearnedAudioDuration: () => undefined,
 		getStore: () => ({ getState: () => ({}) }),
 		mapChannelAttachmentsToEntity: (att: unknown) => att,
 		selectCurrentChannelId: () => 'c1',
-		selectCurrentClanId: () => 'clan',
-		selectCurrentDM: () => undefined,
+		selectCurrentClanId: () => (mockDirectId ? '0' : 'clan'),
+		selectCurrentDM: () => (mockDirectId ? { id: mockDirectId } : undefined),
 		selectGalleryAttachmentsByChannel: () => mockGalleryAttachments,
 		selectGalleryPaginationByChannel: () => ({ isLoading: false, limit: 50, hasMoreBefore: false, hasMoreAfter: false }),
 		selectIsShowCanvas: () => true,
@@ -79,6 +65,7 @@ jest.mock(
 jest.mock(
 	'@mezon/ui',
 	() => ({
+		DatePicker: jest.requireActual<{ default: typeof DatePicker }>('../../../../../ui/src/lib/DatePicker').default,
 		MezonIcon: () => null,
 		MzIcons16: { mzClose: {}, mzChevronDown: {} },
 		MzIcons20: { mzFileImage: {} },
@@ -100,7 +87,9 @@ jest.mock(
 		createImgproxyUrl: (url: string) => `proxy:${url}`,
 		generateAttachmentId: (att: { id?: string }) => att.id ?? 'id',
 		generateE2eId: (id: string) => id,
-		isRealClanId: () => true
+		isRealClanId: (id: string) => id !== '0',
+		isSoundStickerFile: () => false,
+		isVoiceMessageFile: () => false
 	}),
 	{ virtual: true }
 );
@@ -118,8 +107,8 @@ jest.mock('./InfiniteScroll', () => ({
 beforeEach(() => {
 	process.env.NX_MEZON_CDN_URL = 'https://cdn-dev.nccsoft.vn';
 	mockGalleryAttachments = [];
+	mockDirectId = undefined;
 	Object.assign(globalThis, {
-		document: { addEventListener: () => undefined, removeEventListener: () => undefined },
 		IntersectionObserver: class {
 			observe() {
 				return undefined;
@@ -128,6 +117,27 @@ beforeEach(() => {
 				return undefined;
 			}
 		}
+	});
+});
+
+describe('GalleryModal date range', () => {
+	it('shows the range error and blocks Apply until the typed end date is corrected', async () => {
+		render(<GalleryModal onClose={jest.fn()} />);
+		fireEvent.click(screen.getByText('gallery.sentDate'));
+		const from = await screen.findByLabelText('gallery.fromDate');
+		const to = screen.getByLabelText('gallery.toDate');
+		const apply = screen.getByRole('button', { name: 'gallery.buttons.apply' }) as HTMLButtonElement;
+		fireEvent.change(from, { target: { value: '15/01/2024' } });
+		to.focus();
+		fireEvent.change(to, { target: { value: '05/01/2024' } });
+		expect(screen.getByRole('alert').textContent).toBe('gallery.validation.startDateBeforeEnd');
+		expect(to.getAttribute('aria-invalid')).toBe('true');
+		expect(apply.disabled).toBe(true);
+		expect(fireEvent.pointerDown(apply)).toBe(false);
+
+		fireEvent.change(to, { target: { value: '15/01/2024' } });
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(apply.disabled).toBe(false);
 	});
 });
 
@@ -170,33 +180,48 @@ describe('GalleryModal video classification', () => {
 });
 
 describe('GalleryModal jump to message', () => {
-	it('closes the canvas before jumping, because the message list is hidden while it is open', () => {
+	it.each([
+		{ tab: 'image', filetype: 'image/png', filename: 'photo.png', directId: undefined },
+		{ tab: 'video', filetype: 'video/mp4', filename: 'movie.mp4', directId: undefined },
+		{ tab: 'audio', filetype: 'audio', filename: 'song.mp3', directId: 'dm1' },
+		{ tab: 'audio', filetype: 'audio/ogg;codecs=opus', filename: 'voice.ogg', directId: undefined }
+	])('jumps from $filename without opening the attachment and skips items without a source', ({ tab, filetype, filename, directId }) => {
+		mockDirectId = directId;
+		const attachment = {
+			url: `https://cdn.mezon.ai/1/${filename}`,
+			filetype,
+			filename,
+			create_time: '2026-11-27T09:00:00.000Z'
+		};
 		mockGalleryAttachments = [
-			{
-				id: '1',
-				url: 'https://cdn.mezon.ai/1/photo.png',
-				filetype: 'image/png',
-				filename: 'photo.png',
-				message_id: 'm1',
-				create_time: '2026-11-27T09:00:00.000Z'
-			}
-		] as AttachmentEntity[];
+			{ ...attachment, id: '1', message_id: 'm1' },
+			{ ...attachment, id: '2' },
+			{ ...attachment, id: '3', message_id: 'm3' },
+			{ ...attachment, id: '4', message_id: '0' }
+		];
+		const onClose = jest.fn();
 		let renderer!: TestRenderer;
 		act(() => {
-			renderer = create(<GalleryModal onClose={jest.fn()} />);
+			renderer = create(<GalleryModal onClose={onClose} />);
+		});
+		act(() => {
+			const mediaTab = renderer.root.findByProps({ 'data-e2e': `clan_page.modal.gallery.tab.${tab}` });
+			(mediaTab.props.onClick as () => void)();
 		});
 		mockDispatch.mockClear();
-		const jumpButton = renderer.root
-			.findAllByType('button')
-			.find((button) => (button.props.children as { props?: { children?: string } })?.props?.children === 'jumpTo');
+		const jumpButtons = renderer.root.findAllByType('button').filter((button) => button.props['aria-label'] === 'common:jumpToMessage');
+		expect(jumpButtons).toHaveLength(2);
+		const stopPropagation = jest.fn();
 		act(() => {
-			(jumpButton?.props.onClick as (event: unknown) => void)({ stopPropagation: () => undefined });
+			(jumpButtons[1].props.onClick as (event: unknown) => void)({ stopPropagation });
 		});
 
+		expect(stopPropagation).toHaveBeenCalledTimes(1);
 		expect(mockDispatch.mock.calls.map(([action]) => action)).toEqual([
 			{ type: 'canvas', isShow: false },
-			{ type: 'jump', args: { clanId: 'clan', messageId: 'm1', channelId: 'c1' } }
+			{ type: 'jump', args: { clanId: directId ? '0' : 'clan', messageId: 'm3', channelId: directId || 'c1' } }
 		]);
-		renderer.unmount();
+		expect(onClose).toHaveBeenCalledTimes(1);
+		act(() => renderer.unmount());
 	});
 });

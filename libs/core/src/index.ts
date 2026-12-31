@@ -30,14 +30,13 @@ export * from './lib/chat/hooks/useClickUpToEdit';
 export * from './lib/chat/hooks/useColorsRoleById';
 export * from './lib/chat/hooks/useCustomNavigate';
 export * from './lib/chat/hooks/useDMInvite';
+export * from './lib/chat/hooks/useEnsureClanMember';
 export * from './lib/chat/hooks/useIdleRender';
 export * from './lib/chat/hooks/useMessageObservers';
 export * from './lib/chat/hooks/useUserById';
 
 export * from './lib/app/navigation/navigation';
-export * from './lib/chat/hooks/useActivities';
 export * from './lib/chat/hooks/useClanDragAndDrop';
-export * from './lib/chat/hooks/useCurrentChat';
 export * from './lib/chat/hooks/useDeleteMessage';
 export * from './lib/chat/hooks/useDirect';
 export * from './lib/chat/hooks/useDirectMembers';

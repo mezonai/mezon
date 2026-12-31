@@ -1,4 +1,5 @@
 import { captureSentryError } from '@mezon/logger';
+import { noteServerIssuedToken, persistSessionTokens, publishSessionUpdate } from '@mezon/transport';
 import { notificationService, type IUserAccount, type LoadingStatus } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
@@ -22,6 +23,7 @@ import { fetchUserDecorations } from '../decorations/decorations.slice';
 import type { ThunkConfigWithError } from '../errors';
 import type { MezonValueContext } from '../helpers';
 import { ensureSession, getMezonCtx, withRetry } from '../helpers';
+import { personalRemindersActions } from '../personalReminders/personalReminders.slice';
 import type { RootState } from '../store';
 import { walletActions } from '../wallet/wallet.slice';
 import { profileBannerUpdated } from './profileBanner.actions';
@@ -138,22 +140,30 @@ export const getUserProfile = createAsyncThunk<IUserAccount & { fromCache?: bool
 	}
 );
 
+const GRPC_FAILED_PRECONDITION = 9;
+const HTTP_PRECONDITION_FAILED = 412;
+
+export const isFailedPreconditionError = (error: unknown): boolean => {
+	const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+	return code === GRPC_FAILED_PRECONDITION || code === HTTP_PRECONDITION_FAILED || status === HTTP_PRECONDITION_FAILED;
+};
+
 export const deleteAccount = createAsyncThunk('account/deleteaccount', async (_, thunkAPI) => {
 	try {
 		const mezon = await ensureSession(getMezonCtx(thunkAPI));
+		const deletedUserId = (thunkAPI.getState() as RootState)?.account?.userProfile?.user?.id || '';
 
 		const response = await mezon.client.deleteAccount(mezon.session);
 		thunkAPI.dispatch(authActions.setLogout());
+		if (deletedUserId) {
+			thunkAPI.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: deletedUserId }));
+		}
 		thunkAPI.dispatch(walletActions.setLogout());
 		clearApiCallTracker();
 		return response;
 	} catch (error) {
-		//Todo: check clan owner before deleting account
-		// TODO: This toast needs i18n but it's in Redux slice, need to handle differently
-		toast.error('Error: You are the owner of the clan');
+		toast.error(t(isFailedPreconditionError(error) ? 'accountSetting:toast.deleteAccount.ownsClan' : 'accountSetting:toast.deleteAccount.error'));
 		throw error;
-		// captureSentryError(error, 'account/deleteaccount');
-		// return thunkAPI.rejectWithValue(error);
 	}
 });
 
@@ -315,12 +325,15 @@ export const updateAccountUsername = createAsyncThunk<string, ApiUpdateUsernameR
 			const currentSession = (thunkAPI.getState() as RootState).auth.session ?? (mezon.session as ISession);
 			const nextSession = {
 				...currentSession,
-				token: updatedSession.token,
-				refresh_token: updatedSession.refresh_token,
+				token: updatedSession.token || currentSession.token,
+				refresh_token: updatedSession.refresh_token || currentSession.refresh_token,
 				created: false
 			};
 			mezon.sessionRef.current = nextSession;
+			noteServerIssuedToken(nextSession.token);
+			persistSessionTokens(nextSession);
 			thunkAPI.dispatch(authActions.updateSession(nextSession));
+			publishSessionUpdate(nextSession, 'refresh');
 			return updatedSession.username || (request.username || '').toLowerCase().replace(/\s/g, '');
 		} catch (error) {
 			captureSentryError(error, 'userstatusapi/updateAccountUsername');
@@ -573,10 +586,12 @@ export const selectProfileBannerByUserId = createSelector(
 		if (!userId || userId === '0') return undefined;
 		if (account?.user?.id === userId) return account.banner ?? account.user.banner;
 		if (profileBanners?.[userId] !== undefined) return profileBanners[userId];
-		const currentClanBanner = currentClanId ? clans?.[currentClanId]?.entities.entities[userId]?.user?.banner : undefined;
+		const currentClanBanner = currentClanId
+			? (clans?.[currentClanId]?.entities?.entities?.[userId]?.user?.banner ?? clans?.[currentClanId]?.profileCache?.[userId]?.user?.banner)
+			: undefined;
 		if (currentClanBanner !== undefined) return currentClanBanner;
 		for (const clan of Object.values(clans ?? {})) {
-			const banner = clan.entities.entities[userId]?.user?.banner;
+			const banner = clan?.entities?.entities?.[userId]?.user?.banner ?? clan?.profileCache?.[userId]?.user?.banner;
 			if (banner !== undefined) return banner;
 		}
 		const suppliedBanner = profileUser?.id === userId ? profileUser.banner : undefined;

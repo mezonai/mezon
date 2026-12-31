@@ -6,7 +6,6 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 // eslint-disable-next-line @nx/enforce-module-boundaries -- Shared build config is outside application projects.
 import { manualChunks } from '../vite.manual-chunks';
-import { DESKTOP_RELEASE_BASE_URL } from './src/app/services/desktopRelease';
 
 function nodePolyfillsPlugin(workspaceRoot: string): Plugin {
 	return {
@@ -45,13 +44,6 @@ export default defineConfig(({ mode }) => {
 			port: 4200,
 			host: '127.0.0.1',
 			open: false,
-			proxy: {
-				'/desktop-release': {
-					target: DESKTOP_RELEASE_BASE_URL,
-					changeOrigin: true,
-					rewrite: (requestPath: string) => requestPath.replace(/^\/desktop-release/, '')
-				}
-			},
 			fs: {
 				allow: [workspaceRoot, path.join(workspaceRoot, 'libs/assets/src/assets')]
 			}
@@ -81,14 +73,6 @@ export default defineConfig(({ mode }) => {
 					{
 						src: path.join(appRoot, 'src/assets/*').replace(/\\/g, '/'),
 						dest: 'assets'
-					},
-					{
-						src: path.join(appRoot, 'src/robots.txt').replace(/\\/g, '/'),
-						dest: '.'
-					},
-					{
-						src: path.join(appRoot, 'src/sitemap.xml').replace(/\\/g, '/'),
-						dest: '.'
 					}
 				],
 				watch: {
@@ -162,9 +146,9 @@ export default defineConfig(({ mode }) => {
 				'@mezon/themes': path.resolve(__dirname, '../../libs/themes/src/index.ts'),
 				'@mezon/translations': path.resolve(__dirname, '../../libs/translations/src/index.ts'),
 				'@mezon/logger': path.resolve(__dirname, '../../libs/logger/src/index.ts'),
+				'@mezon/site-shell': path.resolve(__dirname, '../../libs/site-shell/src/index.ts'),
 				'@mezon/assets': path.resolve(__dirname, '../../libs/assets/src/index.ts'),
 				'@mezon/chat-scroll': path.resolve(__dirname, '../../libs/chat-scroll/src/index.ts'),
-				'@mezon/package-js': path.resolve(__dirname, '../../package.json'),
 				'mezon-js-protobuf': path.resolve(__dirname, '../../node_modules/mezon-js-protobuf/dist/mezon-js-protobuf.esm.mjs'),
 				buffer: path.resolve(workspaceRoot, 'node_modules/buffer/index.js')
 			},

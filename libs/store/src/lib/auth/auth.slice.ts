@@ -1,8 +1,10 @@
 import { captureSentryError } from '@mezon/logger';
 import type { MezonContextValue } from '@mezon/transport';
 import {
+	getSessionUserId,
 	grpcCodeFromEnvelopeStatus,
 	isDifferentSessionAccount,
+	noteServerIssuedToken,
 	publishSessionUpdate,
 	resolveSessionWsUrl,
 	subscribeSessionUpdate
@@ -23,12 +25,18 @@ import { fcmActions } from '../fcm/fcm.slice';
 import { galleryActions } from '../gallery/gallery.slice';
 import { ensureClientAsync, ensureSession, getMezonCtx, restoreLocalStorage } from '../helpers';
 import { messagesActions } from '../messages/messages.slice';
-import { listPersonalRemindersStorageKeys } from '../personalReminders/personalReminders.slice';
+import {
+	clearPersonalRemindersForUserFromStorage,
+	getPersonalRemindersStorageKey,
+	listPersonalRemindersStorageKeys,
+	personalRemindersActions
+} from '../personalReminders/personalReminders.slice';
 import { liveStreamActions } from '../stream/liveStream.slice';
 import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStream.slice';
 import { getVideoStreamState, videoStreamActions, watchStream } from '../stream/videoStream.slice';
 import { voiceActions } from '../voice/voice.slice';
 import { walletActions } from '../wallet/wallet.slice';
+import { setAuthPersistPaused } from './authPersistStorage';
 
 export const AUTH_FEATURE_KEY = 'auth';
 export const LOGOUT_REVOKE_TIMEOUT_MS = 3000;
@@ -82,6 +90,9 @@ async function persistSessionConnectAfterLogin(mezon: MezonContextValue, session
 	}
 	const wsUrl = resolveSessionWsUrl(session);
 	const merged: ApiSession = { ...session, ws_url: wsUrl };
+	if (typeof noteServerIssuedToken === 'function') {
+		noteServerIssuedToken(merged.token);
+	}
 	mezon.sessionRef.current = merged;
 
 	try {
@@ -258,10 +269,22 @@ export const logOut = createAsyncThunk(
 	'auth/logOut',
 	async ({ device_id, platform, skipServerRevoke }: { device_id?: string; platform?: string; skipServerRevoke?: boolean }, thunkAPI) => {
 		const mezon = getMezonCtx(thunkAPI);
-		const sessionState = selectOthersSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
-		const streamState = getVideoStreamState(thunkAPI.getState() as unknown as { [VIDEO_STREAM_FEATURE_KEY]: StreamState });
-		const reduxSession = selectSession(thunkAPI.getState() as unknown as { [AUTH_FEATURE_KEY]: AuthState });
+		const rootState = thunkAPI.getState() as {
+			[AUTH_FEATURE_KEY]: AuthState;
+			[VIDEO_STREAM_FEATURE_KEY]: StreamState;
+			account?: { userProfile?: { user?: { id?: string } } };
+		};
+		const sessionState = selectOthersSession(rootState);
+		const streamState = getVideoStreamState(rootState);
+		const reduxSession = selectSession(rootState);
 		const refSession = mezon?.sessionRef?.current;
+		const logoutUserId =
+			rootState.account?.userProfile?.user?.id ||
+			reduxSession?.user_id ||
+			(reduxSession ? getSessionUserId(reduxSession) : null) ||
+			(refSession as (ApiSession & { user_id?: string }) | null | undefined)?.user_id ||
+			(refSession ? getSessionUserId(refSession) : null) ||
+			'';
 		const sessionToRevoke: ApiSession | null = hasRevocableToken(refSession) ? refSession : hasRevocableToken(reduxSession) ? reduxSession : null;
 		if (!skipServerRevoke && sessionToRevoke && mezon?.revokeSession) {
 			if (!logoutRevokeInFlight) {
@@ -300,6 +323,10 @@ export const logOut = createAsyncThunk(
 			console.error('error: ', error);
 		}
 		thunkAPI.dispatch(authActions.setLogout());
+		if (logoutUserId) {
+			thunkAPI.dispatch(personalRemindersActions.clearPersonalRemindersForUser({ userId: logoutUserId }));
+			clearPersonalRemindersForUserFromStorage(logoutUserId);
+		}
 		publishSessionUpdate(null, 'logout');
 		thunkAPI.dispatch(walletActions.setLogout());
 		thunkAPI.dispatch(listChannelsByUserActions.removeAll());
@@ -313,16 +340,21 @@ export const logOut = createAsyncThunk(
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
 		await clearCappKvStorage().catch(() => undefined);
+		const ownReminderKey = logoutUserId ? getPersonalRemindersStorageKey(logoutUserId) : null;
+		const otherReminderKeys = listPersonalRemindersStorageKeys().filter((key) => key !== ownReminderKey);
 		const restoreKey = [
 			'persist:apps',
+			'persist:audioPlayer',
 			'persist:settingsUser',
+			'persist:emojiRecent',
 			'current-theme',
 			'hideNotificationContent',
 			'i18nextLng',
 			'mezon-icon-motion',
 			'mezon:surface-material:v1',
 			'voice-call-pip-size',
-			...listPersonalRemindersStorageKeys()
+			'side-panel-widths',
+			...otherReminderKeys
 		];
 		if (sessionState) {
 			restoreKey.push('mezon_session');
@@ -608,6 +640,15 @@ export const authSlice = createSlice({
 				state.isRegistering = 'error';
 				state.error = action.error.message;
 			});
+		builder.addMatcher(
+			(action): action is PayloadAction<ISession> => action.type === 'auth/ensureAdminSession/fulfilled',
+			(state: AuthState, action) => {
+				if (action.payload) {
+					state.session = action.payload;
+				}
+				state.isLogin = true;
+			}
+		);
 	}
 });
 
@@ -669,6 +710,7 @@ const reloadForCrossTabAccountChange = (store: any): boolean => {
 	} catch {
 		return false;
 	}
+	setAuthPersistPaused(true);
 	store.dispatch({ type: PAUSE });
 	return true;
 };
@@ -689,7 +731,17 @@ export const setupSessionSyncListener = (store: any) => {
 				}
 				store.dispatch(authActions.setSession(session as ISession));
 			} else {
-				store.dispatch(authActions.updateSession(session as ISession));
+				const existing = selectSession(store.getState());
+				if (
+					!existing ||
+					existing.token !== session.token ||
+					existing.refresh_token !== session.refresh_token ||
+					existing.session_id !== session.session_id ||
+					existing.api_url !== session.api_url ||
+					existing.ws_url !== session.ws_url
+				) {
+					store.dispatch(authActions.updateSession(session as ISession));
+				}
 			}
 		} else {
 			if (source === 'cross-tab' && currentSession && reloadForCrossTabAccountChange(store)) {

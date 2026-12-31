@@ -1,4 +1,4 @@
-import { useAuth, useCdnUrlSigner, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
+import { useAuth, useCdnUrlSigner, useEnsureClanMember, useGetPriorityNameFromUserClan, usePathMatch, usePinnedSenderDisplay } from '@mezon/core';
 import {
 	EventName,
 	appActions,
@@ -25,7 +25,15 @@ import {
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { NX_CHAT_APP_ANNONYMOUS_USER_ID, TypeMessage, createImgproxyUrl, generateE2eId, isImageFileType, isRealClanId } from '@mezon/utils';
+import {
+	NX_CHAT_APP_ANNONYMOUS_USER_ID,
+	TypeMessage,
+	createImgproxyUrl,
+	generateE2eId,
+	isImageFileType,
+	isRealClanId,
+	isVideoFileType
+} from '@mezon/utils';
 import { format } from 'date-fns';
 import type { ApiSdTopic } from 'mezon-js';
 import { ChannelType, decodeAttachments, safeJSONParse } from 'mezon-js';
@@ -106,11 +114,10 @@ const isAnonymousMessageSource = (message: unknown): boolean => {
 };
 
 type ExtractedAttachment = {
-	url: string;
+	thumbnail?: string;
 	filename: string;
 	filetype: string;
 	size: number;
-	isImage: boolean;
 };
 
 const extractAttachment = (rawAttachments: any, content: any): ExtractedAttachment | null => {
@@ -173,11 +180,10 @@ const extractAttachment = (rawAttachments: any, content: any): ExtractedAttachme
 		/\.(jpg|jpeg|png|webp|avif|gif|svg|heic)$/i.test(url);
 
 	return {
-		url,
+		thumbnail: isVideoFileType(filetype) ? firstAtt.thumbnail : isImage ? url : undefined,
 		filename,
 		filetype,
-		size,
-		isImage
+		size
 	};
 };
 
@@ -219,15 +225,19 @@ const renderFileIcon = (filename: string, filetype: string) => {
 };
 
 const AttachmentThumbnail = memo(({ attachment }: { attachment: ExtractedAttachment }) => {
-	const { signCdnUrl } = useCdnUrlSigner([attachment.url]);
-	if (attachment.isImage && attachment.url) {
+	const { thumbnail } = attachment;
+	const { signCdnUrl, isAwaitingSignature } = useCdnUrlSigner([thumbnail]);
+	if (thumbnail) {
 		return (
-			<div className="shrink-0 flex items-center justify-center">
-				<img
-					src={createImgproxyUrl(signCdnUrl(attachment.url), { width: 64, height: 64, resizeType: 'fit' })}
-					alt={attachment.filename}
-					className="w-7 h-7 rounded object-cover shrink-0 bg-item-theme border border-theme-primary"
-				/>
+			<div className="relative w-7 h-7 shrink-0 hidden [@container(min-width:180px)]:flex items-center justify-center rounded overflow-hidden bg-item-theme border border-theme-primary">
+				{!isAwaitingSignature(thumbnail) && (
+					<img
+						src={createImgproxyUrl(signCdnUrl(thumbnail), { width: 64, height: 64, resizeType: 'fit' })}
+						alt={attachment.filename}
+						className="w-full h-full object-cover"
+					/>
+				)}
+				{isVideoFileType(attachment.filetype) && <MezonIcon icon={MzIcons20.mzPlay} className="absolute text-white drop-shadow" />}
 			</div>
 		);
 	}
@@ -235,9 +245,9 @@ const AttachmentThumbnail = memo(({ attachment }: { attachment: ExtractedAttachm
 	const formattedSize = formatAttachmentSize(attachment.size);
 
 	return (
-		<div className="shrink-0 flex items-center gap-1.5 bg-item-theme border border-theme-primary rounded-md px-2 py-0.5 max-w-[130px]">
+		<div className="shrink-0 hidden [@container(min-width:180px)]:flex items-center gap-1.5 bg-item-theme border border-theme-primary rounded-md px-2 py-0.5 max-w-[130px]">
 			<div className="shrink-0 flex items-center justify-center">{renderFileIcon(attachment.filename, attachment.filetype)}</div>
-			<div className="flex flex-col min-w-0 justify-center">
+			<div className="hidden [@container(min-width:360px)]:flex flex-col min-w-0 justify-center">
 				<span className="text-[11px] font-semibold text-theme-primary-active truncate leading-tight">{attachment.filename}</span>
 				{formattedSize && <span className="text-[9px] text-theme-primary leading-tight truncate">{formattedSize}</span>}
 			</div>
@@ -655,6 +665,8 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 			isAnonymousMessageSource(topicSourceMessage?.message)
 	);
 
+	useEnsureClanMember(currentClanId, topicSenderId, Boolean(topicSenderId && !isTopicSenderAnonymous));
+
 	const topicSenderName = useMemo(() => {
 		if (!topicSenderId) return '';
 		if (isTopicSenderAnonymous) return 'Anonymous';
@@ -819,6 +831,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	const pinUserNameDisplay = pinUserName || 'Member';
 	const pinSenderId = String(latestPin?.sender_id || pinMessageInStore?.sender_id || '');
 	const isPinDecorAnonymous = Boolean(isPinAnonymous || pinMessageInStore?.isAnonymous);
+	useEnsureClanMember(currentClanId, pinSenderId, Boolean(pinSenderId && !pinUserName && !isPinDecorAnonymous));
 
 	const pinTimeSeconds = pinMessageInStore?.create_time_seconds || latestPin?.create_time_seconds;
 	const pinFormattedTime = useMemo(() => {
@@ -1094,7 +1107,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 				<div className="mz-glass-surface mz-glass-bar relative flex items-stretch w-full bg-theme-setting-primary border border-theme-primary rounded-2xl overflow-hidden shadow-[0_4px_16px_rgba(0,0,0,0.35)] transition-shadow duration-200 pointer-events-auto">
 					{latestTopic && (
 						<div
-							className={`mz-hover relative z-[2] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
+							className={`mz-hover relative z-[2] [container-type:inline-size] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
 								hasBoth ? 'flex-1 pl-3.5 pr-2.5' : 'flex-1 px-3.5'
 							}`}
 							onClick={handleJumpToTopic}
@@ -1132,7 +1145,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 
 					{latestPin && (
 						<div
-							className={`mz-hover relative z-[2] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
+							className={`mz-hover relative z-[2] [container-type:inline-size] flex items-center gap-2.5 min-w-0 cursor-pointer py-2 bg-item-theme-hover transition-colors ${
 								hasBoth ? 'flex-1 pl-2.5 pr-3.5' : 'flex-1 px-3.5'
 							}`}
 							onClick={handleJumpToPin}
@@ -1165,7 +1178,9 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 										<ProNameBadge userId={pinSenderId} anonymous={isPinDecorAnonymous} className="ml-1" />
 									</span>
 									{pinFormattedTime && (
-										<span className="text-xs text-theme-primary font-normal shrink-0 leading-tight">{pinFormattedTime}</span>
+										<span className="hidden [@container(min-width:310px)]:inline text-xs text-theme-primary font-normal shrink-0 leading-tight">
+											{pinFormattedTime}
+										</span>
 									)}
 								</div>
 								{pinContent && <div className="text-xs text-theme-primary truncate leading-tight mt-0.5">{pinContent}</div>}

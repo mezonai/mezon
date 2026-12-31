@@ -3,6 +3,7 @@ import {
 	fetchMezonOauthClient,
 	getApplicationDetail,
 	getStoreAdminAsync,
+	isAdminSessionExpiredError,
 	selectApplicationById,
 	setCurrentAppId
 } from '@mezon/store';
@@ -24,6 +25,9 @@ export const applicationLoader: CustomLoaderFunction = async ({ params, dispatch
 
 	const appsAction = await dispatch(fetchApplications({}));
 	if (fetchApplications.rejected.match(appsAction)) {
+		if (isAdminSessionExpiredError(appsAction.payload)) {
+			return { applicationId, application: null } as IBotLoaderData;
+		}
 		throw new Error('Failed to load applications');
 	}
 	const currentApp = selectApplicationById(store.getState(), applicationId);
@@ -32,8 +36,14 @@ export const applicationLoader: CustomLoaderFunction = async ({ params, dispatch
 	}
 
 	dispatch(setCurrentAppId(applicationId));
-	await dispatch(getApplicationDetail({ appId: applicationId }));
-	await dispatch(fetchMezonOauthClient({ appId: applicationId, appName: currentApp.appname }));
+	const detailAction = await dispatch(getApplicationDetail({ appId: applicationId }));
+	if (getApplicationDetail.rejected.match(detailAction) && isAdminSessionExpiredError(detailAction.payload)) {
+		return { applicationId, application: currentApp } as IBotLoaderData;
+	}
+	const oauthAction = await dispatch(fetchMezonOauthClient({ appId: applicationId, appName: currentApp.appname }));
+	if (fetchMezonOauthClient.rejected.match(oauthAction) && isAdminSessionExpiredError(oauthAction.payload)) {
+		return { applicationId, application: currentApp } as IBotLoaderData;
+	}
 
 	return {
 		applicationId,

@@ -102,8 +102,8 @@ export const fetchCategoriesCached = async (thunkAPI: AdminSessionContext, ensur
 		ensuredMezon.session = state.auth.session;
 	}
 
-	const token = state.auth?.session?.token;
-	if (token && !ensuredMezon.clientRef?.current) {
+	const hasAdminCredentials = Boolean(state.auth?.session?.token?.trim() || state.auth?.session?.refresh_token?.trim());
+	if (hasAdminCredentials && !ensuredMezon.clientRef?.current) {
 		const response = await callApiAdmin({
 			path: '/mezon.api.Mezon/ListCategoryDescs',
 			data: CategoryDesc.encode(CategoryDesc.fromPartial({ clan_id: clanId })).finish(),
@@ -154,7 +154,9 @@ export const fetchCategories = createAsyncThunk('categories/fetchCategories', as
 		return payload;
 	} catch (error) {
 		console.error('[categories/fetchCategories] Error:', error);
-		captureSentryError(error, 'categories/fetchCategories');
+		if ((error as { name?: string } | null)?.name !== 'AdminSessionExpiredError') {
+			captureSentryError(error, 'categories/fetchCategories');
+		}
 		return thunkAPI.rejectWithValue(error);
 	}
 });

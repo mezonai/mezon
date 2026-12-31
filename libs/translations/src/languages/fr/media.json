@@ -15,5 +15,15 @@
 	"attachment": {
 		"uploading": "Téléchargement en cours...",
 		"finishing": "Finalisation en cours..."
+	},
+	"audioPlayer": {
+		"voiceMessage": "Message vocal",
+		"play": "Lire",
+		"pause": "Pause",
+		"retry": "Réessayer",
+		"download": "Télécharger",
+		"seek": "Se déplacer dans {{name}}",
+		"cantPlay": "Impossible de lire ce fichier. Réessayez ou téléchargez-le.",
+		"cantPlayShort": "Lecture impossible"
 	}
 }

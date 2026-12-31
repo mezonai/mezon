@@ -4,6 +4,7 @@ import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
 import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { createAuthPersistStorage, setAuthPersistPaused } from './auth/authPersistStorage';
 import { setupAuthStorageSync } from './auth/authStorageSync';
 
 import type { MezonAdminContextValue } from '@mezon/transport';
@@ -20,7 +21,7 @@ import { toastListenerMiddleware } from './toasts/toasts.listener';
 const persistedReducer = persistReducer(
 	{
 		key: 'auth',
-		storage
+		storage: createAuthPersistStorage(storage)
 	},
 	authReducer
 );
@@ -34,11 +35,9 @@ const persistedAppReducer = persistReducer(
 			'isFromFcmMobile',
 			'hasInternetMobile',
 			'isShowChatStream',
-			'chatStreamWidth',
 			'isShowCanvas',
 			'isShowSettingFooter',
-			'isShowWelcomeMobile',
-			'history'
+			'isShowWelcomeMobile'
 		]
 	},
 	appReducer
@@ -101,6 +100,7 @@ const _storeReadyPromise: Promise<typeof storeInstance> = new Promise((resolve) 
 let storeCreated = false;
 
 let _storageListenerActive = false;
+let _sessionSyncCleanup: (() => void) | null = null;
 
 const isDev = process.env.NX_ENV === 'development';
 
@@ -117,6 +117,7 @@ const thunkNameLogger = () => (next: any) => (action: any) => {
 };
 
 export const initAdminStore = (mezon: MezonAdminContextValue) => {
+	setAuthPersistPaused(false);
 	const store = configureStore({
 		reducer,
 		devTools: false,
@@ -149,7 +150,8 @@ export const initAdminStore = (mezon: MezonAdminContextValue) => {
 		_storageListenerActive = true;
 	}
 
-	setupSessionSyncListener(store);
+	_sessionSyncCleanup?.();
+	_sessionSyncCleanup = setupSessionSyncListener(store);
 	return { store, persistor };
 };
 

@@ -5,6 +5,13 @@ import { useCallback, useState } from 'react';
 import { AvatarImage } from '../../../AvatarImage/AvatarImage';
 import { UserAvatarFrame } from '../../../ProfileBadges';
 
+const getMemberRowKey = (user: VoiceUserData, index: number) => {
+	if (!('streaming_channel_id' in user) && user.id && user.id !== '0') {
+		return user.id;
+	}
+	return `${user.user_id}-${index}`;
+};
+
 export type VoiceChannelUsersProps = {
 	voiceChannelMembers: VoiceUserData[];
 	total?: number;
@@ -46,8 +53,8 @@ export function VoiceChannelUsers({ voiceChannelMembers, total }: VoiceChannelUs
 
 	return (
 		<div className="flex items-center gap-2">
-			{displayedMembers.map((user) => (
-				<div key={user.user_id} className="flex items-center">
+			{displayedMembers.map((user, index) => (
+				<div key={getMemberRowKey(user, index)} className="flex items-center">
 					<VoiceUserItem userId={user.user_id || ''} userAvatar={user.user_avatar} userName={user.user_name} />
 				</div>
 			))}
@@ -62,8 +69,8 @@ export function VoiceChannelUsers({ voiceChannelMembers, total }: VoiceChannelUs
 
 export function VoiceUserItem({ userId, userName, userAvatar }: { userId: string; userName: string; userAvatar: string }) {
 	const userVoice = useAppSelector((state) => selectMemberClanByUserId(state, userId));
-	const username = getNameForPrioritize(userVoice?.clan_nick, userVoice?.user?.display_name, userVoice?.user?.username) || userName;
-	const avatar = getAvatarForPrioritize(userVoice?.clan_avatar, userVoice?.user?.avatar_url) || userAvatar;
+	const username = getNameForPrioritize(userVoice?.clan_nick, userVoice?.user?.display_name, userVoice?.user?.username) || userName?.trim() || '';
+	const avatar = getAvatarForPrioritize(userVoice?.clan_avatar, userVoice?.user?.avatar_url) || userAvatar || '';
 	const avatarUrl = avatar ? createImgproxyUrl(avatar, { width: 100, height: 100, resizeType: 'fill-down' }) : undefined;
 
 	return (

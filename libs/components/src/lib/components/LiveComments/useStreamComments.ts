@@ -67,7 +67,8 @@ export const useStreamComments = (channelId: string, clanId?: string) => {
 				rosterLoaded,
 				rosterCapped,
 				fallbackMember,
-				fallbackName
+				fallbackName,
+				fallbackAvatar: streamMember?.user_avatar
 			});
 			if (!sender) return;
 

@@ -1,4 +1,4 @@
-import { selectMemberByGroupId, useAppSelector } from '@mezon/store';
+import { selectChannelMemberEntitiesByChannelId, selectMemberByGroupId, useAppSelector } from '@mezon/store';
 import { NX_CHAT_APP_ANNONYMOUS_USER_ID } from '@mezon/utils';
 import { ChannelStreamMode } from 'mezon-js';
 import { useMemo } from 'react';
@@ -33,14 +33,21 @@ export function usePinnedSenderDisplay({
 	isAnonymous: isAnonymousOverride
 }: UsePinnedSenderDisplayOptions) {
 	const { priorityAvatar, namePriority, isAnonymous: isAnonymousSender } = useGetPriorityNameFromUserClan(senderId);
-	const directMembers = useAppSelector((state) => (channelId ? selectMemberByGroupId(state, channelId) : undefined));
-	const directName = useMemo(() => {
-		const member = directMembers?.find((item) => String(item.id) === senderId);
-		return member?.user?.display_name || member?.user?.username || '';
-	}, [directMembers, senderId]);
-
-	const isDirectMode = mode === ChannelStreamMode.STREAM_MODE_DM || mode === ChannelStreamMode.STREAM_MODE_GROUP;
+	const isGroup = mode === ChannelStreamMode.STREAM_MODE_GROUP;
+	const isDirectMode = mode === ChannelStreamMode.STREAM_MODE_DM || isGroup;
 	const isAnonymous = isAnonymousOverride ?? (isAnonymousSender || senderId === NX_CHAT_APP_ANNONYMOUS_USER_ID);
+
+	const directMembers = useAppSelector((state) => (isDirectMode && channelId ? selectMemberByGroupId(state, channelId) : undefined));
+	const directUser = useMemo(() => directMembers?.find((item) => String(item.id) === senderId)?.user, [directMembers, senderId]);
+	const directName = directUser?.display_name || directUser?.username || '';
+	const groupAvatar = isGroup ? directUser?.avatar_url : undefined;
+
+	const channelMemberEntities = useAppSelector((state) =>
+		!isDirectMode && !isAnonymous && channelId ? selectChannelMemberEntitiesByChannelId(state, channelId) : undefined
+	);
+	const channelMember = senderId ? channelMemberEntities?.[senderId] : undefined;
+	const channelMemberName = channelMember?.clan_nick || '';
+	const channelMemberAvatar = channelMember?.clan_avatar || '';
 
 	const displayName = useMemo(() => {
 		const nameFromMessage = getShowName(message?.clan_nick ?? '', message?.display_name ?? '', message?.username ?? '', senderId) || '';
@@ -49,18 +56,33 @@ export function usePinnedSenderDisplay({
 			return nameFromMessage || directName || namePriority || pinUsername || '';
 		}
 
-		return nameFromMessage || namePriority || pinUsername || '';
-	}, [message?.clan_nick, message?.display_name, message?.username, senderId, isDirectMode, directName, namePriority, pinUsername]);
+		if (isAnonymous) {
+			return nameFromMessage || namePriority || pinUsername || '';
+		}
+
+		return message?.clan_nick || namePriority || channelMemberName || pinUsername || message?.display_name || message?.username || '';
+	}, [
+		message?.clan_nick,
+		message?.display_name,
+		message?.username,
+		senderId,
+		isDirectMode,
+		isAnonymous,
+		directName,
+		namePriority,
+		channelMemberName,
+		pinUsername
+	]);
 
 	const displayAvatar = useMemo(() => {
 		if (isAnonymous) {
 			return message?.avatar || '';
 		}
 		if (isDirectMode) {
-			return priorityAvatar || message?.avatar || pinAvatar || '';
+			return groupAvatar || priorityAvatar || message?.avatar || pinAvatar || '';
 		}
-		return priorityAvatar || message?.clan_avatar || message?.avatar || pinAvatar || '';
-	}, [isAnonymous, isDirectMode, message?.avatar, pinUsername, message?.clan_avatar, pinAvatar, priorityAvatar]);
+		return priorityAvatar || message?.clan_avatar || channelMemberAvatar || pinAvatar || message?.avatar || '';
+	}, [isAnonymous, isDirectMode, groupAvatar, message?.avatar, message?.clan_avatar, pinAvatar, priorityAvatar, channelMemberAvatar]);
 
 	return {
 		displayName,

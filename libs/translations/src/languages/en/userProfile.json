@@ -87,6 +87,11 @@
 	"placeholders": {
 		"messageUser": "Message @{{username}}"
 	},
+	"myDocuments": {
+		"title": "My Documents",
+		"description": "Store important messages",
+		"openError": "Could not open My Documents. Please try again."
+	},
 	"statusProfile": {
 		"balance": "Balance",
 		"transferFunds": "Transfer Funds",

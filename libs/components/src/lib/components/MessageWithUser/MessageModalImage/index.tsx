@@ -1,4 +1,4 @@
-import { useAppParams, useAttachments, useCdnUrlSigner } from '@mezon/core';
+import { useAppParams, useAttachments, useCdnUrlSigner, useEnsureClanMember } from '@mezon/core';
 import type { AttachmentEntity } from '@mezon/store';
 import {
 	appActions,
@@ -54,11 +54,14 @@ import { ProNameBadge, UserAvatarFrame } from '../../ProfileBadges';
 import { useVideoSource } from '../useVideoSource';
 import ListAttachment from './listAttachment';
 export const MAX_SCALE_IMAGE = 5;
+const VIEWER_IMAGE_PROXY_OPTIONS = { width: 1600, height: 1600, resizeType: 'fit', enlarge: false };
+const ORIGINAL_IMAGE_PROXY_OPTIONS = { width: 0, height: 0, resizeType: 'force' };
 
 const MessageModalImage = () => {
 	const { directId } = useAppParams();
 	const [scale, setScale] = useState(1);
 	const [rotate, setRotate] = useState(0);
+	const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
 	const modalRef = useRef<HTMLDivElement>(null);
 	const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -76,6 +79,7 @@ const MessageModalImage = () => {
 	const openModalAttachment = useAppSelector(selectOpenModalAttachment);
 	const attachment = useAppSelector(selectAttachment);
 	const urlImg = currentAttachment ? (currentAttachment.url ?? '') : attachment;
+	const useOriginalSize = Boolean(urlImg) && zoomedImageUrl === urlImg;
 	const [currentIndexAtt, setCurrentIndexAtt] = useState(-1);
 	const { showMessageContextMenu, setPositionShow, setImageURL } = useMessageContextMenu();
 	const [isPlaying, setIsPlaying] = useState(false);
@@ -106,7 +110,7 @@ const MessageModalImage = () => {
 	const topicContextId = currentTopicId && channelIdForAttachments === currentTopicId ? currentTopicId : undefined;
 	const sourceMessageId = useAppSelector((state) => {
 		const attachmentMessageId = currentAttachment?.message_id;
-		if (!attachmentMessageId) return undefined;
+		if (!attachmentMessageId || attachmentMessageId === '0') return undefined;
 		const pinnedMessage = selectPinMessageByChannelId(state, channelIdForAttachments).find(
 			(pinMessage) => String(pinMessage.id) === String(attachmentMessageId)
 		);
@@ -315,6 +319,7 @@ const MessageModalImage = () => {
 		setScale(1);
 		setRotate(0);
 		setPosition({ x: 0, y: 0 });
+		setZoomedImageUrl(null);
 		setIsPlaying(false);
 		if (videoRef.current) {
 			videoRef.current.pause();
@@ -329,13 +334,16 @@ const MessageModalImage = () => {
 		}
 	}, [attachments, currentAttachment?.id]);
 
-	const handleDrag = (e: any) => {
+	const handleDrag = (e: React.DragEvent<HTMLImageElement>) => {
 		e.preventDefault();
 		e.stopPropagation();
 	};
 
-	const handleWheel = (event: any) => {
+	const handleWheel = (event: React.WheelEvent<HTMLImageElement>) => {
 		const deltaY = event.deltaY;
+		if (deltaY <= 0 && urlImg) {
+			setZoomedImageUrl(urlImg);
+		}
 		setScale((prevScale) => {
 			const newScale = deltaY > 0 ? Math.max(1, prevScale - 0.05) : Math.min(5, prevScale + 0.05);
 			return newScale;
@@ -348,12 +356,12 @@ const MessageModalImage = () => {
 		}
 	};
 
-	const closeModal = () => {
+	const closeModal = useCallback(() => {
 		setOpenModalAttachment(false);
 		setPositionShow(SHOW_POSITION.NONE);
 		setImageURL('');
 		dispatch(attachmentActions.removeCurrentAttachment());
-	};
+	}, [dispatch, setImageURL, setOpenModalAttachment, setPositionShow]);
 
 	const handleJumpToMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
 		event.stopPropagation();
@@ -396,6 +404,7 @@ const MessageModalImage = () => {
 			setScale(1);
 			setRotate(0);
 			setPosition({ x: 0, y: 0 });
+			setZoomedImageUrl(null);
 			setCurrentIndexAtt(newIndex);
 			dispatch(attachmentActions.setCurrentAttachment(attachments[newIndex]));
 		},
@@ -430,7 +439,7 @@ const MessageModalImage = () => {
 				closeModal();
 				return;
 			}
-			if (event.key === ' ' && isVideo) {
+			if (event.key === ' ' && isVideo && !(event.target instanceof HTMLButtonElement)) {
 				event.preventDefault();
 				toggleVideoPlayback();
 				return;
@@ -443,7 +452,7 @@ const MessageModalImage = () => {
 				handleSelectNextImage();
 			}
 		},
-		[isVideo, toggleVideoPlayback, handleSelectNextImage, handleSelectPreviousImage]
+		[closeModal, isVideo, toggleVideoPlayback, handleSelectNextImage, handleSelectPreviousImage]
 	);
 
 	useEffect(() => {
@@ -466,7 +475,7 @@ const MessageModalImage = () => {
 		});
 	};
 
-	const handleMouseMove = (event: any) => {
+	const handleMouseMove = (event: React.MouseEvent<HTMLImageElement>) => {
 		if (dragging && scale !== 1) {
 			setPosition({
 				x: event.clientX - dragStart.x,
@@ -493,6 +502,9 @@ const MessageModalImage = () => {
 
 	const handleScaleImage = (scaleUp: boolean) => {
 		if (scaleUp) {
+			if (urlImg) {
+				setZoomedImageUrl(urlImg);
+			}
 			if (scale < MAX_SCALE_IMAGE) {
 				setScale(scale + 1.5);
 			}
@@ -529,7 +541,7 @@ const MessageModalImage = () => {
 					<MezonIcon icon={MzIcons16.mzClose} className="text-white" />
 				</div>
 			</div>
-			<div className="flex w-full h-[calc(100dvh_-_30px_-_56px)] bg-[#141414] max-sbm:flex-col">
+			<div className="flex w-full h-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] bg-[#141414] max-sbm:flex-col">
 				<div
 					className="flex-1 flex justify-center items-center px-5 py-3 overflow-hidden h-full w-full relative"
 					onClick={handleClickOutsideImage}
@@ -577,9 +589,9 @@ const MessageModalImage = () => {
 					) : (
 						<img
 							key={urlImg}
-							src={createImgproxyUrl(signedUrlImg, { width: 0, height: 0, resizeType: 'force' })}
+							src={createImgproxyUrl(signedUrlImg, useOriginalSize ? ORIGINAL_IMAGE_PROXY_OPTIONS : VIEWER_IMAGE_PROXY_OPTIONS)}
 							alt={urlImg}
-							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px)] h-auto' : 'h-auto'}`}
+							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}
 							onWheel={handleWheel}
 							onMouseUp={handleMouseUp}
@@ -617,6 +629,7 @@ const MessageModalImage = () => {
 					{messageIdToJump && channelIdToJump && (
 						<button
 							type="button"
+							aria-label={tCommon('jumpToMessage')}
 							onClick={handleJumpToMessage}
 							className="absolute top-5 right-5 z-10 inline-flex items-center rounded-lg bg-bgTertiary px-2 py-1 text-xs text-white shadow-lg hover:bg-bgSecondary"
 						>
@@ -688,19 +701,23 @@ const SenderUser = () => {
 	const attachment = useAppSelector(selectCurrentAttachmentShowImage);
 	const currentChannelId = useAppSelector(selectCurrentChannelId);
 	const listChannelId = useAppSelector(selectAttachmentListChannelId);
+	const selectedClanId = useAppSelector(selectCurrentClanId);
 	const message = useAppSelector((state) => {
 		const attachmentMessageId = attachment?.message_id || '';
 		if (!attachmentMessageId) return undefined;
 		const fromListChannel = listChannelId ? selectMessageByMessageId(state, listChannelId, attachmentMessageId) : undefined;
 		return fromListChannel ?? selectMessageByMessageId(state, currentChannelId, attachmentMessageId);
 	});
-	const clanUser = useAppSelector((state) => selectMemberClanByUserId(state, attachment?.uploader as string));
-	const dmUser = useAppSelector((state) => selectMemberGroupByUserId(state, directId as string, attachment?.uploader as string));
 	const modeResponsive = useAppSelector(selectModeResponsive);
-	const user = modeResponsive === ModeResponsive.MODE_CLAN ? clanUser : dmUser;
-
+	const attachmentContext = attachment as (AttachmentEntity & { clanId?: string; clan_id?: string }) | null;
+	const clanId = attachmentContext?.clanId || attachmentContext?.clan_id || message?.clan_id || selectedClanId || '';
 	const NX_CHAT_APP_ANNONYMOUS_USER_ID = process.env.NX_CHAT_APP_ANNONYMOUS_USER_ID || 'anonymous';
 	const isAnonymous = attachment?.uploader === NX_CHAT_APP_ANNONYMOUS_USER_ID;
+	const ensuredClanUser = useEnsureClanMember(clanId, attachment?.uploader, Boolean(modeResponsive === ModeResponsive.MODE_CLAN && !isAnonymous));
+	const fallbackClanUser = useAppSelector((state) => selectMemberClanByUserId(state, attachment?.uploader as string));
+	const clanUser = ensuredClanUser ?? fallbackClanUser;
+	const dmUser = useAppSelector((state) => selectMemberGroupByUserId(state, directId as string, attachment?.uploader as string));
+	const user = modeResponsive === ModeResponsive.MODE_CLAN ? clanUser : dmUser;
 	const displayName =
 		user?.clan_nick ||
 		user?.user?.display_name ||
@@ -729,7 +746,7 @@ const SenderUser = () => {
 			<div className="flex flex-col justify-between min-w-0 overflow-hidden">
 				<div className="flex items-center min-w-0">
 					<div className="text-[14px] font-semibold text-textDarkTheme truncate max-sm:w-12">{displayName}</div>
-					<ProNameBadge userId={attachment?.uploader} anonymous={isAnonymous} className="ml-1" />
+					<ProNameBadge userId={attachment?.uploader} anonymous={isAnonymous} className="ml-1" onDark />
 				</div>
 				<div className="text-[12px] text-bgTextarea truncate max-sm:w-12">
 					{attachment?.create_time

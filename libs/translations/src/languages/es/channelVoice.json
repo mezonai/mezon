@@ -213,9 +213,9 @@
 		"undo": "Deshacer",
 		"redo": "Rehacer",
 		"clear": "Borrar todos los dibujos",
-		"textPlaceholder": "Escribe una nota, Enter para colocarla",
-		"commit": "Colocar (Enter)",
-		"cancel": "Cancelar (Esc)"
+		"textPlaceholder": "Escribe una nota, Esc o {{shortcut}} para terminar",
+		"commit": "Colocar (Esc, {{shortcut}})",
+		"cancel": "Cancelar"
 	},
 	"breakout": {
 		"title": "Salas de grupos",

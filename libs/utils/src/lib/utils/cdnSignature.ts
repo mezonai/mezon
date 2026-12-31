@@ -64,3 +64,49 @@ export function appendCdnSignature(url: string | undefined, signature?: string):
 	const query = signature.replace(/^[?&]+/, '');
 	return query ? `${url}?${query}` : url;
 }
+
+const UNSIGNED_UINT64_RE = /^[1-9]\d*$/;
+const MAX_UINT64 = 0xffffffffffffffffn;
+
+export function isValidCdnChannelId(channelId?: string | null): channelId is string {
+	if (typeof channelId !== 'string') return false;
+	const trimmed = channelId.trim();
+	if (!UNSIGNED_UINT64_RE.test(trimmed)) return false;
+	try {
+		return BigInt(trimmed) <= MAX_UINT64;
+	} catch {
+		return false;
+	}
+}
+
+export function formatCdnChannelHex(channelId?: string | null): string | undefined {
+	if (!isValidCdnChannelId(channelId)) return undefined;
+	return BigInt.asUintN(64, BigInt(channelId.trim())).toString(16).padStart(16, '0');
+}
+
+export function buildCdnSignedServiceUrl(baseUrl: string, channelId?: string | null, signature?: string | null): string | undefined {
+	const hex = formatCdnChannelHex(channelId);
+	const query = signature?.trim().replace(/^[?&]+/, '');
+	if (!hex || !query) return undefined;
+
+	let parsed: URL;
+	try {
+		parsed = new URL(baseUrl);
+	} catch {
+		return undefined;
+	}
+	if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+		return undefined;
+	}
+
+	const normalizedPath = parsed.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/';
+	const prefix = `/${hex}`;
+	const signedPath =
+		normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
+			? normalizedPath
+			: normalizedPath === '/'
+				? prefix
+				: `${prefix}${normalizedPath}`;
+
+	return `${parsed.origin}${signedPath}?${query}`;
+}

@@ -233,7 +233,7 @@ export function LivePublisherStage({ channelId, clanId }: LivePublisherStageProp
 			<div className="min-h-0 flex-1">
 				<div ref={stageRef} className="relative h-full w-full overflow-hidden rounded-xl bg-black">
 					<div ref={previewContainerRef} className="h-full w-full" onDoubleClick={handleToggleFullscreen} />
-					<ReactionCallHandler channelId={channelId} emojiOnly />
+					<ReactionCallHandler channelId={channelId} clanId={resolvedClanId} emojiOnly />
 					<div className="pointer-events-none absolute inset-x-0 top-0 flex min-w-0 items-center gap-2 bg-gradient-to-b from-black/60 to-transparent px-4 pb-10 pt-3">
 						<StreamLiveBadge />
 						<span className="flex shrink-0 items-center gap-1 text-sm text-white/90">

@@ -137,14 +137,13 @@ const Photo = <T,>({
 	}
 
 	const isSticker = (photo as ApiPhoto & { filetype?: string })?.filetype === EMimeTypes.sticker;
-	const maxStickerWidth = isInSearchMessage ? 120 : 200;
-	const maxStickerHeight = isInSearchMessage ? 120 : 220;
+	const isAutoSizedSticker = isSticker && !dimensions;
 
 	const { width: realWidth, height: realHeight } = photo;
 	const hasZeroDimension = !realWidth || !realHeight;
 
-	const { width, height, isSmall } = isSticker
-		? { width: maxStickerWidth, height: maxStickerHeight, isSmall: false }
+	const { width, height, isSmall } = isAutoSizedSticker
+		? { width: isInSearchMessage ? 120 : 200, height: isInSearchMessage ? 120 : 220, isSmall: false }
 		: dimensions
 			? dimensions
 			: hasZeroDimension
@@ -182,7 +181,7 @@ const Photo = <T,>({
 	const isNonInteractive = nonInteractive || isPresignPending;
 
 	const componentClassName = isSticker
-		? buildClassName('media-inner sticker-media', !isNonInteractive && 'interactive', className)
+		? buildClassName('media-inner sticker-media', dimensions && 'grid place-items-center', !isNonInteractive && 'interactive', className)
 		: buildClassName(
 				'media-inner',
 				!isNonInteractive && 'interactive',
@@ -191,12 +190,12 @@ const Photo = <T,>({
 				height < MIN_MEDIA_HEIGHT && 'fix-min-height',
 				className
 			);
-	const displayWidth = isSticker ? maxStickerWidth : forcedWidth || width || 150;
+	const displayWidth = isSticker ? width : forcedWidth || width || 150;
 
-	const style = isSticker
+	const style = isAutoSizedSticker
 		? {
-				maxWidth: `${maxStickerWidth}px`,
-				maxHeight: `${maxStickerHeight}px`,
+				maxWidth: `${width}px`,
+				maxHeight: `${height}px`,
 				width: 'fit-content',
 				height: 'fit-content'
 			}
@@ -214,7 +213,7 @@ const Photo = <T,>({
 					}
 				: undefined;
 
-	const displayHeight = isSticker ? maxStickerHeight : height || 150;
+	const displayHeight = height || 150;
 
 	const isGif = useMemo(() => {
 		return photo?.url?.endsWith('.gif') || photo?.url?.includes('.gif');
@@ -249,7 +248,7 @@ const Photo = <T,>({
 			style={style}
 			onClick={() => {
 				if (!canOpenViewer) return;
-				if ((photo as ApiPhoto & { filetype?: string })?.filetype === EMimeTypes.sticker) return;
+				if (isSticker) return;
 				onClick?.(photo?.url, id);
 			}}
 		>
@@ -290,7 +289,9 @@ const Photo = <T,>({
 					style={{ width: displayWidth, height: displayHeight }}
 				/>
 			)}
-			{!somethingIsPainted && <ImageAttachmentSkeleton width={isSticker ? 140 : displayWidth} height={isSticker ? 140 : displayHeight} />}
+			{!somethingIsPainted && (
+				<ImageAttachmentSkeleton width={isAutoSizedSticker ? 140 : displayWidth} height={isAutoSizedSticker ? 140 : displayHeight} />
+			)}
 			{isUploading && <AttachmentSendingIndicator showLabel boxWidth={displayWidth} boxHeight={displayHeight} />}
 			{isProtected && <span className="protector" />}
 		</div>
@@ -391,11 +392,8 @@ const PhotoImage = React.memo(
 
 		if (isSticker) {
 			const standardStickerSize = isInSearchMessage ? 100 : 150;
-			const maxLongHeight = isInSearchMessage ? 120 : 220;
-			const maxLongWidth = isInSearchMessage ? 120 : 200;
-
-			const stickerMaxWidth = aspectType === 'wide' ? maxLongWidth : standardStickerSize;
-			const stickerMaxHeight = aspectType === 'tall' ? maxLongHeight : standardStickerSize;
+			const stickerMaxWidth = aspectType === 'wide' ? width : Math.min(width, standardStickerSize);
+			const stickerMaxHeight = aspectType === 'tall' ? height : Math.min(height, standardStickerSize);
 
 			return (
 				<img

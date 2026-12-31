@@ -1,3 +1,4 @@
+import { useEnsureClanMember } from '@mezon/core';
 import type { ChannelsEntity, SearchMessageEntity } from '@mezon/store';
 import {
 	getStore,
@@ -6,7 +7,6 @@ import {
 	selectAllAccount,
 	selectAllChannels,
 	selectChannelById,
-	selectMemberByIdAndClanId,
 	selectMemberClanByUserId,
 	selectMessageByMessageId,
 	selectSearchedContentByChannelId,
@@ -22,7 +22,6 @@ import {
 	getMessageCreateTimeSeconds,
 	getPresignExpiryDelayMs,
 	getPresignMarkersMaxAgeSec,
-	isRealClanId,
 	withoutExpiredPresignFinish
 } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
@@ -34,6 +33,7 @@ import { useNavigate } from 'react-router-dom';
 import { MessageContextMenuProvider } from '../../ContextMenu';
 import { SearchHighlightContext } from '../../MarkdownFormatText/PlainText';
 import MessageWithUser from '../../MessageWithUser';
+import { PanelResizeHandle } from '../../PanelResizeHandle';
 import EmptySearch from './EmptySearch';
 
 type searchMessagesProps = {
@@ -119,7 +119,8 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 		return (
 			<>
 				<div className="w-1 h-full bg-theme-primary"></div>
-				<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] h-full">
+				<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] xl:relative xl:w-[var(--mz-search-panel-w,420px)] h-full">
+					<PanelResizeHandle panel="search" />
 					<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-direct-message border-b-theme-primary">
 						<h3 className="select-none">{t('searching')}</h3>
 					</div>
@@ -134,7 +135,8 @@ const SearchMessageChannelRender = ({ searchMessages, currentPage, totalResult, 
 	return (
 		<SearchHighlightContext.Provider value={highlightTerms}>
 			<div className="w-1 h-full bg-theme-primary"></div>
-			<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] h-full">
+			<div className="mz-right-subpanel mz-search-subpanel flex flex-col w-[420px] xl:relative xl:w-[var(--mz-search-panel-w,420px)] h-full">
+				<PanelResizeHandle panel="search" />
 				<div className="flex flex-row justify-between items-center h-14 p-4 text-theme-primary bg-theme-direct-message border-b-theme-primary">
 					<h3 className="select-none">{totalResult < 1 ? t('noResults') : t('resultsCount', { count: totalResult })}</h3>
 				</div>
@@ -201,9 +203,7 @@ const SearchedItem = ({ channelId, searchMessage, searchChannel, user, isDm }: I
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
 	const clanId = searchMessage.clan_id || searchChannel.clan_id;
-	const sender = useAppSelector((state) =>
-		!isDm && isRealClanId(clanId) ? selectMemberByIdAndClanId(state, clanId, searchMessage.sender_id || '') : null
-	);
+	const sender = useEnsureClanMember(clanId, searchMessage.sender_id, !isDm);
 
 	const createTimeSeconds = getMessageCreateTimeSeconds(searchMessage);
 	const hasPresignFinish = !!searchMessage.content && 'presign_finish' in searchMessage.content;

@@ -18,7 +18,8 @@ import { cdnSignatureActions } from '../cdnSignature/cdnSignature.slice';
 import {
 	USERS_CLANS_FEATURE_KEY,
 	selectAllUserClans,
-	selectEntitesUserClans,
+	selectClanMemberPointEntities,
+	selectMemberClanByUserId,
 	selectOnlineUserIdsSet,
 	usersClanActions
 } from '../clanMembers/clan.members';
@@ -100,7 +101,19 @@ export const fetchChannelMembersCached = async (
 	if (!shouldForceCall) {
 		const cachedChannelData = channelMembersState.memberChannels[channelId];
 		return {
-			channel_users: cachedChannelData.ids?.map((item) => ({ user_id: item })) || [],
+			channel_users:
+				cachedChannelData.ids?.map((item) => {
+					const entity = cachedChannelData.entities?.[item];
+					return entity
+						? {
+								user_id: item,
+								clan_nick: entity.clan_nick,
+								clan_avatar: entity.clan_avatar,
+								clan_id: entity.clan_id,
+								role_id: entity.role_id
+							}
+						: { user_id: item };
+				}) || [],
 			time: Date.now(),
 			fromCache: true
 		};
@@ -350,7 +363,9 @@ export const checkBanInChannelCached = async (
 	const shouldForceCall = shouldForceApiCall(apiKey, clanMemberState.byClans?.[clanId]?.cache, noCache);
 
 	if (!shouldForceCall) {
-		const isBanned = clanMemberState.byClans?.[clanId]?.entities?.entities?.[userId]?.ban_list?.[channelId];
+		const isBanned =
+			clanMemberState.byClans?.[clanId]?.entities?.entities?.[userId]?.ban_list?.[channelId] ??
+			clanMemberState.byClans?.[clanId]?.bansByUserId?.[userId]?.[channelId];
 		return {
 			isBan: !!isBanned,
 			time: !isBanned ? undefined : isBanned.ban_time || Infinity,
@@ -370,7 +385,7 @@ export const checkBanInChannelCached = async (
 };
 export const checkBanInChannel = createAsyncThunk(
 	'channelMembers/checkBanInChannel',
-	async ({ clanId, channelId }: { clanId: string; channelId: string }, thunkAPI) => {
+	async ({ clanId, channelId, noCache = false }: { clanId: string; channelId: string; noCache?: boolean }, thunkAPI) => {
 		try {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
 			const state = thunkAPI.getState() as RootState;
@@ -378,12 +393,14 @@ export const checkBanInChannel = createAsyncThunk(
 			if (!userId) {
 				return;
 			}
-			const response = await checkBanInChannelCached(thunkAPI.getState as () => RootState, mezon, clanId, channelId, userId, false);
+			const response = await checkBanInChannelCached(thunkAPI.getState as () => RootState, mezon, clanId, channelId, userId, noCache);
 			if (!response) {
 				return;
 			}
 			if (response.isBan) {
 				thunkAPI.dispatch(usersClanActions.addBannedUser({ clanId, channelId, userIds: [userId], banner_id: '', ban_time: response.time }));
+			} else if (!response.fromCache) {
+				thunkAPI.dispatch(usersClanActions.removeBannedUser({ clanId, channelId, userIds: [userId] }));
 			}
 			return true;
 		} catch (error) {
@@ -427,12 +444,18 @@ export const channelMembers = createSlice({
 			if (channelEntity) {
 				const memberIds = (channelEntity.ids || []).filter((id) => id !== userId);
 				state.memberChannels[channelId].ids = memberIds;
+				if (state.memberChannels[channelId].entities) {
+					delete state.memberChannels[channelId].entities[userId];
+				}
 			}
 		},
 		removeUserByChannel: (state, action: PayloadAction<string>) => {
 			const channelId = action.payload;
 			const channelEntity = state.memberChannels[channelId];
-			channelEntity && (channelEntity.ids = []);
+			if (channelEntity) {
+				channelEntity.ids = [];
+				channelEntity.entities = {};
+			}
 		},
 		setFollowingUserIds: (state: ChannelMembersState, action: PayloadAction<string[]>) => {
 			state.followingUserIds = action.payload;
@@ -450,11 +473,22 @@ export const channelMembers = createSlice({
 			}
 			const memberIds = members.map((member) => member.user_id as string);
 
+			const entities: Record<string, ChannelMembersEntity> = {};
 			const memberAddedByUserId: Record<string, IMemberAddedByUserId> = {};
 			const membersBanned = new Set<string>();
 
 			members.forEach((member) => {
 				if (member?.user_id) {
+					entities[member.user_id] = {
+						...member,
+						id: member.user_id,
+						user: {
+							id: member.user_id,
+							display_name: member.clan_nick,
+							username: '',
+							avatar_url: member.clan_avatar
+						}
+					};
 					memberAddedByUserId[member.user_id] = {
 						id: member.user_id,
 						addedBy: member.added_by
@@ -467,6 +501,7 @@ export const channelMembers = createSlice({
 			state.memberChannels[channelId] = {
 				...state.memberChannels[channelId],
 				ids: [...new Set(memberIds)],
+				entities,
 				memberAddedByUserId
 			};
 			state.bannedUserIds[channelId] = [...membersBanned];
@@ -512,6 +547,9 @@ export const channelMembers = createSlice({
 				const channelEntity = state.memberChannels[channelId];
 				if (channelEntity) {
 					state.memberChannels[channelId].ids = channelEntity.ids.filter((id) => id !== userId);
+					if (state.memberChannels[channelId].entities) {
+						delete state.memberChannels[channelId].entities[userId];
+					}
 				}
 			});
 		},
@@ -635,9 +673,35 @@ export const selectMemberIdsByChannelId = createSelector(
 	}
 );
 
+export const selectChannelMemberEntitiesByChannelId = createSelector(
+	[getChannelMembersState, (_state: RootState, channelId: string) => channelId],
+	(channelMembersState, channelId) => {
+		return channelMembersState?.memberChannels?.[channelId]?.entities;
+	}
+);
+
+export const selectChannelMemberByUserId = (state: RootState, channelId: string, userId: string) => {
+	return selectMemberClanByUserId(state, userId) ?? state?.[CHANNEL_MEMBERS_FEATURE_KEY]?.memberChannels?.[channelId]?.entities?.[userId];
+};
+
+function resolveChannelMemberEntity(
+	usersClanEntities: Record<string, UsersClanEntity>,
+	channelEntities: Record<string, ChannelMembersEntity> | undefined,
+	id: string,
+	channelId: string
+): ChannelMembersEntity | undefined {
+	const base = usersClanEntities[id] ?? channelEntities?.[id];
+	if (!base) return undefined;
+	return {
+		...base,
+		channelId,
+		userChannelId: channelId
+	};
+}
+
 export const selectMemberCustomStatusByUserId = createSelector(
 	[
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		selectMemberCustomStatus,
 		(state: RootState, userId: string) => {
 			return userId;
@@ -674,8 +738,9 @@ export const selectMemberGroupByUserId = createSelector(
 export const selectAllChannelMembers = createSelector(
 	[
 		selectMemberIdsByChannelId,
+		selectChannelMemberEntitiesByChannelId,
 		selectAllUserClans,
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		selectMemberByGroupId,
 		(state: RootState, channelId: string) => {
 			const currentClanId = state.clans?.currentClanId;
@@ -686,27 +751,25 @@ export const selectAllChannelMembers = createSelector(
 			return `${channelId},${isPrivate},${isDm},${parentId}`;
 		}
 	],
-	(channelMembers, allUserClans, usersClanEntities, directs, payload) => {
+	(channelMembers, channelEntities, allUserClans, usersClanEntities, directs, payload) => {
 		const [channelId, isPrivate, isDm, parentId] = payload.split(',');
 
 		const membersOfChannel: ChannelMembersEntity[] = [];
 		if (isDm) return directs || [];
 
-		if (!allUserClans?.length) return membersOfChannel;
+		const isChannelScoped = isPrivate === '1' || (parentId !== '0' && parentId !== '');
+		if (!isChannelScoped && !allUserClans?.length) return membersOfChannel;
 
-		const ids = isPrivate === '1' || (parentId !== '0' && parentId !== '') ? channelMembers : allUserClans.map((u: any) => u.id);
+		const ids = isChannelScoped ? channelMembers : allUserClans.map((u: any) => u.id);
 
 		if (!ids?.length) return membersOfChannel;
 
 		const result: ChannelMembersEntity[] = [];
 
-		ids.map((id: string) => {
-			if (usersClanEntities[id]) {
-				result.push({
-					...usersClanEntities[id],
-					channelId,
-					userChannelId: channelId
-				});
+		ids.forEach((id: string) => {
+			const resolved = resolveChannelMemberEntity(usersClanEntities, channelEntities, id, channelId);
+			if (resolved) {
+				result.push(resolved);
 			}
 		});
 		return result;
@@ -715,8 +778,9 @@ export const selectAllChannelMembers = createSelector(
 export const selectAllChannelMembersClan = createSelector(
 	[
 		selectMemberIdsByChannelId,
+		selectChannelMemberEntitiesByChannelId,
 		selectAllUserClans,
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		(state: RootState, channelId: string) => {
 			const currentClanId = state.clans?.currentClanId;
 			const channel = state?.channels?.byClans?.[currentClanId as string]?.entities?.entities?.[channelId];
@@ -726,49 +790,45 @@ export const selectAllChannelMembersClan = createSelector(
 			return `${channelId},${isPrivate},${parentId},${creatorId || ''}`;
 		}
 	],
-	(channelMembers, allUserClans, usersClanEntities, payload) => {
-		const [channelId, isPrivate, parentId, creatorId] = payload.split(',');
+	(channelMembers, channelEntities, allUserClans, usersClanEntities, payload) => {
+		const [channelId, isPrivate, parentId] = payload.split(',');
 		const membersOfChannel: ChannelMembersEntity[] = [];
 
-		if (!allUserClans?.length) return membersOfChannel;
+		const isChannelScoped = isPrivate === '1' || (parentId !== '0' && parentId !== '');
+		if (!isChannelScoped && !allUserClans?.length) return membersOfChannel;
 
-		const ids = isPrivate === '1' || (parentId !== '0' && parentId !== '') ? channelMembers : allUserClans.map((u: any) => u.id);
+		const ids = isChannelScoped ? channelMembers : allUserClans.map((u: any) => u.id);
 
 		if (!ids?.length) return membersOfChannel;
 
-		return ids.map((id: string) => ({
-			...usersClanEntities[id],
-			channelId,
-			userChannelId: channelId
-		}));
+		return ids
+			.map((id: string) => resolveChannelMemberEntity(usersClanEntities, channelEntities, id, channelId))
+			.filter((member): member is ChannelMembersEntity => Boolean(member));
 	}
 );
 
 export const selectMemberByUsername = createSelector(
 	[
 		selectMemberIdsByChannelId,
-		selectAllUserClans,
-		selectEntitesUserClans,
+		selectChannelMemberEntitiesByChannelId,
+		selectClanMemberPointEntities,
 		(state: RootState, channelId: string, username: string) => {
 			const currentClanId = state.clans?.currentClanId;
 			const channel = state.channels?.byClans[currentClanId as string]?.entities?.entities?.[channelId];
 			const isPrivate = channel?.channel_private;
 			const parentId = channel?.parent_id;
-			return `${channelId},${isPrivate},${parentId},${username}`;
+			return `${channelId},${isPrivate},${parentId},${username || ''}`;
 		}
 	],
-	(channelMembers, allUserClans, usersClanEntities, payload) => {
+	(channelMembers, channelEntities, usersClanEntities, payload) => {
 		const [channelId, isPrivate, parentId, username] = payload.split(',');
-		if (!allUserClans?.length) return null;
-		const ids = isPrivate === '1' || (parentId !== '0' && parentId !== '') ? channelMembers : allUserClans.map((u: any) => u.id);
+		if (!username) return null;
+		const isChannelScoped = isPrivate === '1' || (parentId !== '0' && parentId !== '');
+		const ids = isChannelScoped ? channelMembers : Object.keys(usersClanEntities);
 		if (!ids?.length) return null;
 		for (const id of ids) {
-			const member = {
-				...usersClanEntities[id],
-				channelId,
-				userChannelId: channelId
-			};
-			if (member.user?.username === username) {
+			const member = resolveChannelMemberEntity(usersClanEntities, channelEntities, id, channelId);
+			if (member && member.user?.username === username) {
 				return member;
 			}
 		}
@@ -803,7 +863,7 @@ export const selectAllChannelMemberIds = createSelector(
 
 export const selectChannelMemberByUserIds = createSelector(
 	[
-		selectEntitesUserClans,
+		selectClanMemberPointEntities,
 		selectDirectMessageEntities,
 		selectAllAccount,
 		selectGroupMembersEntities,
@@ -862,8 +922,14 @@ export const selectAllMembersInClan = createSelector([selectAllUserClans], (allU
 });
 
 export const selectUserAddedByUserId = createSelector(
-	[getChannelMembersState, selectAllChannelMembers, (state: RootState, channelId: string, userId: string) => ({ channelId, userId })],
-	(channelMembersState, channelMembers, { channelId, userId }) => {
+	[
+		getChannelMembersState,
+		selectAllChannelMembers,
+		selectClanMemberPointEntities,
+		(_state: RootState, channelId: string, userId: string) => `${channelId}\0${userId}`
+	],
+	(channelMembersState, channelMembers, usersClanEntities, key) => {
+		const [channelId, userId] = key.split('\0');
 		const memberChannelsData = channelMembersState.memberChannels[channelId];
 		const addedByInfo = memberChannelsData?.memberAddedByUserId?.[userId];
 
@@ -871,15 +937,7 @@ export const selectUserAddedByUserId = createSelector(
 			return null;
 		}
 
-		const channelMembersMap = channelMembers.reduce(
-			(acc, member) => {
-				acc[member.id] = member;
-				return acc;
-			},
-			{} as Record<string, (typeof channelMembers)[0]>
-		);
-
-		const addedByUser = channelMembersMap[addedByInfo.addedBy];
+		const addedByUser = channelMembers.find((member) => member.id === addedByInfo.addedBy) ?? usersClanEntities?.[addedByInfo.addedBy];
 
 		if (!addedByUser) {
 			return null;
@@ -901,23 +959,36 @@ const createCachedSelector = createSelectorCreator({
 const getMemberName = (user: UsersClanEntity) =>
 	user.clan_nick?.toLowerCase() || user.user?.display_name?.toLowerCase() || user.user?.username?.toLowerCase() || '';
 
-const getChannelPrivacyMeta = (state: RootState, channelId: string) => {
+const getChannelPrivacyMeta = (state: RootState, channelId?: string | null) => {
 	const currentClanId = state.clans?.currentClanId;
-	const channel = state?.channels?.byClans?.[currentClanId as string]?.entities?.entities?.[channelId];
+	const channel = channelId ? state?.channels?.byClans?.[currentClanId as string]?.entities?.entities?.[channelId] : undefined;
 	return `${channel?.channel_private},${channel?.parent_id}`;
 };
 
-const selectChannelMembersSortedByName = createCachedSelector(
+const useChannelFilterFromMeta = (privacyMeta: string) => {
+	const [isPrivate, parentId] = privacyMeta.split(',');
+	return isPrivate === '1' || Boolean(parentId && parentId !== '0' && parentId !== '');
+};
+
+export const selectIsPublicClanMemberList = createSelector(
+	[getChannelPrivacyMeta, (_state: RootState, channelId?: string | null) => channelId],
+	(privacyMeta, channelId) => {
+		if (!channelId) return false;
+		return !useChannelFilterFromMeta(privacyMeta);
+	}
+);
+
+export const selectChannelMembersSortedByName = createCachedSelector(
 	selectMemberIdsByChannelId,
+	selectChannelMemberEntitiesByChannelId,
 	selectAllUserClans,
-	selectEntitesUserClans,
+	selectClanMemberPointEntities,
 	getChannelPrivacyMeta,
-	(channelMemberIds, allClanMembers, entities, privacyMeta) => {
-		const [isPrivate, parentId] = privacyMeta.split(',');
-		const useChannelFilter = isPrivate === '1' || (parentId && parentId !== '0' && parentId !== '');
+	(channelMemberIds, channelEntities, allClanMembers, entities, privacyMeta) => {
+		const useChannelFilter = useChannelFilterFromMeta(privacyMeta);
 
 		const memberPool: UsersClanEntity[] = useChannelFilter
-			? ((channelMemberIds || []).map((id) => entities[id]).filter(Boolean) as UsersClanEntity[])
+			? ((channelMemberIds || []).map((id) => entities[id] ?? channelEntities?.[id]).filter(Boolean) as UsersClanEntity[])
 			: allClanMembers;
 
 		return [...memberPool].sort((a, b) => getMemberName(a).localeCompare(getMemberName(b))).map((member) => member.id);

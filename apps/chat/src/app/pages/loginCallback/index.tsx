@@ -18,12 +18,37 @@ import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 
-function persistAuthenticatedSession(session: unknown): void {
-	if (!session) return;
+function readJwtExp(token: unknown): number | null {
+	if (typeof token !== 'string' || !token.trim()) return null;
+	try {
+		const claims = JSON.parse(atob(token.trim().split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+		return typeof claims?.exp === 'number' ? claims.exp : null;
+	} catch {
+		return null;
+	}
+}
+
+function persistAuthenticatedSession(session: unknown, preserveFresherExisting = false): void {
+	if (!session || typeof session !== 'object') return;
 	try {
 		if (typeof localStorage === 'undefined') return;
 		const raw = localStorage.getItem('persist:auth');
 		const outer = raw ? JSON.parse(raw) : {};
+		if (preserveFresherExisting && typeof outer?.session === 'string' && outer.session !== 'null') {
+			try {
+				const existing = JSON.parse(outer.session) as { token?: string; refresh_token?: string } | null;
+				const incomingToken = (session as { token?: string }).token;
+				const existingExp = readJwtExp(existing?.token);
+				const incomingExp = readJwtExp(incomingToken);
+				if (existing?.refresh_token?.trim() && existingExp !== null && incomingExp !== null && existingExp > incomingExp) {
+					outer.isLogin = 'true';
+					localStorage.setItem('persist:auth', JSON.stringify(outer));
+					return;
+				}
+			} catch {
+				// Overwrite malformed stored session below.
+			}
+		}
 		outer.session = JSON.stringify(session);
 		outer.isLogin = 'true';
 		if (!outer._persist) {
@@ -68,7 +93,7 @@ const LoginCallback = () => {
 		return <FailLoginModal />;
 	}, []);
 
-	const { redirectUrl } = useSelector(selectAllAuth);
+	const { redirectUrl, session } = useSelector(selectAllAuth);
 
 	useEffect(() => {
 		const handleLogin = async () => {
@@ -82,6 +107,7 @@ const LoginCallback = () => {
 				const targetUrl = consumePostLoginRedirect() || sanitizePostLoginRedirect(redirectUrl);
 				dispatch(authActions.setRedirectUrl(null));
 				if (quickChatFlow.popup || (targetUrl && isDiscoverQuickChatPopupPath(targetUrl))) {
+					if (session) persistAuthenticatedSession(session, true);
 					const fallbackHref = quickChatFlow.returnPath || (targetUrl ? stripQuickChatPopupParam(targetUrl) : '/?openChat=1');
 					if (notifyQuickChatOpenerAndClose()) {
 						setPopupFallbackHref(fallbackHref);
@@ -91,10 +117,12 @@ const LoginCallback = () => {
 					return;
 				}
 				if (quickChatFlow.returnPath) {
+					if (session) persistAuthenticatedSession(session, true);
 					window.location.replace(quickChatFlow.returnPath);
 					return;
 				}
 				if (targetUrl && isExternalPostLoginPath(targetUrl)) {
+					if (session) persistAuthenticatedSession(session, true);
 					window.location.replace(targetUrl);
 					return;
 				}

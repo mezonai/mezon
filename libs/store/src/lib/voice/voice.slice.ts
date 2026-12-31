@@ -22,6 +22,7 @@ import { channelsActions } from '../channels/channels.slice';
 import type { MezonValueContext } from '../helpers';
 import { ensureClientAsync, ensureSession, fetchDataWithSocketFallback, getMezonCtx } from '../helpers';
 import { generateMeetToken } from '../meet/meet.slice';
+import { normalizeSfuWsUrl } from '../meet/sfuUrl';
 import type { RootState } from '../store';
 import type { BreakoutInviteState, BreakoutRoomState, BreakoutRule, HostedBreakout } from './breakout';
 import {
@@ -38,6 +39,7 @@ import {
 	saveHostedBreakouts,
 	voiceMembersByChannelId
 } from './breakout';
+import { callGenerateMeetTokenExternalWithRecovery } from './externalCallSession';
 import { recordingParams, withRecordingUser } from './recordingSignal';
 
 export * from './breakout';
@@ -65,13 +67,57 @@ export interface InVoiceInfor {
 }
 
 export interface VoiceUserData {
+	id?: string;
 	user_id: string;
 	user_name: string;
 	user_avatar: string;
+	peer_id?: number;
+	device_type?: string;
+	sharing_screen?: boolean;
+}
+
+export function normalizeVoiceDeviceType(deviceType?: string): 'desktop' | 'mobile' {
+	return deviceType?.trim().toLowerCase() === 'mobile' ? 'mobile' : 'desktop';
+}
+
+export function getVoiceSessionId(userId: string, deviceType?: string): string {
+	return `${userId}:${normalizeVoiceDeviceType(deviceType)}`;
+}
+
+function recomputeUserInVoiceStatus(state: VoiceState, userId: string): void {
+	if (!userId) return;
+	let fallback: InVoiceInfor | undefined;
+	for (const [clanId, rooms] of Object.entries(state.listVoiceMemberByClan)) {
+		for (const [channelId, room] of Object.entries(rooms ?? {})) {
+			for (const entity of Object.values(room?.entities ?? {})) {
+				if (entity?.user_id !== userId) continue;
+				if (entity.sharing_screen) {
+					state.listInVoiceStatus[userId] = {
+						clanId,
+						channelId,
+						status: EInvoice.SHARING_SCREEN
+					};
+					return;
+				}
+				if (!fallback) {
+					fallback = {
+						clanId,
+						channelId,
+						status: EInvoice.INVOICE
+					};
+				}
+			}
+		}
+	}
+	if (fallback) {
+		state.listInVoiceStatus[userId] = fallback;
+	} else {
+		delete state.listInVoiceStatus[userId];
+	}
 }
 
 export const UsersInVoiceAdapter = createEntityAdapter({
-	selectId: (user: VoiceUserData) => user.user_id
+	selectId: (user: VoiceUserData) => user.id ?? getVoiceSessionId(user.user_id, user.device_type)
 });
 
 export type VoiceRecordingStatus = 'idle' | 'starting' | 'recording' | 'paused' | 'stopping' | 'error';
@@ -145,6 +191,8 @@ export interface VoiceState {
 	sfuUrl: string;
 	stream: MediaStream | null | undefined;
 	externalToken: string | undefined;
+	externalSfuUrl?: string;
+	activeExternalJoinRequestId?: string;
 	guestUserId: string | undefined;
 	guestAccessToken: string | undefined;
 	joinCallExtStatus: number | null | LoadingStatus;
@@ -311,13 +359,20 @@ const meetJoinRejection = async (error: unknown): Promise<MeetJoinRejection> => 
 	}
 };
 
+export type GenerateMeetTokenExternalPayload = {
+	token: string;
+	username?: string;
+	metadata?: string;
+	isGuest?: boolean;
+	silent?: boolean;
+};
+
 export const generateMeetTokenExternal = createAsyncThunk(
 	'meet/generateMeetTokenExternal',
-	async ({ token, username, metadata, isGuest }: { token: string; username?: string; metadata?: string; isGuest?: boolean }, thunkAPI) => {
+	async ({ token, username, metadata, isGuest }: GenerateMeetTokenExternalPayload, thunkAPI) => {
 		try {
 			const mezon = await ensureClientAsync(getMezonCtx(thunkAPI));
-			const response = await mezon.client.generateMeetTokenExternal(token, username, metadata, isGuest, mezon.session);
-			return response;
+			return await callGenerateMeetTokenExternalWithRecovery(mezon, { token, username, metadata, isGuest });
 		} catch (error) {
 			captureSentryError(error, 'meet/generateMeetTokenExternal');
 			return thunkAPI.rejectWithValue(await meetJoinRejection(error));
@@ -415,12 +470,19 @@ function extractGrpcErrorCode(error: unknown): number | undefined {
 	return error instanceof SfuBreakoutApiError ? error.code : undefined;
 }
 
-function buildMeetMetadataForClan(state: RootState, clanId: string): string {
+export function buildMeetMetadataForClan(state: RootState, clanId: string): string {
 	const userProfile = state.account.userProfile;
 	const userId = userProfile?.user?.id || '';
 	const clanMember = state.usersClan?.byClans?.[clanId]?.entities?.entities?.[userId];
-	const username = clanMember?.clan_nick || clanMember?.prioritizeName || userProfile?.user?.display_name || userProfile?.user?.username || '';
-	const avatar = clanMember?.clan_avatar || userProfile?.user?.avatar_url || '';
+	const clanProfile = state.userClanProfile?.entities?.[`${clanId}${userId}`];
+	const username =
+		clanMember?.clan_nick ||
+		clanProfile?.nick_name ||
+		clanMember?.prioritizeName ||
+		userProfile?.user?.display_name ||
+		userProfile?.user?.username ||
+		'';
+	const avatar = clanMember?.clan_avatar || clanProfile?.avatar || userProfile?.user?.avatar_url || '';
 	return username || avatar ? `${username};${avatar}` : '';
 }
 
@@ -745,6 +807,8 @@ export const initialVoiceState: VoiceState = {
 	sfuUrl: '',
 	stream: null,
 	externalToken: undefined,
+	externalSfuUrl: undefined,
+	activeExternalJoinRequestId: undefined,
 	guestUserId: undefined,
 	guestAccessToken: undefined,
 	joinCallExtStatus: null,
@@ -786,35 +850,94 @@ export const voiceSlice = createSlice({
 	name: VOICE_FEATURE_KEY,
 	initialState: initialVoiceState,
 	reducers: {
-		add: (state, action: PayloadAction<{ clan_id: string; channel_id: string; user_id: string; user_name: string; user_avatar: string }>) => {
-			const { clan_id, channel_id, user_id, user_name, user_avatar } = action.payload;
+		add: (
+			state,
+			action: PayloadAction<{
+				clan_id: string;
+				channel_id: string;
+				user_id: string;
+				user_name: string;
+				user_avatar: string;
+				peer_id?: number;
+				device_type?: string;
+			}>
+		) => {
+			const { clan_id, channel_id, user_id, user_name, user_avatar, peer_id, device_type } = action.payload;
 			state.presenceRevisionByClan[clan_id] = (state.presenceRevisionByClan[clan_id] ?? 0) + 1;
 			state.listVoiceMemberByClan[clan_id] ??= {};
+			const normalizedDevice = normalizeVoiceDeviceType(device_type);
+			const sessionId = getVoiceSessionId(user_id, normalizedDevice);
+			for (const [otherClanId, clanRooms] of Object.entries(state.listVoiceMemberByClan)) {
+				for (const [otherChannelId, otherRoom] of Object.entries(clanRooms ?? {})) {
+					if ((otherClanId === clan_id && otherChannelId === channel_id) || !otherRoom) continue;
+					const idsToRemove = Object.values(otherRoom.entities)
+						.filter(
+							(entity): entity is VoiceUserData =>
+								Boolean(entity) &&
+								((entity!.id ?? getVoiceSessionId(entity!.user_id, entity!.device_type)) === sessionId ||
+									(Boolean(peer_id) && entity!.user_id === user_id && entity!.peer_id === peer_id))
+						)
+						.map((entity) => entity.id ?? getVoiceSessionId(entity.user_id, entity.device_type));
+					if (idsToRemove.length > 0) {
+						UsersInVoiceAdapter.removeMany(otherRoom, idsToRemove);
+					}
+				}
+			}
 			const room = (state.listVoiceMemberByClan[clan_id][channel_id] ??= UsersInVoiceAdapter.getInitialState());
-			const previous = room.entities[user_id];
-			state.listVoiceMemberByClan[clan_id][channel_id] = UsersInVoiceAdapter.upsertOne(room, {
+			const previous = room.entities[sessionId];
+			const fallbackAny = Object.values(room.entities).find((entity) => entity?.user_id === user_id);
+			const trimmedName = user_name?.trim() || '';
+			const trimmedAvatar = user_avatar?.trim() || '';
+			const nextPeerId = peer_id ?? previous?.peer_id;
+			const nextEntity: VoiceUserData = {
+				id: sessionId,
 				user_id,
-				user_name: user_name || previous?.user_name || '',
-				user_avatar: user_avatar || previous?.user_avatar || ''
-			});
+				user_name: trimmedName || previous?.user_name || fallbackAny?.user_name || '',
+				user_avatar: trimmedAvatar || previous?.user_avatar || fallbackAny?.user_avatar || '',
+				device_type: normalizedDevice,
+				sharing_screen: previous?.sharing_screen ?? false
+			};
+			if (nextPeerId !== undefined) {
+				nextEntity.peer_id = nextPeerId;
+			}
+			state.listVoiceMemberByClan[clan_id][channel_id] = UsersInVoiceAdapter.upsertOne(room, nextEntity);
 			if (user_id) {
-				const status = state.listInVoiceStatus[user_id];
-				state.listInVoiceStatus[user_id] = {
-					clanId: clan_id,
-					channelId: channel_id,
-					status: status?.clanId === clan_id && status.channelId === channel_id ? status.status : EInvoice.INVOICE
-				};
+				recomputeUserInVoiceStatus(state, user_id);
 			}
 		},
 		remove: (state, action: PayloadAction<VoiceLeavedEvent>) => {
 			const voice = action.payload;
 			state.presenceRevisionByClan[voice.clan_id] = (state.presenceRevisionByClan[voice.clan_id] ?? 0) + 1;
 			const room = state.listVoiceMemberByClan[voice.clan_id]?.[voice.voice_channel_id];
-			if (room) UsersInVoiceAdapter.removeOne(room, voice.voice_user_id);
-			const status = state.listInVoiceStatus[voice.voice_user_id];
-			if (status?.clanId === voice.clan_id && status.channelId === voice.voice_channel_id) {
-				delete state.listInVoiceStatus[voice.voice_user_id];
+			if (room) {
+				const rawDevice = voice.device_type?.trim() || '';
+				const incomingPeerId = voice.peer_id ?? 0;
+				if (!incomingPeerId && !rawDevice) {
+					const idsToRemove = Object.values(room.entities)
+						.filter((entity): entity is VoiceUserData => entity?.user_id === voice.voice_user_id)
+						.map((entity) => entity.id ?? getVoiceSessionId(entity.user_id, entity.device_type));
+					if (idsToRemove.length > 0) {
+						UsersInVoiceAdapter.removeMany(room, idsToRemove);
+					}
+				} else {
+					let matchedByPeer: VoiceUserData | undefined;
+					if (incomingPeerId > 0) {
+						matchedByPeer = Object.values(room.entities).find(
+							(entity): entity is VoiceUserData => entity?.user_id === voice.voice_user_id && entity.peer_id === incomingPeerId
+						);
+					}
+					if (matchedByPeer) {
+						UsersInVoiceAdapter.removeOne(room, matchedByPeer.id ?? getVoiceSessionId(matchedByPeer.user_id, matchedByPeer.device_type));
+					} else {
+						const sessionId = getVoiceSessionId(voice.voice_user_id, rawDevice);
+						const existing = room.entities[sessionId];
+						if (existing && !(existing.peer_id && incomingPeerId && existing.peer_id !== incomingPeerId)) {
+							UsersInVoiceAdapter.removeOne(room, sessionId);
+						}
+					}
+				}
 			}
+			recomputeUserInVoiceStatus(state, voice.voice_user_id);
 		},
 		removeFromClanInvoice: (state, action: PayloadAction<{ id: string; clanId: string }>) => {
 			const userId = action.payload.id;
@@ -822,20 +945,35 @@ export const voiceSlice = createSlice({
 
 			state.presenceRevisionByClan[action.payload.clanId] = (state.presenceRevisionByClan[action.payload.clanId] ?? 0) + 1;
 			if (entitiesOfUser) {
-				Object.values(entitiesOfUser).forEach((room) => UsersInVoiceAdapter.removeOne(room, userId));
-				if (state.listInVoiceStatus[userId]?.clanId === action.payload.clanId) delete state.listInVoiceStatus[userId];
+				Object.values(entitiesOfUser).forEach((room) => {
+					const idsToRemove = Object.values(room.entities)
+						.filter((entity): entity is VoiceUserData => entity?.user_id === userId)
+						.map((entity) => entity.id ?? getVoiceSessionId(entity.user_id, entity.device_type));
+					if (idsToRemove.length > 0) {
+						UsersInVoiceAdapter.removeMany(room, idsToRemove);
+					}
+				});
+				recomputeUserInVoiceStatus(state, userId);
 			}
 		},
 		voiceEnded: (state, action: PayloadAction<{ channelId: string; clanId: string }>) => {
 			const { channelId, clanId } = action.payload;
 			delete state.waitingUsersByChannel[channelId];
 			state.presenceRevisionByClan[clanId] = (state.presenceRevisionByClan[clanId] ?? 0) + 1;
-			for (const [userId, status] of Object.entries(state.listInVoiceStatus)) {
-				if (status.clanId === clanId && status.channelId === channelId) delete state.listInVoiceStatus[userId];
-			}
 			const clanState = state.listVoiceMemberByClan[clanId];
-			if (!clanState) return;
-			delete state.listVoiceMemberByClan[clanId][channelId];
+			const affectedUsers = new Set<string>();
+			if (clanState?.[channelId]) {
+				for (const entity of Object.values(clanState[channelId].entities)) {
+					if (entity?.user_id) affectedUsers.add(entity.user_id);
+				}
+				delete clanState[channelId];
+			}
+			for (const [userId, status] of Object.entries(state.listInVoiceStatus)) {
+				if (status.clanId === clanId && status.channelId === channelId) {
+					affectedUsers.add(userId);
+				}
+			}
+			affectedUsers.forEach((userId) => recomputeUserInVoiceStatus(state, userId));
 		},
 		setJoined: (state, action) => {
 			state.isJoined = action.payload;
@@ -1001,6 +1139,9 @@ export const voiceSlice = createSlice({
 		setExternalToken: (state, action: PayloadAction<string>) => {
 			state.externalToken = action.payload;
 		},
+		setExternalSfuUrl: (state, action: PayloadAction<string | undefined>) => {
+			state.externalSfuUrl = normalizeSfuWsUrl(action.payload) || undefined;
+		},
 		receiveVoiceJoinWaitingEvent: (state, action: PayloadAction<VoiceJoinWaitingEvent>) => {
 			const evt = action.payload;
 			const channelId = evt.channel_id ? String(evt.channel_id) : '';
@@ -1067,6 +1208,10 @@ export const voiceSlice = createSlice({
 			state.fullScreen = false;
 			state.isJoined = false;
 			state.externalToken = undefined;
+			state.externalSfuUrl = undefined;
+			state.activeExternalJoinRequestId = undefined;
+			state.guestAccessToken = undefined;
+			state.guestUserId = undefined;
 			state.stream = null;
 			state.joinCallExtStatus = null;
 			state.recordingUserIds = [];
@@ -1102,7 +1247,7 @@ export const voiceSlice = createSlice({
 			const parentChannelId = inBreakout && state.breakoutRoom ? state.breakoutRoom.parentChannelId : state.voiceInfo.channelId;
 			const clanVoiceRooms = state.listVoiceMemberByClan[state.voiceInfo.clanId];
 			const signal = breakoutSignalFromEvent(event, parentChannelId, inBreakout, state.breakoutParents, (channelId) =>
-				(clanVoiceRooms?.[channelId]?.ids ?? []).some((uid) => String(uid) !== selfUserId)
+				Object.values(clanVoiceRooms?.[channelId]?.entities ?? {}).some((member) => Boolean(member?.user_id && member.user_id !== selfUserId))
 			);
 			if (!signal) {
 				return;
@@ -1203,20 +1348,37 @@ export const voiceSlice = createSlice({
 		removeInVoiceInChannel: (state, action: PayloadAction<string>) => {
 			const channelId = action.payload;
 			delete state.waitingUsersByChannel[channelId];
+			const affectedUsers = new Set<string>();
 			for (const [clanId, rooms] of Object.entries(state.listVoiceMemberByClan)) {
 				if (!rooms[channelId]) continue;
 				state.presenceRevisionByClan[clanId] = (state.presenceRevisionByClan[clanId] ?? 0) + 1;
+				for (const entity of Object.values(rooms[channelId].entities)) {
+					if (entity?.user_id) affectedUsers.add(entity.user_id);
+				}
 				delete rooms[channelId];
 			}
 			for (const key in state.listInVoiceStatus) {
 				if (state.listInVoiceStatus[key].channelId === channelId) {
-					delete state.listInVoiceStatus[key];
+					affectedUsers.add(key);
 				}
 			}
+			affectedUsers.forEach((userId) => recomputeUserInVoiceStatus(state, userId));
 		},
 		updateShareStatus: (state, action: PayloadAction<ScreenShareEvent>) => {
 			const event = action.payload;
-			if (state.listInVoiceStatus[event.user_id]) {
+			const room = state.listVoiceMemberByClan[event.clan_id]?.[event.voice_channel_id];
+			let updatedRoom = false;
+			if (room) {
+				for (const entity of Object.values(room.entities)) {
+					if (entity?.user_id === event.user_id) {
+						entity.sharing_screen = Boolean(event.is_sharing);
+						updatedRoom = true;
+					}
+				}
+			}
+			if (updatedRoom) {
+				recomputeUserInVoiceStatus(state, event.user_id);
+			} else if (state.listInVoiceStatus[event.user_id]) {
 				state.listInVoiceStatus[event.user_id] = {
 					...state.listInVoiceStatus[event.user_id],
 					status: event.is_sharing ? EInvoice.SHARING_SCREEN : EInvoice.INVOICE
@@ -1237,15 +1399,21 @@ export const voiceSlice = createSlice({
 				if (isRealClanId(clanId)) {
 					state.voiceMembersLoadedByClan[clanId] = true;
 				}
-				if (fromCache || !users.length) return;
+				if (fromCache) return;
 
-				if (!state.listVoiceMemberByClan[clanId]) {
-					state.listVoiceMemberByClan[clanId] = {};
-				}
+				const previousRooms = state.listVoiceMemberByClan[clanId] ?? {};
 				if (!state.listInVoiceStatus) {
 					state.listInVoiceStatus = {};
 				}
+				const clearedUsers = new Set<string>();
+				for (const [userId, status] of Object.entries(state.listInVoiceStatus)) {
+					if (status.clanId === clanId) {
+						delete state.listInVoiceStatus[userId];
+						clearedUsers.add(userId);
+					}
+				}
 
+				const nextRooms: Record<string, EntityState<VoiceUserData, string>> = {};
 				users.forEach((list) => {
 					const listUser = list.user_ids;
 					const channelId = list.channel_id;
@@ -1253,35 +1421,52 @@ export const voiceSlice = createSlice({
 
 					if (!listUser || !channelId) return;
 
-					const previousRoom = state.listVoiceMemberByClan[clanId][channelId];
-					for (const [userId, status] of Object.entries(state.listInVoiceStatus)) {
-						if (status.clanId === clanId && status.channelId === channelId) delete state.listInVoiceStatus[userId];
-					}
+					const previousRoom = previousRooms[channelId];
 					const listIdInVoice: VoiceUserData[] = [];
-					for (const id of new Set(listUser)) {
-						if (id.length === LENGHT_USER_ID) {
-							listIdInVoice.push({
-								user_id: id,
-								user_avatar: previousRoom?.entities[id]?.user_avatar ?? '',
-								user_name: previousRoom?.entities[id]?.user_name ?? ''
-							});
+					const seen = new Set<string>();
+					listUser.forEach((id, index) => {
+						if (id.length !== LENGHT_USER_ID) return;
+						const normalizedDevice = normalizeVoiceDeviceType(list.device_types?.[index]);
+						const sessionId = getVoiceSessionId(id, normalizedDevice);
+						if (seen.has(sessionId)) return;
+						seen.add(sessionId);
+						const serverName = list.names?.[index]?.trim() || '';
+						const serverAvatar = list.avatars?.[index]?.trim() || '';
+						const peerId = list.peer_ids?.[index];
+						const prevSession = previousRoom?.entities[sessionId];
+						const prevAny = Object.values(previousRoom?.entities ?? {}).find((member) => member?.user_id === id);
+						const isSharing = Boolean(list.share_screen_ids?.length && listShare.has(id));
+						const entry: VoiceUserData = {
+							id: sessionId,
+							user_id: id,
+							user_avatar: serverAvatar || prevSession?.user_avatar || prevAny?.user_avatar || '',
+							user_name: serverName || prevSession?.user_name || prevAny?.user_name || '',
+							device_type: normalizedDevice,
+							sharing_screen: isSharing
+						};
+						if (peerId !== undefined) {
+							entry.peer_id = peerId;
+						}
+						listIdInVoice.push(entry);
+						if (!state.listInVoiceStatus[id] || isSharing) {
 							state.listInVoiceStatus[id] = {
 								clanId,
 								channelId,
-								status: list.share_screen_ids?.length && listShare.has(id) ? EInvoice.SHARING_SCREEN : EInvoice.INVOICE
+								status: isSharing ? EInvoice.SHARING_SCREEN : EInvoice.INVOICE
 							};
 						}
+					});
+					if (listIdInVoice.length > 0) {
+						nextRooms[channelId] = UsersInVoiceAdapter.setAll(UsersInVoiceAdapter.getInitialState(), listIdInVoice);
 					}
-					if (!state.listVoiceMemberByClan[clanId][channelId]) {
-						state.listVoiceMemberByClan[clanId][channelId] = UsersInVoiceAdapter.getInitialState();
-					}
-
-					state.listVoiceMemberByClan[clanId][channelId] = UsersInVoiceAdapter.setAll(
-						state.listVoiceMemberByClan[clanId][channelId],
-						listIdInVoice
-					);
 				});
 
+				state.listVoiceMemberByClan[clanId] = nextRooms;
+				clearedUsers.forEach((userId) => {
+					if (!state.listInVoiceStatus[userId]) {
+						recomputeUserInVoiceStatus(state, userId);
+					}
+				});
 				state.cache = createCacheMetadata();
 			})
 			.addCase(fetchVoiceChannelMembers.rejected, (state: VoiceState, action) => {
@@ -1289,12 +1474,24 @@ export const voiceSlice = createSlice({
 				state.error = action.error.message;
 			});
 		builder
-			.addCase(generateMeetTokenExternal.pending, (state: VoiceState) => {
+			.addCase(generateMeetTokenExternal.pending, (state: VoiceState, action) => {
+				if (action.meta.arg.silent) return;
+				state.activeExternalJoinRequestId = action.meta.requestId;
 				state.joinCallExtStatus = 'loading';
 			})
-			.addCase(generateMeetTokenExternal.fulfilled, (state: VoiceState, action: PayloadAction<ApiGenerateMeetTokenResponseExtend>) => {
-				state.guestAccessToken = action.payload.guest_access_token || undefined;
-				state.guestUserId = action.payload.guest_user_id;
+			.addCase(generateMeetTokenExternal.fulfilled, (state: VoiceState, action) => {
+				if (action.meta.arg.silent || state.activeExternalJoinRequestId !== action.meta.requestId) {
+					return;
+				}
+				state.activeExternalJoinRequestId = undefined;
+				const rawAccessToken = action.payload.guest_access_token?.trim();
+				state.guestAccessToken = rawAccessToken && rawAccessToken !== '0' ? rawAccessToken : undefined;
+				const rawGuestId = action.payload.guest_user_id?.trim();
+				state.guestUserId = rawGuestId && rawGuestId !== '0' ? rawGuestId : undefined;
+				const normalizedUrl = normalizeSfuWsUrl(action.payload.url);
+				if (normalizedUrl) {
+					state.externalSfuUrl = normalizedUrl;
+				}
 				if (!action.payload.token) {
 					state.joinCallExtStatus = null;
 					return;
@@ -1303,6 +1500,10 @@ export const voiceSlice = createSlice({
 				state.joinCallExtStatus = 0;
 			})
 			.addCase(generateMeetTokenExternal.rejected, (state: VoiceState, action) => {
+				if (action.meta.arg.silent || state.activeExternalJoinRequestId !== action.meta.requestId) {
+					return;
+				}
+				state.activeExternalJoinRequestId = undefined;
 				const rejection = action.payload as MeetJoinRejection | undefined;
 				if (rejection?.meetingFull) {
 					state.joinCallExtStatus = null;
@@ -1310,6 +1511,15 @@ export const voiceSlice = createSlice({
 				}
 				state.joinCallExtStatus = rejection?.status || 2;
 				state.error = action.error.message;
+			})
+			.addCase(getMeetJoinStatus.fulfilled, (state: VoiceState, action) => {
+				if (state.externalToken) {
+					return;
+				}
+				const normalizedUrl = normalizeSfuWsUrl(action.payload?.url);
+				if (normalizedUrl) {
+					state.externalSfuUrl = normalizedUrl;
+				}
 			});
 		builder
 			.addCase(openBreakoutRooms.pending, (state: VoiceState) => {
@@ -1479,7 +1689,15 @@ export const selectVoiceChannelMembersByChannelId = createSelector(
 	}
 );
 
-export const selectNumberMemberVoiceChannel = createSelector([selectVoiceChannelMembersByChannelId], (members) => members.length);
+export const selectNumberMemberVoiceChannel = createSelector([selectVoiceChannelMembersByChannelId], (members) => {
+	const distinctUserIds = new Set<string>();
+	for (const member of members) {
+		if (member.user_id) {
+			distinctUserIds.add(member.user_id);
+		}
+	}
+	return distinctUserIds.size;
+});
 
 export const selectVoiceContextMenu = createSelector(getVoiceState, (state) => state.contextMenu);
 
@@ -1493,6 +1711,7 @@ export const selectIsVoiceRecording = createSelector(
 );
 export const selectJoinCallExtStatus = createSelector(getVoiceState, (state) => state.joinCallExtStatus);
 export const selectExternalToken = createSelector(getVoiceState, (state) => state.externalToken);
+export const selectExternalSfuUrl = createSelector(getVoiceState, (state) => state.externalSfuUrl);
 export const selectIsPiPMode = createSelector(getVoiceState, (state) => state.isPiPMode);
 export const selectVoiceOpenPopOut = createSelector(getVoiceState, (state) => state.openPopOut);
 export const selectGuestAccessToken = createSelector(getVoiceState, (state) => state.guestAccessToken);

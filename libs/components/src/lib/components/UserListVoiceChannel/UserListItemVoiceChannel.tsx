@@ -6,23 +6,26 @@ import { memo } from 'react';
 import { AvatarImage } from '../../components';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 
-function UserListItem({
-	id,
-	user_name,
-	user_avatar,
-	showScreenShareIcon = true,
-	children
-}: {
+type UserListItemProps = {
 	id: string;
 	user_name: string;
 	user_avatar: string;
 	showScreenShareIcon?: boolean;
+	channelId?: string;
+	isSharingScreen?: boolean;
 	children?: ReactNode;
-}) {
+};
+
+function UserListItem({ id, user_name, user_avatar, showScreenShareIcon = true, channelId, isSharingScreen, children }: UserListItemProps) {
 	const userStream = useAppSelector((state) => selectMemberClanByUserId(state, id ?? ''));
-	const name = getNameForPrioritize(userStream?.clan_nick || user_name, userStream?.user?.display_name, userStream?.user?.username);
-	const avatar = getAvatarForPrioritize(userStream?.clan_avatar || user_avatar, userStream?.user?.avatar_url);
+	const name = getNameForPrioritize(userStream?.clan_nick, userStream?.user?.display_name, userStream?.user?.username) || user_name?.trim() || '';
+	const avatar = getAvatarForPrioritize(userStream?.clan_avatar, userStream?.user?.avatar_url) || user_avatar || '';
 	const invoiceStatus = useAppSelector((state) => selectStatusInVoice(state, id));
+	const isSharing =
+		showScreenShareIcon &&
+		(isSharingScreen !== undefined
+			? isSharingScreen
+			: invoiceStatus?.status === EInvoice.SHARING_SCREEN && (!channelId || invoiceStatus.channelId === channelId));
 	return (
 		<div
 			className={`bg-item-hover text-theme-primary-hover w-[90%] flex justify-between p-1 pr-2 rounded-lg ml-[18px] items-center gap-3 cursor-pointer`}
@@ -53,7 +56,7 @@ function UserListItem({
 					) : null}
 				</div>
 			</div>
-			{showScreenShareIcon && invoiceStatus?.status === EInvoice.SHARING_SCREEN ? (
+			{isSharing ? (
 				<MezonIcon
 					icon={MzIcons16.mzScreenShare}
 					className="text-[#22c55e] shrink-0"
@@ -67,5 +70,11 @@ function UserListItem({
 
 export default memo(
 	UserListItem,
-	(prevProps, nextProps) => prevProps.id === nextProps.id && prevProps.showScreenShareIcon === nextProps.showScreenShareIcon
+	(prevProps, nextProps) =>
+		prevProps.id === nextProps.id &&
+		prevProps.user_name === nextProps.user_name &&
+		prevProps.user_avatar === nextProps.user_avatar &&
+		prevProps.showScreenShareIcon === nextProps.showScreenShareIcon &&
+		prevProps.channelId === nextProps.channelId &&
+		prevProps.isSharingScreen === nextProps.isSharingScreen
 );

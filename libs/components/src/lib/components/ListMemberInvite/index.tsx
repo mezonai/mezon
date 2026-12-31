@@ -1,13 +1,16 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
-import { useDMInvite } from '@mezon/core';
+import { useAuth, useDMInvite } from '@mezon/core';
 import type { DirectEntity, FriendsEntity } from '@mezon/store';
 import { selectAllDirectMessages, selectAllFriends, selectAllMembersInClan, selectBlockedUsers, useAppSelector } from '@mezon/store';
 import { generateE2eId, type UsersClanEntity } from '@mezon/utils';
+import { ChannelType } from 'mezon-js';
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useThrottledCallback } from 'use-debounce';
+import { rankByMatch } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import { useRemoteClanMembers } from '../ChannelSetting/Component/useRemoteClanMembers';
 import ListMemberInviteItem from './ListMemberInviteItem';
 import { processUserData } from './dataHelper';
 export type ModalParam = {
@@ -24,6 +27,8 @@ const ListMemberInvite = (props: ModalParam) => {
 	const [searchTerm, setSearchTerm] = useState('');
 	const [sendIds, setSendIds] = useState<Record<string, boolean>>({});
 	const blockedUsers = useSelector(selectBlockedUsers);
+	const { userId } = useAuth();
+	const { users: remoteUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '');
 
 	const [filteredListDMBySearch, setFilterListSearch] = useState<DirectEntity[] | undefined>(listDMInvite);
 
@@ -49,6 +54,29 @@ const ListMemberInvite = (props: ModalParam) => {
 			handleFilterListSearch();
 		}
 	}, [listDMInvite, searchTerm, handleFilterListSearch]);
+
+	const shownListDM = useMemo(() => {
+		const shownRows = filteredListDMBySearch ?? [];
+		const shownIds = new Set(shownRows.map((dm) => dm.id));
+		const skippedIds = new Set([userId, ...(blockedUsers ?? []).map((user) => user.id)]);
+		const rowsByUser = new Map(listDMInvite.filter((dm) => dm.type !== ChannelType.CHANNEL_TYPE_GROUP).map((dm) => [dm.user_ids?.[0], dm]));
+		const foundRows = remoteUsers
+			.filter((user) => user.id && !skippedIds.has(user.id))
+			.map<DirectEntity>(
+				(user) =>
+					rowsByUser.get(user.id) ?? {
+						id: user.id as string,
+						user_ids: [user.id as string],
+						usernames: [user.username || ''],
+						channel_label: user.clan_nick || user.display_name || user.username,
+						avatars: [user.clan_avatar || user.avatar_url || ''],
+						type: ChannelType.CHANNEL_TYPE_DM
+					}
+			)
+			.filter((dm) => !shownIds.has(dm.id));
+		if (!foundRows.length) return filteredListDMBySearch;
+		return rankByMatch([...shownRows, ...foundRows], searchTerm, (dm) => [dm.channel_label, dm.usernames?.toString()]);
+	}, [filteredListDMBySearch, listDMInvite, remoteUsers, blockedUsers, userId, searchTerm]);
 
 	const throttledSetSearchTerm = useThrottledCallback(handleFilterListSearch, 300);
 	const handleInputChange = useCallback(
@@ -128,7 +156,7 @@ const ListMemberInvite = (props: ModalParam) => {
 					</div>
 				) : listDMInvite ? (
 					<div className="flex flex-col gap-3">
-						{filteredListDMBySearch?.map((dmGroup) => (
+						{shownListDM?.map((dmGroup) => (
 							<ListMemberInviteItem
 								dmGroup={dmGroup}
 								key={dmGroup.id}

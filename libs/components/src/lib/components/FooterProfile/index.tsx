@@ -51,6 +51,7 @@ import ModalSendToken from '../ModalUserProfile/StatusProfile/ModalSendToken';
 import { ProNameBadge, UserAvatarFrame } from '../ProfileBadges';
 import StreamInfo from '../StreamInfo';
 import { LiveInfo } from '../StreamPlayer';
+import TransactionHistory from '../TransactionHistory';
 import ModalFooterProfile from './ModalFooterProfile';
 export type FooterProfileProps = {
 	name: string;
@@ -271,6 +272,8 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 
 	const [showProfile, setShowProfile] = useState(false);
 
+	const [openHistoryModal, closeHistoryModal] = useModal(() => <TransactionHistory onClose={closeHistoryModal} />);
+
 	const [openProfileModal, closeProfileModal] = useModal(() => {
 		return (
 			<div ref={rootRef}>
@@ -286,6 +289,7 @@ function FooterProfile({ name, status, avatar, userId, isDM, username }: FooterP
 						setShowProfile(false);
 						closeProfileModal();
 					}}
+					onOpenHistory={openHistoryModal}
 				/>
 			</div>
 		);
