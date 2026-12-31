@@ -440,6 +440,43 @@ describe('selectIsPublicClanMemberList and selectChannelMembersSortedByName', ()
 			display_name: 'Adder Display'
 		});
 	});
+
+	it('returns null for an empty username even when nameless members exist', () => {
+		const realPrivate = makeMember('u-real-priv', { display_name: 'Real Private', username: 'real_priv' });
+		const emptyClanMember = makeMember('u-empty', { display_name: 'Empty Clan', username: '' });
+		const baseState = buildState({
+			members: [...members, realPrivate, emptyClanMember],
+			onlineIds: [],
+			channelMembers: {
+				[PRIVATE_CHANNEL_ID]: ['u-stub', 'u-real-priv']
+			}
+		});
+		const stateWithStubs = {
+			...baseState,
+			[CHANNEL_MEMBERS_FEATURE_KEY]: {
+				...baseState[CHANNEL_MEMBERS_FEATURE_KEY],
+				memberChannels: {
+					...baseState[CHANNEL_MEMBERS_FEATURE_KEY].memberChannels,
+					[PRIVATE_CHANNEL_ID]: {
+						id: PRIVATE_CHANNEL_ID,
+						ids: ['u-stub', 'u-real-priv'],
+						entities: {
+							'u-stub': {
+								id: 'u-stub',
+								user_id: 'u-stub',
+								user: { id: 'u-stub', username: '', display_name: 'Stub' }
+							}
+						}
+					}
+				}
+			}
+		};
+
+		expect(selectMemberByUsername(stateWithStubs as never, PRIVATE_CHANNEL_ID, '')).toBeNull();
+		expect(selectMemberByUsername(stateWithStubs as never, PUBLIC_CHANNEL_ID, '')).toBeNull();
+		expect(selectMemberByUsername(stateWithStubs as never, PRIVATE_CHANNEL_ID, 'real_priv')?.id).toBe('u-real-priv');
+		expect(selectMemberByUsername(stateWithStubs as never, PUBLIC_CHANNEL_ID, 'Bob')?.id).toBe('u-bob');
+	});
 });
 
 describe('checkBanInChannel', () => {
