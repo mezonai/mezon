@@ -306,5 +306,36 @@
 			"title": "Звукові ефекти реакцій",
 			"description": "Відтворювати звуки, надіслані зі звукової панелі."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Приватна голосова кімната Capp",
+		"inRoom": "({{count}} у кімнаті)",
+		"camOn": "· Камера увімк.",
+		"screenOn": "· Екран увімк.",
+		"mute": "Вимк. звук",
+		"unmute": "Увімк. звук",
+		"muteAriaLabel": "Вимкнути мікрофон у приватній кімнаті",
+		"leave": "Вийти",
+		"leaveAriaLabel": "Вийти з приватної кімнати",
+		"toggleMicFailed": "Не вдалося перемкнути мікрофон",
+		"leaveFailed": "Не вдалося вийти з приватної кімнати",
+		"consent": {
+			"joinTitle": "Приєднатися до приватної голосової кімнати?",
+			"micTitle": "Увімкнути мікрофон?",
+			"cameraTitle": "Увімкнути камеру?",
+			"joinDescription": "{{appName}} запитує доступ до приватної кімнати {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} запитує доступ до увімкнення вашого мікрофона в приватній кімнаті {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} запитує доступ до увімкнення вашого мікрофона.",
+			"cameraDescription": "{{appName}} запитує доступ до увімкнення вашої камери в приватній кімнаті {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} запитує доступ до увімкнення вашої камери.",
+			"accessMicAndCamera": "Мікрофон і камера",
+			"accessMic": "Мікрофон",
+			"accessCamera": "Камера",
+			"accessListenOnly": "Лише прослуховування",
+			"cancel": "Скасувати",
+			"allowJoin": "Дозволити та приєднатися",
+			"allowMic": "Дозволити мікрофон",
+			"allowCamera": "Дозволити камеру"
+		}
 	}
 }

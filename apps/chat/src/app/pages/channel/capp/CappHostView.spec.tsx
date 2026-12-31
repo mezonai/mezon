@@ -3,6 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@j
 import { clearCappRemoteVideoState, publishCappRemoteVideoState } from '@mezon/utils';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type * as NodeUtilModule from 'node:util';
 import zlib from 'node:zlib';
 import type * as ReactModule from 'react';
@@ -59,6 +61,24 @@ jest.mock(
 	{ virtual: true }
 );
 jest.mock('@mezon/ui', () => ({ Loading: () => <div data-testid="loading" /> }), { virtual: true });
+const mockEnChannelVoice = JSON.parse(
+	fs.readFileSync(path.resolve(__dirname, '../../../../../../../libs/translations/src/languages/en/channelVoice.json'), 'utf8')
+) as Record<string, unknown>;
+jest.mock('react-i18next', () => ({
+	useTranslation: () => ({
+		t: (key: string, vars?: Record<string, string | number>) => {
+			const raw = key.split('.').reduce<unknown>((acc, part) => {
+				if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
+					return (acc as Record<string, unknown>)[part];
+				}
+				return undefined;
+			}, mockEnChannelVoice);
+			if (typeof raw !== 'string') return key;
+			if (!vars) return raw;
+			return Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, String(v)), raw);
+		}
+	})
+}));
 let clearCappVersionCodeStoreForTests: () => void;
 let sha256Hex: (input: string | Uint8Array) => string;
 
@@ -2143,6 +2163,62 @@ describe('CappHostView', () => {
 			renderer.destroy();
 		} finally {
 			container.remove();
+		}
+	});
+
+	it('provides localized cappPrivateVoice strings and placeholders across all 16 locales', () => {
+		const langRoot = path.resolve(__dirname, '../../../../../../../libs/translations/src/languages');
+		const langs = fs.readdirSync(langRoot).filter((name) => fs.statSync(path.join(langRoot, name)).isDirectory());
+		expect(langs.length).toBe(16);
+
+		const leafExpectations: Array<[string, string[]]> = [
+			['title', []],
+			['inRoom', ['{{count}}']],
+			['camOn', []],
+			['screenOn', []],
+			['mute', []],
+			['unmute', []],
+			['muteAriaLabel', []],
+			['leave', []],
+			['leaveAriaLabel', []],
+			['toggleMicFailed', []],
+			['leaveFailed', []],
+			['consent.joinTitle', []],
+			['consent.micTitle', []],
+			['consent.cameraTitle', []],
+			['consent.joinDescription', ['{{appName}}', '{{roomKey}}', '{{access}}']],
+			['consent.micDescription', ['{{appName}}', '{{roomKey}}']],
+			['consent.micDescriptionNoRoom', ['{{appName}}']],
+			['consent.cameraDescription', ['{{appName}}', '{{roomKey}}']],
+			['consent.cameraDescriptionNoRoom', ['{{appName}}']],
+			['consent.accessMicAndCamera', []],
+			['consent.accessMic', []],
+			['consent.accessCamera', []],
+			['consent.accessListenOnly', []],
+			['consent.cancel', []],
+			['consent.allowJoin', []],
+			['consent.allowMic', []],
+			['consent.allowCamera', []]
+		];
+
+		for (const lang of langs) {
+			const json = JSON.parse(fs.readFileSync(path.join(langRoot, lang, 'channelVoice.json'), 'utf8')) as {
+				cappPrivateVoice?: Record<string, unknown>;
+			};
+			expect(json.cappPrivateVoice).toBeDefined();
+			for (const [dotPath, placeholders] of leafExpectations) {
+				const val = dotPath.split('.').reduce<unknown>((acc, part) => {
+					if (acc && typeof acc === 'object' && part in (acc as Record<string, unknown>)) {
+						return (acc as Record<string, unknown>)[part];
+					}
+					return undefined;
+				}, json.cappPrivateVoice);
+				expect(typeof val).toBe('string');
+				expect((val as string).trim().length).toBeGreaterThan(0);
+				for (const ph of placeholders) {
+					expect(val).toContain(ph);
+				}
+			}
 		}
 	});
 });

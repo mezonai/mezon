@@ -11,6 +11,7 @@ import { ThemeManager } from '@mezon/themes';
 import { Loading } from '@mezon/ui';
 import { getCappRemoteVideoState, subscribeCappRemoteVideoState, type ApiChannelAppResponseExtend } from '@mezon/utils';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { CappIsolatedKvStore, resolveCappStorageNamespace } from './cappKvStore';
 import { CappPrivateVoiceController, type CappPrivateVoiceBridge } from './cappPrivateVoice';
@@ -202,6 +203,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		onPickMedia,
 		voiceBridge
 	}) => {
+		const { t } = useTranslation('channelVoice');
 		const dispatch = useAppDispatch();
 		const appearanceTheme = useSelector(selectTheme);
 		const accountUserId = useSelector(selectCurrentUserId);
@@ -1361,7 +1363,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			try {
 				await voiceControllerRef.current.setMicrophoneEnabled(!privateVoiceState.localMicEnabled);
 			} catch (err) {
-				setVoiceError(err instanceof Error ? err.message : 'Unable to toggle private microphone');
+				setVoiceError(err instanceof Error ? err.message : t('cappPrivateVoice.toggleMicFailed'));
 			} finally {
 				setVoiceActionPending(false);
 			}
@@ -1378,7 +1380,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			try {
 				await voiceControllerRef.current.leave();
 			} catch (err) {
-				setVoiceError(err instanceof Error ? err.message : 'Unable to leave private voice');
+				setVoiceError(err instanceof Error ? err.message : t('cappPrivateVoice.leaveFailed'));
 			} finally {
 				setVoiceActionPending(false);
 			}
@@ -1466,30 +1468,32 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 						className="mb-2 flex items-center justify-between gap-2 rounded-md border border-theme-primary bg-theme-surface px-3 py-1.5 text-xs"
 					>
 						<div className="flex items-center gap-2">
-							<span className="font-medium">Private Capp Voice</span>
-							<span className="opacity-75">({Math.max(1, privateVoiceState.participants.length)} in room)</span>
-							{privateVoiceState.localCameraEnabled ? <span className="opacity-75">· Cam On</span> : null}
-							{privateVoiceState.localScreenEnabled ? <span className="opacity-75">· Screen On</span> : null}
+							<span className="font-medium">{t('cappPrivateVoice.title')}</span>
+							<span className="opacity-75">
+								{t('cappPrivateVoice.inRoom', { count: Math.max(1, privateVoiceState.participants.length) })}
+							</span>
+							{privateVoiceState.localCameraEnabled ? <span className="opacity-75">{t('cappPrivateVoice.camOn')}</span> : null}
+							{privateVoiceState.localScreenEnabled ? <span className="opacity-75">{t('cappPrivateVoice.screenOn')}</span> : null}
 							{voiceError ? <span className="text-red-500">{voiceError}</span> : null}
 						</div>
 						<div className="flex items-center gap-1.5">
 							<button
 								type="button"
-								aria-label="Private Voice Mute"
+								aria-label={t('cappPrivateVoice.muteAriaLabel')}
 								disabled={voiceActionPending}
 								onClick={() => void handleTogglePrivateMic()}
 								className="rounded px-2 py-0.5 border border-theme-primary disabled:opacity-50"
 							>
-								{privateVoiceState.localMicEnabled ? 'Mute' : 'Unmute'}
+								{privateVoiceState.localMicEnabled ? t('cappPrivateVoice.mute') : t('cappPrivateVoice.unmute')}
 							</button>
 							<button
 								type="button"
-								aria-label="Leave Private Voice"
+								aria-label={t('cappPrivateVoice.leaveAriaLabel')}
 								disabled={voiceActionPending}
 								onClick={() => void handleLeavePrivateVoice()}
 								className="rounded px-2 py-0.5 border border-red-500 text-red-500 disabled:opacity-50"
 							>
-								Leave
+								{t('cappPrivateVoice.leave')}
 							</button>
 						</div>
 					</div>
@@ -1506,48 +1510,42 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 						<div className="w-full max-w-sm rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
 							<h3 id="capp-private-voice-consent-title" className="text-sm font-semibold text-theme-primary-active">
 								{pendingVoiceConsent.kind === 'microphone'
-									? 'Enable Microphone?'
+									? t('cappPrivateVoice.consent.micTitle')
 									: pendingVoiceConsent.kind === 'camera'
-										? 'Enable Camera?'
-										: 'Join Private Voice Room?'}
+										? t('cappPrivateVoice.consent.cameraTitle')
+										: t('cappPrivateVoice.consent.joinTitle')}
 							</h3>
 							<p className="mt-2 text-xs text-theme-primary">
-								{pendingVoiceConsent.kind === 'microphone' ? (
-									<>
-										<span className="font-medium">{pendingVoiceConsent.appName}</span> requests access to turn on your microphone
-										{pendingVoiceConsent.roomKey ? (
-											<>
-												{' '}
-												in private room <span className="font-mono">{pendingVoiceConsent.roomKey}</span>
-											</>
-										) : null}
-										.
-									</>
-								) : pendingVoiceConsent.kind === 'camera' ? (
-									<>
-										<span className="font-medium">{pendingVoiceConsent.appName}</span> requests access to turn on your camera
-										{pendingVoiceConsent.roomKey ? (
-											<>
-												{' '}
-												in private room <span className="font-mono">{pendingVoiceConsent.roomKey}</span>
-											</>
-										) : null}
-										.
-									</>
-								) : (
-									<>
-										<span className="font-medium">{pendingVoiceConsent.appName}</span> requests access to join private room{' '}
-										<span className="font-mono">{pendingVoiceConsent.roomKey}</span> (
-										{pendingVoiceConsent.audio && pendingVoiceConsent.video
-											? 'Microphone & Camera'
-											: pendingVoiceConsent.audio
-												? 'Microphone'
-												: pendingVoiceConsent.video
-													? 'Camera'
-													: 'Listen only'}
-										).
-									</>
-								)}
+								{pendingVoiceConsent.kind === 'microphone'
+									? pendingVoiceConsent.roomKey
+										? t('cappPrivateVoice.consent.micDescription', {
+												appName: pendingVoiceConsent.appName,
+												roomKey: pendingVoiceConsent.roomKey
+											})
+										: t('cappPrivateVoice.consent.micDescriptionNoRoom', {
+												appName: pendingVoiceConsent.appName
+											})
+									: pendingVoiceConsent.kind === 'camera'
+										? pendingVoiceConsent.roomKey
+											? t('cappPrivateVoice.consent.cameraDescription', {
+													appName: pendingVoiceConsent.appName,
+													roomKey: pendingVoiceConsent.roomKey
+												})
+											: t('cappPrivateVoice.consent.cameraDescriptionNoRoom', {
+													appName: pendingVoiceConsent.appName
+												})
+										: t('cappPrivateVoice.consent.joinDescription', {
+												appName: pendingVoiceConsent.appName,
+												roomKey: pendingVoiceConsent.roomKey,
+												access:
+													pendingVoiceConsent.audio && pendingVoiceConsent.video
+														? t('cappPrivateVoice.consent.accessMicAndCamera')
+														: pendingVoiceConsent.audio
+															? t('cappPrivateVoice.consent.accessMic')
+															: pendingVoiceConsent.video
+																? t('cappPrivateVoice.consent.accessCamera')
+																: t('cappPrivateVoice.consent.accessListenOnly')
+											})}
 							</p>
 							<div className="mt-4 flex justify-end gap-2">
 								<button
@@ -1556,7 +1554,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 									onClick={() => pendingVoiceConsent.resolve(false)}
 									className="rounded px-3 py-1.5 text-xs border border-theme-primary"
 								>
-									Cancel
+									{t('cappPrivateVoice.consent.cancel')}
 								</button>
 								<button
 									type="button"
@@ -1565,10 +1563,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 									className="rounded px-3 py-1.5 text-xs bg-indigo-600 text-white font-medium"
 								>
 									{pendingVoiceConsent.kind === 'microphone'
-										? 'Allow Microphone'
+										? t('cappPrivateVoice.consent.allowMic')
 										: pendingVoiceConsent.kind === 'camera'
-											? 'Allow Camera'
-											: 'Allow & Join'}
+											? t('cappPrivateVoice.consent.allowCamera')
+											: t('cappPrivateVoice.consent.allowJoin')}
 								</button>
 							</div>
 						</div>

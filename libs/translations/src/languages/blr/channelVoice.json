@@ -306,5 +306,36 @@
 			"title": "Гукавыя эфекты рэакцый",
 			"description": "Прайграваць гукі, дасланыя з гукавой панэлі."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Прыватны галасавы пакой Capp",
+		"inRoom": "({{count}} у пакоі)",
+		"camOn": "· Камера ўкл.",
+		"screenOn": "· Экран укл.",
+		"mute": "Выкл. гук",
+		"unmute": "Укл. гук",
+		"muteAriaLabel": "Выключыць мікрафон у прыватным пакоі",
+		"leave": "Выйсці",
+		"leaveAriaLabel": "Выйсці з прыватнага пакоя",
+		"toggleMicFailed": "Не ўдалося пераключыць мікрафон",
+		"leaveFailed": "Не ўдалося выйсці з прыватнага пакоя",
+		"consent": {
+			"joinTitle": "Далучыцца да прыватнага галасавога пакоя?",
+			"micTitle": "Уключыць мікрафон?",
+			"cameraTitle": "Уключыць камеру?",
+			"joinDescription": "{{appName}} запытвае доступ да прыватнага пакоя {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} запытвае доступ да ўключэння мікрафона ў прыватным пакоі {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} запытвае доступ да ўключэння вашага мікрафона.",
+			"cameraDescription": "{{appName}} запытвае доступ да ўключэння камеры ў прыватным пакоі {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} запытвае доступ да ўключэння вашай камеры.",
+			"accessMicAndCamera": "Мікрафон і камера",
+			"accessMic": "Мікрафон",
+			"accessCamera": "Камера",
+			"accessListenOnly": "Толькі праслухоўванне",
+			"cancel": "Адмена",
+			"allowJoin": "Дазволіць і далучыцца",
+			"allowMic": "Дазволіць мікрафон",
+			"allowCamera": "Дазволіць камеру"
+		}
 	}
 }

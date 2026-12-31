@@ -306,5 +306,36 @@
 			"title": "Reaktionstöne",
 			"description": "Vom Soundboard gesendete Töne abspielen."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Privater Capp-Sprachraum",
+		"inRoom": "({{count}} im Raum)",
+		"camOn": "· Kamera an",
+		"screenOn": "· Bildschirm an",
+		"mute": "Stummschalten",
+		"unmute": "Stummschaltung aufheben",
+		"muteAriaLabel": "Privates Mikrofon umschalten",
+		"leave": "Verlassen",
+		"leaveAriaLabel": "Privaten Sprachraum verlassen",
+		"toggleMicFailed": "Privates Mikrofon konnte nicht umgeschaltet werden",
+		"leaveFailed": "Privater Sprachraum konnte nicht verlassen werden",
+		"consent": {
+			"joinTitle": "Privatem Sprachraum beitreten?",
+			"micTitle": "Mikrofon aktivieren?",
+			"cameraTitle": "Kamera aktivieren?",
+			"joinDescription": "{{appName}} bittet um Zugriff für den privaten Raum {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} bittet um Zugriff zum Einschalten deines Mikrofons im privaten Raum {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} bittet um Zugriff zum Einschalten deines Mikrofons.",
+			"cameraDescription": "{{appName}} bittet um Zugriff zum Einschalten deiner Kamera im privaten Raum {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} bittet um Zugriff zum Einschalten deiner Kamera.",
+			"accessMicAndCamera": "Mikrofon & Kamera",
+			"accessMic": "Mikrofon",
+			"accessCamera": "Kamera",
+			"accessListenOnly": "Nur zuhören",
+			"cancel": "Abbrechen",
+			"allowJoin": "Erlauben & Beitreten",
+			"allowMic": "Mikrofon erlauben",
+			"allowCamera": "Kamera erlauben"
+		}
 	}
 }

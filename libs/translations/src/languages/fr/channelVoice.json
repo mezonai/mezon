@@ -306,5 +306,36 @@
 			"title": "Effets sonores des réactions",
 			"description": "Jouer les sons envoyés depuis la soundboard."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Vocal privé Capp",
+		"inRoom": "({{count}} dans le salon)",
+		"camOn": "· Caméra activée",
+		"screenOn": "· Écran partagé",
+		"mute": "Couper le micro",
+		"unmute": "Activer le micro",
+		"muteAriaLabel": "Couper/activer le micro privé",
+		"leave": "Quitter",
+		"leaveAriaLabel": "Quitter le vocal privé",
+		"toggleMicFailed": "Impossible de basculer le microphone privé",
+		"leaveFailed": "Impossible de quitter le vocal privé",
+		"consent": {
+			"joinTitle": "Rejoindre le salon vocal privé ?",
+			"micTitle": "Activer le microphone ?",
+			"cameraTitle": "Activer la caméra ?",
+			"joinDescription": "{{appName}} demande l'accès pour rejoindre le salon privé {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} demande l'accès pour activer votre microphone dans le salon privé {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} demande l'accès pour activer votre microphone.",
+			"cameraDescription": "{{appName}} demande l'accès pour activer votre caméra dans le salon privé {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} demande l'accès pour activer votre caméra.",
+			"accessMicAndCamera": "Microphone et caméra",
+			"accessMic": "Microphone",
+			"accessCamera": "Caméra",
+			"accessListenOnly": "Écoute uniquement",
+			"cancel": "Annuler",
+			"allowJoin": "Autoriser et rejoindre",
+			"allowMic": "Autoriser le microphone",
+			"allowCamera": "Autoriser la caméra"
+		}
 	}
 }

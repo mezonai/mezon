@@ -306,5 +306,36 @@
 			"title": "Effetti sonori delle reazioni",
 			"description": "Riproduci i suoni inviati dalla soundboard."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Voce privata Capp",
+		"inRoom": "({{count}} nella stanza)",
+		"camOn": "· Cam attiva",
+		"screenOn": "· Schermo attivo",
+		"mute": "Silenzia",
+		"unmute": "Riattiva audio",
+		"muteAriaLabel": "Silenzia microfono privato",
+		"leave": "Esci",
+		"leaveAriaLabel": "Esci dalla stanza vocale privata",
+		"toggleMicFailed": "Impossibile cambiare stato al microfono privato",
+		"leaveFailed": "Impossibile uscire dalla stanza vocale privata",
+		"consent": {
+			"joinTitle": "Partecipare alla stanza vocale privata?",
+			"micTitle": "Attivare il microfono?",
+			"cameraTitle": "Attivare la fotocamera?",
+			"joinDescription": "{{appName}} richiede l'accesso alla stanza privata {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} richiede l'accesso per attivare il microfono nella stanza privata {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} richiede l'accesso per attivare il microfono.",
+			"cameraDescription": "{{appName}} richiede l'accesso per attivare la fotocamera nella stanza privata {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} richiede l'accesso per attivare la fotocamera.",
+			"accessMicAndCamera": "Microfono e fotocamera",
+			"accessMic": "Microfono",
+			"accessCamera": "Fotocamera",
+			"accessListenOnly": "Solo ascolto",
+			"cancel": "Annulla",
+			"allowJoin": "Consenti e partecipa",
+			"allowMic": "Consenti microfono",
+			"allowCamera": "Consenti fotocamera"
+		}
 	}
 }
