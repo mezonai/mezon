@@ -12,7 +12,8 @@ import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import { isCappChannelApp, isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { CappHostView } from './capp/CappHostView';
+
+const LazyCappHostView = React.lazy(() => import('./capp/CappHostView').then((mod) => ({ default: mod.CappHostView })));
 
 const SAFE_SUBPATH = /^[\w\-./~]*$/;
 
@@ -107,7 +108,17 @@ export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelA
 		);
 
 	if (useCappHost) {
-		return <CappHostView appChannel={appChannel} bundleUrl={cappBundleUrl} />;
+		return (
+			<React.Suspense
+				fallback={
+					<div className="w-full h-full flex items-center justify-center rounded-b-lg">
+						<Loading />
+					</div>
+				}
+			>
+				<LazyCappHostView appChannel={appChannel} bundleUrl={cappBundleUrl} />
+			</React.Suspense>
+		);
 	}
 
 	return renderLegacyWebView();

@@ -217,6 +217,11 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const rendererRef = useRef<CappShadowRenderer | null>(null);
 		const initializedIframesRef = useRef(new WeakSet<HTMLIFrameElement>());
 		const sendHostUpdateRef = useRef<(() => void) | null>(null);
+		const lastLoadedIframeRef = useRef<HTMLIFrameElement | null>(null);
+		const sandboxLoadCountRef = useRef(0);
+		const terminateSandboxRef = useRef<((reason: string) => void) | null>(null);
+		const stageLoadCountRef = useRef(0);
+		const stageSessionRef = useRef<WebViewStageSession | null>(null);
 
 		const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 		const [errorMsg, setErrorMsg] = useState<string>('');
@@ -317,13 +322,19 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 
 			if (bundle.manifest.ui_mode === 'webview') {
 				try {
+					stageLoadCountRef.current = 0;
 					const sessionObj = webViewStageManager.open({
 						instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
 						manifest: bundle.manifest,
 						replaceExisting: true
 					});
+					stageSessionRef.current = sessionObj;
 					setStageSession(sessionObj);
 					return () => {
+						stageLoadCountRef.current = 0;
+						if (stageSessionRef.current === sessionObj) {
+							stageSessionRef.current = null;
+						}
 						sessionObj.close();
 						setStageSession(null);
 					};
@@ -336,6 +347,11 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 
 			if (!mountRef.current) return;
 			const currentIframe = iframeRef.current;
+			if (currentIframe && lastLoadedIframeRef.current === currentIframe && sandboxLoadCountRef.current > 1) {
+				setErrorMsg('Capp sandbox frame navigated unexpectedly and was terminated');
+				setStatus('error');
+				return;
+			}
 			if (currentIframe && initializedIframesRef.current.has(currentIframe)) {
 				setIframeInstanceGen((g) => g + 1);
 				return;
@@ -685,10 +701,75 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				wasmRunner?.cancel(reqId, `Wasm compute request ${reqId} cancelled`);
 			};
 
+			let resizeObserver: ResizeObserver | null = null;
+			const cleanupSandbox = (dispatchUnmount: boolean) => {
+				if (disposed) return;
+				if (dispatchUnmount && sandboxInitSent) {
+					try {
+						iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:lifecycle', payload: { action: 'unmount' } }, '*');
+					} catch {
+						// ignore lifecycle post failures during teardown
+					}
+				}
+				disposed = true;
+				sendHostUpdateRef.current = null;
+				if (terminateSandboxRef.current === terminateForUnexpectedNavigation) {
+					terminateSandboxRef.current = null;
+				}
+				watchdog.stop();
+				resizeObserver?.disconnect();
+				if (typeof window !== 'undefined') {
+					window.removeEventListener('message', handleMessage);
+					window.removeEventListener('resize', sendHostUpdate);
+					window.removeEventListener('keydown', handleEscapeCapture, true);
+				}
+				if (typeof document !== 'undefined') {
+					document.removeEventListener('visibilitychange', handleVisibilityChange);
+				}
+				unsubHostAudioMeter?.();
+				unsubRemoteVideo?.();
+				unsubPrivateVoice?.();
+				for (const ctrl of inFlightNetControllers.values()) {
+					ctrl.abort();
+				}
+				inFlightNetControllers.clear();
+				cachedHostAssertion = null;
+				inFlightHostSession = null;
+				inFlightForceHostSession = null;
+				remoteVideoSubs.clear();
+				voiceSessionSubs.clear();
+				audioMeterSubs.clear();
+				if (pendingVoiceJoinRef.current) {
+					pendingVoiceJoinRef.current.resolve(false);
+				}
+				voiceControllerRef.current = null;
+				setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
+				voiceController?.dispose();
+				kvStore?.close();
+				wasmRunner?.terminate();
+				renderer.destroy();
+				rendererRef.current = null;
+			};
+
+			const terminateForUnexpectedNavigation = (reason: string) => {
+				cleanupSandbox(false);
+				setErrorMsg(reason);
+				setStatus('error');
+			};
+			terminateSandboxRef.current = terminateForUnexpectedNavigation;
+
 			const handleMessage = async (ev: MessageEvent) => {
 				if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
+				if (ev.origin !== 'null' && ev.origin !== '') {
+					terminateForUnexpectedNavigation('Capp sandbox message originated from an unexpected origin');
+					return;
+				}
 				const msg = ev.data as { type?: string; payload?: unknown };
 				if (msg.type === 'mezon:capp:sandbox-ready') {
+					if (sandboxInitSent) {
+						terminateForUnexpectedNavigation('Capp sandbox frame reloaded unexpectedly and was terminated');
+						return;
+					}
 					sendSandboxInit();
 					return;
 				}
@@ -1164,7 +1245,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				}
 			};
 
-			const resizeObserver =
+			resizeObserver =
 				typeof ResizeObserver !== 'undefined'
 					? new ResizeObserver(() => {
 							sendHostUpdate();
@@ -1182,48 +1263,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:ping' }, '*');
 
 			return () => {
-				if (sandboxInitSent) {
-					try {
-						iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:lifecycle', payload: { action: 'unmount' } }, '*');
-					} catch {
-						// ignore lifecycle post failures during teardown
-					}
-				}
-				disposed = true;
-				sendHostUpdateRef.current = null;
-				watchdog.stop();
-				resizeObserver?.disconnect();
-				if (typeof window !== 'undefined') {
-					window.removeEventListener('message', handleMessage);
-					window.removeEventListener('resize', sendHostUpdate);
-					window.removeEventListener('keydown', handleEscapeCapture, true);
-				}
-				if (typeof document !== 'undefined') {
-					document.removeEventListener('visibilitychange', handleVisibilityChange);
-				}
-				unsubHostAudioMeter?.();
-				unsubRemoteVideo?.();
-				unsubPrivateVoice?.();
-				for (const ctrl of inFlightNetControllers.values()) {
-					ctrl.abort();
-				}
-				inFlightNetControllers.clear();
-				cachedHostAssertion = null;
-				inFlightHostSession = null;
-				inFlightForceHostSession = null;
-				remoteVideoSubs.clear();
-				voiceSessionSubs.clear();
-				audioMeterSubs.clear();
-				if (pendingVoiceJoinRef.current) {
-					pendingVoiceJoinRef.current.resolve(false);
-				}
-				voiceControllerRef.current = null;
-				setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
-				voiceController?.dispose();
-				kvStore?.close();
-				wasmRunner?.terminate();
-				renderer.destroy();
-				rendererRef.current = null;
+				cleanupSandbox(true);
 			};
 		}, [
 			status,
@@ -1313,6 +1353,15 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 						allow={stageSession.iframeAttrs.allow}
 						referrerPolicy="no-referrer"
 						srcDoc={stageSrcDoc}
+						onLoad={() => {
+							stageLoadCountRef.current += 1;
+							if (stageLoadCountRef.current > 1) {
+								stageSessionRef.current?.close();
+								stageSessionRef.current = null;
+								setErrorMsg('Capp WebView stage navigated unexpectedly and was terminated');
+								setStatus('error');
+							}
+						}}
 						className="w-full h-full border-0"
 					/>
 				</div>
@@ -1328,6 +1377,18 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
 					referrerPolicy="no-referrer"
 					srcDoc={sandboxSrcDoc}
+					onLoad={(ev) => {
+						const el = ev.currentTarget;
+						if (lastLoadedIframeRef.current !== el) {
+							lastLoadedIframeRef.current = el;
+							sandboxLoadCountRef.current = 1;
+							return;
+						}
+						sandboxLoadCountRef.current += 1;
+						if (sandboxLoadCountRef.current > 1) {
+							terminateSandboxRef.current?.('Capp sandbox frame navigated unexpectedly and was terminated');
+						}
+					}}
 					className="hidden"
 				/>
 				{privateVoiceState.state === 'connected' ? (

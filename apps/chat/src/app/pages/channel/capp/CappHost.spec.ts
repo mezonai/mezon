@@ -955,6 +955,22 @@ describe('mezon-capp Web host protocol', () => {
 		});
 		expect(await freshAfterLogout.get('k3')).toBeNull();
 
+		// Verify in-memory byte cache avoids O(N) decryptions on subsequent set() / usageBytes() calls
+		const cachedQuotaStore = new CappIsolatedKvStore({
+			namespace: resolveCappStorageNamespace({ userId: 'user-cache', hostAppId: 'host-c', bundleUrl: 'https://cdn.mezon.ai/c.mza' }),
+			quotaBytes: 64
+		});
+		const decryptSpy = jest.spyOn(globalThis.crypto.subtle, 'decrypt');
+		await cachedQuotaStore.set('a', '1111'); // 5 bytes
+		await cachedQuotaStore.set('b', '2222'); // 5 bytes (total 10)
+		await cachedQuotaStore.set('c', '3333'); // 5 bytes (total 15)
+		await cachedQuotaStore.set('b', '222222'); // overwrite (+2 bytes = 17)
+		expect(await cachedQuotaStore.usageBytes()).toBe(17);
+		await cachedQuotaStore.delete('a'); // -5 bytes = 12
+		expect(await cachedQuotaStore.usageBytes()).toBe(12);
+		expect(decryptSpy).not.toHaveBeenCalled();
+		decryptSpy.mockRestore();
+
 		// Verify open IndexedDB connection is closed before deleteDatabase runs
 		const originalIndexedDb = (globalThis as { indexedDB?: IDBFactory }).indexedDB;
 		const idbEvents: string[] = [];

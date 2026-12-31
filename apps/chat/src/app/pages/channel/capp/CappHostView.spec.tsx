@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { clearCappRemoteVideoState, publishCappRemoteVideoState } from '@mezon/utils';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import crypto from 'node:crypto';
 import type * as NodeUtilModule from 'node:util';
 import zlib from 'node:zlib';
@@ -13,6 +13,7 @@ import type {
 	ControlMsgType as ControlMsgTypeMap,
 	ThemeTokenSet as ThemeTokenSetMap
 } from './cappProtocol';
+import type { CappShadowRenderer as CappShadowRendererClass } from './cappShadowRenderer';
 
 let mockTheme = 'light';
 let mockUserId = 'user-1';
@@ -80,8 +81,9 @@ function generateEphemeralTestEd25519Key(): TestEd25519Key {
 
 const TEST_DEV_KEY = generateEphemeralTestEd25519Key();
 const TEST_REG_KEY = generateEphemeralTestEd25519Key();
-let NodeKind: { VIDEO_TILE: number };
-let Opcode: { CREATE_NODE: number; PATCH_PROPS: number };
+let CappShadowRenderer: typeof CappShadowRendererClass;
+let NodeKind: { COLUMN: number; TEXT: number; INPUT: number; VIDEO_TILE: number };
+let Opcode: { CREATE_NODE: number; PATCH_PROPS: number; REORDER_CHILDREN: number };
 let PropId: { TRACK_ID: number };
 let TypeTag: { STRING_REF: number };
 let COMMIT_MAGIC: number;
@@ -258,6 +260,7 @@ describe('CappHostView', () => {
 		Object.assign(globalThis, { TextDecoder, TextEncoder });
 		Object.defineProperty(globalThis, 'crypto', { value: crypto.webcrypto, configurable: true });
 		({ CappHostView } = await import('./CappHostView'));
+		({ CappShadowRenderer } = await import('./cappShadowRenderer'));
 		({
 			COMMIT_MAGIC,
 			CONTROL_MAGIC,
@@ -1718,5 +1721,172 @@ describe('CappHostView', () => {
 			payload: 'eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ1MSJ9.sig'
 		});
 		expect(onGetAuthToken).toHaveBeenCalledWith('https://app.example.com');
+	});
+
+	it('terminates sandbox on second frame load, duplicate sandbox-ready, or non-opaque message origin', async () => {
+		const mza = makeTestMza('console.log("nav-guard");', 0, { chat_card_post: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		// Case 1: 1st load succeeds, 2nd load terminates app & ignores subsequent messages
+		const v1 = render(<CappHostView appChannel={{ app_id: 'app-nav-1', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav1.mza" />);
+		const iframe1 = await waitFor(() => {
+			const el = v1.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+			expect(el).not.toBeNull();
+			return el!;
+		});
+		const sent1: Array<{ type: string; payload: Uint8Array }> = [];
+		const win1 = { postMessage: (m: { type: string; payload: Uint8Array }) => sent1.push(m) };
+		Object.defineProperty(iframe1, 'contentWindow', { value: win1, configurable: true });
+
+		await act(async () => {
+			window.dispatchEvent(new MessageEvent('message', { source: win1 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+			await new Promise((r) => setTimeout(r, 20));
+		});
+		expect(v1.container.querySelector('[data-testid="capp-error"]')).toBeNull();
+
+		// Subsequent navigation triggers second frame load -> terminates app & disables bridge
+		await act(async () => {
+			fireEvent.load(iframe1);
+		});
+		await waitFor(() => {
+			expect(v1.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('navigated unexpectedly');
+		});
+		const sentBefore = sent1.length;
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: win1 as unknown as Window,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(90, CapId.CHAT, 1, {}) }
+				})
+			);
+		});
+		expect(sent1.length).toBe(sentBefore);
+		v1.unmount();
+
+		// Case 2: duplicate sandbox-ready terminates sandbox
+		const v2 = render(<CappHostView appChannel={{ app_id: 'app-nav-2', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav2.mza" />);
+		const iframe2 = await waitFor(() => {
+			const el = v2.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+			expect(el).not.toBeNull();
+			return el!;
+		});
+		const win2 = { postMessage: jest.fn() };
+		Object.defineProperty(iframe2, 'contentWindow', { value: win2, configurable: true });
+		await act(async () => {
+			window.dispatchEvent(new MessageEvent('message', { source: win2 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+			await new Promise((r) => setTimeout(r, 20));
+		});
+		expect(v2.container.querySelector('[data-testid="capp-error"]')).toBeNull();
+		await act(async () => {
+			window.dispatchEvent(new MessageEvent('message', { source: win2 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+		});
+		await waitFor(() => {
+			expect(v2.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('reloaded unexpectedly');
+		});
+		v2.unmount();
+
+		// Case 3: non-opaque origin from sandbox frame terminates app
+		const v3 = render(<CappHostView appChannel={{ app_id: 'app-nav-3', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav3.mza" />);
+		const iframe3 = await waitFor(() => {
+			const el = v3.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+			expect(el).not.toBeNull();
+			return el!;
+		});
+		const win3 = { postMessage: jest.fn() };
+		Object.defineProperty(iframe3, 'contentWindow', { value: win3, configurable: true });
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					origin: 'https://evil.example',
+					source: win3 as unknown as Window,
+					data: { type: 'mezon:capp:sandbox-ready' }
+				})
+			);
+		});
+		await waitFor(() => {
+			expect(v3.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('unexpected origin');
+		});
+		v3.unmount();
+	});
+
+	it('syncOrder moves only out-of-place children, preserving input focus and DOM nodes when appending siblings', () => {
+		const container = document.createElement('div');
+		document.body.appendChild(container);
+		try {
+			const renderer = new CappShadowRenderer(container, { sendControlMessage: () => undefined });
+			const buildPkt = (seq: number, ops: Uint8Array[]) => {
+				const bodyLen = ops.reduce((s, o) => s + o.byteLength, 0);
+				const out = new Uint8Array(24 + bodyLen);
+				const dv = new DataView(out.buffer);
+				dv.setUint32(0, COMMIT_MAGIC, true);
+				dv.setUint16(4, PROTOCOL_VERSION, true);
+				dv.setUint16(6, 0, true);
+				dv.setUint32(8, seq, true);
+				dv.setUint32(12, 0, true);
+				dv.setUint32(16, 24 + bodyLen, true);
+				dv.setUint32(20, ops.length, true);
+				let off = 24;
+				for (const op of ops) {
+					out.set(op, off);
+					off += op.byteLength;
+				}
+				return out;
+			};
+			const mkCreate = (nodeId: number, kind: number, parentId: number, index: number) => {
+				const op = new Uint8Array(17);
+				const dv = new DataView(op.buffer);
+				op[0] = Opcode.CREATE_NODE;
+				dv.setUint16(1, 14, true);
+				dv.setUint32(3, nodeId, true);
+				dv.setUint16(7, kind, true);
+				dv.setUint32(9, parentId, true);
+				dv.setUint32(13, index, true);
+				return op;
+			};
+			const mkReorder = (parentId: number, childIds: number[]) => {
+				const op = new Uint8Array(11 + childIds.length * 4);
+				const dv = new DataView(op.buffer);
+				op[0] = Opcode.REORDER_CHILDREN;
+				dv.setUint16(1, 8 + childIds.length * 4, true);
+				dv.setUint32(3, parentId, true);
+				dv.setUint32(7, childIds.length, true);
+				childIds.forEach((id, i) => dv.setUint32(11 + i * 4, id, true));
+				return op;
+			};
+
+			renderer.applyCommit(
+				buildPkt(1, [mkCreate(1, NodeKind.COLUMN, 0, 0), mkCreate(2, NodeKind.INPUT, 1, 0), mkCreate(3, NodeKind.TEXT, 1, 1)])
+			);
+			const colEl = renderer.getElement(1)!;
+			const inputEl = renderer.getElement(2) as HTMLInputElement;
+			inputEl.focus();
+			expect(container.shadowRoot?.activeElement).toBe(inputEl);
+
+			const appendSpy = jest.spyOn(colEl, 'appendChild');
+			const insertSpy = jest.spyOn(colEl, 'insertBefore');
+
+			// Appending a new sibling (node 4) must only insert node 4, never moving inputEl
+			renderer.applyCommit(buildPkt(2, [mkCreate(4, NodeKind.TEXT, 1, 2)]));
+			const text4El = renderer.getElement(4)!;
+			expect(appendSpy).not.toHaveBeenCalled();
+			expect(insertSpy).toHaveBeenCalledTimes(1);
+			expect(insertSpy).toHaveBeenCalledWith(text4El, null);
+			expect(container.shadowRoot?.activeElement).toBe(inputEl);
+			expect(Array.from(colEl.children).map((el) => Number((el as HTMLElement).dataset.nodeId))).toEqual([2, 3, 4]);
+
+			insertSpy.mockClear();
+			// Moving node 4 to the front ([4, 2, 3]) only moves node 4 before inputEl, keeping inputEl in place
+			renderer.applyCommit(buildPkt(3, [mkReorder(1, [4, 2, 3])]));
+			expect(insertSpy).toHaveBeenCalledTimes(1);
+			expect(insertSpy).toHaveBeenCalledWith(text4El, inputEl);
+			expect(Array.from(colEl.children).map((el) => Number((el as HTMLElement).dataset.nodeId))).toEqual([4, 2, 3]);
+			renderer.destroy();
+		} finally {
+			container.remove();
+		}
 	});
 });

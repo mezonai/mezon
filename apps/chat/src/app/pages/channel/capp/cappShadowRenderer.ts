@@ -1090,9 +1090,15 @@ export class CappShadowRenderer {
 		const parent = this.tree.getNode(parentId);
 		const parentEl = this.elements.get(parentId);
 		if (!parent || !parentEl) return;
+		let cursor: ChildNode | null = parentEl.firstChild ?? null;
 		for (const cid of parent.children) {
 			const child = this.elements.get(cid);
-			if (child) parentEl.appendChild(child);
+			if (!child) continue;
+			if (child === cursor) {
+				cursor = cursor.nextSibling;
+			} else {
+				parentEl.insertBefore(child, cursor);
+			}
 		}
 	}
 

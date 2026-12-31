@@ -1,6 +1,7 @@
+/** @jest-environment jsdom */
 import { describe, expect, it, jest } from '@jest/globals';
+import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { ChannelApps, buildAppUrl, isCappChannelApp } from './ChannelApp';
 
 const mockCappHostView = jest.fn((_props: Record<string, unknown>) => null);
@@ -134,20 +135,22 @@ describe('isCappChannelApp', () => {
 		expect(isCappChannelApp(undefined)).toBe(false);
 	});
 
-	it('renders CappHostView without a fallbackWebView delegate for Capp bundles', () => {
+	it('lazy-loads CappHostView without a fallbackWebView delegate for Capp bundles', async () => {
 		mockCappHostView.mockClear();
-		renderToStaticMarkup(
-			React.createElement(ChannelApps, {
-				appChannel: {
-					app_id: 'app-c4',
-					channel_id: 'chan-c4',
-					clan_id: 'clan-c4',
-					app_url: 'https://cdn.mezon.ai/apps/standup.mza',
-					ui_mode: 'webview'
-				} as any
-			})
-		);
-		expect(mockCappHostView).toHaveBeenCalledTimes(1);
+		await act(async () => {
+			render(
+				React.createElement(ChannelApps, {
+					appChannel: {
+						app_id: 'app-c4',
+						channel_id: 'chan-c4',
+						clan_id: 'clan-c4',
+						app_url: 'https://cdn.mezon.ai/apps/standup.mza',
+						ui_mode: 'webview'
+					} as any
+				})
+			);
+		});
+		await waitFor(() => expect(mockCappHostView).toHaveBeenCalledTimes(1));
 		const passedProps = mockCappHostView.mock.calls[0]?.[0] ?? {};
 		expect(passedProps).not.toHaveProperty('fallbackWebView');
 		expect(passedProps.bundleUrl).toBe('https://cdn.mezon.ai/apps/standup.mza');

@@ -129,8 +129,14 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
 	});
 }
 
+interface NamespaceByteIndex {
+	keyBytes: Map<string, number>;
+	totalBytes: number;
+}
+
 const memoryStorageByNamespace = new Map<string, Map<string, string>>();
 const cryptoKeysByNamespace = new Map<string, CryptoKey>();
+const byteIndexByNamespace = new Map<string, NamespaceByteIndex>();
 const namespaceOperationQueues = new Map<string, Promise<void>>();
 const activeStores = new Set<CappIsolatedKvStore>();
 let cleanupGeneration = 0;
@@ -142,6 +148,7 @@ registerCappKvCleanup(() => {
 	}
 	memoryStorageByNamespace.clear();
 	cryptoKeysByNamespace.clear();
+	byteIndexByNamespace.clear();
 });
 
 export function clearInMemoryCappKvForTests(): void {
@@ -151,6 +158,7 @@ export function clearInMemoryCappKvForTests(): void {
 	}
 	memoryStorageByNamespace.clear();
 	cryptoKeysByNamespace.clear();
+	byteIndexByNamespace.clear();
 }
 
 export class CappIsolatedKvStore {
@@ -393,6 +401,38 @@ export class CappIsolatedKvStore {
 		});
 	}
 
+	private async ensureByteIndex(db: IDBDatabase | null, cryptoKey: CryptoKey, opGeneration: number): Promise<NamespaceByteIndex> {
+		const cached = byteIndexByNamespace.get(this.namespace);
+		if (cached) return cached;
+
+		const keyBytes = new Map<string, number>();
+		let totalBytes = 0;
+		if (!db) {
+			const map = this.getMemoryMap();
+			for (const [existingKey, existingEnc] of map.entries()) {
+				const existingPlain = await this.decryptValue(cryptoKey, existingKey, existingEnc);
+				this.assertOpen(opGeneration);
+				const entryBytes = utf8ByteLength(existingKey) + utf8ByteLength(existingPlain);
+				keyBytes.set(existingKey, entryBytes);
+				totalBytes += entryBytes;
+			}
+		} else {
+			const records = await this.readAllIdbRecords(db);
+			this.assertOpen(opGeneration);
+			for (const rec of records) {
+				const existingPlain = await this.decryptValue(cryptoKey, rec.key, rec.value);
+				this.assertOpen(opGeneration);
+				const entryBytes = utf8ByteLength(rec.key) + utf8ByteLength(existingPlain);
+				keyBytes.set(rec.key, entryBytes);
+				totalBytes += entryBytes;
+			}
+		}
+
+		const index: NamespaceByteIndex = { keyBytes, totalBytes };
+		byteIndexByNamespace.set(this.namespace, index);
+		return index;
+	}
+
 	async set(rawKey: unknown, rawValue: unknown): Promise<boolean> {
 		const key = this.validateKey(rawKey);
 		const value = typeof rawValue === 'string' ? rawValue : String(rawValue ?? '');
@@ -401,48 +441,27 @@ export class CappIsolatedKvStore {
 		return this.enqueue(async (opGen) => {
 			const db = await this.getDatabase(opGen);
 			const cryptoKey = await this.getNamespaceCryptoKey(db, opGen);
-			if (!db) {
-				const map = this.getMemoryMap();
-				let totalBytes = 0;
-				for (const [existingKey, existingEnc] of map.entries()) {
-					if (existingKey !== key) {
-						const existingPlain = await this.decryptValue(cryptoKey, existingKey, existingEnc);
-						totalBytes += utf8ByteLength(existingKey) + utf8ByteLength(existingPlain);
-					}
-				}
-				const nextCount = map.has(key) ? map.size : map.size + 1;
-				if (nextCount > MAX_KEYS_PER_NAMESPACE || totalBytes + incomingEntryBytes > this.quotaBytes) {
-					throw makeKvError('KV quota exceeded', CapStatus.QUOTA_EXCEEDED);
-				}
-				const encrypted = await this.encryptValue(cryptoKey, key, value);
-				this.assertOpen(opGen);
-				map.set(key, encrypted);
-				return true;
-			}
-
-			const records = await this.readAllIdbRecords(db);
-			this.assertOpen(opGen);
-			let totalBytes = 0;
-			let hadKey = false;
-			for (const rec of records) {
-				if (rec.key === key) {
-					hadKey = true;
-				} else {
-					const existingPlain = await this.decryptValue(cryptoKey, rec.key, rec.value);
-					totalBytes += utf8ByteLength(rec.key) + utf8ByteLength(existingPlain);
-				}
-			}
-			const nextCount = hadKey ? records.length : records.length + 1;
-			if (nextCount > MAX_KEYS_PER_NAMESPACE || totalBytes + incomingEntryBytes > this.quotaBytes) {
+			const index = await this.ensureByteIndex(db, cryptoKey, opGen);
+			const previousEntryBytes = index.keyBytes.get(key) ?? 0;
+			const nextTotalBytes = index.totalBytes - previousEntryBytes + incomingEntryBytes;
+			const nextCount = index.keyBytes.has(key) ? index.keyBytes.size : index.keyBytes.size + 1;
+			if (nextCount > MAX_KEYS_PER_NAMESPACE || nextTotalBytes > this.quotaBytes) {
 				throw makeKvError('KV quota exceeded', CapStatus.QUOTA_EXCEEDED);
 			}
 			const encrypted = await this.encryptValue(cryptoKey, key, value);
 			this.assertOpen(opGen);
 
-			const writeTx = db.transaction(CAPP_KV_STORE_NAME, 'readwrite');
-			const writeStore = writeTx.objectStore(CAPP_KV_STORE_NAME);
-			await requestToPromise(writeStore.put({ namespace: this.namespace, key, value: encrypted } satisfies CappKvRecord));
-			await transactionDone(writeTx);
+			if (!db) {
+				this.getMemoryMap().set(key, encrypted);
+			} else {
+				const writeTx = db.transaction(CAPP_KV_STORE_NAME, 'readwrite');
+				const writeStore = writeTx.objectStore(CAPP_KV_STORE_NAME);
+				await requestToPromise(writeStore.put({ namespace: this.namespace, key, value: encrypted } satisfies CappKvRecord));
+				await transactionDone(writeTx);
+			}
+
+			index.keyBytes.set(key, incomingEntryBytes);
+			index.totalBytes = nextTotalBytes;
 			return true;
 		});
 	}
@@ -453,12 +472,20 @@ export class CappIsolatedKvStore {
 			const db = await this.getDatabase(opGen);
 			if (!db) {
 				this.getMemoryMap().delete(key);
-				return true;
+			} else {
+				const tx = db.transaction(CAPP_KV_STORE_NAME, 'readwrite');
+				const store = tx.objectStore(CAPP_KV_STORE_NAME);
+				await requestToPromise(store.delete([this.namespace, key]));
+				await transactionDone(tx);
 			}
-			const tx = db.transaction(CAPP_KV_STORE_NAME, 'readwrite');
-			const store = tx.objectStore(CAPP_KV_STORE_NAME);
-			await requestToPromise(store.delete([this.namespace, key]));
-			await transactionDone(tx);
+			const index = byteIndexByNamespace.get(this.namespace);
+			if (index) {
+				const removedBytes = index.keyBytes.get(key);
+				if (removedBytes !== undefined) {
+					index.keyBytes.delete(key);
+					index.totalBytes = Math.max(0, index.totalBytes - removedBytes);
+				}
+			}
 			return true;
 		});
 	}
@@ -485,22 +512,8 @@ export class CappIsolatedKvStore {
 		return this.enqueue(async (opGen) => {
 			const db = await this.getDatabase(opGen);
 			const cryptoKey = await this.getNamespaceCryptoKey(db, opGen);
-			if (!db) {
-				let total = 0;
-				for (const [k, enc] of this.getMemoryMap().entries()) {
-					const plain = await this.decryptValue(cryptoKey, k, enc);
-					total += utf8ByteLength(k) + utf8ByteLength(plain);
-				}
-				return total;
-			}
-			const records = await this.readAllIdbRecords(db);
-			this.assertOpen(opGen);
-			let total = 0;
-			for (const rec of records) {
-				const plain = await this.decryptValue(cryptoKey, rec.key, rec.value);
-				total += utf8ByteLength(rec.key) + utf8ByteLength(plain);
-			}
-			return total;
+			const index = await this.ensureByteIndex(db, cryptoKey, opGen);
+			return index.totalBytes;
 		});
 	}
 }
