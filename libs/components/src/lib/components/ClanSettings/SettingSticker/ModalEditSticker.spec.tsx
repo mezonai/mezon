@@ -87,7 +87,9 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		...jest.requireActual<Record<string, unknown>>('../../../../../../utils/src/lib/utils/planLimits'),
+		...jest.requireActual<Record<string, unknown>>('../../../../../../utils/src/lib/utils/fileNameToItemName'),
 		LIMIT_SIZE_UPLOAD_IMG: 1024 * 1024,
+		US_CDN_DOMAINS: [],
 		createImgproxyUrl: (url: string) => url,
 		fileTypeImage: ['image/png', 'image/jpeg', 'image/gif'],
 		generateE2eId: (id: string) => id,
@@ -232,6 +234,104 @@ describe('ModalEditSticker sticker plan limit', () => {
 			expect(jest.requireMock<{ createSticker: jest.Mock }>('@mezon/store').createSticker).not.toHaveBeenCalled();
 			expect(handleCloseModal).not.toHaveBeenCalled();
 		}
+		r.unmount();
+	});
+});
+
+describe('ModalEditSticker file name auto-fill', () => {
+	const renderModal = async (type: EGraphicType, graphic: Record<string, unknown> | null = null) => {
+		let renderer!: RenderResult;
+		await act(async () => {
+			renderer = create(<ModalSticker graphic={graphic as never} handleCloseModal={jest.fn()} type={type} />, {
+				createNodeMock: (el) => ((el.props as { id?: string }).id === 'sale_item' ? { checked: false } : { value: '' })
+			});
+		});
+		return renderer;
+	};
+
+	const pickFile = async (r: RenderResult, file: { type: string; size: number; name: string }) => {
+		const fileInput = r.root.findAllByType('input').find((n) => n.props.type === 'file');
+		await act(async () => {
+			(fileInput?.props.onChange as (e: unknown) => void)({ target: { files: [file] } });
+		});
+	};
+
+	const getNameInput = (r: RenderResult) => r.root.findAllByType('input').find((n) => n.props['data-testid'] === 'name-input');
+	const getUploadBtn = (r: RenderResult) => r.root.findAllByType('button').find((n) => n.props['data-testid'] === 'upload-btn');
+
+	it.each([
+		[EGraphicType.EMOJI, ':Meo_Vui_Ve:'],
+		[EGraphicType.STICKER, 'Meo_Vui_Ve']
+	])('%s fills name, enables save, and submits auto-filled shortname', async (type, expectedShortname) => {
+		const r = await renderModal(type);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'M\u00e8o Vui V\u1ebb.png' });
+		expect(getNameInput(r)?.props.value).toBe('Meo_Vui_Ve');
+		expect(getUploadBtn(r)?.props.disabled).toBe(false);
+		await act(async () => {
+			await (getUploadBtn(r)?.props.onClick as () => Promise<void>)();
+		});
+		if (type === EGraphicType.EMOJI) {
+			const createEmoji = jest.requireMock<{ emojiSuggestionActions: { createEmojiSetting: jest.Mock } }>('@mezon/store').emojiSuggestionActions
+				.createEmojiSetting;
+			expect(createEmoji).toHaveBeenCalledWith(expect.objectContaining({ request: expect.objectContaining({ shortname: expectedShortname }) }));
+		} else {
+			const createSticker = jest.requireMock<{ createSticker: jest.Mock }>('@mezon/store').createSticker;
+			expect(createSticker).toHaveBeenCalledWith(
+				expect.objectContaining({ request: expect.objectContaining({ shortname: expectedShortname }) })
+			);
+		}
+		r.unmount();
+	});
+
+	it.each([EGraphicType.EMOJI, EGraphicType.STICKER])('%s replaces auto name with second valid file and clears on short name', async (type) => {
+		const r = await renderModal(type);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'happy_cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('happy_cat');
+		await pickFile(r, { type: 'image/gif', size: 128, name: '\u0110\u00e1 b\u00f3ng.gif' });
+		expect(getNameInput(r)?.props.value).toBe('Da_bong');
+		await pickFile(r, { type: 'image/png', size: 128, name: 'ab.png' });
+		expect(getNameInput(r)?.props.value).toBe('');
+		expect(getUploadBtn(r)?.props.disabled).toBe(true);
+		await pickFile(r, { type: 'image/png', size: 128, name: '!!!.png' });
+		expect(getNameInput(r)?.props.value).toBe('');
+		r.unmount();
+	});
+
+	it.each([EGraphicType.EMOJI, EGraphicType.STICKER])('%s keeps typed name and ignores refused files', async (type) => {
+		const r = await renderModal(type);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'happy_cat.png' });
+		await act(async () => {
+			(getNameInput(r)?.props.onChange as (e: unknown) => void)({ target: { value: 'custom_name' } });
+		});
+		await pickFile(r, { type: 'image/png', size: 128, name: 'other_cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('custom_name');
+		await pickFile(r, { type: 'image/png', size: 128, name: 'ab.png' });
+		expect(getNameInput(r)?.props.value).toBe('custom_name');
+		await pickFile(r, { type: 'application/pdf', size: 128, name: 'bad_type.pdf' });
+		expect(getNameInput(r)?.props.value).toBe('custom_name');
+		await pickFile(r, { type: 'image/png', size: 1024 * 1024, name: 'too_big.png' });
+		expect(getNameInput(r)?.props.value).toBe('custom_name');
+		r.unmount();
+	});
+
+	it.each([EGraphicType.EMOJI, EGraphicType.STICKER])('%s clears nothing on refused file when holding auto name', async (type) => {
+		const r = await renderModal(type);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'happy_cat.png' });
+		await pickFile(r, { type: 'application/pdf', size: 128, name: 'bad_type.pdf' });
+		expect(getNameInput(r)?.props.value).toBe('happy_cat');
+		await pickFile(r, { type: 'image/png', size: 1024 * 1024, name: 'too_big.png' });
+		expect(getNameInput(r)?.props.value).toBe('happy_cat');
+		r.unmount();
+	});
+
+	it.each([
+		[EGraphicType.EMOJI, { id: 'e-1', shortname: ':orig_name:', src: 'https://cdn.mezon.ai/e.png' }, 'orig_name'],
+		[EGraphicType.STICKER, { id: 's-1', shortname: 'orig_name', source: 'https://cdn.mezon.ai/s.png' }, 'orig_name']
+	])('%s edit mode never changes existing name', async (type, graphic, expectedName) => {
+		const r = await renderModal(type, graphic);
+		expect(getNameInput(r)?.props.value).toBe(expectedName);
+		expect(r.root.findAllByType('input').find((n) => n.props.type === 'file')).toBeUndefined();
+		expect(getNameInput(r)?.props.value).toBe(expectedName);
 		r.unmount();
 	});
 });

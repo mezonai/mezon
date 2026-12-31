@@ -19,6 +19,7 @@ import {
 	LIMIT_SIZE_UPLOAD_IMG,
 	US_CDN_DOMAINS,
 	createImgproxyUrl,
+	fileNameToItemName,
 	fileTypeImage,
 	generateE2eId,
 	getClanUploadLimits,
@@ -90,6 +91,7 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 	const dispatch = useAppDispatch();
 	const { sessionRef, clientRef } = useMezon();
 	const fileRef = useRef<HTMLInputElement>(null);
+	const lastAutoNameRef = useRef<string | null>(null);
 	const dimension = {
 		maxHeight: isSticker ? STICKER_DIMENSION.MAX_HEIGHT : EMOJI_DIMENSION.MAX_HEIGHT,
 		maxWidth: isSticker ? STICKER_DIMENSION.MAX_WIDTH : EMOJI_DIMENSION.MAX_WIDTH
@@ -109,6 +111,7 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 	const handleChooseFile = (e: ChangeEvent<HTMLInputElement>) => {
 		if (e.target.files) {
 			const selectedFile = e.target.files[0];
+			if (!selectedFile) return;
 
 			if (!fileTypeImage.includes(selectedFile.type)) {
 				setOpenModalType(true);
@@ -130,11 +133,25 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 			const srcPreview = URL.createObjectURL(selectedFile);
 			if (isValidPreview(srcPreview)) {
 				setValidFile(selectedFile);
-				setEditingGraphic({
-					...editingGraphic,
-					source: srcPreview,
-					fileName: selectedFile.name
-				});
+				const shouldFill =
+					!graphic?.id &&
+					(!editingGraphic.shortname || (lastAutoNameRef.current !== null && editingGraphic.shortname === lastAutoNameRef.current));
+				if (shouldFill) {
+					const autoName = fileNameToItemName(selectedFile.name, /[^a-zA-Z0-9_-]/g, 62);
+					lastAutoNameRef.current = autoName || null;
+					setEditingGraphic({
+						...editingGraphic,
+						source: srcPreview,
+						fileName: selectedFile.name,
+						shortname: autoName
+					});
+				} else {
+					setEditingGraphic({
+						...editingGraphic,
+						source: srcPreview,
+						fileName: selectedFile.name
+					});
+				}
 			} else {
 				console.error('Invalid preview URL.');
 				if (fileRef.current) {
@@ -149,10 +166,11 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 	const handleChangeShortName = (e: ChangeEvent<HTMLInputElement>) => {
 		const newValue = e.target.value.replace(/[^a-zA-Z0-9_-]/g, '');
 		if (newValue.length <= 64) {
-			setEditingGraphic({
-				...editingGraphic,
+			lastAutoNameRef.current = null;
+			setEditingGraphic((prev) => ({
+				...prev,
 				shortname: newValue
-			});
+			}));
 		}
 	};
 

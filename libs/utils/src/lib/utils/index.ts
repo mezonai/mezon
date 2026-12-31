@@ -63,6 +63,7 @@ export * from './developerPortalRedirect';
 export * from './downloadBlob';
 export * from './embed-social';
 export * from './file';
+export * from './fileNameToItemName';
 export * from './forceReflow';
 export * from './forwardSearch';
 export * from './fragmentedMp4';

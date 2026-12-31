@@ -11,7 +11,14 @@ import {
 } from '@mezon/store';
 import { WINDOW_EVENTS, handleUploadEmoticon, useMezon } from '@mezon/transport';
 import { InputField, MezonIcon, Modal, MzIcons16, MzIcons20, MzIcons48 } from '@mezon/ui';
-import { CLAN_UPLOAD_LIMITS_PRO, generateE2eId, getClanUploadLimits, getIdSaleItemFromSource, isPlanLimitError } from '@mezon/utils';
+import {
+	CLAN_UPLOAD_LIMITS_PRO,
+	fileNameToItemName,
+	generateE2eId,
+	getClanUploadLimits,
+	getIdSaleItemFromSource,
+	isPlanLimitError
+} from '@mezon/utils';
 import { Snowflake } from '@theinternetfolks/snowflake';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -395,6 +402,7 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 	const [openModalType, setOpenModalType] = useState(false);
 	const [openModalSize, setOpenModalSize] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const lastAutoNameRef = useRef<string | null>(null);
 
 	const dispatch = useAppDispatch();
 	const currentClanId = useSelector(selectCurrentClanId) || '';
@@ -458,6 +466,14 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 		setTrimStartSec(0);
 		setTrimEndSec(0);
 		setError('');
+		if (!sound) {
+			const shouldFill = !name || (lastAutoNameRef.current !== null && name === lastAutoNameRef.current);
+			if (shouldFill) {
+				const autoName = fileNameToItemName(f.name, undefined, 62);
+				lastAutoNameRef.current = autoName || null;
+				setName(autoName);
+			}
+		}
 	};
 
 	const handleDragOver = (e: React.DragEvent) => {
@@ -743,7 +759,10 @@ const ModalUploadSound = ({ sound, onSuccess, onClose }: ModalUploadSoundProps) 
 												placeholder={t('modal.placeholder')}
 												value={name}
 												maxLength={62}
-												onChange={(e) => setName(e.target.value)}
+												onChange={(e) => {
+													lastAutoNameRef.current = null;
+													setName(e.target.value);
+												}}
 												className="w-full h-full px-3 py-2 bg-transparent text-theme-messaga=e border-none rounded-md text-sm focus:outline-none focus:ring-0 focus:border-none pr-[50px]"
 											/>
 											<div className="absolute right-3 top-1/2 transform -translate-y-1/2">
