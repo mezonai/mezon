@@ -759,9 +759,10 @@ const fileUploadForeman = new Foreman(MAX_WORKERS);
 export async function getWebUploadedAttachments(payload: {
 	attachments: (ApiMessageAttachment & { uploadPath?: string; thumbnailUpload?: string; uploadName?: string; multipart?: PreparedMultipartPlan })[];
 	onProgress?: (key: string, fraction: number) => void;
+	onAttachmentUploaded?: (key: string) => void | Promise<void>;
 	finishMultipart?: FinishMultipartFn;
 }) {
-	const { attachments, onProgress, finishMultipart } = payload;
+	const { attachments, onProgress, onAttachmentUploaded, finishMultipart } = payload;
 	if (!attachments || attachments?.length === 0) {
 		return [];
 	}
@@ -831,6 +832,9 @@ export async function getWebUploadedAttachments(payload: {
 			// already published the url, with the result discarded.
 			release();
 			const id = getPresignUploadKey(attachment.uploadName);
+			if (id) {
+				await Promise.resolve(onAttachmentUploaded?.(id)).catch(() => undefined);
+			}
 			return id;
 		} catch (error) {
 			release();
@@ -839,13 +843,13 @@ export async function getWebUploadedAttachments(payload: {
 		}
 	});
 
-	try {
-		const uploadedAttachments = await Promise.all(uploadPromises);
-		return uploadedAttachments;
-	} catch (error) {
-		console.error('Failed to upload attachments:', error);
-		throw error;
+	const results = await Promise.allSettled(uploadPromises);
+	const rejected = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+	if (rejected) {
+		console.error('Failed to upload attachments:', rejected.reason);
+		throw rejected.reason;
 	}
+	return results.map((result) => (result as PromiseFulfilledResult<string | undefined>).value);
 }
 
 export const blankReferenceObj: ApiMessageRef = {

@@ -978,6 +978,88 @@ describe('an upload left behind by a closed tab', () => {
 		});
 	});
 
+	describe('with multipart files partially uploaded before reload', () => {
+		const mpOne = {
+			...prepared,
+			filename: 'one.zip',
+			filetype: 'application/zip',
+			size: 16 * 1024 * 1024,
+			uploadName: '0000000000031031/1846031000000002001_one.zip',
+			uploadPath: 'https://upload.example/one-part-1',
+			multipart: {
+				uploadId: 'mp-1',
+				urls: ['https://upload.example/one-part-1', 'https://upload.example/one-part-2'],
+				filename: '0000000000031031/1846031000000002001_one.zip',
+				partSize: 10 * 1024 * 1024,
+				mimeType: 'application/zip'
+			}
+		};
+		const mpTwo = {
+			...prepared,
+			filename: 'two.zip',
+			filetype: 'application/zip',
+			size: 16 * 1024 * 1024,
+			uploadName: '0000000000031031/1846031000000002002_two.zip',
+			uploadPath: 'https://upload.example/two-part-1',
+			multipart: {
+				uploadId: 'mp-2',
+				urls: ['https://upload.example/two-part-1', 'https://upload.example/two-part-2'],
+				filename: '0000000000031031/1846031000000002002_two.zip',
+				partSize: 10 * 1024 * 1024,
+				mimeType: 'application/zip'
+			}
+		};
+		const keyOne = '1846031000000002001_one';
+		const keyTwo = '1846031000000002002_two';
+
+		it('skips multipart files already recorded in uploadedKeys and uploads only the remaining file', async () => {
+			jest.mocked(getWebUploadedAttachments).mockResolvedValueOnce([keyTwo]);
+			const client = await resume({
+				messageId: '720',
+				attachments: [mpOne, mpTwo],
+				uploadedKeys: [keyOne],
+				files: [undefined, file] as never
+			} as Partial<typeof pending> & { uploadedKeys?: string[] });
+
+			expect(jest.mocked(getWebUploadedAttachments).mock.calls[0][0].attachments).toEqual([{ ...mpTwo, _sourceFile: file }]);
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				t: 'look',
+				presign_finish: [keyOne, keyTwo]
+			});
+		});
+
+		it('finishes recorded multipart files and fails the rest when the upload cannot resume', async () => {
+			const client = await resume({
+				messageId: '721',
+				attachments: [mpOne, mpTwo],
+				uploadedKeys: [keyOne],
+				aliveAt: Date.now() - 11 * 60 * 1000
+			} as Partial<typeof pending> & { uploadedKeys?: string[] });
+
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				t: 'look',
+				presign_finish: [keyOne],
+				presign_failed: [keyTwo]
+			});
+		});
+
+		it('skips uploading completely when all multipart files are already in uploadedKeys', async () => {
+			const client = await resume({
+				messageId: '722',
+				attachments: [mpOne, mpTwo],
+				uploadedKeys: [keyOne, keyTwo],
+				files: undefined
+			} as Partial<typeof pending> & { uploadedKeys?: string[] });
+
+			expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				t: 'look',
+				presign_finish: [keyOne, keyTwo]
+			});
+		});
+	});
+
 	it.each([
 		['the tab has been gone ten minutes', { messageId: '701', aliveAt: Date.now() - 11 * 60 * 1000 }],
 		['its file never reached the disk', { messageId: '702', files: undefined }]
@@ -1226,6 +1308,100 @@ describe('an attachment upload that fails after its message was posted', () => {
 		await expect(store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap()).rejects.toMatchObject({
 			message: 'Upload retry is not available for this message'
 		});
+	});
+
+	it('skips already-finished multipart files on retry, persists uploadedKeys, and clears stale presign_failed once retry succeeds', async () => {
+		const mpOne = {
+			...prepared,
+			filename: 'one.zip',
+			filetype: 'application/zip',
+			size: 16 * 1024 * 1024,
+			uploadName: '0000000000031031/1846031000000002001_one.zip',
+			uploadPath: 'https://upload.example/one-part-1',
+			multipart: {
+				uploadId: 'mp-1',
+				urls: ['https://upload.example/one-part-1', 'https://upload.example/one-part-2'],
+				filename: '0000000000031031/1846031000000002001_one.zip',
+				partSize: 10 * 1024 * 1024,
+				mimeType: 'application/zip'
+			}
+		};
+		const mpTwo = {
+			...prepared,
+			filename: 'two.zip',
+			filetype: 'application/zip',
+			size: 16 * 1024 * 1024,
+			uploadName: '0000000000031031/1846031000000002002_two.zip',
+			uploadPath: 'https://upload.example/two-part-1',
+			multipart: {
+				uploadId: 'mp-2',
+				urls: ['https://upload.example/two-part-1', 'https://upload.example/two-part-2'],
+				filename: '0000000000031031/1846031000000002002_two.zip',
+				partSize: 10 * 1024 * 1024,
+				mimeType: 'application/zip'
+			}
+		};
+		const keyOne = '1846031000000002001_one';
+		const keyTwo = '1846031000000002002_two';
+
+		jest.mocked(generatePathAttachments).mockResolvedValue([mpOne, mpTwo]);
+		jest.mocked(getWebUploadedAttachments)
+			.mockImplementationOnce(async ({ onAttachmentUploaded }) => {
+				await onAttachmentUploaded?.(keyOne);
+				throw new Error('second multipart upload failed');
+			})
+			.mockRejectedValueOnce(new Error('second multipart upload failed again'))
+			.mockImplementationOnce(async ({ onAttachmentUploaded }) => {
+				await onAttachmentUploaded?.(keyTwo);
+				return [keyTwo];
+			});
+
+		const { store, client } = setup();
+		await store
+			.dispatch(
+				sendMessage({
+					...payload,
+					attachments: [
+						{ ...attachment, filename: 'one.zip', filetype: 'application/zip', size: 16 * 1024 * 1024 },
+						{ ...attachment, filename: 'two.zip', filetype: 'application/zip', size: 16 * 1024 * 1024 }
+					]
+				})
+			)
+			.unwrap();
+		await new Promise(setImmediate);
+
+		expect(updatePendingUpload).toHaveBeenCalledWith('900', { uploadedKeys: [keyOne] });
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+			presign_finish: [keyOne],
+			presign_failed: [keyTwo]
+		});
+		expect(status(store)).toBe('failed');
+
+		await expect(store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap()).rejects.toMatchObject({
+			message: 'second multipart upload failed again'
+		});
+		expect(jest.mocked(getWebUploadedAttachments).mock.calls[1][0].attachments).toEqual([mpTwo]);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({
+			presign_finish: [keyOne],
+			presign_failed: [keyTwo]
+		});
+		expect(status(store)).toBe('failed');
+
+		// Simulate the store echoing the previous failed edit content containing presign_failed.
+		store.dispatch(
+			messagesActions.updateMessageContent({
+				channelId: 'channel',
+				messageId: '900',
+				content: { presign_finish: [keyOne], presign_failed: [keyTwo] } as any
+			})
+		);
+
+		await store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+		expect(jest.mocked(getWebUploadedAttachments).mock.calls[2][0].attachments).toEqual([mpTwo]);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[2][6])).toEqual({
+			presign_finish: [keyOne, keyTwo]
+		});
+		expect(status(store)).toBeUndefined();
 	});
 });
 

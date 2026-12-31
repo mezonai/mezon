@@ -47,3 +47,37 @@ it('frees the upload worker once an ingest video is sent, so later uploads do no
 		'1846031000000002001_photo'
 	]);
 });
+
+it('reports finished attachments and waits for siblings to settle when another upload fails first', async () => {
+	const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	let finishFirst = () => undefined as void;
+	const firstDone = new Promise<void>((resolve) => (finishFirst = resolve));
+	let settled = false;
+	const uploadedKeys: string[] = [];
+
+	jest.mocked(putAttachmentFile).mockImplementation(async (prepared) => {
+		if (prepared.filename === 'first.zip') {
+			await firstDone;
+			return true;
+		}
+		throw new Error('second failed');
+	});
+
+	const upload = getWebUploadedAttachments({
+		attachments: [attachment('first.zip', 'application/zip'), attachment('second.zip', 'application/zip')],
+		onAttachmentUploaded: (key) => {
+			uploadedKeys.push(key);
+		}
+	}).finally(() => {
+		settled = true;
+	});
+
+	await new Promise(setImmediate);
+	expect(settled).toBe(false);
+	expect(uploadedKeys).toEqual([]);
+
+	finishFirst();
+	await expect(upload).rejects.toThrow('second failed');
+	expect(uploadedKeys).toEqual(['1846031000000002001_first']);
+	errorSpy.mockRestore();
+});

@@ -16,7 +16,6 @@ import { isMezonMediaUrl, isTenorUrl } from './urlSanitization';
 import { wantsHlsTranscode } from './videoSource';
 
 export const PRESIGN_MULTIPART_MIN_FILE_SIZE = 16 * 1024 * 1024;
-const FALLBACK_MULTIPART_PART_SIZE = 10 * 1024 * 1024;
 
 export type PreparedMultipartPlan = {
 	uploadId: string;
@@ -94,6 +93,69 @@ export async function putAttachmentFile(
 	return true;
 }
 
+type PresignedAttachmentData = { filename?: string; url?: string; type_cdn?: number };
+
+async function requestMultipartUpload(
+	client: Client,
+	session: ApiSession,
+	params: {
+		filename: string;
+		filetype: AttachmentTypeUpload;
+		size: number;
+		width?: number;
+		height?: number;
+		channelId?: string;
+		mimeType: string;
+		acceptSingleUrl?: boolean;
+		warningMessage: string;
+	}
+): Promise<{ multipartPlan?: PreparedMultipartPlan; data?: PresignedAttachmentData }> {
+	if (params.size < PRESIGN_MULTIPART_MIN_FILE_SIZE || typeof client.multipartUploadAttachmentFile !== 'function') {
+		return {};
+	}
+	const expectedPartCount = multipartPartCount(params.size);
+	try {
+		const start = await client.multipartUploadAttachmentFile(session, {
+			filename: params.filename,
+			filetype: params.filetype,
+			size: params.size,
+			width: params.width,
+			height: params.height,
+			channel_id: params.channelId,
+			part_count: expectedPartCount,
+			transcode_hls: wantsHlsTranscode(params.filename)
+		});
+		if (start?.upload_id && start.filename && Array.isArray(start.urls) && start.urls.length === expectedPartCount) {
+			return {
+				multipartPlan: {
+					uploadId: start.upload_id,
+					urls: start.urls,
+					filename: start.filename,
+					partSize: MULTIPART_PART_SIZE,
+					mimeType: params.mimeType
+				},
+				data: {
+					filename: start.filename,
+					url: start.urls[0],
+					type_cdn: start.type_cdn
+				}
+			};
+		}
+		if (params.acceptSingleUrl && start?.filename && Array.isArray(start.urls) && start.urls.length === 1 && !start.upload_id && start.urls[0]) {
+			return {
+				data: {
+					filename: start.filename,
+					url: start.urls[0],
+					type_cdn: start.type_cdn
+				}
+			};
+		}
+	} catch (error) {
+		console.warn(params.warningMessage, error);
+	}
+	return {};
+}
+
 export async function generatePathAttachments(
 	client: Client,
 	session: ApiSession,
@@ -120,49 +182,24 @@ export async function generatePathAttachments(
 							: AttachmentTypeUpload.doc;
 				const size = attach.size ?? 0;
 				const willUseIngest = Boolean(ingest && isFileIngestCandidate({ type: fileType, name: attach.filename, size }));
-				const partSize = MULTIPART_PART_SIZE || FALLBACK_MULTIPART_PART_SIZE;
-				const expectedPartCount =
-					typeof multipartPartCount === 'function' ? multipartPartCount(size) : Math.max(1, Math.floor((size + partSize - 1) / partSize));
+				const mimeType = attach.filetype || fileType || 'application/octet-stream';
 				let multipartPlan: PreparedMultipartPlan | undefined;
-				let multipartAttempted = false;
-				let data: { filename?: string; url?: string; type_cdn?: number } | undefined;
+				let data: PresignedAttachmentData | undefined;
 
-				if (!willUseIngest && size >= PRESIGN_MULTIPART_MIN_FILE_SIZE && typeof client.multipartUploadAttachmentFile === 'function') {
-					multipartAttempted = true;
-					try {
-						const start = await client.multipartUploadAttachmentFile(session, {
-							filename: uploadName,
-							filetype: fileType,
-							size: attach.size,
-							width: attach.width,
-							height: attach.height,
-							channel_id: channelId,
-							part_count: expectedPartCount,
-							transcode_hls: wantsHlsTranscode(uploadName)
-						});
-						if (start?.upload_id && start.filename && Array.isArray(start.urls) && start.urls.length === expectedPartCount) {
-							multipartPlan = {
-								uploadId: start.upload_id,
-								urls: start.urls,
-								filename: start.filename,
-								partSize,
-								mimeType: attach.filetype || fileType || 'application/octet-stream'
-							};
-							data = {
-								filename: start.filename,
-								url: start.urls[0],
-								type_cdn: start.type_cdn
-							};
-						} else if (start?.filename && Array.isArray(start?.urls) && start.urls.length === 1 && !start.upload_id && start.urls[0]) {
-							data = {
-								filename: start.filename,
-								url: start.urls[0],
-								type_cdn: start.type_cdn
-							};
-						}
-					} catch (error) {
-						console.warn('Multipart presign failed, falling back to single PUT:', error);
-					}
+				if (!willUseIngest) {
+					const started = await requestMultipartUpload(client, session, {
+						filename: uploadName,
+						filetype: fileType,
+						size,
+						width: attach.width,
+						height: attach.height,
+						channelId,
+						mimeType,
+						acceptSingleUrl: true,
+						warningMessage: 'Multipart presign failed, falling back to single PUT:'
+					});
+					multipartPlan = started.multipartPlan;
+					data = started.data;
 				}
 
 				if (!data) {
@@ -179,40 +216,20 @@ export async function generatePathAttachments(
 
 				const ingestUrl = !multipartPlan && ingest ? getFileIngestUrl(data.url, { type: fileType, name: attach.filename, size }) : undefined;
 
-				if (
-					!multipartAttempted &&
-					!multipartPlan &&
-					!ingestUrl &&
-					size >= PRESIGN_MULTIPART_MIN_FILE_SIZE &&
-					typeof client.multipartUploadAttachmentFile === 'function'
-				) {
-					try {
-						const start = await client.multipartUploadAttachmentFile(session, {
-							filename: uploadName,
-							filetype: fileType,
-							size: attach.size,
-							width: attach.width,
-							height: attach.height,
-							channel_id: channelId,
-							part_count: expectedPartCount,
-							transcode_hls: wantsHlsTranscode(uploadName)
-						});
-						if (start?.upload_id && start.filename && Array.isArray(start.urls) && start.urls.length === expectedPartCount) {
-							multipartPlan = {
-								uploadId: start.upload_id,
-								urls: start.urls,
-								filename: start.filename,
-								partSize,
-								mimeType: attach.filetype || fileType || 'application/octet-stream'
-							};
-							data = {
-								filename: start.filename,
-								url: start.urls[0],
-								type_cdn: start.type_cdn
-							};
-						}
-					} catch (error) {
-						console.warn('Multipart presign fallback after unmapped ingest failed, using single PUT:', error);
+				if (willUseIngest && !ingestUrl) {
+					const fallback = await requestMultipartUpload(client, session, {
+						filename: uploadName,
+						filetype: fileType,
+						size,
+						width: attach.width,
+						height: attach.height,
+						channelId,
+						mimeType,
+						warningMessage: 'Multipart presign fallback after unmapped ingest failed, using single PUT:'
+					});
+					if (fallback.multipartPlan && fallback.data) {
+						multipartPlan = fallback.multipartPlan;
+						data = fallback.data;
 					}
 				}
 
@@ -279,6 +296,7 @@ export type PendingUpload = {
 	createTimeSeconds: number;
 	aliveAt: number;
 	presignFinish?: string[];
+	uploadedKeys?: string[];
 	files?: (Blob | undefined)[];
 };
 
@@ -316,7 +334,18 @@ export function updatePendingUpload(messageId: string, changes: Partial<PendingU
 	return pendingUploadRequest(changes.presignFinish ? ['meta', 'files'] : ['meta'], 'readwrite', (meta, files) => {
 		files?.delete(messageId);
 		const request = meta.get(messageId);
-		request.onsuccess = () => request.result && meta.put({ ...request.result, ...changes, aliveAt: Date.now() });
+		request.onsuccess = () => {
+			if (!request.result) return;
+			const mergedUploadedKeys = changes.uploadedKeys
+				? Array.from(new Set([...(request.result.uploadedKeys ?? []), ...changes.uploadedKeys]))
+				: request.result.uploadedKeys;
+			meta.put({
+				...request.result,
+				...changes,
+				...(mergedUploadedKeys !== undefined ? { uploadedKeys: mergedUploadedKeys } : {}),
+				aliveAt: Date.now()
+			});
+		};
 		return request;
 	});
 }

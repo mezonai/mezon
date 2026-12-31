@@ -314,4 +314,37 @@ describe('putAttachmentFile', () => {
 		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(1);
 		warnSpy.mockRestore();
 	});
+
+	it('falls back to multipart upload via the shared helper when an ingest video host is unmapped', async () => {
+		process.env.NX_US_CDN_URL = 'https://us-cdn.example';
+		const client = {
+			uploadAttachmentFile: jest.fn(async () => ({
+				filename: '0000000000031031/1846031000000002001_clip.mp4',
+				url: presigned('clip.mp4', 'account.r2.cloudflarestorage.com'),
+				type_cdn: 3
+			})),
+			multipartUploadAttachmentFile: jest.fn(async (_session: ApiSession, request: { part_count: number }) => ({
+				upload_id: 'mp-video-1',
+				filename: '0000000000031031/1846031000000002001_clip.mp4',
+				type_cdn: 3,
+				urls: Array.from({ length: request.part_count }, (_, idx) => presigned(`video-part-${idx + 1}`, 'account.r2.cloudflarestorage.com'))
+			}))
+		};
+		const [preparedVideo] = await generatePathAttachments(
+			client as unknown as Client,
+			{} as ApiSession,
+			[{ filename: 'clip.mp4', filetype: 'video/mp4', size: PRESIGN_MULTIPART_MIN_FILE_SIZE, url: 'blob:https://mezon.ai/3' }],
+			'channel',
+			true
+		);
+
+		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(1);
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
+		expect(preparedVideo.ingestUrl).toBeUndefined();
+		expect(preparedVideo.multipart).toMatchObject({
+			uploadId: 'mp-video-1',
+			filename: '0000000000031031/1846031000000002001_clip.mp4',
+			urls: [presigned('video-part-1', 'account.r2.cloudflarestorage.com'), presigned('video-part-2', 'account.r2.cloudflarestorage.com')]
+		});
+	});
 });
