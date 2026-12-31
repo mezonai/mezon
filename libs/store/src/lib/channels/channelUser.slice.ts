@@ -98,18 +98,6 @@ export const isChannelDetailDenied = (error: unknown) => {
 	return typeof code === 'number' && DENIED_CHANNEL_DETAIL_CODES.has(code);
 };
 
-const channelDetailListeners = new Map<string, Set<() => void>>();
-
-export const subscribeChannelDetail = (channelId: string, listener: () => void) => {
-	const listeners = channelDetailListeners.get(channelId) ?? new Set<() => void>();
-	listeners.add(listener);
-	channelDetailListeners.set(channelId, listeners);
-	return () => {
-		listeners.delete(listener);
-		if (!listeners.size) channelDetailListeners.delete(channelId);
-	};
-};
-
 export const fetchChannelDetail = createAsyncThunk(
 	'channelsByUser/fetchChannelDetail',
 	async ({ channelId }: { channelId: string }, thunkAPI) => {
@@ -132,7 +120,6 @@ export const fetchChannelDetail = createAsyncThunk(
 				return null;
 			}
 			thunkAPI.dispatch(listChannelsByUserSlice.actions.setChannelDetail({ channelId, detail }));
-			channelDetailListeners.get(channelId)?.forEach((listener) => listener());
 			return detail;
 		} catch {
 			return null;
@@ -165,7 +152,10 @@ export const listChannelsByUserSlice = createSlice({
 		setChannelDetail: (state, action: PayloadAction<{ channelId: string; detail: IChannel | null }>) => {
 			state.channelDetails[action.payload.channelId] = action.payload.detail;
 		},
-		remove: listChannelsByUserAdapter.removeOne,
+		remove: (state, action: PayloadAction<string>) => {
+			listChannelsByUserAdapter.removeOne(state, action.payload);
+			delete state.channelDetails[action.payload];
+		},
 		update: listChannelsByUserAdapter.updateOne,
 		upsertOne: listChannelsByUserAdapter.upsertOne,
 		upsertMany: listChannelsByUserAdapter.upsertMany,
@@ -173,6 +163,9 @@ export const listChannelsByUserSlice = createSlice({
 			const channels = listChannelsByUserAdapter.getSelectors().selectAll(state);
 			const channelsToRemove = channels.filter((channel) => channel.clan_id === action.payload.clanId).map((channel) => channel.id);
 			listChannelsByUserAdapter.removeMany(state, channelsToRemove);
+			Object.entries(state.channelDetails).forEach(([channelId, detail]) => {
+				if (detail?.clan_id === action.payload.clanId) delete state.channelDetails[channelId];
+			});
 		},
 		updateLastSentTime: (state, action: PayloadAction<{ channelId: string }>) => {
 			const payload = action.payload;
@@ -259,6 +252,7 @@ export const listChannelsByUserSlice = createSlice({
 
 		bulkRemove: (state, action: PayloadAction<string[]>) => {
 			listChannelsByUserAdapter.removeMany(state, action.payload);
+			action.payload.forEach((channelId) => delete state.channelDetails[channelId]);
 		}
 	}
 });

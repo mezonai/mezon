@@ -3,6 +3,7 @@ import { EBacktickType, parseMarkdownAsFormattedText, processMarkdownEntities, s
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { MarkdownContent } from '../../MarkdownFormatText/MarkdownContent';
+import { EmbedTaggedText } from './EmbedTaggedText';
 
 interface EmbedDescriptionProps {
 	description: string;
@@ -34,7 +35,11 @@ function renderMarkdown(item: IMarkdownOnMessage, value: string, key: string, me
 	}
 
 	if (item.type === EBacktickType.BOLD) {
-		return <b key={key}>{value}</b>;
+		return (
+			<b key={key}>
+				<EmbedTaggedText hasCode={false} text={value} />
+			</b>
+		);
 	}
 
 	return (
@@ -63,14 +68,22 @@ export function EmbedDescription({ description, messageId }: EmbedDescriptionPro
 			if (s < lastIndex) return;
 
 			if (lastIndex < s) {
-				nodes.push(<span key={`plain-${lastIndex}`}>{text.slice(lastIndex, s)}</span>);
+				nodes.push(
+					<span key={`plain-${lastIndex}`}>
+						<EmbedTaggedText hasCode={false} text={text.slice(lastIndex, s)} />
+					</span>
+				);
 			}
 			nodes.push(renderMarkdown(item, text.slice(s, e), `markdown-${s}`, messageId));
 			lastIndex = e;
 		});
 
 		if (lastIndex < text.length) {
-			nodes.push(<span key={`plain-${lastIndex}`}>{text.slice(lastIndex)}</span>);
+			nodes.push(
+				<span key={`plain-${lastIndex}`}>
+					<EmbedTaggedText hasCode={false} text={text.slice(lastIndex)} />
+				</span>
+			);
 		}
 
 		return nodes;

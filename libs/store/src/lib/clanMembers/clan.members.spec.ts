@@ -102,9 +102,12 @@ describe('selectInviteProfile', () => {
 		expect(selectInviteProfile(state, 'unknown', '404')).toBeUndefined();
 	});
 
-	it('takes the clan name when the friend request hides who the person is', () => {
-		const hidden = { ...state, friends: { entities: { '42': { user: { id: '42', username: '', display_name: 'Hidden user' } } } } } as RootState;
-		expect(selectInviteProfile(hidden, 'alice', '42')).toEqual(user);
+	it.each([
+		{ username: '', display_name: 'Hidden user' },
+		{ username: 'alice', display_name: 'Name before a rename' }
+	])('takes the clan member before the friend, who is hidden or not renamed (%o)', (friend) => {
+		const known = { ...state, friends: { entities: { '42': { user: { id: '42', ...friend } } } } } as unknown as RootState;
+		expect(selectInviteProfile(known, 'alice', '42')).toEqual(user);
 	});
 });
 
