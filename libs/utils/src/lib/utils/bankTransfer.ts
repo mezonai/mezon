@@ -344,7 +344,7 @@ const buildNextAccountRegex = (separators: string) =>
 	new RegExp(`^(?:[${separators}]*|[\\s,:-]*\\b(?:${EXPLICIT_ACCOUNT_LABELS.join('|')})\\b[\\s:-]*)(?=${NEXT_ACCOUNT})`);
 const NEXT_ACCOUNT_REGEX = buildNextAccountRegex(' \\t:-');
 const NEXT_ACCOUNT_AFTER_BREAK_REGEX = buildNextAccountRegex('\\s:,-');
-const SMALL_LAST_GROUP_REGEX = /[ .-][1-9]\d{0,2}$/;
+const SMALL_LAST_GROUP_REGEX = /[ .-](?:0|[1-9]\d{0,2})$/;
 const COMMA_GROUP_AFTER_REGEX = /^,\d{1,3}(?!\d)/;
 const DAY_OR_HOUR_UNIT_REGEX = /^ (?:(?:thang|thg) ?\d|gio\b)/;
 const BANK_MARKERS = '(?:(?:ten|tai) )?(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan';
