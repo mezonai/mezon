@@ -4,6 +4,8 @@ import { clansActions, clansReducer, joinClan, selectBadgeCountAllClan, selectCl
 const calls: string[] = [];
 const mockFetchChannels = jest.fn();
 const mockJoinClanChat = jest.fn();
+const mockFetchVoiceMembers = jest.fn();
+const mockFetchStreamMembers = jest.fn();
 
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/translations', () => ({ __esModule: true, default: { t: (k: string) => k }, t: (k: string) => k }), { virtual: true });
@@ -13,7 +15,7 @@ jest.mock('@mezon/utils', () => ({
 	LIMIT_CLAN_ITEM: 50,
 	ONE_MILISECONDS: 1
 }));
-jest.mock('mezon-js', () => ({ ChannelType: { CHANNEL_TYPE_CHANNEL: 1 } }));
+jest.mock('mezon-js', () => ({ ChannelType: { CHANNEL_TYPE_CHANNEL: 1, CHANNEL_TYPE_STREAMING: 6, CHANNEL_TYPE_MEZON_VOICE: 10 } }));
 jest.mock('mezon-js-protobuf', () => ({ ClanDescList: {}, ListClanDescRequest: {} }));
 jest.mock('react-redux', () => ({ batch: (fn: () => void) => fn() }));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
@@ -38,8 +40,16 @@ jest.mock('../notificationSetting/notificationSettingClan.slice', () => ({ defau
 jest.mock('../policies/policies.slice', () => ({ policiesActions: {} }));
 jest.mock('../roleclan/roleclan.slice', () => ({ rolesClanActions: {} }));
 jest.mock('../settingSticker/settingSticker.slice', () => ({ settingClanStickerSlice: {}, soundEffectActions: {} }));
-jest.mock('../stream/usersStream.slice', () => ({ usersStreamActions: {} }));
-jest.mock('../voice/voice.slice', () => ({ voiceActions: {} }));
+jest.mock('../stream/usersStream.slice', () => {
+	const { createAsyncThunk } = jest.requireActual('@reduxjs/toolkit');
+	return {
+		usersStreamActions: { fetchStreamChannelMembers: createAsyncThunk('stream/fetch', (arg: unknown) => mockFetchStreamMembers(arg)) }
+	};
+});
+jest.mock('../voice/voice.slice', () => {
+	const { createAsyncThunk } = jest.requireActual('@reduxjs/toolkit');
+	return { voiceActions: { fetchVoiceChannelMembers: createAsyncThunk('voice/fetch', (arg: unknown) => mockFetchVoiceMembers(arg)) } };
+});
 jest.mock('../helpers', () => ({
 	getMezonCtx: () => ({}),
 	ensureSocket: async () => ({ clientRef: { current: { joinClanChat: mockJoinClanChat } }, session: {} }),
@@ -66,6 +76,8 @@ beforeEach(() => {
 	mockJoinClanChat.mockReset().mockImplementation(async (_session: unknown, clanId: string) => {
 		calls.push(`join:${clanId}`);
 	});
+	mockFetchVoiceMembers.mockReset();
+	mockFetchStreamMembers.mockReset();
 });
 
 it('loads the clan channel list before joining the clan, and exposes the join while it runs', async () => {
@@ -108,6 +120,29 @@ it('releases waiting channel joins when the clan join fails', async () => {
 	await expect(waitForClanJoin('42')).resolves.toBeUndefined();
 	await joining;
 	expect(waitForClanJoin('42')).toBeUndefined();
+});
+
+it('refetches the voice and stream members once the clan join is done, on the first join only', async () => {
+	const store = configureStore({ reducer: { clans: clansReducer } });
+	const joined = deferred();
+	mockJoinClanChat.mockImplementationOnce(() => joined.promise);
+
+	const joining = store.dispatch(joinClan({ clanId: '42' }));
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(mockJoinClanChat).toHaveBeenCalledTimes(1);
+	expect(mockFetchVoiceMembers).not.toHaveBeenCalled();
+	expect(mockFetchStreamMembers).not.toHaveBeenCalled();
+
+	joined.resolve();
+	await joining;
+	expect(mockFetchVoiceMembers).toHaveBeenCalledWith({ clanId: '42', channelId: '0', channelType: 10, noCache: true });
+	expect(mockFetchStreamMembers).toHaveBeenCalledWith({ clanId: '42', channelId: '0', channelType: 6, noCache: true });
+
+	store.dispatch({ type: 'clans/listChannelBadgeCount/fulfilled', payload: { channeldesc: [], clanId: '42' } });
+	await store.dispatch(joinClan({ clanId: '42' }));
+	await store.dispatch(joinClan({ clanId: '0' }));
+	expect(mockFetchVoiceMembers).toHaveBeenCalledTimes(1);
+	expect(mockFetchStreamMembers).toHaveBeenCalledTimes(1);
 });
 
 it('treats negative synthetic DM/Group clan IDs as non-clan in joinClan, unread state, and selectors', async () => {

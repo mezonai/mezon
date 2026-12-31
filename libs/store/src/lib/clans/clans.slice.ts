@@ -723,6 +723,22 @@ export const joinClan = createAsyncThunk<void, JoinClanPayload>('direct/joinClan
 		const state = thunkAPI.getState() as RootState;
 		if (!state.clans?.checkJoinList?.[targetClanId] && isRealClan) {
 			thunkAPI.dispatch(listChannelBadgeCount({ clanId: targetClanId }));
+			thunkAPI.dispatch(
+				voiceActions.fetchVoiceChannelMembers({
+					clanId: targetClanId,
+					channelId: '0',
+					channelType: ChannelType.CHANNEL_TYPE_MEZON_VOICE,
+					noCache: true
+				})
+			);
+			thunkAPI.dispatch(
+				usersStreamActions.fetchStreamChannelMembers({
+					clanId: targetClanId,
+					channelId: '0',
+					channelType: ChannelType.CHANNEL_TYPE_STREAMING,
+					noCache: true
+				})
+			);
 			await thunkAPI.dispatch(fetchClanMembersWithStatus({ clanId: targetClanId }));
 		}
 	} catch (error) {
