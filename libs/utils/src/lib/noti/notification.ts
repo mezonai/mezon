@@ -358,6 +358,13 @@ export class MezonNotificationService {
 				const fromTopic = Boolean(topicId && topicId !== '0');
 				const enrichedMsg = fromTopic && topicId ? { ...msg, extras: { ...msg?.extras, topicId } } : msg;
 
+				const messageId = safeJSONParse(extras?.message ?? '{}')?.id;
+				const params = new URLSearchParams();
+				if (fromTopic && topicId) params.set('topicId', topicId);
+				if (messageId && messageId !== '0') params.set('messageId', messageId);
+				const search = params.toString();
+				const url = search ? `${path}?${search}` : path;
+
 				if (connection?.userId && this.currentActiveUserId !== connection.userId) {
 					this.setCurrentActiveUserId(connection.userId);
 				}
@@ -365,7 +372,7 @@ export class MezonNotificationService {
 				setTimeout(() => {
 					window.dispatchEvent(
 						new CustomEvent(WINDOW_EVENTS.mezonNavigate, {
-							detail: { url: path, msg: fromTopic ? enrichedMsg : null, userId: connection?.userId }
+							detail: { url, msg: fromTopic ? enrichedMsg : null, userId: connection?.userId }
 						})
 					);
 				}, 100);

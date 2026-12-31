@@ -64,7 +64,7 @@ export const useMezonNavigateEvent = () => {
 			dispatch(appActions.setIsShowSettingFooterStatus(false));
 			window.dispatchEvent(new Event(CLOSE_CLAN_SETTINGS_EVENT));
 
-			const dmUrlPattern = /^\/chat\/direct\/message\/([^/]+)\/(\d+)$/;
+			const dmUrlPattern = /^\/chat\/direct\/message\/([^/]+)\/(\d+)(?:\?.*)?$/;
 			const dmMatch = url.match(dmUrlPattern);
 
 			if (dmMatch) {
