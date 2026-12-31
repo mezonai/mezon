@@ -252,9 +252,31 @@ describe('ModalUploadSound file name auto-fill', () => {
 		});
 		expect(getNameInput(r)?.props.value).toBe('my_cat_v2');
 		await act(async () => {
-			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('a..b.mp3')] } });
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('a..bc.mp3')] } });
 		});
-		expect(getNameInput(r)?.props.value).toBe('a__b');
+		expect(getNameInput(r)?.props.value).toBe('a__bc');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('a.b.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('!@#$%^&*().mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({
+				target: {
+					files: [
+						makeFile(
+							'\u041c\u043e\u0439 \u043b\u044e\u0431\u0438\u043c\u044b\u0439 \u043a\u043e\u0442 \u043d\u0430 \u0434\u0430\u0447\u0435.mp3'
+						)
+					]
+				}
+			});
+		});
+		expect(getNameInput(r)?.props.value).toBe(
+			'\u041c\u043e\u0439_\u043b\u044e\u0431\u0438\u043c\u044b\u0439_\u043a\u043e\u0442_\u043d\u0430_\u0434\u0430\u0447\u0435'
+		);
 		await act(async () => {
 			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile(`${'\u3042'.repeat(27)}.mp3`)] } });
 		});

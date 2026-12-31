@@ -25,8 +25,9 @@ const mockDispatch = jest.fn();
 const mockUploadEmoticon = jest.fn<() => Promise<{ url: string }>>();
 const mockCreateEmojiRejected = jest.fn();
 
-let mockEmojis: Array<{ id: string; is_for_sale?: boolean }> = [];
-let mockStickers: Array<{ id: string; is_for_sale?: boolean }> = [];
+let mockEmojis: Array<{ id: string; is_for_sale?: boolean; shortname?: string; clan_id?: string }> = [];
+let mockStickers: Array<{ id: string; is_for_sale?: boolean; shortname?: string; clan_id?: string }> = [];
+const mockSelectEmojiByClanId = jest.fn((_state: unknown, clanId: string) => mockEmojis.filter((item) => !item.clan_id || item.clan_id === clanId));
 let mockIsClanPro = false;
 let mockIsForSale = false;
 
@@ -47,7 +48,7 @@ jest.mock(
 		planLimitActions: { show: (payload: unknown) => ({ type: 'planLimit/show', payload }) },
 		selectCurrentClanId: () => 'clan-1',
 		selectCurrentClanProPlan: () => mockIsClanPro,
-		selectEmojiByClanId: () => mockEmojis,
+		selectEmojiByClanId: (...args: unknown[]) => mockSelectEmojiByClanId(...(args as [unknown, string])),
 		selectStickersByClanIdSelector: () => mockStickers,
 		settingClanStickerActions: { fetchStickerByUserId: jest.fn() },
 		updateSticker: jest.fn(),
@@ -332,6 +333,107 @@ describe('ModalEditSticker file name auto-fill', () => {
 		expect(getNameInput(r)?.props.value).toBe(expectedName);
 		expect(r.root.findAllByType('input').find((n) => n.props.type === 'file')).toBeUndefined();
 		expect(getNameInput(r)?.props.value).toBe(expectedName);
+		r.unmount();
+	});
+
+	it('uses plain name for emoji when clan list is empty and dispatches nothing on pick', async () => {
+		const r = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('cat');
+		expect(mockDispatch).not.toHaveBeenCalled();
+		r.unmount();
+	});
+
+	it('appends the first free suffix for taken emoji names in the same clan and submits it', async () => {
+		mockEmojis = [{ id: 'e-1', shortname: ':cat:', clan_id: 'clan-1' }];
+		const r = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('cat_2');
+		expect(mockDispatch).not.toHaveBeenCalled();
+		await act(async () => {
+			await (getUploadBtn(r)?.props.onClick as () => Promise<void>)();
+		});
+		const createEmoji = jest.requireMock<{ emojiSuggestionActions: { createEmojiSetting: jest.Mock } }>('@mezon/store').emojiSuggestionActions
+			.createEmojiSetting;
+		expect(createEmoji).toHaveBeenCalledWith(expect.objectContaining({ request: expect.objectContaining({ shortname: ':cat_2:' }) }));
+		r.unmount();
+	});
+
+	it('skips taken suffixed names, ignores only-_2, respects case, and ignores other clans', async () => {
+		mockEmojis = [
+			{ id: 'e-1', shortname: ':cat:', clan_id: 'clan-1' },
+			{ id: 'e-2', shortname: ':cat_2:', clan_id: 'clan-1' }
+		];
+		const r1 = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r1, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r1)?.props.value).toBe('cat_3');
+		r1.unmount();
+
+		mockEmojis = [{ id: 'e-3', shortname: ':cat_2:', clan_id: 'clan-1' }];
+		const r2 = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r2, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r2)?.props.value).toBe('cat');
+		r2.unmount();
+
+		mockEmojis = [{ id: 'e-4', shortname: ':Cat:', clan_id: 'clan-1' }];
+		const r3 = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r3, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r3)?.props.value).toBe('cat');
+		r3.unmount();
+
+		mockSelectEmojiByClanId.mockClear();
+		mockEmojis = [{ id: 'e-5', shortname: ':cat:', clan_id: 'clan-2' }];
+		const r4 = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r4, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(mockSelectEmojiByClanId).toHaveBeenCalledWith(expect.anything(), 'clan-1');
+		expect(getNameInput(r4)?.props.value).toBe('cat');
+		r4.unmount();
+	});
+
+	it('trims emoji characters and keeps empty suggestions empty even when clan has emojis', async () => {
+		const r1 = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r1, { type: 'image/png', size: 128, name: 'cat \u{1F600}.png' });
+		expect(getNameInput(r1)?.props.value).toBe('cat');
+		r1.unmount();
+
+		mockEmojis = [{ id: 'e-1', shortname: ':cat:', clan_id: 'clan-1' }];
+		const r2 = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r2, { type: 'image/png', size: 128, name: 'cat \u{1F600}.png' });
+		expect(getNameInput(r2)?.props.value).toBe('cat_2');
+		await pickFile(r2, { type: 'image/png', size: 128, name: 'ab.png' });
+		expect(getNameInput(r2)?.props.value).toBe('');
+		await pickFile(r2, { type: 'image/png', size: 128, name: '!@#$.png' });
+		expect(getNameInput(r2)?.props.value).toBe('');
+		r2.unmount();
+	});
+
+	it('replaces a suffixed emoji auto name on second file and preserves user edits', async () => {
+		mockEmojis = [{ id: 'e-1', shortname: ':cat:', clan_id: 'clan-1' }];
+		const r = await renderModal(EGraphicType.EMOJI);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('cat_2');
+		await pickFile(r, { type: 'image/png', size: 128, name: 'dog.png' });
+		expect(getNameInput(r)?.props.value).toBe('dog');
+		await pickFile(r, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('cat_2');
+		await pickFile(r, { type: 'image/png', size: 128, name: 'ab.png' });
+		expect(getNameInput(r)?.props.value).toBe('');
+		await pickFile(r, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('cat_2');
+		await act(async () => {
+			(getNameInput(r)?.props.onChange as (e: unknown) => void)({ target: { value: 'my_cat' } });
+		});
+		await pickFile(r, { type: 'image/png', size: 128, name: 'dog.png' });
+		expect(getNameInput(r)?.props.value).toBe('my_cat');
+		r.unmount();
+	});
+
+	it('never appends a suffix for stickers even when the name is taken', async () => {
+		mockStickers = [{ id: 's-1', shortname: 'cat', clan_id: 'clan-1' }];
+		mockEmojis = [{ id: 'e-1', shortname: ':cat:', clan_id: 'clan-1' }];
+		const r = await renderModal(EGraphicType.STICKER);
+		await pickFile(r, { type: 'image/png', size: 128, name: 'cat.png' });
+		expect(getNameInput(r)?.props.value).toBe('cat');
 		r.unmount();
 	});
 });

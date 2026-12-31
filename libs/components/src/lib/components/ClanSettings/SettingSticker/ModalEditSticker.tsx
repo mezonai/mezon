@@ -28,7 +28,8 @@ import {
 	getSrcSticker,
 	isPlanLimitError,
 	resizeFileImage,
-	sanitizeUrlSecure
+	sanitizeUrlSecure,
+	uniqueEmojiName
 } from '@mezon/utils';
 import { Snowflake } from '@theinternetfolks/snowflake';
 import type { ApiClanStickerAddRequest, ClanEmoji, ClanSticker, MezonUpdateClanEmojiByIdBody } from 'mezon-js';
@@ -137,7 +138,13 @@ const ModalSticker = ({ graphic, handleCloseModal, type }: ModalEditStickerProps
 					!graphic?.id &&
 					(!editingGraphic.shortname || (lastAutoNameRef.current !== null && editingGraphic.shortname === lastAutoNameRef.current));
 				if (shouldFill) {
-					const autoName = fileNameToItemName(selectedFile.name, /[^a-zA-Z0-9_-]/g, 62);
+					const suggestedName = fileNameToItemName(selectedFile.name, /[^a-zA-Z0-9_-]/g, 62);
+					const autoName = isSticker
+						? suggestedName
+						: uniqueEmojiName(
+								suggestedName,
+								(clanItems ?? []).map((item) => item?.shortname)
+							);
 					lastAutoNameRef.current = autoName || null;
 					setEditingGraphic({
 						...editingGraphic,
