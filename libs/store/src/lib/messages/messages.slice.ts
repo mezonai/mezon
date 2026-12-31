@@ -1557,18 +1557,36 @@ export const editMessageViaApi = createAsyncThunk('messages/editMessageViaApi', 
 
 type UploadableAttachment = ApiMessageAttachment & { uploadPath?: string; uploadName?: string; multipart?: PreparedMultipartPlan };
 
-const filterUnfinishedAttachments = <T extends UploadableAttachment>(attachments: T[], uploadedKeys: ReadonlySet<string>): T[] =>
+const getUploadableKeys = (attachments: UploadableAttachment[]): string[] =>
+	attachments.flatMap((attachment) => {
+		if (!attachment.uploadPath) return [];
+		const key = getPresignUploadKey(attachment.uploadName);
+		return key ? [key] : [];
+	});
+
+const filterUnfinishedAttachments = <T extends UploadableAttachment>(
+	attachments: T[],
+	uploadedKeys: ReadonlySet<string>,
+	inFlightKeys?: ReadonlySet<string>
+): T[] =>
 	attachments.filter((attachment) => {
 		const key = getPresignUploadKey(attachment.uploadName);
-		return !(key && uploadedKeys.has(key));
+		return !(key && (uploadedKeys.has(key) || inFlightKeys?.has(key)));
 	});
+
+type UploadAttachmentsCallbacks = {
+	onAttachmentUploaded?: (key: string) => void | Promise<void>;
+	onAttachmentFailed?: (key: string, error: unknown) => void | Promise<void>;
+	shouldClearProgress?: (key: string) => boolean;
+};
 
 const uploadAttachmentsToMinIO = async (
 	attachments: UploadableAttachment[],
 	thunkAPI: GetThunkAPI<unknown>,
-	onAttachmentUploaded?: (key: string) => void | Promise<void>
+	callbacks?: UploadAttachmentsCallbacks
 ): Promise<string[]> => {
 	const keys = new Set<string>();
+	let sawPerAttachmentFailure = false;
 	try {
 		const hasMultipart = attachments.some((attachment) => Boolean(attachment.multipart));
 		let finishMultipart:
@@ -1585,7 +1603,17 @@ const uploadAttachmentsToMinIO = async (
 			await getWebUploadedAttachments({
 				attachments,
 				finishMultipart,
-				onAttachmentUploaded,
+				onAttachmentUploaded: async (key) => {
+					keys.delete(key);
+					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
+					await callbacks?.onAttachmentUploaded?.(key);
+				},
+				onAttachmentFailed: async (key, error) => {
+					sawPerAttachmentFailure = true;
+					keys.delete(key);
+					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
+					await callbacks?.onAttachmentFailed?.(key, error);
+				},
 				onProgress: (key, progress) => {
 					keys.add(key);
 					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress }));
@@ -1594,7 +1622,11 @@ const uploadAttachmentsToMinIO = async (
 		).filter((attachment) => Boolean(attachment));
 		return uploadedFiles as string[];
 	} finally {
-		keys.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+		keys.forEach((key) => {
+			if (!sawPerAttachmentFailure || !callbacks?.shouldClearProgress || callbacks.shouldClearProgress(key)) {
+				thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
+			}
+		});
 	}
 };
 
@@ -1604,39 +1636,110 @@ export const handleUploadFileToMinIO = createAsyncThunk('chat/handleUploadFileTo
 
 const PENDING_UPLOAD_HEARTBEAT_MS = 30000;
 
-const runPendingAttachmentUploads = async (
+const runResumedAttachmentUploads = async (
 	thunkAPI: GetThunkAPI<unknown>,
 	{
-		messageId,
+		upload,
 		attachments,
 		uploadedKeys
 	}: {
-		messageId: string;
+		upload: PendingUpload;
 		attachments: UploadableAttachment[];
 		uploadedKeys: Set<string>;
 	}
-): Promise<string[]> => {
+): Promise<string[] | undefined> => {
 	const remaining = filterUnfinishedAttachments(attachments, uploadedKeys);
 	if (remaining.length === 0) {
 		const presignFinish = [...uploadedKeys];
-		void updatePendingUpload(messageId, { presignFinish }).catch(() => undefined);
+		void updatePendingUpload(upload.messageId, { presignFinish }).catch(() => undefined);
 		return presignFinish;
 	}
-	const heartbeat = setInterval(() => void updatePendingUpload(messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
+	const inFlightKeys = new Set<string>(getUploadableKeys(remaining));
+	const failedKeys = new Set<string>();
+	const batchRemainingKeys = new Set<string>(inFlightKeys);
+	const batchFailedKeys = new Set<string>();
+	let batchSettled = false;
+	let patchChain: Promise<unknown> = Promise.resolve();
+	let resolveAllSettled: (() => void) | undefined;
+	const allSettled = new Promise<void>((resolve) => {
+		resolveAllSettled = resolve;
+	});
+	const maybeResolveAllSettled = () => {
+		if (inFlightKeys.size === 0) {
+			resolveAllSettled?.();
+		}
+	};
+	const enqueuePatch = (run: () => Promise<unknown>) => {
+		const next = patchChain.then(run, run);
+		patchChain = next.catch(() => undefined);
+		return next;
+	};
+	const heartbeat = setInterval(() => void updatePendingUpload(upload.messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
 	try {
-		const newlyUploaded = await uploadAttachmentsToMinIO(remaining, thunkAPI, async (key) => {
-			uploadedKeys.add(key);
-			await updatePendingUpload(messageId, { uploadedKeys: [...uploadedKeys] }).catch(() => undefined);
+		const newlyUploaded = await uploadAttachmentsToMinIO(remaining, thunkAPI, {
+			onAttachmentUploaded: async (key) => {
+				batchRemainingKeys.delete(key);
+				inFlightKeys.delete(key);
+				failedKeys.delete(key);
+				uploadedKeys.add(key);
+				await updatePendingUpload(upload.messageId, { uploadedKeys: [...uploadedKeys] }).catch(() => undefined);
+				maybeResolveAllSettled();
+			},
+			onAttachmentFailed: async (key) => {
+				batchRemainingKeys.delete(key);
+				batchFailedKeys.add(key);
+				inFlightKeys.delete(key);
+				failedKeys.add(key);
+				if (inFlightKeys.size > 0) {
+					const presignFinish = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
+					const presignFailed = [...failedKeys];
+					void enqueuePatch(() =>
+						thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish, presignFailed, deletePending: false })).unwrap()
+					);
+				} else if (batchSettled) {
+					resolveAllSettled?.();
+				}
+			},
+			shouldClearProgress: (key) => !inFlightKeys.has(key)
 		});
+		batchSettled = true;
 		for (const key of newlyUploaded) {
-			if (key) uploadedKeys.add(key);
+			if (key) {
+				batchRemainingKeys.delete(key);
+				inFlightKeys.delete(key);
+				failedKeys.delete(key);
+				uploadedKeys.add(key);
+			}
+		}
+		for (const key of batchRemainingKeys) {
+			inFlightKeys.delete(key);
+			failedKeys.delete(key);
+			uploadedKeys.add(key);
+		}
+		batchRemainingKeys.clear();
+		if (failedKeys.size > 0) {
+			return undefined;
 		}
 		const presignFinish = [...uploadedKeys];
-		void updatePendingUpload(messageId, { presignFinish }).catch(() => undefined);
+		void updatePendingUpload(upload.messageId, { presignFinish }).catch(() => undefined);
 		return presignFinish;
-	} catch (error) {
-		void deletePendingUpload(messageId).catch(() => undefined);
-		throw error;
+	} catch {
+		batchSettled = true;
+		if (batchFailedKeys.size === 0) {
+			for (const key of batchRemainingKeys) {
+				inFlightKeys.delete(key);
+				failedKeys.add(key);
+			}
+			batchRemainingKeys.clear();
+			maybeResolveAllSettled();
+		} else if (inFlightKeys.size > 0) {
+			const presignFinish = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
+			const presignFailed = [...failedKeys];
+			void enqueuePatch(() => thunkAPI.dispatch(patchPendingUpload({ upload, presignFinish, presignFailed, deletePending: false })).unwrap());
+			await allSettled;
+			await patchChain;
+		}
+		return undefined;
 	} finally {
 		clearInterval(heartbeat);
 	}
@@ -1671,14 +1774,28 @@ const getPendingUploadMessage = async (
 const patchPendingUpload = createAsyncThunk(
 	'messages/patchPendingUpload',
 	async (
-		{ upload, presignFinish, imageQr = false }: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean },
+		{
+			upload,
+			presignFinish,
+			presignFailed: explicitFailed,
+			imageQr = false,
+			deletePending = true
+		}: {
+			upload: PendingUpload;
+			presignFinish?: string[];
+			presignFailed?: string[];
+			imageQr?: boolean;
+			deletePending?: boolean;
+		},
 		thunkAPI
 	): Promise<IMessageSendPayload | undefined> => {
 		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
-		const presignFailed = upload.attachments.flatMap((attachment) => {
-			const key = getPresignUploadKey(attachment.uploadName);
-			return key && !presignFinish?.includes(key) ? [key] : [];
-		});
+		const presignFailed =
+			explicitFailed ??
+			upload.attachments.flatMap((attachment) => {
+				const key = getPresignUploadKey(attachment.uploadName);
+				return key && !presignFinish?.includes(key) ? [key] : [];
+			});
 		const presign = {
 			...(presignFinish && { presign_finish: presignFinish }),
 			...(presignFailed.length > 0 && { presign_failed: presignFailed })
@@ -1717,7 +1834,9 @@ const patchPendingUpload = createAsyncThunk(
 				if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
 			}
 		}
-		await deletePendingUpload(upload.messageId).catch(() => undefined);
+		if (deletePending) {
+			await deletePendingUpload(upload.messageId).catch(() => undefined);
+		}
 		return patched;
 	}
 );
@@ -1726,84 +1845,298 @@ export type PresignUploadStatus = 'failed' | 'retrying';
 
 export type PresignUploadState = { status: PresignUploadStatus; expiresAt?: number };
 
-type PresignUploadRetry = {
+type PresignUploadSession = {
 	upload: PendingUpload;
 	attachments: UploadableAttachment[];
 	publicAttachments: ApiMessageAttachment[];
 	storeChannelId: string;
 	presignIngest: string[];
 	hasImageQr: () => boolean;
+	onFinalPatched?: (patched: IMessageSendPayload, imageQrInPatch: boolean) => Promise<void>;
+	uploadedKeys: Set<string>;
+	inFlightKeys: Set<string>;
+	failedKeys: Set<string>;
 	presignFinish?: string[];
-	uploadedKeys?: string[];
+	retrying: boolean;
+	finalized: boolean;
+	lastError?: unknown;
+	heartbeat?: ReturnType<typeof setInterval>;
+	releaseLock?: () => void;
+	patchChain: Promise<unknown>;
 };
 
-const presignUploadRetries = new Map<string, PresignUploadRetry>();
+const presignUploadRetries = new Map<string, PresignUploadSession>();
 
 const getPresignUploadRetryKey = (channelId: string, messageId: string) => `${channelId}:${messageId}`;
 
-const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, retry: PresignUploadRetry) => {
-	const channelId = retry.storeChannelId;
-	const { messageId } = retry.upload;
-	const expiresAt = retry.presignFinish ? undefined : retry.upload.createTimeSeconds * 1000 + PRESIGN_PUT_URL_TTL_MS;
+const enqueueSessionPatch = <T>(session: PresignUploadSession, run: () => Promise<T>): Promise<T> => {
+	const next = session.patchChain.then(run, run);
+	session.patchChain = next.catch(() => undefined);
+	return next;
+};
+
+const ensureSessionHeartbeat = (session: PresignUploadSession) => {
+	if (session.heartbeat) return;
+	session.heartbeat = setInterval(() => void updatePendingUpload(session.upload.messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
+};
+
+const stopSessionHeartbeat = (session: PresignUploadSession) => {
+	if (!session.heartbeat) return;
+	clearInterval(session.heartbeat);
+	session.heartbeat = undefined;
+};
+
+const releaseSessionLock = (session: PresignUploadSession) => {
+	const release = session.releaseLock;
+	session.releaseLock = undefined;
+	release?.();
+};
+
+const markPresignUploadFailed = (thunkAPI: GetThunkAPI<unknown>, session: PresignUploadSession) => {
+	const channelId = session.storeChannelId;
+	const { messageId } = session.upload;
+	const expiresAt = session.presignFinish ? undefined : session.upload.createTimeSeconds * 1000 + PRESIGN_PUT_URL_TTL_MS;
 	if (expiresAt !== undefined && Date.now() >= expiresAt) {
 		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
 		return;
 	}
-	presignUploadRetries.set(getPresignUploadRetryKey(channelId, messageId), retry);
+	presignUploadRetries.set(getPresignUploadRetryKey(channelId, messageId), session);
 	thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'failed', expiresAt }));
+};
+
+const runFinalSessionPatch = async (thunkAPI: GetThunkAPI<unknown>, session: PresignUploadSession): Promise<IMessageSendPayload | undefined> => {
+	const imageQrInPatch = session.hasImageQr();
+	try {
+		const patched = await enqueueSessionPatch(session, () =>
+			thunkAPI
+				.dispatch(
+					patchPendingUpload({
+						upload: session.upload,
+						presignFinish: session.presignFinish,
+						presignFailed: [],
+						imageQr: imageQrInPatch,
+						deletePending: true
+					})
+				)
+				.unwrap()
+		);
+		if (!patched) {
+			session.finalized = false;
+			markPresignUploadFailed(thunkAPI, session);
+			return undefined;
+		}
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId: session.storeChannelId, messageId: session.upload.messageId }));
+		await session.onFinalPatched?.(patched, imageQrInPatch);
+		return patched;
+	} catch {
+		session.finalized = false;
+		markPresignUploadFailed(thunkAPI, session);
+		return undefined;
+	} finally {
+		session.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
+		releaseSessionLock(session);
+	}
+};
+
+const finalizeSessionAllUploaded = async (
+	thunkAPI: GetThunkAPI<unknown>,
+	session: PresignUploadSession,
+	{ waitBeforePatch = true, awaitPatch = true }: { waitBeforePatch?: boolean; awaitPatch?: boolean } = {}
+): Promise<IMessageSendPayload | undefined> => {
+	if (session.finalized) return undefined;
+	session.finalized = true;
+	stopSessionHeartbeat(session);
+	if (!session.presignFinish) {
+		session.presignFinish = [...session.uploadedKeys];
+		void updatePendingUpload(session.upload.messageId, { presignFinish: session.presignFinish }).catch(() => undefined);
+	}
+	if (waitBeforePatch) {
+		session.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
+		thunkAPI.dispatch(
+			messagesActions.updateSendingMessageAttachments({
+				channelId: session.storeChannelId,
+				messageId: session.upload.messageId,
+				attachments: session.publicAttachments
+			})
+		);
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+	}
+	const patchPromise = runFinalSessionPatch(thunkAPI, session);
+	if (awaitPatch) {
+		return patchPromise;
+	}
+	void patchPromise;
+	return undefined;
+};
+
+const runSessionUploadBatch = async (
+	thunkAPI: GetThunkAPI<unknown>,
+	session: PresignUploadSession,
+	batchAttachments: UploadableAttachment[]
+): Promise<{ error?: unknown }> => {
+	const batchKeys = getUploadableKeys(batchAttachments);
+	const batchRemainingKeys = new Set<string>(batchKeys);
+	const batchFailedKeys = new Set<string>();
+	for (const key of batchKeys) {
+		session.failedKeys.delete(key);
+		session.inFlightKeys.add(key);
+	}
+	ensureSessionHeartbeat(session);
+	let batchSettled = false;
+
+	const handleLateSettlement = async () => {
+		if (session.inFlightKeys.size === 0) {
+			stopSessionHeartbeat(session);
+			if (session.retrying) return;
+			if (session.failedKeys.size === 0) {
+				await finalizeSessionAllUploaded(thunkAPI, session);
+				return;
+			}
+			const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
+			const presignFailed = [...session.failedKeys];
+			void deletePendingUpload(session.upload.messageId).catch(() => undefined);
+			void enqueueSessionPatch(session, () =>
+				thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending: true })).unwrap()
+			).finally(() => {
+				releaseSessionLock(session);
+				markPresignUploadFailed(thunkAPI, session);
+			});
+			return;
+		}
+		const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
+		const presignFailed = [...session.failedKeys];
+		void enqueueSessionPatch(session, () =>
+			thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending: false })).unwrap()
+		);
+		if (!session.retrying && session.failedKeys.size > 0) {
+			markPresignUploadFailed(thunkAPI, session);
+		}
+	};
+
+	try {
+		const newlyUploaded = await uploadAttachmentsToMinIO(batchAttachments, thunkAPI, {
+			onAttachmentUploaded: async (key) => {
+				batchRemainingKeys.delete(key);
+				session.inFlightKeys.delete(key);
+				session.failedKeys.delete(key);
+				session.uploadedKeys.add(key);
+				await updatePendingUpload(session.upload.messageId, { uploadedKeys: [...session.uploadedKeys] }).catch(() => undefined);
+				if (batchSettled) {
+					await handleLateSettlement();
+				}
+			},
+			onAttachmentFailed: async (key, error) => {
+				batchRemainingKeys.delete(key);
+				batchFailedKeys.add(key);
+				session.inFlightKeys.delete(key);
+				session.failedKeys.add(key);
+				session.lastError = error;
+				if (batchSettled) {
+					await handleLateSettlement();
+				}
+			},
+			shouldClearProgress: (key) => !session.inFlightKeys.has(key)
+		});
+		batchSettled = true;
+		for (const key of newlyUploaded) {
+			if (key) {
+				batchRemainingKeys.delete(key);
+				session.inFlightKeys.delete(key);
+				session.failedKeys.delete(key);
+				session.uploadedKeys.add(key);
+			}
+		}
+		for (const key of batchRemainingKeys) {
+			session.inFlightKeys.delete(key);
+			session.failedKeys.delete(key);
+			session.uploadedKeys.add(key);
+		}
+		batchRemainingKeys.clear();
+		if (session.inFlightKeys.size === 0) {
+			stopSessionHeartbeat(session);
+		}
+		return session.failedKeys.size > 0 ? { error: session.lastError ?? new Error('Upload failed') } : {};
+	} catch (error) {
+		batchSettled = true;
+		session.lastError = error;
+		if (batchFailedKeys.size === 0) {
+			for (const key of batchRemainingKeys) {
+				session.inFlightKeys.delete(key);
+				session.failedKeys.add(key);
+			}
+			batchRemainingKeys.clear();
+		}
+		if (session.inFlightKeys.size === 0) {
+			stopSessionHeartbeat(session);
+		}
+		return { error };
+	}
 };
 
 export const retryPresignUpload = createAsyncThunk(
 	'messages/retryPresignUpload',
 	async ({ channelId, messageId }: { channelId: string; messageId: string }, thunkAPI): Promise<IMessageSendPayload> => {
 		const retryKey = getPresignUploadRetryKey(channelId, messageId);
-		const retry = presignUploadRetries.get(retryKey);
-		if (!retry) {
+		const session = presignUploadRetries.get(retryKey);
+		if (!session) {
 			throw new Error('Upload retry is not available for this message');
 		}
 		presignUploadRetries.delete(retryKey);
 		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId, status: 'retrying' }));
-		const release = await holdPendingUploadLock(messageId);
-		let presignFinish = retry.presignFinish;
-		const uploadedKeys = new Set<string>(retry.uploadedKeys ?? []);
+		session.retrying = true;
+		if (!session.releaseLock) {
+			session.releaseLock = await holdPendingUploadLock(messageId);
+		}
+		let result: { error?: unknown } | undefined;
 		try {
-			if (!presignFinish) {
-				try {
-					presignFinish = await runPendingAttachmentUploads(thunkAPI, { messageId, attachments: retry.attachments, uploadedKeys });
-				} catch (error) {
-					const finishedSoFar = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
-					await thunkAPI.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish: finishedSoFar }));
-					throw error;
+			if (session.presignFinish) {
+				const patched = await finalizeSessionAllUploaded(thunkAPI, session, { waitBeforePatch: false, awaitPatch: true });
+				if (!patched) {
+					throw new Error('Presign patch failed');
 				}
-				retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
-				thunkAPI.dispatch(
-					messagesActions.updateSendingMessageAttachments({
-						channelId: retry.storeChannelId,
-						messageId,
-						attachments: retry.publicAttachments
-					})
-				);
-				await new Promise((resolve) => setTimeout(resolve, 1000));
+				return patched;
 			}
-			const patched = await thunkAPI
-				.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish, imageQr: retry.hasImageQr() }))
-				.unwrap();
+			const toRetry = filterUnfinishedAttachments(session.attachments, session.uploadedKeys, session.inFlightKeys);
+			if (toRetry.length > 0) {
+				result = await runSessionUploadBatch(thunkAPI, session, toRetry);
+			}
+		} finally {
+			session.retrying = false;
+		}
+		if (result?.error || session.failedKeys.size > 0) {
+			const hasInFlight = session.inFlightKeys.size > 0;
+			const presignFinish = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
+			const presignFailed = [...session.failedKeys];
+			if (!hasInFlight) {
+				await deletePendingUpload(messageId).catch(() => undefined);
+			}
+			try {
+				await enqueueSessionPatch(session, () =>
+					thunkAPI
+						.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed, deletePending: !hasInFlight }))
+						.unwrap()
+				);
+			} finally {
+				if (!hasInFlight) {
+					releaseSessionLock(session);
+				}
+				markPresignUploadFailed(thunkAPI, session);
+			}
+			throw result?.error ?? session.lastError ?? new Error('Upload failed');
+		}
+		if (session.inFlightKeys.size === 0) {
+			const patched = await finalizeSessionAllUploaded(thunkAPI, session, { waitBeforePatch: true, awaitPatch: true });
 			if (!patched) {
 				throw new Error('Presign patch failed');
 			}
-			thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
 			return patched;
-		} catch (error) {
-			markPresignUploadFailed(thunkAPI, {
-				...retry,
-				presignFinish,
-				uploadedKeys: uploadedKeys.size > 0 ? [...uploadedKeys] : undefined
-			});
-			throw error;
-		} finally {
-			retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
-			release?.();
 		}
+		const presignFinish = [...session.uploadedKeys];
+		thunkAPI.dispatch(messagesActions.setPresignUploadStatus({ channelId, messageId }));
+		const patched = await enqueueSessionPatch(session, () =>
+			thunkAPI.dispatch(patchPendingUpload({ upload: session.upload, presignFinish, presignFailed: [], deletePending: false })).unwrap()
+		);
+		return patched ?? { ...session.upload.content, presign_finish: presignFinish };
 	}
 );
 
@@ -1841,9 +2174,7 @@ export const resumePendingUploads = createAsyncThunk('messages/resumePendingUplo
 				const resumable =
 					Date.now() - upload.aliveAt < PRESIGN_PENDING_MAX_AGE_SEC * 1000 && remaining.every((attachment) => attachment._sourceFile);
 				if (!presignFinish && remaining.length > 0 && resumable) {
-					presignFinish = await runPendingAttachmentUploads(thunkAPI, { messageId, attachments: remaining, uploadedKeys }).catch(
-						() => undefined
-					);
+					presignFinish = await runResumedAttachmentUploads(thunkAPI, { upload, attachments: remaining, uploadedKeys });
 					if (presignFinish) await new Promise((resolve) => setTimeout(resolve, 1000));
 				}
 				if (!presignFinish && uploadedKeys.size > 0) presignFinish = [...uploadedKeys];
@@ -2426,63 +2757,71 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					attachments.map((attachment) => getPreSendSourceFile(attachment))
 				).catch(() => undefined);
 				const releaseUpload = await holdPendingUploadLock(pendingUpload.messageId);
-				const uploadRetry: PresignUploadRetry = {
+				const session: PresignUploadSession = {
 					upload: pendingUpload,
 					attachments,
 					publicAttachments: attachmentsMessage,
 					storeChannelId,
 					presignIngest,
-					hasImageQr: () => imageQrScan.hasFound()
+					hasImageQr: () => imageQrScan.hasFound(),
+					onFinalPatched: async (patched, imageQrInPatch) => {
+						const contentAfterImageQr = imageQrInPatch ? patched : ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
+						if (lateOgpPreviewPromise) {
+							const preview = await lateOgpPreviewPromise;
+							await attachLateOgpEmbed(pendingUpload.messageId, preview, contentAfterImageQr);
+						}
+					},
+					uploadedKeys: new Set<string>(),
+					inFlightKeys: new Set<string>(),
+					failedKeys: new Set<string>(),
+					retrying: false,
+					finalized: false,
+					releaseLock: releaseUpload,
+					patchChain: Promise.resolve()
 				};
-				const uploadedKeys = new Set<string>();
-				try {
-					const presign_finish = await runPendingAttachmentUploads(thunkAPI, {
-						messageId: pendingUpload.messageId,
-						attachments,
-						uploadedKeys
-					});
-					presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
-
-					thunkAPI.dispatch(
-						messagesActions.updateSendingMessageAttachments({
-							channelId: storeChannelId,
-							messageId: messageResult.message_id,
-							attachments: attachmentsMessage
-						})
-					);
-					await new Promise((resolve) => setTimeout(resolve, 1000));
-					const imageQrInPatch = imageQrScan.hasFound();
+				const result = await runSessionUploadBatch(thunkAPI, session, attachments);
+				if (!result.error && session.inFlightKeys.size === 0 && session.failedKeys.size === 0) {
 					// This patch is what stops every receiver showing "uploading". It used
 					// to be dispatched once and never checked: one failed request and the
 					// row stayed stuck for everyone until a reload.
-					void thunkAPI
-						.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: presign_finish, imageQr: imageQrInPatch }))
-						.unwrap()
-						.then(async (patched) => {
-							if (!patched) {
-								markPresignUploadFailed(thunkAPI, { ...uploadRetry, presignFinish: presign_finish });
-								return;
-							}
-							const contentAfterImageQr = imageQrInPatch
-								? patched
-								: ((await syncLateImageQr(pendingUpload.messageId, patched)) ?? patched);
-							if (lateOgpPreviewPromise) {
-								const preview = await lateOgpPreviewPromise;
-								await attachLateOgpEmbed(pendingUpload.messageId, preview, contentAfterImageQr);
-							}
-						})
-						.catch(() => undefined)
-						.finally(() => {
-							presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
-							releaseUpload?.();
+					await finalizeSessionAllUploaded(thunkAPI, session, { waitBeforePatch: true, awaitPatch: false });
+				} else {
+					console.error('error: ', result.error);
+					const hasInFlight = session.inFlightKeys.size > 0;
+					const finishedSoFar = session.uploadedKeys.size > 0 ? [...session.uploadedKeys] : undefined;
+					const failedSoFar = [...session.failedKeys];
+					if (hasInFlight) {
+						markPresignUploadFailed(thunkAPI, session);
+						void enqueueSessionPatch(session, () =>
+							thunkAPI
+								.dispatch(
+									patchPendingUpload({
+										upload: pendingUpload,
+										presignFinish: finishedSoFar,
+										presignFailed: failedSoFar,
+										deletePending: false
+									})
+								)
+								.unwrap()
+						);
+					} else {
+						void deletePendingUpload(pendingUpload.messageId).catch(() => undefined);
+						void enqueueSessionPatch(session, () =>
+							thunkAPI
+								.dispatch(
+									patchPendingUpload({
+										upload: pendingUpload,
+										presignFinish: finishedSoFar,
+										presignFailed: failedSoFar,
+										deletePending: true
+									})
+								)
+								.unwrap()
+						).finally(() => {
+							releaseSessionLock(session);
+							markPresignUploadFailed(thunkAPI, session);
 						});
-				} catch (error) {
-					console.error('error: ', error);
-					const finishedSoFar = uploadedKeys.size > 0 ? [...uploadedKeys] : undefined;
-					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: finishedSoFar })).finally(() => {
-						releaseUpload?.();
-						markPresignUploadFailed(thunkAPI, { ...uploadRetry, uploadedKeys: finishedSoFar });
-					});
+					}
 				}
 			}
 			return true;

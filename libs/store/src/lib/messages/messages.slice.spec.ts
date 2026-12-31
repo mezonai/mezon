@@ -1403,6 +1403,257 @@ describe('an attachment upload that fails after its message was posted', () => {
 		});
 		expect(status(store)).toBeUndefined();
 	});
+
+	it('reports a failed small file immediately while a large sibling keeps uploading, and finalizes after retrying only the small file', async () => {
+		jest.useFakeTimers();
+		try {
+			const big = {
+				...prepared,
+				filename: 'big.zip',
+				filetype: 'application/zip',
+				size: 500 * 1024 * 1024,
+				uploadName: '0000000000031031/1846031000000002011_big.zip',
+				uploadPath: 'https://upload.example/big'
+			};
+			const small = {
+				...prepared,
+				filename: 'small.txt',
+				filetype: 'text/plain',
+				size: 1024,
+				uploadName: '0000000000031031/1846031000000002012_small.txt',
+				uploadPath: 'https://upload.example/small'
+			};
+			const bigKey = '1846031000000002011_big';
+			const smallKey = '1846031000000002012_small';
+			let capturedOnUploaded: ((key: string) => void | Promise<void>) | undefined;
+
+			jest.mocked(generatePathAttachments).mockResolvedValue([big, small]);
+			jest.mocked(getWebUploadedAttachments)
+				.mockImplementationOnce(async ({ onProgress, onAttachmentUploaded, onAttachmentFailed }) => {
+					capturedOnUploaded = onAttachmentUploaded;
+					onProgress?.(bigKey, 0.2);
+					onProgress?.(smallKey, 0.5);
+					await onAttachmentFailed?.(smallKey, new Error('small failed'));
+					throw new Error('small failed');
+				})
+				.mockImplementationOnce(async ({ onAttachmentUploaded }) => {
+					await onAttachmentUploaded?.(smallKey);
+					return [smallKey];
+				});
+
+			const { store, client } = setup();
+			await store
+				.dispatch(
+					sendMessage({
+						...payload,
+						attachments: [
+							{ ...attachment, filename: 'big.zip', filetype: 'application/zip', size: 500 * 1024 * 1024 },
+							{ ...attachment, filename: 'small.txt', filetype: 'text/plain', size: 1024 }
+						]
+					})
+				)
+				.unwrap();
+			await jest.advanceTimersByTimeAsync(0);
+
+			expect(status(store)).toBe('failed');
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				presign_finish: [],
+				presign_failed: [smallKey]
+			});
+			expect(selectAttachmentUploadProgress(store.getState() as any, bigKey)).toBe(0.2);
+			expect(selectAttachmentUploadProgress(store.getState() as any, smallKey)).toBeUndefined();
+			expect(deletePendingUpload).not.toHaveBeenCalled();
+
+			const retryResult = await store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+			expect(jest.mocked(getWebUploadedAttachments).mock.calls[1][0].attachments).toEqual([small]);
+			expect(retryResult).toEqual({ presign_finish: [smallKey] });
+			expect(status(store)).toBeUndefined();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({
+				presign_finish: [smallKey]
+			});
+			expect(selectAttachmentUploadProgress(store.getState() as any, bigKey)).toBe(0.2);
+			expect(deletePendingUpload).not.toHaveBeenCalled();
+
+			const bigFinished = capturedOnUploaded?.(bigKey);
+			await jest.advanceTimersByTimeAsync(1_000);
+			await bigFinished;
+
+			expect(updatePendingUpload).toHaveBeenCalledWith('900', { uploadedKeys: [smallKey] });
+			expect(updatePendingUpload).toHaveBeenCalledWith('900', { uploadedKeys: [smallKey, bigKey] });
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[2][6])).toEqual({
+				presign_finish: [smallKey, bigKey]
+			});
+			expect(selectAttachmentUploadProgress(store.getState() as any, bigKey)).toBeUndefined();
+			expect(deletePendingUpload).toHaveBeenCalledWith('900');
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('patches the background sibling as finished while keeping Retry scoped to the failed file when retried later', async () => {
+		jest.useFakeTimers();
+		try {
+			const big = {
+				...prepared,
+				filename: 'big.zip',
+				filetype: 'application/zip',
+				size: 500 * 1024 * 1024,
+				uploadName: '0000000000031031/1846031000000002021_big.zip',
+				uploadPath: 'https://upload.example/big'
+			};
+			const small = {
+				...prepared,
+				filename: 'small.txt',
+				filetype: 'text/plain',
+				size: 1024,
+				uploadName: '0000000000031031/1846031000000002022_small.txt',
+				uploadPath: 'https://upload.example/small'
+			};
+			const bigKey = '1846031000000002021_big';
+			const smallKey = '1846031000000002022_small';
+			let capturedOnUploaded: ((key: string) => void | Promise<void>) | undefined;
+
+			jest.mocked(generatePathAttachments).mockResolvedValue([big, small]);
+			jest.mocked(getWebUploadedAttachments)
+				.mockImplementationOnce(async ({ onProgress, onAttachmentUploaded, onAttachmentFailed }) => {
+					capturedOnUploaded = onAttachmentUploaded;
+					onProgress?.(bigKey, 0.4);
+					await onAttachmentFailed?.(smallKey, new Error('small failed'));
+					throw new Error('small failed');
+				})
+				.mockImplementationOnce(async ({ onAttachmentUploaded }) => {
+					await onAttachmentUploaded?.(smallKey);
+					return [smallKey];
+				});
+
+			const { store, client } = setup();
+			await store
+				.dispatch(
+					sendMessage({
+						...payload,
+						attachments: [
+							{ ...attachment, filename: 'big.zip', filetype: 'application/zip', size: 500 * 1024 * 1024 },
+							{ ...attachment, filename: 'small.txt', filetype: 'text/plain', size: 1024 }
+						]
+					})
+				)
+				.unwrap();
+			await jest.advanceTimersByTimeAsync(0);
+
+			expect(status(store)).toBe('failed');
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+				presign_finish: [],
+				presign_failed: [smallKey]
+			});
+			expect(deletePendingUpload).not.toHaveBeenCalled();
+
+			await capturedOnUploaded?.(bigKey);
+			await jest.advanceTimersByTimeAsync(0);
+
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({
+				presign_finish: [bigKey],
+				presign_failed: [smallKey]
+			});
+			expect(deletePendingUpload).toHaveBeenCalledWith('900');
+			expect(status(store)).toBe('failed');
+
+			const retryPromise = store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+			await jest.advanceTimersByTimeAsync(1_000);
+			await retryPromise;
+
+			expect(jest.mocked(getWebUploadedAttachments).mock.calls[1][0].attachments).toEqual([small]);
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[2][6])).toEqual({
+				presign_finish: [bigKey, smallKey]
+			});
+			expect(status(store)).toBeUndefined();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('re-offers Retry for a background sibling that fails after the earlier failed file succeeded on retry', async () => {
+		jest.useFakeTimers();
+		try {
+			const big = {
+				...prepared,
+				filename: 'big.zip',
+				filetype: 'application/zip',
+				size: 500 * 1024 * 1024,
+				uploadName: '0000000000031031/1846031000000002031_big.zip',
+				uploadPath: 'https://upload.example/big'
+			};
+			const small = {
+				...prepared,
+				filename: 'small.txt',
+				filetype: 'text/plain',
+				size: 1024,
+				uploadName: '0000000000031031/1846031000000002032_small.txt',
+				uploadPath: 'https://upload.example/small'
+			};
+			const bigKey = '1846031000000002031_big';
+			const smallKey = '1846031000000002032_small';
+			let capturedOnFailed: ((key: string, error: unknown) => void | Promise<void>) | undefined;
+
+			jest.mocked(generatePathAttachments).mockResolvedValue([big, small]);
+			jest.mocked(getWebUploadedAttachments)
+				.mockImplementationOnce(async ({ onProgress, onAttachmentFailed }) => {
+					capturedOnFailed = onAttachmentFailed;
+					onProgress?.(bigKey, 0.3);
+					await onAttachmentFailed?.(smallKey, new Error('small failed'));
+					throw new Error('small failed');
+				})
+				.mockImplementationOnce(async ({ onAttachmentUploaded }) => {
+					await onAttachmentUploaded?.(smallKey);
+					return [smallKey];
+				})
+				.mockImplementationOnce(async ({ onAttachmentUploaded }) => {
+					await onAttachmentUploaded?.(bigKey);
+					return [bigKey];
+				});
+
+			const { store, client } = setup();
+			await store
+				.dispatch(
+					sendMessage({
+						...payload,
+						attachments: [
+							{ ...attachment, filename: 'big.zip', filetype: 'application/zip', size: 500 * 1024 * 1024 },
+							{ ...attachment, filename: 'small.txt', filetype: 'text/plain', size: 1024 }
+						]
+					})
+				)
+				.unwrap();
+			await jest.advanceTimersByTimeAsync(0);
+
+			await store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+			expect(status(store)).toBeUndefined();
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({
+				presign_finish: [smallKey]
+			});
+
+			await capturedOnFailed?.(bigKey, new Error('big failed'));
+			await jest.advanceTimersByTimeAsync(0);
+
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[2][6])).toEqual({
+				presign_finish: [smallKey],
+				presign_failed: [bigKey]
+			});
+			expect(deletePendingUpload).toHaveBeenCalledWith('900');
+			expect(status(store)).toBe('failed');
+
+			const retryPromise = store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+			await jest.advanceTimersByTimeAsync(1_000);
+			await retryPromise;
+
+			expect(jest.mocked(getWebUploadedAttachments).mock.calls[2][0].attachments).toEqual([big]);
+			expect(JSON.parse(client.updateChannelMessage.mock.calls[3][6])).toEqual({
+				presign_finish: [smallKey, bigKey]
+			});
+			expect(status(store)).toBeUndefined();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
 });
 
 it.each([undefined, 'topic'])('retains the video poster through metadata, ACK and upload completion in %s', async (topicId) => {

@@ -48,12 +48,12 @@ it('frees the upload worker once an ingest video is sent, so later uploads do no
 	]);
 });
 
-it('reports finished attachments and waits for siblings to settle when another upload fails first', async () => {
+it('rejects immediately when an attachment fails, calls onAttachmentFailed, and lets siblings finish', async () => {
 	const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 	let finishFirst = () => undefined as void;
 	const firstDone = new Promise<void>((resolve) => (finishFirst = resolve));
-	let settled = false;
 	const uploadedKeys: string[] = [];
+	const failedKeys: string[] = [];
 
 	jest.mocked(putAttachmentFile).mockImplementation(async (prepared) => {
 		if (prepared.filename === 'first.zip') {
@@ -67,17 +67,49 @@ it('reports finished attachments and waits for siblings to settle when another u
 		attachments: [attachment('first.zip', 'application/zip'), attachment('second.zip', 'application/zip')],
 		onAttachmentUploaded: (key) => {
 			uploadedKeys.push(key);
+		},
+		onAttachmentFailed: (key) => {
+			failedKeys.push(key);
 		}
-	}).finally(() => {
-		settled = true;
 	});
 
-	await new Promise(setImmediate);
-	expect(settled).toBe(false);
+	await expect(upload).rejects.toThrow('second failed');
+	expect(failedKeys).toEqual(['1846031000000002001_second']);
 	expect(uploadedKeys).toEqual([]);
 
 	finishFirst();
-	await expect(upload).rejects.toThrow('second failed');
+	await new Promise(setImmediate);
 	expect(uploadedKeys).toEqual(['1846031000000002001_first']);
+	errorSpy.mockRestore();
+});
+
+it('invokes onAttachmentFailed for a slow sibling that also fails after an earlier rejection', async () => {
+	const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+	let failFirst = (_error: Error) => undefined as void;
+	const firstDone = new Promise<boolean>((_resolve, reject) => {
+		failFirst = reject;
+	});
+	const failedKeys: string[] = [];
+
+	jest.mocked(putAttachmentFile).mockImplementation(async (prepared) => {
+		if (prepared.filename === 'first.zip') {
+			return firstDone;
+		}
+		throw new Error('second failed');
+	});
+
+	const upload = getWebUploadedAttachments({
+		attachments: [attachment('first.zip', 'application/zip'), attachment('second.zip', 'application/zip')],
+		onAttachmentFailed: (key) => {
+			failedKeys.push(key);
+		}
+	});
+
+	await expect(upload).rejects.toThrow('second failed');
+	expect(failedKeys).toEqual(['1846031000000002001_second']);
+
+	failFirst(new Error('first failed'));
+	await new Promise(setImmediate);
+	expect(failedKeys).toEqual(['1846031000000002001_second', '1846031000000002001_first']);
 	errorSpy.mockRestore();
 });
