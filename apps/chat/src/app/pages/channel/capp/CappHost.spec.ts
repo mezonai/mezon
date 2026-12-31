@@ -1709,6 +1709,13 @@ describe('mezon-capp Web host protocol', () => {
 		const stageEarlyScript = buildWebViewStageSrcDoc('<script>evil()</script><head><title>x</title></head><body>ok</body>', csp);
 		expect(stageEarlyScript.indexOf('Content-Security-Policy')).toBeLessThan(stageEarlyScript.indexOf('<script>'));
 
+		const stageAttrSpoof = buildWebViewStageSrcDoc("<html a='><head>'><body><script>evil()</script></body></html>", csp);
+		expect(stageAttrSpoof.startsWith('<!doctype html><head><meta http-equiv="Content-Security-Policy"')).toBe(true);
+		expect(stageAttrSpoof.indexOf('Content-Security-Policy')).toBeLessThan(stageAttrSpoof.indexOf("<html a='><head>'>"));
+
+		const stageCommentHead = buildWebViewStageSrcDoc('<!-- <head> --><script>evil()</script>', csp);
+		expect(stageCommentHead.indexOf('Content-Security-Policy')).toBeLessThan(stageCommentHead.indexOf('<!-- <head> -->'));
+
 		expect(resolveRetainedSandboxBootstrapUrl('null')).toBe('/assets/capp-sandbox-bootstrap.js');
 		expect(() => validateBundleFetchUrl('http://cdn.mezon.ai/app.mza')).toThrow(/https/);
 		expect(() => validateBundleFetchUrl('https://127.0.0.1/app.mza')).toThrow(/SSRF/);
@@ -2223,12 +2230,17 @@ describe('mezon-capp Web host protocol', () => {
 			expect(createdAudios[0]!.remove).toHaveBeenCalledTimes(1);
 			ctrl.dispose();
 
-			// #8: Reject JWT with mismatched room, missing room, or malformed claims; accept exact 'capp:app-v:m1'
-			const mismatchedRoomToken = `h.${Buffer.from(JSON.stringify({ room: 'other-room' })).toString('base64url')}.s`;
+			// Reject JWT with missing/empty room, channelId match, or malformed claims; accept numeric hashed room & scoped room
+			const emptyRoomToken = `h.${Buffer.from(JSON.stringify({ room: '   ' })).toString('base64url')}.s`;
 			const missingRoomToken = `h.${Buffer.from(JSON.stringify({ sub: 'u1' })).toString('base64url')}.s`;
 			const malformedJwt = 'h.not-valid-json!.s';
 			const exactRoomToken = `h.${Buffer.from(JSON.stringify({ room: 'capp:app-v:m1' })).toString('base64url')}.s`;
-			for (const badToken of [mismatchedRoomToken, missingRoomToken, malformedJwt]) {
+			const hashedNumRoomToken = `h.${Buffer.from(JSON.stringify({ room: 9876543210123 })).toString('base64url')}.s`;
+			const largeHashRawPayload = '{"room":1840662021050208999,"sub":"u1"}';
+			const largeHashedRoomToken = `h.${Buffer.from(largeHashRawPayload).toString('base64url')}.s`;
+			const sameChannelNumericToken = `h.${Buffer.from('{"room":1840662021050208256}').toString('base64url')}.s`;
+
+			for (const badToken of [emptyRoomToken, missingRoomToken, malformedJwt]) {
 				const badJwtCtrl = new CappPrivateVoiceController({
 					appId: 'app-v',
 					channelId: 'ch-main',
@@ -2237,21 +2249,47 @@ describe('mezon-capp Web host protocol', () => {
 					requestMeetToken: async () => ({ token: badToken, url: '' })
 				});
 				await expect(badJwtCtrl.join({ roomKey: 'm1', audio: false, video: false })).rejects.toThrow(
-					/Private Capp voice token must be scoped to the requested Capp room/
+					/Private Capp voice token must be scoped to an isolated Capp room/
 				);
 				badJwtCtrl.dispose();
 			}
-			const exactJwtCtrl = new CappPrivateVoiceController({
+			const sameChannelCtrl = new CappPrivateVoiceController({
 				appId: 'app-v',
-				channelId: 'ch-main',
+				channelId: '1840662021050208256',
 				userId: 'u1',
 				displayName: 'Alice',
-				requestMeetToken: async () => ({ token: exactRoomToken, url: '' })
+				requestMeetToken: async () => ({ token: sameChannelNumericToken, url: '' })
 			});
-			const exactSnap = await exactJwtCtrl.join({ roomKey: 'm1', audio: false, video: false });
-			expect(exactSnap.state).toBe('connected');
-			expect(exactSnap.roomKey).toBe('m1');
-			exactJwtCtrl.dispose();
+			await expect(sameChannelCtrl.join({ roomKey: 'm1', audio: false, video: false })).rejects.toThrow(
+				/Private Capp voice token must be scoped to an isolated Capp room/
+			);
+			sameChannelCtrl.dispose();
+
+			for (const [label, tok, expectedJoinRoom] of [
+				['string scoped', exactRoomToken, 'capp:app-v:m1'],
+				['numeric hash', hashedNumRoomToken, 9876543210123],
+				['19-digit hash', largeHashedRoomToken, '1840662021050208999']
+			] as const) {
+				const okCtrl = new CappPrivateVoiceController({
+					appId: 'app-v',
+					channelId: label === '19-digit hash' ? '1840662021050208256' : 'ch-main',
+					userId: 'u1',
+					displayName: 'Alice',
+					requestMeetToken: async () => ({ token: tok, url: 'wss://sfu.example.com' })
+				});
+				const okJoin = okCtrl.join({ roomKey: 'm1', audio: false, video: false });
+				await new Promise((r) => setTimeout(r, 10));
+				const wsOk = mockSockets[mockSockets.length - 1]!;
+				const joinMsg = JSON.parse(wsOk.sent[0] ?? '{}') as { type?: string; room?: unknown };
+				expect(joinMsg.type).toBe('join');
+				expect(joinMsg.room).toBe(expectedJoinRoom);
+				wsOk.onmessage?.({ data: JSON.stringify({ type: 'joined', peer_id: 'p-self' }) });
+				wsOk.onmessage?.({ data: JSON.stringify({ type: 'room_snapshot', self_peer_id: 'p-self', members: [] }) });
+				const snap = await okJoin;
+				expect(snap.state).toBe('connected');
+				expect(snap.roomKey).toBe('m1');
+				okCtrl.dispose();
+			}
 
 			// #9: leave() / dispose() during pending setCameraEnabled(true) & setScreenShareEnabled(true) stops tracks and rejects
 			let resolveCamGum!: (s: MediaStream) => void;

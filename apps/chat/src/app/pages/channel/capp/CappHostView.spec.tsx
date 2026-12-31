@@ -1290,6 +1290,262 @@ describe('CappHostView', () => {
 		unmount();
 	});
 
+	it('re-prompts per device when microphone or camera is turned on after a listen-only join', async () => {
+		const mza = makeTestMza('console.log("voice-listen-only");', 0, { sfu_voice_room: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		let snap = {
+			state: 'disconnected' as 'disconnected' | 'connecting' | 'connected',
+			roomKey: null as string | null,
+			localMicEnabled: false,
+			localCameraEnabled: false,
+			localScreenEnabled: false,
+			participants: [] as Array<{
+				participantScopedId: string;
+				displayName: string;
+				micEnabled: boolean;
+				cameraEnabled: boolean;
+				screenEnabled: boolean;
+			}>
+		};
+		const listeners = new Set<() => void>();
+		const notify = () => listeners.forEach((fn) => fn());
+		const mockBridge = {
+			join: jest.fn(async ({ roomKey, audio, video }: { roomKey: string; audio: boolean; video: boolean }) => {
+				snap = { ...snap, state: 'connected', roomKey, localMicEnabled: audio, localCameraEnabled: video };
+				notify();
+				return { ...snap };
+			}),
+			leave: jest.fn(async () => {
+				snap = { ...snap, state: 'disconnected', roomKey: null, localMicEnabled: false, localCameraEnabled: false };
+				notify();
+				return { ...snap };
+			}),
+			setMicrophoneEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localMicEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setCameraEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localCameraEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setScreenShareEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localScreenEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			getSnapshot: () => ({ ...snap }),
+			getRemoteVideoState: () => ({ callActive: false, roomId: null, entries: [] }),
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => {
+					listeners.delete(listener);
+				};
+			},
+			dispose: jest.fn()
+		};
+
+		const { container, unmount } = render(
+			<CappHostView
+				appChannel={{ app_id: 'app-voice', channel_id: 'ch-chess' }}
+				bundleUrl="https://cdn.mezon.ai/apps/chess.mza"
+				voiceBridge={mockBridge}
+			/>
+		);
+
+		const iframe = await waitFor(() => {
+			const el = container.querySelector('iframe');
+			expect(el).not.toBeNull();
+			return el as HTMLIFrameElement;
+		});
+
+		const sent: Array<{ type: string; payload: Uint8Array }> = [];
+		const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
+		Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+		act(() => {
+			window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+		});
+		await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+		// Commit a clickable button for real gesture tokens
+		const enc = new TextEncoder();
+		const lbl = enc.encode('Click');
+		const strStart = 24 + 17 + 13 + 18;
+		const fixedBuf = new Uint8Array(strStart + 8 + lbl.byteLength);
+		const fv = new DataView(fixedBuf.buffer);
+		fv.setUint32(0, COMMIT_MAGIC, true);
+		fv.setUint16(4, PROTOCOL_VERSION, true);
+		fv.setUint16(6, 1, true);
+		fv.setUint32(8, 1, true);
+		fv.setUint32(12, 0, true);
+		fv.setUint32(16, strStart, true);
+		fv.setUint32(20, 3, true);
+		let fp = 24;
+		fixedBuf[fp] = Opcode.CREATE_NODE;
+		fv.setUint16(fp + 1, 14, true);
+		fv.setUint32(fp + 3, 20, true);
+		fv.setUint16(fp + 7, 11, true);
+		fv.setUint32(fp + 9, 0, true);
+		fv.setUint32(fp + 13, 0, true);
+		fp += 17;
+		fixedBuf[fp] = 0x07;
+		fv.setUint16(fp + 1, 10, true);
+		fv.setUint32(fp + 3, 20, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint32(fp + 9, 1, true);
+		fp += 13;
+		fixedBuf[fp] = Opcode.PATCH_PROPS;
+		fv.setUint16(fp + 1, 15, true);
+		fv.setUint32(fp + 3, 20, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint16(fp + 9, 30, true);
+		fixedBuf[fp + 11] = TypeTag.STRING_REF;
+		fv.setUint16(fp + 12, 4, true);
+		fv.setUint32(fp + 14, 0, true);
+		fv.setUint32(strStart, 1, true);
+		fv.setUint32(strStart + 4, lbl.byteLength, true);
+		fixedBuf.set(lbl, strStart + 8);
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
+			);
+		});
+		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
+		const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+		const nextGesture = async () => {
+			await act(async () => {
+				btn.click();
+			});
+			const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+			return new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+		};
+		const expectCapRes = async (reqId: number) => {
+			await waitFor(() => {
+				expect(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)).toBeDefined();
+			});
+			return decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)!.payload);
+		};
+
+		// 1. Join listen-only -> Allow
+		const g1 = await nextGesture();
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: {
+						type: 'mezon:capp:cap-call',
+						payload: encodeCapCall(61, CapId.MEDIA, 5, { roomKey: 'listen-1', audio: false, video: false }, g1)
+					}
+				})
+			);
+		});
+		const joinDlg = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
+		expect(joinDlg.textContent).toContain('Listen only');
+		await act(async () => {
+			(container.querySelector('[data-testid="capp-private-voice-consent-allow"]') as HTMLButtonElement).click();
+		});
+		expect((await expectCapRes(61)).status).toBe(CapStatus.OK);
+		expect(mockBridge.join).toHaveBeenCalledWith({ roomKey: 'listen-1', audio: false, video: false });
+
+		// 2. First setMicrophoneEnabled(true) prompts again; Cancel declines without toggling mic
+		const g2 = await nextGesture();
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(62, CapId.MEDIA, 7, { enabled: true }, g2) }
+				})
+			);
+		});
+		const micDlg1 = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
+		expect(micDlg1.textContent).toContain('Enable Microphone?');
+		await act(async () => {
+			(container.querySelector('[data-testid="capp-private-voice-consent-cancel"]') as HTMLButtonElement).click();
+		});
+		expect((await expectCapRes(62)).status).toBe(CapStatus.PERMISSION_DENIED);
+		expect(mockBridge.setMicrophoneEnabled).not.toHaveBeenCalled();
+
+		// 3. Allow Microphone -> succeeds; later disable + re-enable succeeds without re-prompting
+		const g3 = await nextGesture();
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(63, CapId.MEDIA, 7, { enabled: true }, g3) }
+				})
+			);
+		});
+		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+		await act(async () => {
+			(container.querySelector('[data-testid="capp-private-voice-consent-allow"]') as HTMLButtonElement).click();
+		});
+		expect((await expectCapRes(63)).status).toBe(CapStatus.OK);
+		expect(mockBridge.setMicrophoneEnabled).toHaveBeenCalledTimes(1);
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(64, CapId.MEDIA, 7, { enabled: false }, 0n) }
+				})
+			);
+		});
+		expect((await expectCapRes(64)).status).toBe(CapStatus.OK);
+		const g4 = await nextGesture();
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(65, CapId.MEDIA, 7, { enabled: true }, g4) }
+				})
+			);
+		});
+		expect((await expectCapRes(65)).status).toBe(CapStatus.OK);
+		expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+
+		// 4. First setCameraEnabled(true) still prompts even though microphone was approved
+		const g5 = await nextGesture();
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(66, CapId.MEDIA, 8, { enabled: true }, g5) }
+				})
+			);
+		});
+		const camDlg = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
+		expect(camDlg.textContent).toContain('Enable Camera?');
+		expect(mockBridge.setCameraEnabled).not.toHaveBeenCalled();
+		await act(async () => {
+			(container.querySelector('[data-testid="capp-private-voice-consent-cancel"]') as HTMLButtonElement).click();
+		});
+		expect((await expectCapRes(66)).status).toBe(CapStatus.PERMISSION_DENIED);
+
+		const g6 = await nextGesture();
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(67, CapId.MEDIA, 8, { enabled: true }, g6) }
+				})
+			);
+		});
+		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+		await act(async () => {
+			(container.querySelector('[data-testid="capp-private-voice-consent-allow"]') as HTMLButtonElement).click();
+		});
+		expect((await expectCapRes(67)).status).toBe(CapStatus.OK);
+		expect(mockBridge.setCameraEnabled).toHaveBeenCalledWith(true);
+
+		unmount();
+	});
+
 	it('isolates sfu_voice_room when sfu_remote_video is false: omits sfu_remote_video and ignores same-clan/same-channel normal calls', async () => {
 		clearCappRemoteVideoState();
 		try {

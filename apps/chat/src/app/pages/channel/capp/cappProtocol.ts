@@ -107,34 +107,7 @@ export function buildSandboxCsp(
 export function buildWebViewStageSrcDoc(entryHtml: string, csp: string): string {
 	const cleanHtml = entryHtml.replace(/^\uFEFF/, '');
 	const metaTag = `<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}">`;
-	const headMatch = /<head\b[^>]*>/i.exec(cleanHtml);
-	if (headMatch) {
-		const beforeHead = cleanHtml.slice(0, headMatch.index);
-		const withoutBenignPrefix = beforeHead
-			.replace(/^\s*(?:<!doctype\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<html\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*/i, '')
-			.trim();
-		if (!withoutBenignPrefix) {
-			const insertAt = headMatch.index + headMatch[0].length;
-			return `${cleanHtml.slice(0, insertAt)}${metaTag}${cleanHtml.slice(insertAt)}`;
-		}
-	}
-	const htmlMatch = /<html\b[^>]*>/i.exec(cleanHtml);
-	if (htmlMatch) {
-		const beforeHtml = cleanHtml
-			.slice(0, htmlMatch.index)
-			.replace(/^\s*(?:<!doctype\b[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*/i, '')
-			.trim();
-		if (!beforeHtml) {
-			const insertAt = htmlMatch.index + htmlMatch[0].length;
-			return `${cleanHtml.slice(0, insertAt)}<head>${metaTag}</head>${cleanHtml.slice(insertAt)}`;
-		}
-	}
-	const doctypeMatch = /^\s*<!doctype\b[^>]*>/i.exec(cleanHtml);
-	if (doctypeMatch) {
-		const insertAt = doctypeMatch[0].length;
-		return `${cleanHtml.slice(0, insertAt)}<head>${metaTag}</head>${cleanHtml.slice(insertAt)}`;
-	}
-	return `<!doctype html><html><head>${metaTag}</head><body>${cleanHtml}</body></html>`;
+	return `<!doctype html><head>${metaTag}</head>${cleanHtml}`;
 }
 
 export function buildRetainedSandboxSrcDoc(opts: { enableWasm?: boolean; bootstrapUrl?: string } = {}): string {

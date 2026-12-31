@@ -71,25 +71,28 @@ function stopTrack(track: MediaStreamTrack | null): null {
 	return null;
 }
 
-function resolveRoomFromJwtOrScoped(token: string, scopedRoom: string, _channelId: string): string | number {
+function resolveRoomFromJwtOrScoped(token: string, scopedRoom: string, channelId: string): string | number {
 	const parts = token.split('.');
 	if (parts.length !== 3) return scopedRoom;
 	let claims: { room?: unknown };
 	try {
 		const b64 = parts[1]!.replace(/-/g, '+').replace(/_/g, '/');
 		const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=');
-		claims = JSON.parse(atob(padded)) as { room?: unknown };
+		const rawJson = atob(padded);
+		const normalizedJson = rawJson.replace(/("room"\s*:\s*)(-?\d{16,})(?=\s*[,}])/g, '$1"$2"');
+		claims = JSON.parse(normalizedJson) as { room?: unknown };
 	} catch {
-		throw new Error('Private Capp voice token must be scoped to the requested Capp room (server private voice room support required)');
+		throw new Error('Private Capp voice token must be scoped to an isolated Capp room (server private voice room support required)');
 	}
 	const claimed =
 		typeof claims?.room === 'number' && Number.isFinite(claims.room)
 			? String(claims.room)
-			: typeof claims?.room === 'string' && claims.room
-				? claims.room
+			: typeof claims?.room === 'string'
+				? claims.room.trim()
 				: '';
-	if (!claimed || claimed !== scopedRoom) {
-		throw new Error('Private Capp voice token must be scoped to the requested Capp room (server private voice room support required)');
+	const trimmedChannelId = channelId.trim();
+	if (!claimed || (trimmedChannelId && claimed === trimmedChannelId)) {
+		throw new Error('Private Capp voice token must be scoped to an isolated Capp room (server private voice room support required)');
 	}
 	return typeof claims.room === 'number' ? claims.room : claimed;
 }

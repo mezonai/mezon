@@ -151,8 +151,9 @@ async function readBoundedResponseBytes(resp: Response, maxBytes: number): Promi
 	return bytes;
 }
 
-interface PendingVoiceJoinRequest {
+interface PendingVoiceConsentRequest {
 	reqId: number;
+	kind: 'join' | 'microphone' | 'camera';
 	appName: string;
 	roomKey: string;
 	audio: boolean;
@@ -233,9 +234,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const [privateVoiceState, setPrivateVoiceState] = useState<VoiceSessionSnapshot>(() =>
 			cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT)
 		);
-		const [pendingVoiceJoin, setPendingVoiceJoin] = useState<PendingVoiceJoinRequest | null>(null);
-		const pendingVoiceJoinRef = useRef<PendingVoiceJoinRequest | null>(null);
-		pendingVoiceJoinRef.current = pendingVoiceJoin;
+		const [pendingVoiceConsent, setPendingVoiceConsent] = useState<PendingVoiceConsentRequest | null>(null);
+		const pendingVoiceConsentRef = useRef<PendingVoiceConsentRequest | null>(null);
+		pendingVoiceConsentRef.current = pendingVoiceConsent;
+		const grantedVoiceDevicesRef = useRef<{ mic: boolean; camera: boolean }>({ mic: false, camera: false });
 		const appNameRef = useRef(appChannel.app_name);
 		appNameRef.current = appChannel.app_name;
 
@@ -405,6 +407,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					}))
 				: null;
 			voiceControllerRef.current = voiceController;
+			grantedVoiceDevicesRef.current = { mic: false, camera: false };
 
 			let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
 			let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
@@ -644,6 +647,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			const pushVoiceSessionUpdate = () => {
 				if (disposed || !voiceController) return;
 				const nextSnap = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
+				if (nextSnap.state === 'disconnected') {
+					grantedVoiceDevicesRef.current = { mic: false, camera: false };
+				}
 				setPrivateVoiceState(cloneVoiceSessionSnapshot(nextSnap));
 				if (!areVoiceSessionSnapshotsEqual(voiceSessionSnapshot, nextSnap)) {
 					voiceSessionSnapshot = nextSnap;
@@ -690,8 +696,8 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				}
 				remoteVideoSubs.delete(reqId);
 				voiceSessionSubs.delete(reqId);
-				if (pendingVoiceJoinRef.current?.reqId === reqId) {
-					pendingVoiceJoinRef.current.resolve(false);
+				if (pendingVoiceConsentRef.current?.reqId === reqId) {
+					pendingVoiceConsentRef.current.resolve(false);
 				}
 				const netCtrl = inFlightNetControllers.get(reqId);
 				if (netCtrl) {
@@ -739,9 +745,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				remoteVideoSubs.clear();
 				voiceSessionSubs.clear();
 				audioMeterSubs.clear();
-				if (pendingVoiceJoinRef.current) {
-					pendingVoiceJoinRef.current.resolve(false);
+				if (pendingVoiceConsentRef.current) {
+					pendingVoiceConsentRef.current.resolve(false);
 				}
+				grantedVoiceDevicesRef.current = { mic: false, camera: false };
 				voiceControllerRef.current = null;
 				setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
 				voiceController?.dispose();
@@ -1049,6 +1056,33 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 										isCappCapError: true
 									});
 								}
+								const requestVoiceConsent = async (req: Omit<PendingVoiceConsentRequest, 'resolve'>): Promise<boolean> => {
+									if (pendingVoiceConsentRef.current) {
+										throw Object.assign(new Error('Private voice confirmation already pending'), {
+											code: CapStatus.RATE_LIMITED,
+											isCappCapError: true
+										});
+									}
+									return new Promise<boolean>((resolve) => {
+										let settled = false;
+										const settle = (ok: boolean) => {
+											if (settled) return;
+											settled = true;
+											if (pendingVoiceConsentRef.current?.reqId === req.reqId) {
+												pendingVoiceConsentRef.current = null;
+												setPendingVoiceConsent(null);
+											}
+											resolve(ok);
+										};
+										const pendingReq: PendingVoiceConsentRequest = {
+											...req,
+											resolve: settle
+										};
+										pendingVoiceConsentRef.current = pendingReq;
+										setPendingVoiceConsent(pendingReq);
+									});
+								};
+								const displayAppName = appNameRef.current ? `${appNameRef.current} (${bundle.manifest.id})` : bundle.manifest.id;
 								if (call.methodId === 5) {
 									if (!renderer.gestures.consume(call.gestureToken)) {
 										throw Object.assign(new Error('Valid user_gesture_token required to join private voice room'), {
@@ -1067,34 +1101,13 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 									}
 									const audio = call.payload.audio !== false;
 									const video = Boolean(call.payload.video);
-									if (pendingVoiceJoinRef.current) {
-										throw Object.assign(new Error('Private voice room confirmation already pending'), {
-											code: CapStatus.RATE_LIMITED,
-											isCappCapError: true
-										});
-									}
-									const displayAppName = appNameRef.current ? `${appNameRef.current} (${bundle.manifest.id})` : bundle.manifest.id;
-									const approved = await new Promise<boolean>((resolve) => {
-										let settled = false;
-										const settle = (ok: boolean) => {
-											if (settled) return;
-											settled = true;
-											if (pendingVoiceJoinRef.current?.reqId === call.reqId) {
-												pendingVoiceJoinRef.current = null;
-												setPendingVoiceJoin(null);
-											}
-											resolve(ok);
-										};
-										const pendingReq: PendingVoiceJoinRequest = {
-											reqId: call.reqId,
-											appName: displayAppName,
-											roomKey,
-											audio,
-											video,
-											resolve: settle
-										};
-										pendingVoiceJoinRef.current = pendingReq;
-										setPendingVoiceJoin(pendingReq);
+									const approved = await requestVoiceConsent({
+										reqId: call.reqId,
+										kind: 'join',
+										appName: displayAppName,
+										roomKey,
+										audio,
+										video
 									});
 									if (disposed || !approved) {
 										throw Object.assign(new Error('User declined private voice room access'), {
@@ -1102,10 +1115,16 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 											isCappCapError: true
 										});
 									}
+									grantedVoiceDevicesRef.current = { mic: false, camera: false };
 									await voiceController.join({ roomKey, audio, video });
+									grantedVoiceDevicesRef.current = { mic: audio, camera: video };
 									pushVoiceSessionUpdate();
 									result = voiceSessionSnapshot;
 								} else if (call.methodId === 6) {
+									if (pendingVoiceConsentRef.current) {
+										pendingVoiceConsentRef.current.resolve(false);
+									}
+									grantedVoiceDevicesRef.current = { mic: false, camera: false };
 									await voiceController.leave();
 									pushVoiceSessionUpdate();
 									result = voiceSessionSnapshot;
@@ -1130,8 +1149,54 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 										});
 									}
 									if (call.methodId === 7) {
+										if (enabled && !grantedVoiceDevicesRef.current.mic) {
+											const approved = await requestVoiceConsent({
+												reqId: call.reqId,
+												kind: 'microphone',
+												appName: displayAppName,
+												roomKey: voiceController.getSnapshot().roomKey ?? '',
+												audio: true,
+												video: false
+											});
+											if (disposed || !approved) {
+												throw Object.assign(new Error('User declined microphone access'), {
+													code: CapStatus.PERMISSION_DENIED,
+													isCappCapError: true
+												});
+											}
+											if (voiceController.getSnapshot().state !== 'connected') {
+												throw Object.assign(new Error('Must join private voice room first'), {
+													code: CapStatus.INVALID_ARGS,
+													isCappCapError: true
+												});
+											}
+											grantedVoiceDevicesRef.current.mic = true;
+										}
 										await voiceController.setMicrophoneEnabled(enabled);
 									} else if (call.methodId === 8) {
+										if (enabled && !grantedVoiceDevicesRef.current.camera) {
+											const approved = await requestVoiceConsent({
+												reqId: call.reqId,
+												kind: 'camera',
+												appName: displayAppName,
+												roomKey: voiceController.getSnapshot().roomKey ?? '',
+												audio: false,
+												video: true
+											});
+											if (disposed || !approved) {
+												throw Object.assign(new Error('User declined camera access'), {
+													code: CapStatus.PERMISSION_DENIED,
+													isCappCapError: true
+												});
+											}
+											if (voiceController.getSnapshot().state !== 'connected') {
+												throw Object.assign(new Error('Must join private voice room first'), {
+													code: CapStatus.INVALID_ARGS,
+													isCappCapError: true
+												});
+											}
+											grantedVoiceDevicesRef.current.camera = true;
+										}
 										await voiceController.setCameraEnabled(enabled);
 									} else {
 										await voiceController.setScreenShareEnabled(enabled);
@@ -1306,6 +1371,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			if (voiceActionPending || !voiceControllerRef.current) return;
 			setVoiceActionPending(true);
 			setVoiceError('');
+			if (pendingVoiceConsentRef.current) {
+				pendingVoiceConsentRef.current.resolve(false);
+			}
+			grantedVoiceDevicesRef.current = { mic: false, camera: false };
 			try {
 				await voiceControllerRef.current.leave();
 			} catch (err) {
@@ -1426,7 +1495,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					</div>
 				) : null}
 				<div ref={mountRef} className="w-full h-full" />
-				{pendingVoiceJoin ? (
+				{pendingVoiceConsent ? (
 					<div
 						data-testid="capp-private-voice-consent-dialog"
 						role="dialog"
@@ -1436,25 +1505,55 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					>
 						<div className="w-full max-w-sm rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
 							<h3 id="capp-private-voice-consent-title" className="text-sm font-semibold text-theme-primary-active">
-								Join Private Voice Room?
+								{pendingVoiceConsent.kind === 'microphone'
+									? 'Enable Microphone?'
+									: pendingVoiceConsent.kind === 'camera'
+										? 'Enable Camera?'
+										: 'Join Private Voice Room?'}
 							</h3>
 							<p className="mt-2 text-xs text-theme-primary">
-								<span className="font-medium">{pendingVoiceJoin.appName}</span> requests access to join private room{' '}
-								<span className="font-mono">{pendingVoiceJoin.roomKey}</span> (
-								{pendingVoiceJoin.audio && pendingVoiceJoin.video
-									? 'Microphone & Camera'
-									: pendingVoiceJoin.audio
-										? 'Microphone'
-										: pendingVoiceJoin.video
-											? 'Camera'
-											: 'Listen only'}
-								).
+								{pendingVoiceConsent.kind === 'microphone' ? (
+									<>
+										<span className="font-medium">{pendingVoiceConsent.appName}</span> requests access to turn on your microphone
+										{pendingVoiceConsent.roomKey ? (
+											<>
+												{' '}
+												in private room <span className="font-mono">{pendingVoiceConsent.roomKey}</span>
+											</>
+										) : null}
+										.
+									</>
+								) : pendingVoiceConsent.kind === 'camera' ? (
+									<>
+										<span className="font-medium">{pendingVoiceConsent.appName}</span> requests access to turn on your camera
+										{pendingVoiceConsent.roomKey ? (
+											<>
+												{' '}
+												in private room <span className="font-mono">{pendingVoiceConsent.roomKey}</span>
+											</>
+										) : null}
+										.
+									</>
+								) : (
+									<>
+										<span className="font-medium">{pendingVoiceConsent.appName}</span> requests access to join private room{' '}
+										<span className="font-mono">{pendingVoiceConsent.roomKey}</span> (
+										{pendingVoiceConsent.audio && pendingVoiceConsent.video
+											? 'Microphone & Camera'
+											: pendingVoiceConsent.audio
+												? 'Microphone'
+												: pendingVoiceConsent.video
+													? 'Camera'
+													: 'Listen only'}
+										).
+									</>
+								)}
 							</p>
 							<div className="mt-4 flex justify-end gap-2">
 								<button
 									type="button"
 									data-testid="capp-private-voice-consent-cancel"
-									onClick={() => pendingVoiceJoin.resolve(false)}
+									onClick={() => pendingVoiceConsent.resolve(false)}
 									className="rounded px-3 py-1.5 text-xs border border-theme-primary"
 								>
 									Cancel
@@ -1462,10 +1561,14 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 								<button
 									type="button"
 									data-testid="capp-private-voice-consent-allow"
-									onClick={() => pendingVoiceJoin.resolve(true)}
+									onClick={() => pendingVoiceConsent.resolve(true)}
 									className="rounded px-3 py-1.5 text-xs bg-indigo-600 text-white font-medium"
 								>
-									Allow &amp; Join
+									{pendingVoiceConsent.kind === 'microphone'
+										? 'Allow Microphone'
+										: pendingVoiceConsent.kind === 'camera'
+											? 'Allow Camera'
+											: 'Allow & Join'}
 								</button>
 							</div>
 						</div>
