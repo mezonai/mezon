@@ -104,15 +104,6 @@ const ForwardMessageModal = () => {
 	const handleCloseModal = () => {
 		dispatch(toggleIsShowPopupForwardFalse());
 	};
-	const handleToggle = useCallback((id: string, type: number, isPublic: boolean, clanId?: string, channelLabel?: string, isFriend?: boolean) => {
-		setSelectedObjectIdSends((prevItems) => {
-			const existingIndex = prevItems.findIndex((item) => item.id === id && item.type === type);
-			if (existingIndex !== -1) {
-				return [...prevItems.slice(0, existingIndex), ...prevItems.slice(existingIndex + 1)];
-			}
-			return [...prevItems, { id, type, clanId, channelLabel, isPublic, isFriend }];
-		});
-	}, []);
 
 	const handleForward = () => {
 		return isForwardAll ? handleForwardAllMessage() : sentToMessage();
@@ -344,12 +335,33 @@ const ForwardMessageModal = () => {
 	const currentClanId = useSelector(selectCurrentClanId) ?? '';
 	const isInClan = modeResponsive === ModeResponsive.MODE_CLAN && isRealClanId(currentClanId);
 	const clanMemberEntities = useSelector(selectClanMemberPointEntities);
-	const { users: remoteUsers, pending: isSearchingRemote } = useRemoteClanMembers(!isInClan || searchText.trim().startsWith('#') ? '' : searchText);
+	const {
+		users: remoteUsers,
+		pending: isSearchingRemote,
+		saveSelectedUsers
+	} = useRemoteClanMembers(!isInClan || searchText.trim().startsWith('#') ? '' : searchText);
 	const friends = useSelector(selectAllFriends);
 
 	const blockedUserIds = useMemo(() => {
 		return new Set(friends.filter((friend) => friend.state === EStateFriend.BLOCK).map((friend) => friend.id));
 	}, [friends]);
+
+	const handleToggle = useCallback(
+		(id: string, type: number, isPublic: boolean, clanId?: string, channelLabel?: string, isFriend?: boolean) => {
+			const exists = selectedObjectIdSends.some((item) => item.id === id && item.type === type);
+			if (!exists && type === ChannelType.CHANNEL_TYPE_DM) {
+				saveSelectedUsers?.([id]);
+			}
+			setSelectedObjectIdSends((prevItems) => {
+				const existingIndex = prevItems.findIndex((item) => item.id === id && item.type === type);
+				if (existingIndex !== -1) {
+					return [...prevItems.slice(0, existingIndex), ...prevItems.slice(existingIndex + 1)];
+				}
+				return [...prevItems, { id, type, clanId, channelLabel, isPublic, isFriend }];
+			});
+		},
+		[selectedObjectIdSends, saveSelectedUsers]
+	);
 
 	const listMemSearch = useMemo(() => {
 		const listDMSearch = listDM.length

@@ -93,3 +93,21 @@ it.each([
 	store.dispatch(slice.directActions.updateMemberDMGroup(event));
 	expect(current()).toBe(changed);
 });
+
+it.each([[['bob']], [['self', 'bob']]])(
+	'knows the other person of a one-to-one chat (%o) by the name an update brought, not by the one of a group',
+	(user_ids) => {
+		const { slice, store } = load();
+		const person = { user_ids, usernames: ['bob'], display_names: ['OldBob'], avatars: ['old.png'], active: 1 };
+		store.dispatch(slice.directActions.upsertOne({ ...person, id: 'group-1', type: 2 }));
+		store.dispatch(slice.directActions.upsertOne({ ...person, id: 'dm-1', type: 3 }));
+		store.dispatch(slice.directActions.upsertOne({ ...person, id: 'group-2', type: 2 }));
+		store.dispatch(slice.directActions.updateMemberDMGroup({ dmId: 'dm-1', user_id: 'bob', avatar: 'new.png', display_name: 'NewBob' }));
+
+		const state = store.getState() as unknown as Parameters<typeof slice.selectDirectPeer>[0];
+		const peer = slice.selectDirectPeer(state, 'bob');
+		expect(peer).toEqual({ id: 'bob', username: 'bob', display_name: 'NewBob', avatar_url: 'new.png' });
+		expect(slice.selectDirectPeer(state, 'bob')).toBe(peer);
+		expect(slice.selectDirectPeer(state, 'alice')).toBeUndefined();
+	}
+);

@@ -27,21 +27,9 @@ interface OgpEmbedProps {
 	senderId?: string;
 	topicId?: string;
 	isSearchMessage?: boolean;
-	quickReaction?: React.ReactNode;
 }
 
-const OgpEmbed: React.FC<OgpEmbedProps> = ({
-	url,
-	title,
-	description,
-	image,
-	messageId,
-	senderId,
-	topicId,
-	isSearchMessage,
-	quickReaction,
-	profileInvite
-}) => {
+const OgpEmbed: React.FC<OgpEmbedProps> = ({ url, title, description, image, messageId, senderId, topicId, isSearchMessage, profileInvite }) => {
 	const userId = useSelector(selectCurrentUserId);
 	const deleteButton = senderId === userId && !isSearchMessage && <DeleteOgpButton messageId={messageId} topicId={topicId} url={url} />;
 	if (profileInvite) {
@@ -49,12 +37,11 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({
 			<div className="relative w-full max-w-[350px] rounded-2xl bg-theme-setting-nav p-4">
 				<QrLinkPreview invite={profileInvite} />
 				{deleteButton}
-				{quickReaction}
 			</div>
 		);
 	}
 	return (
-		<div className="relative flex flex-col gap-0.5 max-w-[350px]">
+		<div className="flex flex-col gap-0.5 max-w-[350px]">
 			<div
 				className="mz-msg-card group relative flex flex-col gap-1.5 rounded-lg p-2.5 shadow-lg transition-all bg-highlight-no-hover-left-meta bg-theme-setting-nav cursor-pointer"
 				onClick={() => {
@@ -93,7 +80,6 @@ const OgpEmbed: React.FC<OgpEmbedProps> = ({
 				</div>
 				{deleteButton}
 			</div>
-			{quickReaction}
 		</div>
 	);
 };

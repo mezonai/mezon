@@ -4,9 +4,14 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import ListMemberInvite from '.';
 
 type Found = { id?: string; username: string; display_name?: string; clan_nick?: string; clan_avatar?: string; avatar_url?: string };
-type Row = { dmGroup: { id: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] } };
+type Row = {
+	dmGroup: { id: string; channel_id?: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] };
+	isSent?: boolean;
+	onSend?: (dmGroup: Row['dmGroup']) => void;
+};
 
 const mockRequests: string[] = [];
+const mockUpserts: unknown[] = [];
 let mockCapped = true;
 let mockAnswer: Found[] = [];
 const mockFound: Found[] = [
@@ -19,18 +24,24 @@ const mockFound: Found[] = [
 	{ id: 'plain', username: 'olplain', avatar_url: '' },
 	{ id: 'far', username: 'olga', display_name: 'Olga', clan_nick: 'Olga Far', clan_avatar: 'far.png' }
 ];
+type MockInvite = { id: string; type: number; user_ids: string[]; usernames: string[]; channel_label: string; avatars?: string[] };
 const mockRows = new Map<string, Row>();
-const mockInvites = [
+const defaultInvites: MockInvite[] = [
 	{ id: 'dm-1', type: 3, user_ids: ['dm-peer'], usernames: ['peer'], channel_label: 'Peer' },
 	{ id: 'near', type: 3, user_ids: ['near'], usernames: ['rolf'], channel_label: 'Rolf Local' },
 	{ id: 'group', type: 2, user_ids: ['far', 'x'], usernames: ['far', 'x'], channel_label: 'Old group' }
 ];
+let mockInvites: MockInvite[] = [...defaultInvites];
 const mockMembers = [{ id: 'near', user: { id: 'near', username: 'rolf', display_name: 'Rolf Local' } }];
 const mockBlocked = [{ id: 'blocked' }];
 
 jest.mock('./ListMemberInviteItem', () => (props: Row) => {
 	mockRows.set(props.dmGroup.id, props);
-	return <i data-testid="row">{props.dmGroup.id}</i>;
+	return (
+		<button type="button" data-testid="row" data-sent={props.isSent ? 'true' : 'false'} onClick={() => props.onSend?.(props.dmGroup)}>
+			{props.dmGroup.id}
+		</button>
+	);
 });
 jest.mock('react-i18next', () => {
 	const t = (key: string) => key;
@@ -44,12 +55,18 @@ jest.mock(
 	() => {
 		const none: unknown[] = [];
 		const searchMentionUsers = Object.assign((request: { text: string }) => request, { fulfilled: { match: () => true } });
-		const dispatch = async (request: { text: string }) => {
-			mockRequests.push(request.text);
+		const upsertMentionUsers = (payload: unknown) => ({ kind: 'upsert', payload });
+		const dispatch = async (action: { kind?: string; payload?: unknown; text?: string }) => {
+			if (action.kind === 'upsert') {
+				mockUpserts.push(action.payload);
+				return action;
+			}
+			mockRequests.push(action.text ?? '');
 			return { payload: { users: mockAnswer } };
 		};
 		return {
 			searchMentionUsers,
+			usersClanActions: { upsertMentionUsers },
 			useAppDispatch: () => dispatch,
 			useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
 			selectAllDirectMessages: () => none,
@@ -85,8 +102,10 @@ describe('people offered while inviting', () => {
 	beforeEach(() => {
 		jest.useFakeTimers();
 		mockRequests.length = 0;
+		mockUpserts.length = 0;
 		mockRows.clear();
 		mockCapped = true;
+		mockInvites = [...defaultInvites];
 		mockAnswer = mockFound;
 	});
 	afterEach(() => {
@@ -94,11 +113,13 @@ describe('people offered while inviting', () => {
 		jest.useRealTimers();
 	});
 
-	it('finds a member who is not loaded for a private channel', async () => {
-		render(<ListMemberInvite url="link" includeClanMembers />);
+	it('merges remote hits with local matches, saves on select, and keeps remaining server rows visible', async () => {
+		const { rerender } = render(<ListMemberInvite url="link" includeClanMembers />);
 		expect(listed()).toEqual(['dm-1', 'near', 'group']);
 		await type('ol');
 		expect(listed()).toEqual(['group', 'far', 'plain', 'named', 'near', 'dm-1']);
+		expect(mockRequests).toEqual(['ol']);
+		expect(mockUpserts).toEqual([]);
 		expect(mockRows.get('far')?.dmGroup).toMatchObject({
 			user_ids: ['far'],
 			usernames: ['olga'],
@@ -107,8 +128,28 @@ describe('people offered while inviting', () => {
 		});
 		expect(mockRows.get('named')?.dmGroup).toMatchObject({ channel_label: 'Zoe Ol', avatars: ['zoe.png'] });
 		expect(mockRows.get('plain')?.dmGroup).toMatchObject({ channel_label: 'olplain', avatars: [''] });
+		fireEvent.click(screen.getByText('far'));
+		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [expect.objectContaining({ id: 'far', username: 'olga', clan_nick: 'Olga Far' })] }]);
+
+		// Once the selected remote user becomes a local clan member, the remaining server rows stay visible.
+		mockInvites = [
+			...defaultInvites,
+			{ id: 'far', type: 3, user_ids: ['far'], usernames: ['olga'], channel_label: 'Olga Far', avatars: ['far.png'] }
+		];
+		rerender(<ListMemberInvite url="link" includeClanMembers />);
+		expect(listed()).toEqual(['group', 'far', 'plain', 'named', 'near', 'dm-1']);
+
 		await type('');
-		expect(listed()).toEqual(['dm-1', 'near', 'group']);
+		expect(listed()).toEqual(['dm-1', 'near', 'group', 'far']);
+	});
+
+	it('uses the same accent-folding match for loaded and server members', async () => {
+		mockInvites = [{ id: 'hoang-local', type: 3, user_ids: ['hoang-local'], usernames: ['other_user'], channel_label: 'Hoàng' }];
+		mockAnswer = [{ id: 'hoang-remote', username: 'hoangm', display_name: 'Hoàng Minh' }];
+		render(<ListMemberInvite url="link" includeClanMembers />);
+		await type('hoang');
+		expect(mockRequests).toEqual(['hoang']);
+		expect(listed()).toEqual(['hoang-local', 'hoang-remote']);
 	});
 
 	it('does not move a row when the server finds nobody new', async () => {
@@ -132,5 +173,26 @@ describe('people offered while inviting', () => {
 		await type('ol');
 		expect(listed()).toEqual(['near', 'group']);
 		expect(mockRequests).toEqual([]);
+	});
+
+	it('saves selected remote user and keeps the row marked sent when a new DM channel_id is created', async () => {
+		const { rerender } = render(<ListMemberInvite url="link" includeClanMembers />);
+		await type('ol');
+		const farRow = mockRows.get('far');
+		expect(farRow?.isSent).toBe(false);
+
+		act(() => {
+			farRow?.onSend?.({ ...farRow.dmGroup, channel_id: 'dm-created' });
+		});
+
+		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [expect.objectContaining({ id: 'far', username: 'olga', clan_nick: 'Olga Far' })] }]);
+		expect(mockRows.get('far')?.isSent).toBe(true);
+
+		mockInvites = [
+			...defaultInvites,
+			{ id: 'dm-created', type: 3, user_ids: ['far'], usernames: ['olga'], channel_label: 'Olga Far', avatars: ['far.png'] }
+		];
+		rerender(<ListMemberInvite url="link" includeClanMembers />);
+		expect(mockRows.get('dm-created')?.isSent).toBe(true);
 	});
 });

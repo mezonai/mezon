@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useThrottledCallback } from 'use-debounce';
-import { rankByMatch } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
+import { rankByMatch, searchNeedle, serverRowsFor } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import { useRemoteClanMembers } from '../ChannelSetting/Component/useRemoteClanMembers';
 import ListMemberInviteItem from './ListMemberInviteItem';
 import { processUserData } from './dataHelper';
@@ -28,22 +28,28 @@ const ListMemberInvite = (props: ModalParam) => {
 	const [sendIds, setSendIds] = useState<Record<string, boolean>>({});
 	const blockedUsers = useSelector(selectBlockedUsers);
 	const { userId } = useAuth();
-	const { users: remoteUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '');
+	const { users: remoteUsers, saveSelectedUsers } = useRemoteClanMembers(props.includeClanMembers ? searchTerm : '');
 
 	const [filteredListDMBySearch, setFilterListSearch] = useState<DirectEntity[] | undefined>(listDMInvite);
 
 	const handleFilterListSearch = useCallback(() => {
-		if (!searchTerm.trim()) {
+		const needle = searchNeedle(searchTerm);
+		if (!needle || !listDMInvite) {
 			setFilterListSearch(listDMInvite);
 			return;
 		}
 
-		const listSearch = listDMInvite?.filter((dmGroup: any) => {
-			if (dmGroup.usernames?.toString()?.toLowerCase().includes(searchTerm.toLowerCase())) {
-				return dmGroup.usernames?.toString()?.toLowerCase().includes(searchTerm.toLowerCase());
-			}
-			return dmGroup.channel_label?.toLowerCase().includes(searchTerm.toLowerCase());
-		});
+		const listSearch = serverRowsFor(
+			{
+				needle: '',
+				users: listDMInvite.map((dmGroup) => ({
+					dmGroup,
+					display_name: dmGroup.channel_label,
+					username: dmGroup.usernames?.toString()
+				}))
+			},
+			needle
+		).map((entry) => entry.dmGroup);
 		setFilterListSearch(listSearch);
 	}, [searchTerm, listDMInvite]);
 
@@ -75,7 +81,7 @@ const ListMemberInvite = (props: ModalParam) => {
 			)
 			.filter((dm) => !shownIds.has(dm.id));
 		if (!foundRows.length) return filteredListDMBySearch;
-		return rankByMatch([...shownRows, ...foundRows], searchTerm, (dm) => [dm.channel_label, dm.usernames?.toString()]);
+		return rankByMatch([...shownRows, ...foundRows], searchNeedle(searchTerm), (dm) => [dm.channel_label, dm.usernames?.toString()]);
 	}, [filteredListDMBySearch, listDMInvite, remoteUsers, blockedUsers, userId, searchTerm]);
 
 	const throttledSetSearchTerm = useThrottledCallback(handleFilterListSearch, 300);
@@ -87,13 +93,19 @@ const ListMemberInvite = (props: ModalParam) => {
 		[throttledSetSearchTerm]
 	);
 
-	const handleSend = (dmGroup: DirectEntity) => {
-		setSendIds((ids) => {
-			return {
-				...ids,
-				[dmGroup.id]: true
-			};
-		});
+	const handleSend = (dmGroup?: DirectEntity) => {
+		if (dmGroup) {
+			const ids = dmGroup.user_ids?.length ? dmGroup.user_ids : dmGroup.id ? [dmGroup.id] : [];
+			if (ids.length > 0) {
+				saveSelectedUsers?.(ids);
+			}
+		}
+		if (!dmGroup?.id && !dmGroup?.channel_id) return;
+		setSendIds((ids) => ({
+			...ids,
+			...(dmGroup.id ? { [dmGroup.id]: true } : {}),
+			...(dmGroup.channel_id ? { [dmGroup.channel_id]: true } : {})
+		}));
 	};
 
 	useEffect(() => {

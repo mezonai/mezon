@@ -62,6 +62,7 @@ const MessageModalImage = () => {
 	const [scale, setScale] = useState(1);
 	const [rotate, setRotate] = useState(0);
 	const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
+	const [original, setOriginal] = useState<{ url: string; src: string; failed?: boolean } | null>(null);
 	const modalRef = useRef<HTMLDivElement>(null);
 	const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -286,6 +287,20 @@ const MessageModalImage = () => {
 	useEffect(() => {
 		if (isVideoFailed) handleMediaLoaded();
 	}, [isVideoFailed, handleMediaLoaded]);
+
+	const imageSrc =
+		original && (original.failed ? original.src === signedUrlImg : original.url === urlImg)
+			? original.src
+			: createImgproxyUrl(signedUrlImg, useOriginalSize ? ORIGINAL_IMAGE_PROXY_OPTIONS : VIEWER_IMAGE_PROXY_OPTIONS);
+
+	const handleImageError = () => {
+		if (imageSrc !== signedUrlImg && imageSrc !== original?.src) {
+			setOriginal({ url: urlImg, src: signedUrlImg });
+			return;
+		}
+		setOriginal({ url: urlImg, src: imageSrc, failed: true });
+		handleMediaLoaded();
+	};
 
 	useEffect(() => {
 		if (!urlImg) return;
@@ -589,7 +604,7 @@ const MessageModalImage = () => {
 					) : (
 						<img
 							key={urlImg}
-							src={createImgproxyUrl(signedUrlImg, useOriginalSize ? ORIGINAL_IMAGE_PROXY_OPTIONS : VIEWER_IMAGE_PROXY_OPTIONS)}
+							src={imageSrc}
 							alt={urlImg}
 							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}
@@ -606,7 +621,7 @@ const MessageModalImage = () => {
 							onContextMenu={handleContextMenu}
 							onClick={stopPropagation}
 							onLoad={handleMediaLoaded}
-							onError={handleMediaLoaded}
+							onError={handleImageError}
 						/>
 					)}
 					<div

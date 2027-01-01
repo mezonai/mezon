@@ -31,6 +31,7 @@ let mockClanId = '2130074160758525952';
 let mockRosterCapped = true;
 let mockFriendsById: Record<string, { state: number } | undefined> = {};
 let mockCloseMenu = false;
+let mockMyPicture = 'me.png';
 let mockCurrentDm: { id: string; type: number; user_ids: string[] } | undefined;
 const mockSetStatusMenu = jest.fn();
 const mockCreateDirectMessageWithUser = jest.fn(async () => ({ channel_id: 'dm-1', type: 3 }));
@@ -38,11 +39,16 @@ const mockSendInviteMessage = jest.fn(async () => undefined);
 const mockNavigate = jest.fn();
 const mockOnClose = jest.fn();
 const mockUseEnsureClanMember = jest.fn();
+const colleague = { id: 'colleague-1', username: 'colleague', display_name: 'Colleague', avatar_url: 'colleague.png' };
+let mockKnownUser: typeof colleague | undefined;
+let mockPeer: typeof colleague | undefined;
+let mockMember: { id: string; clan_avatar?: string; user: typeof colleague & { create_time_seconds?: number } } | undefined;
 
 jest.mock(
 	'@mezon/core',
 	() => ({
 		getTagById: () => undefined,
+		selectShownUser: jest.requireActual<Record<string, unknown>>('../../../../../core/src/lib/chat/hooks/useUserById').selectShownUser,
 		useAppNavigation: () => ({
 			toDmGroupPageFromMainApp: (id: string, type: number) => `/chat/direct/message/${id}/${type}`,
 			navigate: mockNavigate
@@ -57,8 +63,7 @@ jest.mock(
 		useOnClickOutside: jest.fn(),
 		useSendInviteMessage: () => ({ sendInviteMessage: mockSendInviteMessage }),
 		useSettingFooter: () => ({ setIsShowSettingFooterStatus: jest.fn(), setIsShowSettingFooterInitTab: jest.fn() }),
-		useUserById: () => undefined,
-		useUserByUserId: () => undefined
+		useUserById: () => mockMember
 	}),
 	{ virtual: true }
 );
@@ -68,13 +73,19 @@ jest.mock(
 	() => ({
 		EStateFriend: { FRIEND: 0, OTHER_PENDING: 1, MY_PENDING: 2, BLOCK: 3 },
 		decorationsActions: { fetchUnknownUserDecorations: jest.fn(() => ({ type: 'decorations/fetch' })) },
-		selectAllAccount: () => ({ user: { id: 'me-1', username: 'me_user', display_name: 'Me', avatar_url: 'me.png' } }),
+		selectAllAccount: () => ({ user: { id: 'me-1', username: 'me_user', display_name: 'Me', avatar_url: mockMyPicture } }),
 		selectClanRosterCapped: (_state: unknown, clanId: string) => (clanId === mockClanId ? mockRosterCapped : false),
+		selectClanMemberInLoadedClans: () => undefined,
 		selectCloseMenu: () => mockCloseMenu,
 		selectCurrentClanId: () => mockClanId,
 		selectCurrentDM: () => mockCurrentDm,
+		selectDirectPeer: () => mockPeer,
+		selectDmGroupCurrentId: () => 'dm-1',
 		selectFriendById: (_state: unknown, id: string) => mockFriendsById[id],
 		selectIsProUser: () => false,
+		selectKnownUser: (_state: unknown, id: string) => (id === mockKnownUser?.id ? mockKnownUser : undefined),
+		selectMemberDMByUserId: () => undefined,
+		selectMemberGroupByUserId: () => mockMember,
 		selectProfileBannerByUserId: () => undefined,
 		selectStatusInVoice: () => undefined,
 		useAppDispatch: () => jest.fn(),
@@ -162,6 +173,11 @@ const findMessageInputs = (rendered: RenderResult) =>
 const findMyDocuments = (rendered: RenderResult) =>
 	rendered.root.findAll((node) => node.type === 'button' && node.props['data-e2e'] === 'short_profile.button.my_documents');
 
+const shownLine = (rendered: RenderResult, line: string) =>
+	rendered.root.findAll((node) => node.type === 'p' && node.props['data-e2e'] === `short_profile.${line}`)[0].props.children;
+
+const shownPicture = (rendered: RenderResult) => rendered.root.findAll((node) => 'frameUserId' in node.props)[0].props.avatar;
+
 const hasTextNode = (rendered: RenderResult, text: string) =>
 	rendered.root.findAll((node) => node.type === 'div' && node.props.children === text).length > 0;
 
@@ -171,6 +187,9 @@ describe('ModalUserProfile', () => {
 		mockRosterCapped = true;
 		mockFriendsById = {};
 		mockCurrentDm = undefined;
+		mockKnownUser = undefined;
+		mockPeer = undefined;
+		mockMember = undefined;
 		mockLocation.pathname = '/chat/clans/1/channels/2';
 		mockCloseMenu = false;
 		mockSetStatusMenu.mockClear();
@@ -179,6 +198,91 @@ describe('ModalUserProfile', () => {
 		mockNavigate.mockClear();
 		mockOnClose.mockClear();
 		mockUseEnsureClanMember.mockClear();
+	});
+
+	it.each([
+		{ known: { ...colleague, join_time_seconds: 5 }, peer: undefined, title: 'Colleague' },
+		{ known: { ...colleague, display_name: 'Old name', avatar_url: 'old.png' }, peer: colleague, title: 'Colleague' },
+		{ known: undefined, peer: { ...colleague, display_name: '' }, title: 'colleague' }
+	])('lets a direct message write to somebody outside it whom the app knows, and names them in a clan (%o)', async ({ known, peer, title }) => {
+		mockKnownUser = known;
+		mockPeer = peer;
+		const { username, avatar_url } = colleague;
+		const rendered = await renderModal({ userID: 'colleague-1', message: undefined, isDM: true });
+		expect(rendered.root.findAll((node) => node.props.title === 'labels.memberSince')).toHaveLength(0);
+		await act(async () => findMessageInputs(rendered)[0].props.onChange?.({ target: { value: 'hi' } }));
+		await act(async () => findMessageInputs(rendered)[0].props.onKeyPress?.({ key: 'Enter' }));
+		expect(mockCreateDirectMessageWithUser).toHaveBeenCalledWith('colleague-1', title, username, avatar_url);
+		rendered.unmount();
+		const inClan = await renderModal({ userID: 'colleague-1', message: undefined });
+		expect(findMessageInputs(inClan)).toHaveLength(0);
+		expect([shownLine(inClan, 'display_name'), shownLine(inClan, 'username')]).toEqual([title, username]);
+		expect(inClan.root.findAll((node) => node.props.avatar === avatar_url).length).toBeGreaterThan(0);
+		inClan.unmount();
+	});
+
+	it.each([
+		{ display_name: '', noInformation: 1 },
+		{ display_name: 'Nameless', noInformation: 0 }
+	])('claims nothing about a chat partner without a username (%o)', async ({ display_name, noInformation }) => {
+		mockPeer = { ...colleague, username: '', display_name };
+		for (const isDM of [true, false]) {
+			const rendered = await renderModal({ userID: 'colleague-1', message: undefined, isDM });
+			expect(findMessageInputs(rendered)).toHaveLength(0);
+			expect(hasTextNode(rendered, 'labels.userNotFound')).toBe(false);
+			expect(rendered.root.findAll((node) => node.props.avatar === 'colleague.png').length > 0).toBe(!noInformation);
+			expect(rendered.root.findAll((node) => node.props['data-e2e'] === 'short_profile.no_information')).toHaveLength(noInformation);
+			rendered.unmount();
+		}
+	});
+
+	it('shows my new name in a direct message although its lists still have the old one', async () => {
+		const user = { ...colleague, id: 'me-1', display_name: 'Old me' };
+		mockPeer = user;
+		mockMember = { id: 'me-1', user };
+		const rendered = await renderModal({ userID: 'me-1', isDM: true });
+		expect(shownLine(rendered, 'display_name')).toBe('Me');
+		expect(shownPicture(rendered)).toBe('me.png');
+		rendered.unmount();
+		mockMyPicture = '';
+		const removed = await renderModal({ userID: 'me-1', isDM: true });
+		expect(shownPicture(removed)).toBeFalsy();
+		removed.unmount();
+		mockMyPicture = 'me.png';
+	});
+
+	it.each([
+		{ username: '', display_name: '', avatar_url: '' },
+		{ username: 'colleague', display_name: 'Old name', avatar_url: 'old.png' }
+	])('shows in a direct message the person the app knows, with the date of the chat (%o)', async (old) => {
+		mockPeer = { ...colleague, join_time_seconds: 0 } as typeof colleague;
+		mockMember = { id: 'colleague-1', clan_avatar: 'clan.png', user: { id: 'colleague-1', ...old, create_time_seconds: 5 } };
+		const rendered = await renderModal({ userID: 'colleague-1', message: undefined, isDM: true });
+		expect([shownLine(rendered, 'display_name'), shownLine(rendered, 'username')]).toEqual(['Colleague', 'colleague']);
+		expect(shownPicture(rendered)).toBe('colleague.png');
+		expect(findMessageInputs(rendered)).toHaveLength(1);
+		expect(rendered.root.findAll((node) => node.props.title === 'labels.memberSince').length).toBeGreaterThan(0);
+		rendered.unmount();
+	});
+
+	it('keeps the name and picture of the member list when the direct chat has none yet', async () => {
+		mockPeer = { ...colleague, display_name: '', avatar_url: '' };
+		mockMember = { id: 'colleague-1', user: colleague };
+		const rendered = await renderModal({ userID: 'colleague-1', message: undefined, isDM: true });
+		expect([shownLine(rendered, 'display_name'), shownPicture(rendered)]).toEqual(['Colleague', 'colleague.png']);
+		mockPeer = { ...colleague, avatar_url: '' };
+		const named = await renderModal({ userID: 'colleague-1', message: undefined, isDM: true });
+		expect(shownPicture(named)).toBe('colleague.png');
+		named.unmount();
+		rendered.unmount();
+	});
+
+	it('shows no old picture of a clan member who removed theirs', async () => {
+		mockPeer = colleague;
+		mockMember = { id: 'colleague-1', clan_avatar: '', user: { ...colleague, avatar_url: '' } };
+		const rendered = await renderModal({ userID: 'colleague-1', message: undefined });
+		expect(shownPicture(rendered)).toBeFalsy();
+		rendered.unmount();
 	});
 
 	it.each([{ isFooterProfile: true, userID: '' }, { userID: 'me-1' }])('opens My Documents without sending a message (%o)', async (props) => {

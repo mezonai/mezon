@@ -1,5 +1,5 @@
-import { selectChannelById, selectClanRosterCapped, useAppSelector } from '@mezon/store';
-import { generateE2eId, searchMentionsHashtag } from '@mezon/utils';
+import { selectChannelById, selectClanRosterCapped, useAppDispatch, useAppSelector, usersClanActions } from '@mezon/store';
+import { generateE2eId, isRealClanId, searchMentionsHashtag } from '@mezon/utils';
 import type { ApiMentionUser } from 'mezon-js';
 import { ChannelStreamMode } from 'mezon-js';
 import type { Component } from 'react';
@@ -53,8 +53,9 @@ const SearchInput = ({
 		channelMode: mode
 	});
 	const channel = useAppSelector((state) => selectChannelById(state, channelId));
+	const dispatch = useAppDispatch();
 	const rosterCapped = useAppSelector((state) => selectClanRosterCapped(state, currentClanId ?? ''));
-	const { searchMembers, lateAnswers } = useRemoteMentionSearch({
+	const { searchMembers, getRemoteMember, lateAnswers } = useRemoteMentionSearch({
 		clanId: currentClanId ?? '',
 		channelId: mentionScopeChannelId(channel),
 		enabled: mode === ChannelStreamMode.STREAM_MODE_CHANNEL && rosterCapped
@@ -119,6 +120,16 @@ const SearchInput = ({
 			askServer();
 		},
 		[userListData, searchMembers]
+	);
+
+	const handleAddUserFilter = useCallback(
+		(userId: string) => {
+			if (mode !== ChannelStreamMode.STREAM_MODE_CHANNEL || !currentClanId || !isRealClanId(currentClanId)) return;
+			const remoteUser = getRemoteMember(userId);
+			if (!remoteUser) return;
+			dispatch(usersClanActions.upsertMentionUsers({ clanId: currentClanId, users: [remoteUser] }));
+		},
+		[mode, currentClanId, getRemoteMember, dispatch]
 	);
 
 	const handleKeyDown: typeof onKeyDown = (event) => {
@@ -203,6 +214,7 @@ const SearchInput = ({
 				markup=">[__display__](__id__)"
 				appendSpaceOnAdd={true}
 				data={handleSearchUserMentionFrom}
+				onAdd={handleAddUserFilter}
 				trigger=">"
 				displayTransform={(id: string, display: string) => `${mentionPrefixFrom}${display}`}
 				renderSuggestion={(suggestion: any, search: any, highlightedDisplay: any, index: any, focused: any) => (
@@ -221,6 +233,7 @@ const SearchInput = ({
 				markup="~[__display__](__id__)"
 				appendSpaceOnAdd={true}
 				data={handleSearchUserMentionMentions}
+				onAdd={handleAddUserFilter}
 				trigger="~"
 				displayTransform={(id: string, display: string) => `${mentionPrefixMentions}${display}`}
 				renderSuggestion={(suggestion: any, search: any, highlightedDisplay: any, index: any, focused: any) => (

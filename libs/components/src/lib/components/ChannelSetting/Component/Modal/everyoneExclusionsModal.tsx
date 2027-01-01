@@ -82,6 +82,7 @@ const EveryoneExclusionsModal = ({ clanId, channelName, kind: initialKind, userI
 		}));
 	};
 	const submit = () => {
+		remote.saveSelectedUsers?.(selections.users);
 		const picked = { ...profiles, ...remote.profilesOf(selections.users) };
 		onDone(selections.users, selections.roles, picked);
 	};
