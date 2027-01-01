@@ -704,6 +704,9 @@ export function validateManifest(raw: unknown): CappManifest {
 		throw new Error('Manifest missing string entry path');
 	}
 	const entry = canonicalizeBundlePath(m.entry);
+	if (m.ui_mode === 'retained' && !entry.toLowerCase().endsWith('.wasm')) {
+		throw new Error(`Retained ui_mode requires a .wasm entry (got '${entry}')`);
+	}
 	if (m.requested_tier !== 'standard' && m.requested_tier !== 'elevated') {
 		throw new Error(`Invalid requested_tier: ${String(m.requested_tier)}`);
 	}
@@ -1265,6 +1268,7 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 
 export interface ValidatedMzaBundle {
 	bundle: ParsedMzaBundle;
+	entryBytes: Uint8Array;
 	entryText: string;
 	wasmBytes: Uint8Array | null;
 }
@@ -1379,10 +1383,11 @@ export async function loadAndValidateMzaBundle(bytes: Uint8Array, trustOverrides
 		readText: (p: string) => dec.decode(readFile(p))
 	};
 
-	const entryText = bundle.readText(parsed.manifest.entry);
+	const entryBytes = bundle.readFile(parsed.manifest.entry);
+	const entryText = parsed.manifest.ui_mode === 'webview' ? dec.decode(entryBytes) : '';
 	const wasmPath = parsed.manifest.integrity?.wasm_compute ?? null;
 	const wasmBytes = wasmPath ? bundle.readFile(wasmPath) : null;
-	return { bundle, entryText, wasmBytes };
+	return { bundle, entryBytes, entryText, wasmBytes };
 }
 
 class ByteReader {

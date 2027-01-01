@@ -197,6 +197,135 @@ function compressZstdTestBytes(data: Uint8Array): Uint8Array {
 	return new Uint8Array((zlib as unknown as { zstdCompressSync: (input: Uint8Array) => Uint8Array }).zstdCompressSync(data));
 }
 
+function buildMinimalCappWasm(
+	opts: { forbiddenImport?: boolean; initPages?: number; emitCommitOnMount?: boolean; scheduleTimer?: boolean } = {}
+): Uint8Array {
+	const sec = (id: number, body: number[]): number[] => {
+		const out = [id];
+		let n = body.length;
+		do {
+			let b = n & 0x7f;
+			n >>>= 7;
+			if (n > 0) b |= 0x80;
+			out.push(b);
+		} while (n > 0);
+		out.push(...body);
+		return out;
+	};
+	const uleb = (n: number): number[] => {
+		const out: number[] = [];
+		do {
+			let b = n & 0x7f;
+			n >>>= 7;
+			if (n > 0) b |= 0x80;
+			out.push(b);
+		} while (n > 0);
+		return out;
+	};
+	const str = (s: string) => {
+		const b = Array.from(Buffer.from(s, 'utf8'));
+		return [...uleb(b.length), ...b];
+	};
+	const vec = (items: number[][]) => [...uleb(items.length), ...items.flat()];
+
+	const types = sec(
+		1,
+		vec([
+			[0x60, 0x01, 0x7f, 0x01, 0x7f], // 0: (i32) -> i32 (capp_alloc)
+			[0x60, 0x02, 0x7f, 0x7f, 0x00], // 1: (i32, i32) -> () (capp_mount, capp_on_host_message, capp_dealloc)
+			[0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f], // 2: (i32, i32) -> i32 (send_commit)
+			[0x60, 0x03, 0x7f, 0x7f, 0x7f, 0x01, 0x7f], // 3: (i32, i32, i32) -> i32 (schedule_timer)
+			[0x60, 0x01, 0x7f, 0x00], // 4: (i32) -> () (capp_on_timer)
+			[0x60, 0x00, 0x00] // 5: () -> () (capp_unmount)
+		])
+	);
+
+	const importMod = opts.forbiddenImport ? 'env' : 'mezon';
+	const importEntries: number[][] = [
+		[...str(importMod), ...str('send_commit'), 0x00, 0x02],
+		[...str('mezon'), ...str('schedule_timer'), 0x00, 0x03]
+	];
+	const imports = sec(2, vec(importEntries));
+
+	// Local funcs: 2=capp_alloc, 3=capp_mount, 4=capp_on_host_message, 5=capp_dealloc, 6=capp_on_timer, 7=capp_unmount
+	const funcs = sec(3, [0x06, 0x00, 0x01, 0x01, 0x01, 0x04, 0x05]);
+	const memory = sec(5, [0x01, 0x00, ...uleb(opts.initPages ?? 1)]);
+	// global 0: bump ptr (starts at 1024), global 1: host_msg_count, global 2: timer_count, global 3: unmounted_flag
+	const globals = sec(
+		6,
+		vec([
+			[0x7f, 0x01, 0x41, 0x80, 0x08, 0x0b],
+			[0x7f, 0x01, 0x41, 0x00, 0x0b],
+			[0x7f, 0x01, 0x41, 0x00, 0x0b],
+			[0x7f, 0x01, 0x41, 0x00, 0x0b]
+		])
+	);
+	const exports = sec(
+		7,
+		vec([
+			[...str('memory'), 0x02, 0x00],
+			[...str('capp_alloc'), 0x00, 0x02],
+			[...str('capp_mount'), 0x00, 0x03],
+			[...str('capp_on_host_message'), 0x00, 0x04],
+			[...str('capp_dealloc'), 0x00, 0x05],
+			[...str('capp_on_timer'), 0x00, 0x06],
+			[...str('capp_unmount'), 0x00, 0x07],
+			[...str('host_msg_count'), 0x03, 0x01],
+			[...str('timer_count'), 0x03, 0x02],
+			[...str('unmounted_flag'), 0x03, 0x03]
+		])
+	);
+
+	// capp_alloc: bump allocator returning old global 0
+	const allocBody = [0x00, 0x23, 0x00, 0x23, 0x00, 0x20, 0x00, 0x6a, 0x24, 0x00, 0x0b];
+	// capp_mount: optionally calls send_commit(0, 3) and schedule_timer(1, 0, 0)
+	const mountOps: number[] = [0x00];
+	if (opts.emitCommitOnMount) {
+		mountOps.push(0x41, 0x00, 0x41, 0x03, 0x10, 0x00, 0x1a);
+	}
+	if (opts.scheduleTimer) {
+		mountOps.push(0x41, 0x01, 0x41, 0x00, 0x41, 0x00, 0x10, 0x01, 0x1a);
+	}
+	mountOps.push(0x0b);
+	// capp_on_host_message: increments global 1
+	const hostMsgBody = [0x00, 0x23, 0x01, 0x41, 0x01, 0x6a, 0x24, 0x01, 0x0b];
+	const deallocBody = [0x00, 0x0b];
+	// capp_on_timer: increments global 2 and emits commit(0, 3)
+	const timerBody = [0x00, 0x23, 0x02, 0x41, 0x01, 0x6a, 0x24, 0x02, 0x41, 0x00, 0x41, 0x03, 0x10, 0x00, 0x1a, 0x0b];
+	// capp_unmount: sets global 3 = 1
+	const unmountBody = [0x00, 0x41, 0x01, 0x24, 0x03, 0x0b];
+	const code = sec(
+		10,
+		vec([
+			[...uleb(allocBody.length), ...allocBody],
+			[...uleb(mountOps.length), ...mountOps],
+			[...uleb(hostMsgBody.length), ...hostMsgBody],
+			[...uleb(deallocBody.length), ...deallocBody],
+			[...uleb(timerBody.length), ...timerBody],
+			[...uleb(unmountBody.length), ...unmountBody]
+		])
+	);
+	const data = sec(11, [0x01, 0x00, 0x41, 0x00, 0x0b, 0x03, 0x01, 0x02, 0x03]);
+	return new Uint8Array([
+		0x00,
+		0x61,
+		0x73,
+		0x6d,
+		0x01,
+		0x00,
+		0x00,
+		0x00,
+		...types,
+		...imports,
+		...funcs,
+		...memory,
+		...globals,
+		...exports,
+		...code,
+		...data
+	]);
+}
+
 function buildSignedTestMza(opts: {
 	manifest?: Record<string, unknown>;
 	files?: Array<{ path: string; data: Uint8Array; codec?: number; uncompressedSize?: number }>;
@@ -212,7 +341,7 @@ function buildSignedTestMza(opts: {
 			sdk_api_version: 1,
 			min_host_version: '2.4.0',
 			ui_mode: 'retained',
-			entry: 'dist/app.js',
+			entry: 'dist/app.wasm',
 			requested_tier: 'standard',
 			capabilities: {
 				kv_local_quota_mb: 1,
@@ -226,7 +355,7 @@ function buildSignedTestMza(opts: {
 			...opts.manifest
 		})
 	);
-	const files = (opts.files ?? [{ path: 'dist/app.js', data: enc.encode('console.log("ok");'), codec: 0 }]).map((f) => {
+	const files = (opts.files ?? [{ path: 'dist/app.wasm', data: buildMinimalCappWasm(), codec: 0 }]).map((f) => {
 		const codec = f.codec ?? 0;
 		const payload = codec === 1 ? compressZstdTestBytes(f.data) : f.data;
 		const sha = new Uint8Array(crypto.createHash('sha256').update(f.data).digest());
@@ -389,7 +518,7 @@ describe('mezon-capp Web host protocol', () => {
 				sdk_api_version: 1,
 				min_host_version: '2.4.0',
 				ui_mode: 'retained',
-				entry: 'dist/logic.bundle.js',
+				entry: 'dist/app.wasm',
 				requested_tier: 'standard',
 				capabilities: {
 					kv_local_quota_mb: 4,
@@ -402,8 +531,8 @@ describe('mezon-capp Web host protocol', () => {
 				}
 			})
 		);
-		const entryBytes = enc.encode('console.log("capp");');
-		const pathBytes = enc.encode('dist/logic.bundle.js');
+		const entryBytes = buildMinimalCappWasm();
+		const pathBytes = enc.encode('dist/app.wasm');
 		const sha = new Uint8Array(crypto.createHash('sha256').update(entryBytes).digest());
 		const tocOffset = 24 + 4 + manifestBytes.byteLength;
 		const tocSize = 4 + 2 + pathBytes.byteLength + 49;
@@ -439,7 +568,7 @@ describe('mezon-capp Web host protocol', () => {
 
 		const parsed = parseMzaArchive(mza);
 		expect(parsed.manifest.id).toBe('ai.mezon.web-poll');
-		expect(parsed.readText('dist/logic.bundle.js')).toBe('console.log("capp");');
+		expect(Array.from(parsed.readFile('dist/app.wasm').subarray(0, 4))).toEqual([0x00, 0x61, 0x73, 0x6d]);
 
 		expect(() => canonicalizeBundlePath('../evil.js')).toThrow(/Illegal/);
 		expect(() => canonicalizeBundlePath('dist\\evil.js')).toThrow(/Illegal/);
@@ -641,7 +770,7 @@ describe('mezon-capp Web host protocol', () => {
 		expect(confirmCalls).toBe(1);
 	});
 
-	it('builds retained sandbox srcDoc with outer frame-src none relay and executes entries inside bootstrap runtime', () => {
+	it('builds retained sandbox srcDoc with outer frame-src none relay and executes Wasm entries inside bootstrap runtime', async () => {
 		const bootstrapUrl = 'https://mezon.ai/chat/assets/capp-sandbox-bootstrap.js';
 		const relayUrl = 'https://mezon.ai/chat/assets/capp-sandbox-relay.js';
 		const srcDoc = buildRetainedSandboxSrcDoc({
@@ -681,175 +810,122 @@ describe('mezon-capp Web host protocol', () => {
 		expect(srcDocNoWasm).not.toContain('wasm-unsafe-eval');
 
 		const bootstrapSource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-bootstrap.js'), 'utf8');
-		const parentMessages: Array<{ type: string; payload: unknown }> = [];
-		const sandboxListeners = new Map<string, Array<(ev: unknown) => void>>();
-		const appendedScripts: Array<{ type?: string; src?: string; onload?: () => void; onerror?: () => void }> = [];
-		const revokedUrls: string[] = [];
-		const parentWin = {
-			postMessage: (msg: { type: string; payload: unknown }) => {
-				parentMessages.push(msg);
-			}
-		};
-		const sandboxGlobal: Record<string, any> = {
-			Uint8Array,
-			Blob: class MockBlob {
-				constructor(
-					public parts: unknown[],
-					public opts?: { type?: string }
-				) {}
-			},
-			URL: {
-				createObjectURL: () => 'blob:null/mock-entry-1',
-				revokeObjectURL: (u: string) => {
-					revokedUrls.push(u);
-				}
-			},
-			document: {
-				createElement: () => ({}),
-				body: {
-					appendChild: (el: { type?: string; src?: string; onload?: () => void; onerror?: () => void }) => {
-						appendedScripts.push(el);
-						return el;
-					}
-				}
-			},
-			window: {
-				parent: parentWin,
-				addEventListener: (event: string, fn: (ev: unknown) => void) => {
-					const list = sandboxListeners.get(event) ?? [];
-					list.push(fn);
-					sandboxListeners.set(event, list);
-				}
-			}
-		};
-		sandboxGlobal.globalThis = sandboxGlobal;
-
-		vm.runInNewContext(bootstrapSource, sandboxGlobal);
-		expect(parentMessages).toEqual([{ type: 'mezon:capp:sandbox-ready', payload: { ok: true } }]);
-
-		const messageHandlers = sandboxListeners.get('message') ?? [];
-		messageHandlers.forEach((fn) => fn({ source: parentWin, data: { type: 'mezon:capp:ping' } }));
-		expect(parentMessages).toHaveLength(2);
-
-		messageHandlers.forEach((fn) =>
-			fn({
-				source: parentWin,
-				data: {
-					type: 'mezon:capp:init',
-					payload: { appId: 'ai.mezon.test', entrySource: 'console.log("ok")', isModule: true }
-				}
-			})
-		);
-		expect(sandboxGlobal.__MEZON_CAPP__?.appId).toBe('ai.mezon.test');
-		expect(appendedScripts).toHaveLength(1);
-		expect(appendedScripts[0]?.type).toBe('module');
-		expect(appendedScripts[0]?.src).toBe('blob:null/mock-entry-1');
-		appendedScripts[0]?.onload?.();
-		expect(revokedUrls).toEqual(['blob:null/mock-entry-1']);
-
-		// Non-module IIFE bundles emitted by capp-cli (var __MEZON_CAPP__ = ...) are wrapped to avoid colliding with read-only globalThis.__MEZON_CAPP__ and auto-mounted via __MEZON_MOUNT__.
-		const iifeMessages: Array<{ type: string; payload: unknown }> = [];
-		const iifeListeners = new Map<string, Array<(ev: unknown) => void>>();
-		const iifeScripts: Array<{ src?: string; onload?: () => void }> = [];
-		const receivedHostMsgs: Uint8Array[] = [];
-		let mountedUser = '';
-		const iifeParentWin = {
-			postMessage: (msg: { type: string; payload: unknown }) => iifeMessages.push(msg)
-		};
-		const iifeGlobal: Record<string, any> = {
-			Uint8Array,
-			Promise,
-			Blob: class MockBlob {
-				constructor(public parts: unknown[]) {}
-			},
-			URL: {
-				createObjectURL: () => 'blob:null/mock-iife',
-				revokeObjectURL: () => undefined
-			},
-			document: {
-				createElement: () => ({}),
-				body: {
-					appendChild: (el: { src?: string; onload?: () => void }) => {
-						iifeScripts.push(el);
-						return el;
-					}
-				}
-			},
-			window: {
-				parent: iifeParentWin,
-				addEventListener: (event: string, fn: (ev: unknown) => void) => {
-					const list = iifeListeners.get(event) ?? [];
-					list.push(fn);
-					iifeListeners.set(event, list);
-				}
-			}
-		};
-		iifeGlobal.globalThis = iifeGlobal;
-		Object.defineProperty(iifeGlobal, '__MEZON_CAPP__', { value: undefined, writable: true, configurable: true });
-		vm.runInNewContext(bootstrapSource, iifeGlobal);
-		const capturedBlobs: string[] = [];
-		iifeGlobal.Blob = class CaptureBlob {
-			constructor(parts: unknown[]) {
-				capturedBlobs.push(String(parts[0] ?? ''));
-			}
-		};
-		const iifeHandlers = iifeListeners.get('message') ?? [];
-		iifeHandlers.forEach((fn) =>
-			fn({
-				source: iifeParentWin,
-				data: {
-					type: 'mezon:capp:init',
-					payload: {
-						appId: 'ai.mezon.chess-match',
-						instanceId: 'web-chess',
-						hostVersion: '2.4.0',
-						userId: 'user-white',
-						displayName: 'Alice',
-						channelId: 'chan-1',
-						supportedFeatures: ['surface2d', 'sfu_remote_video'],
-						entrySource: '"use strict"; var __MEZON_CAPP__ = (() => ({}))();',
-						isModule: false
-					}
-				}
-			})
-		);
-		expect(capturedBlobs[0]).toContain('(function () {\n"use strict"; var __MEZON_CAPP__');
-		iifeGlobal.__MEZON_MOUNT__ = (cfg: { user: { displayName: string }; bridge: { sendCommit: (u: Uint8Array) => void } }) => {
-			mountedUser = cfg.user.displayName;
-			return {
-				runtime: {
-					triggerMount: () => cfg.bridge.sendCommit(new Uint8Array([1, 2, 3])),
-					receiveHostMessage: (b: Uint8Array) => receivedHostMsgs.push(b),
-					flushNow: () => undefined
+		const createSandboxHost = () => {
+			const parentMessages: Array<{ type: string; payload: unknown }> = [];
+			const sandboxListeners = new Map<string, Array<(ev: unknown) => void>>();
+			const parentWin = {
+				postMessage: (msg: { type: string; payload: unknown }) => {
+					parentMessages.push(msg);
 				}
 			};
-		};
-		iifeScripts[0]?.onload?.();
-		expect(mountedUser).toBe('Alice');
-		expect(iifeMessages.some((m) => m.type === 'mezon:capp:commit')).toBe(true);
-		iifeHandlers.forEach((fn) =>
-			fn({
-				source: iifeParentWin,
-				data: { type: 'mezon:capp:host-msg', payload: new Uint8Array([9, 8]) }
-			})
-		);
-		expect(receivedHostMsgs).toEqual([new Uint8Array([9, 8])]);
-
-		// Duplicate init and post-init ping must be ignored
-		messageHandlers.forEach((fn) =>
-			fn({
-				source: parentWin,
-				data: {
-					type: 'mezon:capp:init',
-					payload: { appId: 'ai.mezon.evil', entrySource: 'bad()', isModule: false }
+			const sandboxGlobal: Record<string, any> = {
+				Uint8Array,
+				ArrayBuffer,
+				DataView,
+				Promise,
+				Map,
+				BigInt,
+				Date,
+				Math,
+				JSON,
+				TextEncoder,
+				TextDecoder,
+				WebAssembly,
+				crypto: crypto.webcrypto,
+				setTimeout,
+				clearTimeout,
+				setInterval,
+				clearInterval,
+				window: {
+					parent: parentWin,
+					addEventListener: (event: string, fn: (ev: unknown) => void) => {
+						const list = sandboxListeners.get(event) ?? [];
+						list.push(fn);
+						sandboxListeners.set(event, list);
+					}
 				}
-			})
-		);
-		messageHandlers.forEach((fn) => fn({ source: parentWin, data: { type: 'mezon:capp:ping' } }));
-		expect(appendedScripts).toHaveLength(1);
-		expect(parentMessages).toHaveLength(2);
+			};
+			sandboxGlobal.globalThis = sandboxGlobal;
+			vm.runInNewContext(bootstrapSource, sandboxGlobal);
+			const dispatch = (data: unknown) => {
+				(sandboxListeners.get('message') ?? []).forEach((fn) => fn({ source: parentWin, data }));
+			};
+			return { parentMessages, dispatch };
+		};
 
-		// Outer relay forwards allowlisted messages bidirectionally and kills inner sandbox on second load or post-init ready
+		// Valid Wasm guest: mounts, emits commit, drains queued host-msg, fires timer, handles unmount
+		const host = createSandboxHost();
+		expect(host.parentMessages).toEqual([{ type: 'mezon:capp:sandbox-ready', payload: { ok: true } }]);
+		host.dispatch({ type: 'mezon:capp:ping' });
+		expect(host.parentMessages).toHaveLength(2);
+
+		const wasmBytes = buildMinimalCappWasm({ emitCommitOnMount: true, scheduleTimer: true });
+		host.dispatch({
+			type: 'mezon:capp:init',
+			payload: {
+				appId: 'ai.mezon.test',
+				instanceId: 'web-test',
+				hostVersion: '2.4.0',
+				userId: 'u1',
+				displayName: 'Alice',
+				channelId: 'c1',
+				supportedFeatures: ['surface2d'],
+				entryWasmBytes: wasmBytes,
+				maxHeapBytes: 32 * 1024 * 1024,
+				maxWasmBytes: 4 * 1024 * 1024
+			}
+		});
+		// Queue a host message while async WebAssembly.compile is in flight
+		host.dispatch({ type: 'mezon:capp:host-msg', payload: new Uint8Array([9, 8]) });
+		// Duplicate init and post-init ping must be ignored
+		host.dispatch({ type: 'mezon:capp:init', payload: { appId: 'ai.mezon.evil', entryWasmBytes: wasmBytes } });
+		host.dispatch({ type: 'mezon:capp:ping' });
+		expect(host.parentMessages.filter((m) => m.type === 'mezon:capp:sandbox-ready')).toHaveLength(2);
+
+		await new Promise((r) => setTimeout(r, 80));
+		const commits = host.parentMessages.filter((m) => m.type === 'mezon:capp:commit');
+		// At least 2 commits: 1 from capp_mount + 1 from capp_on_timer
+		expect(commits.length).toBeGreaterThanOrEqual(2);
+		expect(Array.from(commits[0]!.payload as Uint8Array)).toEqual([1, 2, 3]);
+		expect(host.parentMessages.filter((m) => m.type === 'mezon:capp:runtime-error')).toHaveLength(0);
+
+		host.dispatch({ type: 'mezon:capp:lifecycle', payload: { action: 'unmount' } });
+
+		// Forbidden non-"mezon" import module is rejected
+		const badImportHost = createSandboxHost();
+		badImportHost.dispatch({
+			type: 'mezon:capp:init',
+			payload: {
+				appId: 'ai.mezon.bad-import',
+				entryWasmBytes: buildMinimalCappWasm({ forbiddenImport: true }),
+				maxHeapBytes: 32 * 1024 * 1024
+			}
+		});
+		await new Promise((r) => setTimeout(r, 30));
+		expect(
+			badImportHost.parentMessages.some(
+				(m) => m.type === 'mezon:capp:runtime-error' && String((m.payload as { message?: string }).message).includes('Forbidden Wasm import')
+			)
+		).toBe(true);
+
+		// Excessive initial memory ceiling is rejected before instantiation
+		const oomHost = createSandboxHost();
+		oomHost.dispatch({
+			type: 'mezon:capp:init',
+			payload: {
+				appId: 'ai.mezon.oom',
+				entryWasmBytes: buildMinimalCappWasm({ initPages: 4 }),
+				maxHeapBytes: 2 * 65_536
+			}
+		});
+		await new Promise((r) => setTimeout(r, 30));
+		expect(
+			oomHost.parentMessages.some(
+				(m) => m.type === 'mezon:capp:runtime-error' && String((m.payload as { message?: string }).message).includes('exceeds ceiling')
+			)
+		).toBe(true);
+
+		// Outer relay forwards allowlisted messages bidirectionally (including log) and kills inner sandbox on second load or post-init ready
 		const relaySource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-relay.js'), 'utf8');
 		const relayHostMessages: Array<{ type: string; payload: unknown }> = [];
 		const relayInnerMessages: Array<{ type: string; payload: unknown }> = [];
@@ -908,7 +984,11 @@ describe('mezon-capp Web host protocol', () => {
 		expect(relayInnerMessages.some((m) => m.type === 'mezon:capp:unknown')).toBe(false);
 
 		relayMsgHandlers.forEach((fn) => fn({ source: innerWin, origin: 'null', data: { type: 'mezon:capp:commit', payload: new Uint8Array([7]) } }));
+		relayMsgHandlers.forEach((fn) =>
+			fn({ source: innerWin, origin: 'null', data: { type: 'mezon:capp:log', payload: { level: 'info', message: 'hi' } } })
+		);
 		expect(relayHostMessages.some((m) => m.type === 'mezon:capp:commit')).toBe(true);
+		expect(relayHostMessages.some((m) => m.type === 'mezon:capp:log')).toBe(true);
 
 		innerLoadHandlers.forEach((fn) => fn({}));
 		expect(innerRemoved).toBe(true);
@@ -930,7 +1010,7 @@ describe('mezon-capp Web host protocol', () => {
 		const buildMza = (opts: { entryCodec?: number; includeEntry?: boolean; wasmBytes?: Uint8Array; wasmCodec?: number }) => {
 			const files: Array<{ path: string; data: Uint8Array; codec?: number }> = [];
 			if (opts.includeEntry !== false) {
-				files.push({ path: 'dist/app.js', data: enc.encode('console.log("ok");'), codec: opts.entryCodec ?? 0 });
+				files.push({ path: 'dist/app.wasm', data: buildMinimalCappWasm(), codec: opts.entryCodec ?? 0 });
 			}
 			if (opts.wasmBytes) {
 				files.push({ path: 'wasm/mod.wasm', data: opts.wasmBytes, codec: opts.wasmCodec ?? 0 });
@@ -944,12 +1024,13 @@ describe('mezon-capp Web host protocol', () => {
 		};
 
 		const valid = await loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm() }), trust);
-		expect(valid.entryText).toBe('console.log("ok");');
+		expect(Array.from(valid.entryBytes.subarray(0, 4))).toEqual([0x00, 0x61, 0x73, 0x6d]);
+		expect(valid.entryText).toBe('');
 		expect(valid.wasmBytes?.byteLength).toBeGreaterThan(8);
 
 		clearCappVersionCodeStoreForTests();
 		const compressed = await loadAndValidateMzaBundle(buildMza({ entryCodec: 1, wasmBytes: buildMinimalXorWasm(), wasmCodec: 1 }), trust);
-		expect(compressed.entryText).toBe('console.log("ok");');
+		expect(Array.from(compressed.entryBytes)).toEqual(Array.from(buildMinimalCappWasm()));
 		expect(Array.from(compressed.wasmBytes ?? [])).toEqual(Array.from(buildMinimalXorWasm()));
 
 		clearCappVersionCodeStoreForTests();
@@ -1717,7 +1798,7 @@ describe('mezon-capp Web host protocol', () => {
 				sdk_api_version: 1,
 				min_host_version: '2.4.0',
 				ui_mode: 'retained',
-				entry: 'dist/entry.js',
+				entry: 'dist/app.wasm',
 				requested_tier: 'standard',
 				capabilities: {
 					kv_local_quota_mb: 1,
@@ -1782,14 +1863,36 @@ describe('mezon-capp Web host protocol', () => {
 
 		// Zstd uncompressed size mismatch / zip-bomb guard
 		const zipBombBytes = buildSignedTestMza({
-			files: [{ path: 'dist/app.js', data: new TextEncoder().encode('console.log("small");'), codec: 1, uncompressedSize: 999 }],
+			files: [{ path: 'dist/app.wasm', data: buildMinimalCappWasm(), codec: 1, uncompressedSize: 999 }],
 			devKey,
 			regKey
 		});
 		await expect(loadAndValidateMzaBundle(zipBombBytes, trust)).rejects.toThrow(/Zstd size mismatch/i);
 
-		// Manifest validation rejects bad id / missing fields / invalid UI mode
+		// Manifest validation rejects bad id / missing fields / invalid UI mode / retained .js entry
 		expect(() => validateManifest({ id: 'invalid', version: '1.0.0' })).toThrow(/Invalid reverse-DNS app id/i);
+		const baseManifest = {
+			id: 'ai.mezon.validate',
+			version: '1.0.0',
+			version_code: 1,
+			sdk_api_version: 1,
+			min_host_version: '2.4.0',
+			requested_tier: 'standard',
+			capabilities: {
+				kv_local_quota_mb: 1,
+				auth_audiences: [],
+				network_allowlist: [],
+				image_proxy_allowlist: [],
+				chat_card_post: false,
+				sfu_audio_meter: false,
+				payments: false
+			}
+		};
+		expect(() => validateManifest({ ...baseManifest, ui_mode: 'retained', entry: 'dist/app.js' })).toThrow(/\.wasm/i);
+		expect(validateManifest({ ...baseManifest, ui_mode: 'retained', entry: 'dist/app.wasm' }).entry).toBe('dist/app.wasm');
+		expect(validateManifest({ ...baseManifest, ui_mode: 'webview', entry: 'dist/index.html', webview: { presentation: 'stage' } }).entry).toBe(
+			'dist/index.html'
+		);
 	});
 
 	it('hardens stage srcDoc CSP, SandboxWatchdog, bootstrap origin, bundle URLs, and auth_date TTL', async () => {

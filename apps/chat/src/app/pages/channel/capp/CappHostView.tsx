@@ -578,8 +578,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 							displayName: currentDisplayName,
 							channelId: scopedChannelId,
 							supportedFeatures,
-							entrySource: loadedBundle.entryText,
-							isModule: bundle.manifest.entry.toLowerCase().endsWith('.mjs')
+							entryWasmBytes: loadedBundle.entryBytes,
+							maxHeapBytes: bundle.manifest.requested_tier === 'elevated' ? 64 * 1024 * 1024 : 32 * 1024 * 1024,
+							maxWasmBytes: bundle.manifest.requested_tier === 'elevated' ? 8 * 1024 * 1024 : 4 * 1024 * 1024
 						}
 					},
 					'*'
@@ -791,6 +792,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				}
 				if (msg.type === 'mezon:capp:heartbeat-ack') {
 					watchdog.pong();
+					return;
+				}
+				if (msg.type === 'mezon:capp:log' && typeof msg.payload === 'object' && msg.payload) {
+					onLogRef.current?.(msg.payload);
 					return;
 				}
 				if (msg.type === 'mezon:capp:runtime-error' && typeof msg.payload === 'object' && msg.payload) {
@@ -1365,7 +1370,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const sandboxSrcDoc = useMemo(() => {
 			if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';
 			return buildRetainedSandboxSrcDoc({
-				enableWasm: Boolean(loadedBundle.wasmBytes),
+				enableWasm: true,
 				bootstrapUrl: resolveRetainedSandboxBootstrapUrl(),
 				relayUrl: resolveRetainedSandboxRelayUrl()
 			});
