@@ -43,6 +43,14 @@ export const ChannelAppModalHost = memo(() => {
 			if (modalContentRef.current?.querySelector('[data-capp-overlay-open="true"]')) {
 				return;
 			}
+			const content = modalContentRef.current;
+			const openModals = document.querySelectorAll('.mz-modal-root, [data-mz-portal-modal="true"]');
+			for (let i = 0; i < openModals.length; i++) {
+				const openModal = openModals[i];
+				if (!content || (!openModal.contains(content) && !content.contains(openModal))) {
+					return;
+				}
+			}
 			closeModal();
 		};
 		window.addEventListener('keydown', handleKeyDown);

@@ -1883,6 +1883,327 @@ describe('CappHostView', () => {
 		}
 	});
 
+	it('wraps long consent room names and skips Escape when an external portal modal is open', async () => {
+		const longRoomKey = 'r'.repeat(64);
+		const mza = makeTestMza('console.log("voice-consent-external-modal");', 0, { sfu_voice_room: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		let snap = {
+			state: 'disconnected' as 'disconnected' | 'connecting' | 'connected',
+			roomKey: null as string | null,
+			localMicEnabled: false,
+			localCameraEnabled: false,
+			localScreenEnabled: false,
+			participants: [] as Array<{
+				participantScopedId: string;
+				displayName: string;
+				micEnabled: boolean;
+				cameraEnabled: boolean;
+				screenEnabled: boolean;
+			}>
+		};
+		const listeners = new Set<() => void>();
+		const notify = () => listeners.forEach((fn) => fn());
+		const mockBridge = {
+			join: jest.fn(async ({ roomKey, audio, video }: { roomKey: string; audio: boolean; video: boolean }) => {
+				snap = { ...snap, state: 'connected', roomKey, localMicEnabled: audio, localCameraEnabled: video };
+				notify();
+				return { ...snap };
+			}),
+			leave: jest.fn(async () => {
+				snap = { ...snap, state: 'disconnected', roomKey: null, localMicEnabled: false, localCameraEnabled: false };
+				notify();
+				return { ...snap };
+			}),
+			setMicrophoneEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localMicEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setCameraEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localCameraEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setScreenShareEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localScreenEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			getSnapshot: () => ({ ...snap }),
+			getRemoteVideoState: () => ({ callActive: false, roomId: null, entries: [] }),
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => {
+					listeners.delete(listener);
+				};
+			},
+			dispose: jest.fn()
+		};
+
+		// Render inside an ancestor .mz-modal-root to ensure an enclosing modal does not block Escape handling.
+		const ancestorModalRoot = document.createElement('div');
+		ancestorModalRoot.className = 'mz-modal-root';
+		document.body.appendChild(ancestorModalRoot);
+		const onOuterModalClose = jest.fn();
+		const outerModalKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || event.defaultPrevented) return;
+			if (ancestorModalRoot.querySelector('[data-capp-overlay-open="true"]')) return;
+			onOuterModalClose();
+		};
+		window.addEventListener('keydown', outerModalKeyDown);
+
+		let unmount: (() => void) | undefined;
+		try {
+			const rendered = render(
+				<CappHostView
+					appChannel={{ app_id: 'app-voice', channel_id: 'ch-ext-modal' }}
+					bundleUrl="https://cdn.mezon.ai/apps/ext-modal.mza"
+					voiceBridge={mockBridge}
+				/>,
+				{ container: ancestorModalRoot }
+			);
+			unmount = rendered.unmount;
+
+			const iframe = await waitFor(() => {
+				const el = ancestorModalRoot.querySelector('iframe');
+				expect(el).not.toBeNull();
+				return el as HTMLIFrameElement;
+			});
+
+			const sent: Array<{ type: string; payload: Uint8Array }> = [];
+			const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
+			Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+			act(() => {
+				window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+			});
+			await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+			// Commit a clickable button (node 20).
+			const enc = new TextEncoder();
+			const lbl = enc.encode('Join');
+			const strStart = 24 + 17 + 13 + 18;
+			const fixedBuf = new Uint8Array(strStart + 8 + lbl.byteLength);
+			const fv = new DataView(fixedBuf.buffer);
+			fv.setUint32(0, COMMIT_MAGIC, true);
+			fv.setUint16(4, PROTOCOL_VERSION, true);
+			fv.setUint16(6, 1, true);
+			fv.setUint32(8, 1, true);
+			fv.setUint32(12, 0, true);
+			fv.setUint32(16, strStart, true);
+			fv.setUint32(20, 3, true);
+			let fp = 24;
+			fixedBuf[fp] = Opcode.CREATE_NODE;
+			fv.setUint16(fp + 1, 14, true);
+			fv.setUint32(fp + 3, 20, true);
+			fv.setUint16(fp + 7, 11, true);
+			fv.setUint32(fp + 9, 0, true);
+			fv.setUint32(fp + 13, 0, true);
+			fp += 17;
+			fixedBuf[fp] = 0x07;
+			fv.setUint16(fp + 1, 10, true);
+			fv.setUint32(fp + 3, 20, true);
+			fv.setUint16(fp + 7, 1, true);
+			fv.setUint32(fp + 9, 1, true);
+			fp += 13;
+			fixedBuf[fp] = Opcode.PATCH_PROPS;
+			fv.setUint16(fp + 1, 15, true);
+			fv.setUint32(fp + 3, 20, true);
+			fv.setUint16(fp + 7, 1, true);
+			fv.setUint16(fp + 9, 30, true);
+			fixedBuf[fp + 11] = TypeTag.STRING_REF;
+			fv.setUint16(fp + 12, 4, true);
+			fv.setUint32(fp + 14, 0, true);
+			fv.setUint32(strStart, 1, true);
+			fv.setUint32(strStart + 4, lbl.byteLength, true);
+			fixedBuf.set(lbl, strStart + 8);
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
+				);
+			});
+
+			const shadowHost = ancestorModalRoot.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement | null;
+			const btn = shadowHost?.shadowRoot?.querySelector('button') as HTMLButtonElement | null;
+			expect(shadowHost).not.toBeNull();
+			expect(btn).not.toBeNull();
+
+			const nextGesture = async () => {
+				await act(async () => {
+					btn?.click();
+				});
+				const uiEvents = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT);
+				const uiEvt = uiEvents[uiEvents.length - 1];
+				return new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+			};
+			const findCapRes = (reqId: number) =>
+				sent
+					.filter(isCapMsgPayload)
+					.map((m) => decodeHostControlMessage(m.payload))
+					.find((m) => m.reqId === reqId);
+			const expectCapRes = async (reqId: number) => {
+				await waitFor(() => {
+					expect(findCapRes(reqId)).toBeDefined();
+				});
+				const found = findCapRes(reqId);
+				if (!found) {
+					throw new Error(`Missing cap response for reqId ${reqId}`);
+				}
+				return found;
+			};
+
+			// 1. Verify long 64-char room name wrapping classes and ancestor .mz-modal-root does not block Escape.
+			const g1 = await nextGesture();
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: {
+							type: 'mezon:capp:cap-call',
+							payload: encodeCapCall(81, CapId.MEDIA, 5, { roomKey: longRoomKey, audio: true, video: false }, g1)
+						}
+					})
+				);
+			});
+			await waitFor(() => expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+			const dlg = ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement | null;
+			const heading = dlg?.querySelector('h3');
+			const bodyText = dlg?.querySelector('p');
+			const card = heading?.parentElement;
+			expect(bodyText?.textContent).toContain(longRoomKey);
+			expect(bodyText?.className).toContain('break-words');
+			expect(heading?.className).toContain('break-words');
+			expect(card?.className).toContain('min-w-0');
+
+			// Mount a sibling .mz-modal-root (like Ctrl+K SearchModal) on top of the consent dialog.
+			const searchModal = document.createElement('div');
+			searchModal.className = 'mz-modal-root';
+			document.body.appendChild(searchModal);
+			const closeSearchModal = jest.fn((event: KeyboardEvent) => {
+				if (event.key !== 'Escape' || event.defaultPrevented) return;
+				event.preventDefault();
+				event.stopPropagation();
+				searchModal.remove();
+			});
+			document.body.addEventListener('keydown', closeSearchModal);
+			try {
+				await act(async () => {
+					document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+				});
+				expect(closeSearchModal).toHaveBeenCalledTimes(1);
+				expect(document.body.contains(searchModal)).toBe(false);
+				expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull();
+				expect(findCapRes(81)).toBeUndefined();
+			} finally {
+				document.body.removeEventListener('keydown', closeSearchModal);
+				searchModal.remove();
+			}
+
+			// Next Escape (with only the ancestor .mz-modal-root present) cancels the consent dialog.
+			await act(async () => {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			});
+			expect((await expectCapRes(81)).status).toBe(CapStatus.PERMISSION_DENIED);
+			expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+			expect(onOuterModalClose).not.toHaveBeenCalled();
+
+			// 2. Sibling [data-mz-portal-modal="true"] over voice consent dialog and over in-app MODAL overlay.
+			const modalCommit = new Uint8Array(24 + 17 + 15);
+			const mv = new DataView(modalCommit.buffer);
+			mv.setUint32(0, COMMIT_MAGIC, true);
+			mv.setUint16(4, PROTOCOL_VERSION, true);
+			mv.setUint16(6, 0, true);
+			mv.setUint32(8, 2, true);
+			mv.setUint32(12, 0, true);
+			mv.setUint32(16, modalCommit.byteLength, true);
+			mv.setUint32(20, 2, true);
+			let mp = 24;
+			modalCommit[mp] = Opcode.CREATE_NODE;
+			mv.setUint16(mp + 1, 14, true);
+			mv.setUint32(mp + 3, 21, true);
+			mv.setUint16(mp + 7, NodeKind.MODAL, true);
+			mv.setUint32(mp + 9, 0, true);
+			mv.setUint32(mp + 13, 1, true);
+			mp += 17;
+			modalCommit[mp] = Opcode.PATCH_PROPS;
+			mv.setUint16(mp + 1, 12, true);
+			mv.setUint32(mp + 3, 21, true);
+			mv.setUint16(mp + 7, 1, true);
+			mv.setUint16(mp + 9, PropId.OPEN, true);
+			modalCommit[mp + 11] = TypeTag.BOOL;
+			mv.setUint16(mp + 12, 1, true);
+			modalCommit[mp + 14] = 1;
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: modalCommit } })
+				);
+			});
+			expect(shadowHost?.getAttribute('data-capp-overlay-open')).toBe('true');
+
+			const g2 = await nextGesture();
+			await act(async () => {
+				window.dispatchEvent(
+					new MessageEvent('message', {
+						source: iframe.contentWindow,
+						data: {
+							type: 'mezon:capp:cap-call',
+							payload: encodeCapCall(82, CapId.MEDIA, 5, { roomKey: 'portal-room', audio: true, video: false }, g2)
+						}
+					})
+				);
+			});
+			await waitFor(() => expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+
+			const portalModal = document.createElement('div');
+			portalModal.setAttribute('data-mz-portal-modal', 'true');
+			document.body.appendChild(portalModal);
+			try {
+				await act(async () => {
+					document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+				});
+				expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull();
+				expect(shadowHost?.getAttribute('data-capp-overlay-open')).toBe('true');
+				expect(findCapRes(82)).toBeUndefined();
+			} finally {
+				portalModal.remove();
+			}
+
+			// After portal modal closes: 1st Escape dismisses consent, 2nd (with portal modal open) is skipped, 3rd dismisses in-app modal.
+			await act(async () => {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			});
+			expect((await expectCapRes(82)).status).toBe(CapStatus.PERMISSION_DENIED);
+			expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+			expect(shadowHost?.getAttribute('data-capp-overlay-open')).toBe('true');
+
+			const portalModal2 = document.createElement('div');
+			portalModal2.setAttribute('data-mz-portal-modal', 'true');
+			document.body.appendChild(portalModal2);
+			try {
+				await act(async () => {
+					document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+				});
+				expect(shadowHost?.getAttribute('data-capp-overlay-open')).toBe('true');
+			} finally {
+				portalModal2.remove();
+			}
+
+			await act(async () => {
+				document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+			});
+			expect(shadowHost?.getAttribute('data-capp-overlay-open')).toBeNull();
+			expect(onOuterModalClose).not.toHaveBeenCalled();
+		} finally {
+			unmount?.();
+			window.removeEventListener('keydown', outerModalKeyDown);
+			ancestorModalRoot.remove();
+		}
+	});
+
 	it('isolates sfu_voice_room when sfu_remote_video is false: omits sfu_remote_video and ignores same-clan/same-channel normal calls', async () => {
 		clearCappRemoteVideoState();
 		try {

@@ -249,4 +249,48 @@ describe('ChannelAppModalHost', () => {
 			payload: { clanId: 'clan-1', channelId: 'chan-overlay' }
 		});
 	});
+
+	it('skips Escape when an external .mz-modal-root or [data-mz-portal-modal="true"] modal is open', () => {
+		const app: ApiChannelAppResponseExtend = {
+			app_id: 'capp-ext-modal',
+			channel_id: 'chan-ext-modal',
+			clan_id: 'clan-1',
+			app_name: 'External Modal App',
+			app_url: 'https://cdn.mezon.ai/apps/ext-modal.mza'
+		};
+
+		const { container } = render(<ChannelAppModalHost />);
+		act(() => {
+			setMockFocusedApp(app);
+		});
+		mockDispatch.mockClear();
+
+		const searchModal = document.createElement('div');
+		searchModal.className = 'mz-modal-root';
+		document.body.appendChild(searchModal);
+		try {
+			fireEvent.keyDown(window, { key: 'Escape' });
+			expect(mockDispatch).not.toHaveBeenCalled();
+		} finally {
+			searchModal.remove();
+		}
+
+		const portalModal = document.createElement('div');
+		portalModal.setAttribute('data-mz-portal-modal', 'true');
+		document.body.appendChild(portalModal);
+		try {
+			fireEvent.keyDown(window, { key: 'Escape' });
+			expect(mockDispatch).not.toHaveBeenCalled();
+		} finally {
+			portalModal.remove();
+		}
+
+		// Once external modals are gone, Escape closes the Capp modal normally
+		expect(container.querySelector('[role="dialog"]')).not.toBeNull();
+		fireEvent.keyDown(window, { key: 'Escape' });
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'channels/removeAppChannelsListShowOnPopUp',
+			payload: { clanId: 'clan-1', channelId: 'chan-ext-modal' }
+		});
+	});
 });

@@ -216,6 +216,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const currentDisplayName = (account?.user?.display_name || currentUsername || 'Mezon User').trim();
 		const currentAvatarUrl = account?.user?.avatar_url || undefined;
 
+		const hostRootRef = useRef<HTMLDivElement | null>(null);
 		const mountRef = useRef<HTMLDivElement | null>(null);
 		const iframeRef = useRef<HTMLIFrameElement | null>(null);
 		const rendererRef = useRef<CappShadowRenderer | null>(null);
@@ -1335,7 +1336,17 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			};
 
 			const handleEscapeCapture = (event: KeyboardEvent) => {
-				if (disposed || event.key !== 'Escape') return;
+				if (disposed || event.key !== 'Escape' || event.defaultPrevented) return;
+				if (typeof document !== 'undefined') {
+					const hostRoot = hostRootRef.current ?? container;
+					const openModals = document.querySelectorAll('.mz-modal-root, [data-mz-portal-modal="true"]');
+					for (let i = 0; i < openModals.length; i++) {
+						const openModal = openModals[i];
+						if (!openModal.contains(hostRoot) && !hostRoot.contains(openModal)) {
+							return;
+						}
+					}
+				}
 				if (pendingVoiceConsentRef.current) {
 					event.preventDefault();
 					event.stopPropagation();
@@ -1478,7 +1489,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		}
 
 		return (
-			<div className="relative w-full h-full rounded-b-lg overflow-hidden">
+			<div ref={hostRootRef} className="relative w-full h-full rounded-b-lg overflow-hidden">
 				<div data-testid="capp-scroll-container" className="w-full h-full overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
 					<iframe
 						key={`${bundleUrl}:${currentUserId}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle?.bundle.manifest.id ?? ''}:${iframeInstanceGen}`}
@@ -1548,15 +1559,15 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 						aria-labelledby="capp-private-voice-consent-title"
 						className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-4"
 					>
-						<div className="w-full max-w-sm max-h-full overflow-y-auto rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
-							<h3 id="capp-private-voice-consent-title" className="text-sm font-semibold text-theme-primary-active">
+						<div className="w-full max-w-sm max-h-full min-w-0 overflow-y-auto rounded-lg border border-theme-primary bg-theme-setting-primary p-4 shadow-xl">
+							<h3 id="capp-private-voice-consent-title" className="text-sm font-semibold text-theme-primary-active break-words">
 								{pendingVoiceConsent.kind === 'microphone'
 									? t('cappPrivateVoice.consent.micTitle')
 									: pendingVoiceConsent.kind === 'camera'
 										? t('cappPrivateVoice.consent.cameraTitle')
 										: t('cappPrivateVoice.consent.joinTitle')}
 							</h3>
-							<p className="mt-2 text-xs text-theme-primary">
+							<p className="mt-2 text-xs text-theme-primary break-words">
 								{pendingVoiceConsent.kind === 'microphone'
 									? pendingVoiceConsent.roomKey
 										? t('cappPrivateVoice.consent.micDescription', {
