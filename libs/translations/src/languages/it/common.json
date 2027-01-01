@@ -316,31 +316,6 @@
 		"message": "Stai inviando messaggi troppo velocemente!",
 		"button": "Rilassati"
 	},
-	"appDirectory": {
-		"title": "Directory App",
-		"heading": "Personalizza il tuo clan con le app",
-		"searchPlaceholder": "Cerca tra migliaia di app",
-		"enterToSearch": "Premi 'INVIO' per cercare",
-		"learnMore": "Scopri di più",
-		"viewApp": "Visualizza app",
-		"categories": {
-			"all": "Tutte",
-			"entertainment": "Intrattenimento",
-			"games": "Giochi",
-			"moderation": "Moderazione e strumenti",
-			"social": "Social",
-			"utilities": "Utility"
-		},
-		"featured": {
-			"listenTogether": "Ascolta insieme",
-			"rythm": "Rythm",
-			"description": "Ascolta la musica con i tuoi amici ovunque su Mezon."
-		},
-		"footer": {
-			"title": "Nuovo con le app?",
-			"description": "Guarda la guida per iniziare e scoprire tutte le cose fantastiche che le app possono fare!"
-		}
-	},
 	"login": {
 		"welcomeBack": "BENVENUTO DI NUOVO",
 		"gladToMeetAgain": "Felice di rivederti!",

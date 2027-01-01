@@ -2,6 +2,7 @@
 
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { useEffect, useState } from 'react';
+import aiGentImg from '../../assets/ai-gent.webp';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
 import SubpageNavigation from '../mezonpage/SubpageNavigation';
 import Footer from '../mezonpage/footer';
@@ -16,25 +17,25 @@ const AIGenerationPage = () => {
 			id: 0,
 			title: 'Smart Responses',
 			description: 'Get AI-powered suggestions and quick replies for faster communication and better conversations.',
-			image: '/ai-gent.webp'
+			image: aiGentImg
 		},
 		{
 			id: 1,
 			title: 'Content Generation',
 			description: 'Generate text, images, and creative content with AI assistance to bring your ideas to life.',
-			image: '/ai-gent.webp'
+			image: aiGentImg
 		},
 		{
 			id: 2,
 			title: 'Automation',
 			description: 'Automate repetitive tasks and streamline your workflow with AI-powered automation tools.',
-			image: '/ai-gent.webp'
+			image: aiGentImg
 		},
 		{
 			id: 3,
 			title: 'Intelligent Summarization',
 			description: 'Automatically summarize long conversations and threads so you can quickly catch up on what matters.',
-			image: '/ai-gent.webp'
+			image: aiGentImg
 		}
 	];
 
@@ -67,7 +68,7 @@ const AIGenerationPage = () => {
 						</div>
 
 						<div className="flex justify-center lg:justify-end">
-							<img src="/ai-gent.webp" alt="AI Generation" className="w-full max-w-[500px] h-auto object-contain drop-shadow-2xl" />
+							<img src={aiGentImg} alt="AI Generation" className="w-full max-w-[500px] h-auto object-contain drop-shadow-2xl" />
 						</div>
 					</div>
 				</div>

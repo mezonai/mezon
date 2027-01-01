@@ -3,6 +3,7 @@ import { Buffer } from 'buffer';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
+import { isClanDetailPathname } from '../clanDetailRoute';
 import { SUPPORT_DISPLAY_NAME, SUPPORT_PEER_ID } from '../supportConstants';
 import { useIsMobileMenuViewport } from '../useIsMobileMenuViewport';
 import {
@@ -318,7 +319,7 @@ const TalkToUsPanel = memo(({ peerId }: { peerId: string }) => {
 
 	const chatBaseUrl = (process.env.NX_CHAT_APP_REDIRECT_URI || '').trim().replace(/\/+$/, '');
 	const openInMezonHref = channelId ? `${chatBaseUrl}/chat/direct/message/${channelId}/3` : '';
-	const isClanDetailPage = /^\/clans\/[^/]+/.test(location.pathname);
+	const isClanDetailPage = isClanDetailPathname(location.pathname);
 
 	return (
 		<div

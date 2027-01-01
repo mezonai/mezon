@@ -66,15 +66,6 @@
 		"anoDesc": "Impedir que os usuários usem o modo anônimo",
 		"privateWelcome": "O canal de boas-vindas foi definido como canal privado."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Aplicativos de acompanhamento para jogos",
-			"popularTrending": "Aplicativos populares e em tendência",
-			"serverMiniGames": "Minijogos do servidor",
-			"rolePlayingFavorites": "Favoritos de RPG"
-		},
-		"inServers": "em {{count}} servidores"
-	},
 	"emoji": {
 		"uploadInstructions": "INSTRUÇÕES DE CARREGAMENTO",
 		"title": "Emoji",

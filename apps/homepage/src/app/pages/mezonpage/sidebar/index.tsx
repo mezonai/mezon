@@ -2,7 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
-import { DownIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop } from '../icons';
+import { BOTS_APPS_URL, DownIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop } from '../icons';
 
 interface SideBarProps {
 	sideBarIsOpen: boolean;
@@ -115,7 +115,7 @@ export const SideBarMezon = memo((props: SideBarProps) => {
 				{t('header.developers')}
 				<OutIcon />
 			</a>
-			<a href="https://top.mezon.ai" target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
+			<a href={BOTS_APPS_URL} target="_blank" rel="noopener noreferrer" className="mz-hp-row" onClick={toggleSideBar}>
 				{t('header.botsApps')}
 				<OutIcon />
 			</a>

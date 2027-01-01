@@ -316,31 +316,6 @@
 		"message": "Du skickar meddelanden för snabbt!",
 		"button": "Gå till avkopplad-läge"
 	},
-	"appDirectory": {
-		"title": "Applikationsbibliotek",
-		"heading": "Anpassa din clan med applikationer",
-		"searchPlaceholder": "Sök tusentals applikationer",
-		"enterToSearch": "ENTER för att söka",
-		"learnMore": "Läs mer",
-		"viewApp": "Visa applikation",
-		"categories": {
-			"all": "Alla",
-			"entertainment": "Underhållning",
-			"games": "Spel",
-			"moderation": "Hantering & Verktyg",
-			"social": "Socialt",
-			"utilities": "Verktyg"
-		},
-		"featured": {
-			"listenTogether": "Lyssna tillsammans",
-			"rythm": "Rythm",
-			"description": "Lyssna musik med dina vänner var som helst på Mezon."
-		},
-		"footer": {
-			"title": "Ny med applikation?",
-			"description": "Titta på start-guider för att bli bekant med alla fantastiska saker applikationen kan göra!"
-		}
-	},
 	"login": {
 		"welcomeBack": "VÄLKOMNA TILLBAKA",
 		"gladToMeetAgain": "Rätt glada att träffa dig igen!",
