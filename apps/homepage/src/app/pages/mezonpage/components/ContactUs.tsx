@@ -65,7 +65,10 @@ export const ContactUs = ({ isOpen, onClose }: ContactUsProps) => {
 	if (!isOpen) return null;
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden overflow-y-auto outline-none focus:outline-none bg-black bg-opacity-50 px-2 sm:px-4">
+		<div
+			data-testid="contact-us-modal"
+			className="fixed inset-0 z-50 flex items-center justify-center overflow-x-hidden overflow-y-auto outline-none focus:outline-none bg-black bg-opacity-50 px-2 sm:px-4"
+		>
 			<div className="relative w-full max-w-lg mx-auto my-0 sm:my-6 max-h-[95vh] sm:max-h-none">
 				<div className="relative flex flex-col w-full bg-white rounded-lg shadow-lg outline-none focus:outline-none max-h-[95vh] sm:max-h-none">
 					<div className="flex items-center justify-between px-4 py-3 sm:px-5 sm:py-4 border-b border-gray-200 rounded-t-lg flex-shrink-0">

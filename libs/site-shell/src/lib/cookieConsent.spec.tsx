@@ -346,4 +346,9 @@ describe('cookie consent and analytics gating', () => {
 			/@media \(min-width: 1024px\) and \(max-height: 449px\)\s*\{[\s\S]*right:\s*292px;[\s\S]*max-height:\s*calc\(100vh - 112px\)/
 		);
 	});
+
+	it('hides the cookie box while the contact modal is open', () => {
+		const css = readFileSync(resolve(__dirname, './CustomCookieConsent/cookieConsent.css'), 'utf8');
+		expect(css).toContain("body:has([data-testid='contact-us-modal']) .mz-hp-cookie-box");
+	});
 });

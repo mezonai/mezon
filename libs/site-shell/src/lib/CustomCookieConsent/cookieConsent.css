@@ -80,6 +80,7 @@
 	}
 }
 
-body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
+body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box,
+body:has([data-testid='contact-us-modal']) .mz-hp-cookie-box {
 	display: none;
 }
