@@ -126,6 +126,16 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('SĐT VCB\n0987654321')).toBeUndefined();
 		expect(detectBankTransferInText('Số dư VCB, 152345678')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển từ tcb 190358837700 sang 190358837799')).toBeUndefined();
+		expect(detectBankTransferInText('Quỹ 2026 1903 5883 7700 TCB')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển 1000 1903 5883 7700 TCB')).toBeUndefined();
+		expect(detectBankTransferInText('Ngày: 16 1903 5883 7700 TCB')).toBeUndefined();
+		expect(detectBankTransferInText('TCB 12 1903 5883 7700')).toBeUndefined();
+		expect(detectBankTransferInText('Tổng đài Vietcombank: 024 3824 3524')).toBeUndefined();
+		expect(detectBankTransferInText('lh VCB: 0987654321')).toBeUndefined();
+		expect(detectBankTransferInText('Đơn #261231987654 VCB')).toBeUndefined();
+		expect(detectBankTransferInText('SĐT:\nVCB 0987654321')).toBeUndefined();
+		expect(detectBankTransferInText('VCB: 0987654321 (zalo)')).toBeUndefined();
+		expect(detectBankTransferInText('anh Tuấn 1903 5883 7700 12 tcb')).toEqual({ bin: '970407', acc: '19035883770012' });
 		expect(detectBankTransferInText('vcb 4791 100956')).toEqual({ bin: '970436', acc: '4791100956' });
 		expect(detectBankTransferInText('stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('acb stk 482913')).toEqual({ bin: '970416', acc: '482913' });
@@ -189,6 +199,8 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('VCB stk 1028984042 - MB stk 1234567890')).toBeUndefined();
 		expect(detectBankTransferInText('VCB, stk 1028984042 MB stk 1234567890')).toBeUndefined();
 		expect(detectBankTransferInText('VCB\nstk 1028984042\nMB\nstk 1234567890')).toBeUndefined();
+		expect(detectBankTransferInText('MoMo stk 0987654321\nVCB - Nguyễn Văn A: 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('stk 1028984042\nVCB - Nguyễn Văn A - 0987654321')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('stk 1028984042 ngân hàng VCB, tk 1234567890 ngân hàng MB')).toBeUndefined();
 		expect(detectBankTransferInText('STK: 1028984042, MB 1234567890')).toBeUndefined();
 		expect(detectBankTransferInText('STK: 1028984042, MB 1234 567 890')).toBeUndefined();
@@ -252,6 +264,7 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('chuyển bằng VCB vào stk 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển vào stk 1028984042 bằng app VCB nhé')).toBeUndefined();
 		expect(detectBankTransferInText('transfer from VCB to stk 1028984042')).toBeUndefined();
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 sang tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
 		expect(detectBankTransferInText('chuyển vào VCB, stk 1028984042 từ VCB nhé')).toEqual(vcb);
 		expect(detectBankTransferInText('anh Tú VCB stk 1028984042')).toEqual(vcb);
 	});
@@ -395,6 +408,12 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('tcb stk 1903 5883 7700 1-2tr')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 1903 5883 7700 200-300k')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 1903 5883 7700.1tr')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 500, 000đ')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 0, 5tr')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 50 / người')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 1000-2000k')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 1500 ngan')).toBeUndefined();
+		expect(detectBankTransferInText('tcb stk 1903 5883 7700 100€')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 1903 5883 7700 2 ly trà sữa')).toBeUndefined();
 		expect(detectBankTransferInText('tcb stk 1903 5883 7700 16 Dec')).toBeUndefined();
 		expect(detectBankTransferInText('acb stk 1234 5678 2 ly trà sữa')).toBeUndefined();

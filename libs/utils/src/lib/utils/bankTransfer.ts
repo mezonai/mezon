@@ -296,18 +296,25 @@ const CONTEXT_REQUIRED_ALIASES = new Set([
 	'quoc dan'
 ]);
 
-const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'call'];
+const PHONE_LABEL_WORDS = ['sdt', 'dt', 'tel', 'phone', 'hotline', 'mobile', 'zalo', 'lien he', 'lh', 'call', 'tong dai', 'cskh', 'fax'];
 const EXPLICIT_ACCOUNT_LABELS = ['so tai khoan', 'tai khoan', 'bank account number', 'account number', 'so tk', 'stk', 'tk'];
 const ACCOUNT_NUMBER_LABELS = ['so tai khoan', 'account number', 'so tk', 'stk'];
 const NON_ACCOUNT_NUMBER_WORDS = ['so du', 'otp', 'ma xac thuc', 'ma xac nhan', 'ma dang nhap', 'ma giao dich', 'ma pin', 'mat khau'];
 const MIN_UNLABELED_ACCOUNT_LENGTH = 9;
 const HOTLINE_REGEX = /^1[89]00\d{5,6}$/;
-const UNLABELED_NUMBER_WORDS = ['so dien thoai', 'dien thoai', 'ma', 'gd', 'don hang', 'hoa don', 'cccd', 'cmnd', 'mst'];
+const UNLABELED_NUMBER_WORDS = ['so dien thoai', 'dien thoai', 'ma', 'gd', 'don hang', 'hoa don', 'cccd', 'cmnd', 'mst', 'tax'];
+const OTHER_NUMBER_LABELS = [...NON_ACCOUNT_NUMBER_WORDS, ...PHONE_LABEL_WORDS, ...UNLABELED_NUMBER_WORDS];
+const ORDER_LABELS = ['don', 'order'];
+const ORDER_LABEL_BEFORE_REGEX = new RegExp(`(?:#|\\b(?:${ORDER_LABELS.join('|')})(?: so)?)[ :]*$`);
+const OTHER_LABEL_AFTER_REGEX = new RegExp(
+	`^[ ,-]*(?:[([] *(?:${OTHER_NUMBER_LABELS.join('|')})\\b[^()[\\]\\d\\n]*[)\\]]|(?:${OTHER_NUMBER_LABELS.join('|')}) *(?:$|[\\n.,;!?]))`
+);
+const MOBILE_NUMBER_REGEX = /^0[35789]\d{8}$/;
 const CLAUSE_BREAK_REGEX = /[\n,;.!?\d]/;
 const GENERIC_BANK_WORDS_REGEX = /\b(?:ngan hang|bank)\b/g;
 const LETTER_OR_NUMBER_REGEX = /[\p{L}\p{N}]/u;
-const CURRENCY_SUFFIXES = ['d', 'đ', 'vnd', 'vnđ', 'dong', 'k', 'tr', 'trieu', 'nghin', 'cu', 'usd', '$', '₫', '%'];
-const UNAMBIGUOUS_CURRENCY_SUFFIXES = ['vnd', 'usd', '$', '₫'];
+const CURRENCY_SUFFIXES = ['d', 'đ', 'vnd', 'vnđ', 'dong', 'k', 'tr', 'trieu', 'nghin', 'cu', 'usd', '$', 'eur', 'euro', '€', '₫', '%'];
+const UNAMBIGUOUS_CURRENCY_SUFFIXES = ['vnd', 'usd', '$', 'eur', 'euro', '€', '₫'];
 const COMPACT_AMOUNT_REGEX = /^\d+(?:d|vnd|dong|k|tr|trieu|nghin|ngan|cu|usd)\d{0,3}$/;
 const THOUSANDS_GROUPED_AMOUNT_REGEX = /^[1-9]\d{0,2}(?:\.\d{3})+$/;
 
@@ -345,22 +352,27 @@ const buildNextAccountRegex = (separators: string) =>
 const NEXT_ACCOUNT_REGEX = buildNextAccountRegex(' \\t:-');
 const NEXT_ACCOUNT_AFTER_BREAK_REGEX = buildNextAccountRegex('\\s:,-');
 const SMALL_LAST_GROUP_REGEX = /[ .-](?:0|[1-9]\d{0,2})$/;
-const DECIMAL_AFTER_REGEX = /^(?: ?,| \.)\d{1,3}(?!\d)/;
-const RANGE_AFTER_REGEX = /^ ?[-–~] ?\d{1,3}(?![\d.,])/;
+const DECIMAL_AFTER_REGEX = /^(?:(?: ?,| \.)\d{1,3}| ?[.,] 000)(?!\d)/;
+const SPACED_DECIMAL_AFTER_REGEX = /^ ?[.,] \d{1,2} ?(?:tr|trieu|cu|ty)(?![a-z])/;
+const RANGE_AFTER_REGEX = /^ ?[-–~] ?\d{1,4}(?![\d.,])/;
+const FOUR_DIGIT_AMOUNT_GROUP_REGEX = /(?:[ .-]\d+){2}[ .-][1-9]\d{3}$/;
+const NGAN_AFTER_REGEX = /^ ?ngan(?! ?hang)(?![a-z])/;
 const NEXT_GROUP_WITH_DECIMAL_REGEX = /^[ -](\d+)[.,]\d/;
 const NUMBER_BEFORE_REGEX = /\d(?:,|[ .-]+)$/;
 const WORD_BEFORE_REGEX = /[a-z] *$/;
 const DESTINATION_WORD_BEFORE_REGEX = /\b(?:vao|toi|den|sang|qua) *$/;
-const YEAR_WORD_BEFORE_REGEX = /\bnam $/;
-const YEAR_GROUP_REGEX = /^20\d{2}[ .-]/;
+const YEAR_GROUP_REGEX = /^20[0-3]\d[ .-]/;
+const KNOWN_FOUR_GROUP_ACCOUNT_REGEX = /^(?:0\d{3}(?:[ .-]\d{4}){2}[ .-]\d|19\d{2}(?:[ .-]\d{4}){2}[ .-]\d{2})$/;
+const MAX_GROUPED_ACCOUNT_LENGTH = 15;
 const DAY_OR_HOUR_UNIT_REGEX = /^ (?:(?:thang|thg) ?\d|gio\b)/;
 const BANK_MARKERS = '(?:(?:ten|tai) )?(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huong|huong|nhan))?|tmcp|thuong mai co phan';
 const BANK_MARKER_BEFORE_REGEX = new RegExp(`\\b(?:${BANK_MARKERS})[\\s:-]*$`);
 const BANK_MARKER_AFTER_REGEX = /^ bank\b/;
 const HELD_AT_BANK_REGEX = /^ tai $/;
 const SOURCE_BANK_BEFORE_REGEX = /\b(?:tu|bang|from)(?: (?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))* +$/;
+const DESTINATION_AFTER_REGEX = /^ *(?:sang|qua|den|toi|vao)\b/;
 const HOLDER_LABELS = 'chu tk|chu tai khoan|chu the|ctk|ho ten|ho va ten|ten|nguoi nhan|nguoi huong|nguoi thu huong|thu huong';
-const CLEAR_ACCOUNT_END_REGEX = new RegExp(`^[^\\S\\n]*(?:$|[\\n\\d]|(?:${HOLDER_LABELS})\\b|[.,;:!?)\\]}"'*_…](?!\\d)|[-–—(|/] ?[a-z])`);
+const CLEAR_ACCOUNT_END_REGEX = new RegExp(`^[^\\S\\n]*(?:$|[\\n\\d]|(?:${HOLDER_LABELS})\\b|[.,;:!?)\\]}"'*_…](?!\\d)|[-–—(|] ?[a-z])`);
 const HOLDER_NAME_BEFORE_REGEX = new RegExp(`\\b(?:${HOLDER_LABELS})\\b[\\s:-]*[^\\n,;.!?\\d]*$`);
 const HOLDER_FIELD_REGEX = new RegExp(`\\b(?:${HOLDER_LABELS})(?: (?:${HOLDER_LABELS}|tai khoan|tk))*\\s*[:-]\\s*[^\\n,;:.!?\\d-]*`, 'g');
 const PAIR_LABEL_WORDS_REGEX = new RegExp(
@@ -850,9 +862,10 @@ function endsWithSeparateNumber(folded: string, end: number, rawSlice: string, b
 	if (lastSize <= 2 && DAY_OR_HOUR_UNIT_REGEX.test(rest)) return true;
 	if (lastSize < previousSize && !hasClearAccountEnd(folded, end, bankMatches)) return true;
 	if (SMALL_LAST_GROUP_REGEX.test(rawSlice)) {
-		if (DECIMAL_AFTER_REGEX.test(rest)) return true;
+		if (DECIMAL_AFTER_REGEX.test(rest) || (lastSize < previousSize && SPACED_DECIMAL_AFTER_REGEX.test(rest))) return true;
 		if ((groupSizes.length > 3 || !rest.startsWith(' ')) && RANGE_AFTER_REGEX.test(rest)) return true;
 	}
+	if (FOUR_DIGIT_AMOUNT_GROUP_REGEX.test(rawSlice) && (RANGE_AFTER_REGEX.test(rest) || NGAN_AFTER_REGEX.test(rest))) return true;
 	const nextSize = NEXT_GROUP_WITH_DECIMAL_REGEX.exec(rest)?.[1].length ?? 0;
 	if (groupSizes.length > 1 && (nextSize > 3 || (groupSizes.length === 2 && nextSize === lastSize))) return true;
 	const [firstSize, ...nextSizes] = groupSizes.slice(0, -1);
@@ -896,16 +909,35 @@ function isBalanceOrSecretCode(folded: string, start: number): boolean {
 	return clauseHasWord(folded, start, NON_ACCOUNT_NUMBER_WORDS);
 }
 
-function isNamedAsOtherNumber(folded: string, start: number): boolean {
-	return clauseHasWord(folded, start, [...NON_ACCOUNT_NUMBER_WORDS, ...PHONE_LABEL_WORDS, ...UNLABELED_NUMBER_WORDS]);
+function isLabelAloneOnLineAbove(folded: string, start: number): boolean {
+	const lineStart = folded.lastIndexOf('\n', start - 1) + 1;
+	const lineAbove = folded.slice(0, lineStart).trimEnd().split('\n').pop() ?? '';
+	return [...OTHER_NUMBER_LABELS, ...ORDER_LABELS].includes(lineAbove.replace(/^[^a-z]+|[^a-z]+$/g, ''));
 }
 
-function startsWithSeparateNumber(folded: string, start: number, rawSlice: string): boolean {
+function isNamedAsOtherNumber(folded: string, start: number, end: number): boolean {
+	return (
+		clauseHasWord(folded, start, OTHER_NUMBER_LABELS) ||
+		ORDER_LABEL_BEFORE_REGEX.test(folded.slice(0, start)) ||
+		OTHER_LABEL_AFTER_REGEX.test(folded.slice(end)) ||
+		isLabelAloneOnLineAbove(folded, start)
+	);
+}
+
+function startsWithSeparateNumber(folded: string, account: AccountCandidate, bank: BankMatch): boolean {
+	const { start, end, normalizedAccount } = account;
+	const rawSlice = folded.slice(start, end);
+	const groupSizes = rawSlice.split(/[ .-]/).map((group) => group.length);
+	const [firstSize, secondSize = 0] = groupSizes;
+	if (firstSize < secondSize && normalizedAccount.length - firstSize >= MIN_UNLABELED_ACCOUNT_LENGTH) return true;
+	if (groupSizes.length > 2 && YEAR_GROUP_REGEX.test(rawSlice)) return true;
+	if (groupSizes.length > 3 && normalizedAccount.length > MAX_GROUPED_ACCOUNT_LENGTH) return true;
+	if (bank.start < start) return false;
+
 	const before = folded.slice(0, start);
-	const [firstSize, secondSize = 0] = rawSlice.split(/[ .-]/).map((group) => group.length);
 	if (NUMBER_BEFORE_REGEX.test(before)) return true;
-	if (firstSize < secondSize && WORD_BEFORE_REGEX.test(before) && !DESTINATION_WORD_BEFORE_REGEX.test(before)) return true;
-	return YEAR_GROUP_REGEX.test(rawSlice) && YEAR_WORD_BEFORE_REGEX.test(before);
+	if (!WORD_BEFORE_REGEX.test(before) || DESTINATION_WORD_BEFORE_REGEX.test(before)) return false;
+	return firstSize < secondSize || (groupSizes.length > 3 && !KNOWN_FOUR_GROUP_ACCOUNT_REGEX.test(rawSlice));
 }
 
 function lastLabelEnd(text: string, labels: readonly string[]): number {
@@ -937,27 +969,41 @@ interface AccountCandidate {
 	end: number;
 }
 
+interface FoundNumbers {
+	accounts: AccountCandidate[];
+	longNumbers: AccountCandidate[];
+}
+
 function isUnlabeledAccount(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): boolean {
 	const digits = account.normalizedAccount;
 	return (
 		digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH &&
 		!digits.endsWith('000') &&
 		!HOTLINE_REGEX.test(digits) &&
-		!isNamedAsOtherNumber(folded, account.start) &&
+		!isNamedAsOtherNumber(folded, account.start, account.end) &&
 		bankMatches.some(
 			(bank) =>
 				!bank.isEverydayPhrase &&
 				BANK_PHRASE_LINK_REGEX.test(textBetween(folded, bank, account)) &&
-				(bank.start < account.start || !startsWithSeparateNumber(folded, account.start, folded.slice(account.start, account.end))) &&
-				!isNamedAsOtherNumber(folded, Math.min(bank.start, account.start))
+				!startsWithSeparateNumber(folded, account, bank) &&
+				!isNamedAsOtherNumber(folded, Math.min(bank.start, account.start), Math.max(bank.end, account.end))
 		)
 	);
 }
 
-function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]): AccountCandidate[] {
+function isSourceAccount(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): boolean {
+	return bankMatches.some(
+		(bank) =>
+			isLinkedToAccount(folded, bank, account) &&
+			SOURCE_BANK_BEFORE_REGEX.test(folded.slice(0, Math.min(bank.start, account.start))) &&
+			DESTINATION_AFTER_REGEX.test(folded.slice(Math.max(bank.end, account.end)))
+	);
+}
+
+function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNumbers {
 	const candidates: AccountCandidate[] = [];
 	const unlabeled: AccountCandidate[] = [];
-	const longNumbers = new Set<string>();
+	const longNumbers: AccountCandidate[] = [];
 
 	ACCOUNT_CANDIDATE_REGEX.lastIndex = 0;
 	let match: RegExpExecArray | null;
@@ -971,10 +1017,13 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 		if (isCurrencyAmount(folded, end, rawSlice)) continue;
 		if (isDateOrTime(folded, start, end, rawSlice)) continue;
 		if (isExplicitlyLabeledPhone(folded, start)) continue;
-		if (digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH && !digits.endsWith('000') && !isNamedAsOtherNumber(folded, start)) longNumbers.add(digits);
-		if (endsWithSeparateNumber(folded, end, rawSlice, bankMatches)) continue;
 
 		const account = { normalizedAccount: digits, start, end };
+		if (isSourceAccount(folded, account, bankMatches)) continue;
+		if (digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH && !digits.endsWith('000') && !isNamedAsOtherNumber(folded, start, end)) {
+			longNumbers.push(account);
+		}
+		if (endsWithSeparateNumber(folded, end, rawSlice, bankMatches)) continue;
 		if (isNapasCardNumber(digits) || isLabeledAccount(folded, start, digits, bankMatches)) candidates.push(account);
 		else if (isUnlabeledAccount(folded, account, bankMatches)) unlabeled.push(account);
 	}
@@ -989,11 +1038,13 @@ function findAccountCandidates(folded: string, bankMatches: readonly BankMatch[]
 		if (isBalanceOrSecretCode(folded, start)) continue;
 		const end = start + rawValue.length;
 		if (candidates.some((c) => c.start < end && c.end > start)) continue;
-		candidates.push({ normalizedAccount: rawValue, start, end });
+		const account = { normalizedAccount: rawValue, start, end };
+		if (!isSourceAccount(folded, account, bankMatches)) candidates.push(account);
 	}
 
-	if (candidates.length) return candidates;
-	return longNumbers.size > 1 ? [] : unlabeled;
+	if (candidates.length) return { accounts: candidates, longNumbers };
+	const hasOneLongNumber = new Set(longNumbers.map((number) => number.normalizedAccount)).size <= 1;
+	return { accounts: hasOneLongNumber ? unlabeled : [], longNumbers };
 }
 
 function textBetween(folded: string, bank: BankMatch, account: AccountCandidate): string {
@@ -1016,13 +1067,27 @@ function isPhraseLinkedBeforeAccount(folded: string, phrase: BankMatch, account:
 	return phrase.end <= account.start && BANK_PHRASE_LINK_REGEX.test(folded.slice(phrase.end, account.start));
 }
 
+function isNextToAnotherNumber(folded: string, bank: BankMatch, { accounts: [account], longNumbers }: FoundNumbers): boolean {
+	if (!textBetween(folded, bank, account).includes('\n')) return false;
+	const lineStart = folded.lastIndexOf('\n', bank.start) + 1;
+	const lineEnd = bank.end + folded.slice(bank.end).split('\n')[0].length;
+	return longNumbers.some(
+		({ normalizedAccount, start }) =>
+			normalizedAccount !== account.normalizedAccount &&
+			start >= lineStart &&
+			!folded.slice(lineEnd, start).trim() &&
+			(!MOBILE_NUMBER_REGEX.test(normalizedAccount) || MOBILE_NUMBER_REGEX.test(account.normalizedAccount))
+	);
+}
+
 function belongsToAnotherAccount(folded: string, bank: BankMatch, account: AccountCandidate): boolean {
 	const nextAccountRegex = isLinkedToAccount(folded, bank, account) ? NEXT_ACCOUNT_REGEX : NEXT_ACCOUNT_AFTER_BREAK_REGEX;
 	const gap = nextAccountRegex.exec(folded.slice(bank.end));
 	return gap !== null && bank.end + gap[0].length !== account.start;
 }
 
-function findOnlyBank(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): BankMatch | undefined {
+function findOnlyBank(folded: string, numbers: FoundNumbers, bankMatches: readonly BankMatch[]): BankMatch | undefined {
+	const [account] = numbers.accounts;
 	const separateMatches = bankMatches.filter((match) => match.end <= account.start || match.start >= account.end);
 	const bankNames = separateMatches.filter((match) => !match.isEverydayPhrase);
 	const isBankNameLinked = bankNames.some((name) => isLinkedToAccount(folded, name, account));
@@ -1037,7 +1102,11 @@ function findOnlyBank(folded: string, account: AccountCandidate, bankMatches: re
 	const banks = [...bankNames, ...bankPhrases];
 	if (new Set(banks.map((match) => match.bank.bin)).size !== 1) return undefined;
 	return banks.find(
-		(match) => isAdjacentTo(folded, match, account) && !belongsToAnotherAccount(folded, match, account) && !isSourceBank(folded, match, account)
+		(match) =>
+			isAdjacentTo(folded, match, account) &&
+			!belongsToAnotherAccount(folded, match, account) &&
+			!isNextToAnotherNumber(folded, match, numbers) &&
+			!isSourceBank(folded, match, account)
 	);
 }
 
@@ -1055,12 +1124,12 @@ export function detectBankTransferInText(text?: string | null, options?: BankTra
 	const bankMatches = findBankMatches(folded);
 	if (!bankMatches.length) return undefined;
 
-	const accounts = findAccountCandidates(folded, bankMatches);
-	if (new Set(accounts.map((account) => account.normalizedAccount)).size !== 1) return undefined;
+	const numbers = findNumbers(folded, bankMatches);
+	if (new Set(numbers.accounts.map((account) => account.normalizedAccount)).size !== 1) return undefined;
 
-	const bankMatch = findOnlyBank(folded, accounts[0], bankMatches);
+	const bankMatch = findOnlyBank(folded, numbers, bankMatches);
 	if (!bankMatch) return undefined;
-	const acc = accounts[0].normalizedAccount;
+	const acc = numbers.accounts[0].normalizedAccount;
 	if (!findAccountUtf16Range(text, acc)) return undefined;
 
 	return buildBankTransferMetadata({
