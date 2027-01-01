@@ -35,7 +35,7 @@ import {
 	isVideoFileType
 } from '@mezon/utils';
 import { format } from 'date-fns';
-import type { ApiSdTopic } from 'mezon-js';
+import type { ApiPinMessage, ApiSdTopic } from 'mezon-js';
 import { ChannelType, decodeAttachments, safeJSONParse } from 'mezon-js';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -321,100 +321,49 @@ const getTopicTimestamp = (t: ApiSdTopic | null | undefined): number => {
 
 type ChannelBannerDismissState = {
 	at: number;
-	pinId?: string;
-	topicId?: string;
-	topicAt?: number;
-	unpinned?: boolean;
+	pinnedAtByMessage: Record<string, number>;
+	topicIds: string[];
 };
 
 const channelBannerDismissKey = (channelId: string) => `mezon_banner_dismissed_${channelId}`;
 
-const getPinPinnedAtMs = (
-	pin: { create_time_seconds?: number } | null | undefined,
-	pinMessageInStore?: { create_time_seconds?: number } | null
-): number => Math.max((pin?.create_time_seconds || 0) * 1000, (pinMessageInStore?.create_time_seconds || 0) * 1000);
-
-const parseBannerDismissState = (raw: unknown): ChannelBannerDismissState | null => {
-	if (!raw || typeof raw !== 'object') return null;
-	const record = raw as Record<string, unknown>;
-	const at = Number(record.at ?? record.dismissedAt);
-	if (!(at > 0)) return null;
-
-	const pinId = String(record.pinId ?? record.dismissedPinMessageId ?? '').trim();
-	const topicId = String(record.topicId ?? record.dismissedTopicId ?? '').trim();
-	const topicAt = Number(record.topicAt ?? record.topicActivityAt);
-
-	return {
-		at,
-		pinId: pinId || undefined,
-		topicId: topicId || undefined,
-		topicAt: topicAt > 0 ? topicAt : undefined,
-		unpinned: Boolean(record.unpinned ?? record.pinWasRemovedSinceDismiss)
-	};
-};
-
-const markUnpinnedIfNeeded = (state: ChannelBannerDismissState, pinnedMessageIds: string[]): ChannelBannerDismissState => {
-	if (state.unpinned || !state.pinId) return state;
-	const pinLeftList = !pinnedMessageIds.includes(state.pinId);
-	if (pinLeftList) {
-		return { ...state, unpinned: true };
-	}
-	return state;
-};
-
-const shouldRevealBannerAfterDismiss = (
-	state: ChannelBannerDismissState,
-	latestTopic: ApiSdTopic | null,
-	latestPin: { message_id?: string; create_time_seconds?: number } | null,
-	pinMessageInStore?: { create_time_seconds?: number } | null
-): boolean => {
-	const pinMsg = latestPin?.message_id ? String(latestPin.message_id) : '';
-	const topicId = latestTopic?.id ? String(latestTopic.id) : '';
-
-	if (pinMsg) {
-		if (!state.pinId) return true;
-		if (state.unpinned) return true;
-		if (pinMsg !== state.pinId) return true;
-		if (getPinPinnedAtMs(latestPin, pinMessageInStore) > state.at) return true;
-	}
-
-	if (topicId) {
-		if (!state.topicId) return true;
-		if (topicId !== state.topicId) return true;
-		const topicMs = getTopicTimestamp(latestTopic);
-		const topicAt = state.topicAt ?? state.at;
-		if (topicMs > topicAt) return true;
-	}
-
-	return false;
-};
-
-/** Pre-v2 localStorage entries (id lists only). */
-const shouldRevealBannerLegacy = (
-	raw: Record<string, unknown>,
-	latestTopic: ApiSdTopic | null,
-	latestPin: { message_id?: string } | null
-): boolean => {
-	const dismissedPinnedIds: string[] = Array.isArray(raw.pinnedIds) ? raw.pinnedIds.map(String) : raw.pinId ? [String(raw.pinId)] : [];
-	const dismissedTopicIds: string[] = Array.isArray(raw.topicIds) ? raw.topicIds.map(String) : raw.topicId ? [String(raw.topicId)] : [];
-
-	const pinMsg = latestPin?.message_id ? String(latestPin.message_id) : '';
-	const topicId = latestTopic?.id ? String(latestTopic.id) : '';
-	const hasNewPin = Boolean(pinMsg && !dismissedPinnedIds.includes(pinMsg));
-	const hasNewTopic = dismissedTopicIds.length > 0 && Boolean(topicId && !dismissedTopicIds.includes(topicId));
-	return hasNewPin || hasNewTopic;
-};
-
-const checkIsChannelBannerDismissed = (channelId: string | null | undefined): boolean => {
-	if (!channelId) return false;
+const readBannerDismissal = (channelId: string): ChannelBannerDismissState | null => {
 	try {
 		const raw = localStorage.getItem(channelBannerDismissKey(channelId));
-		if (!raw) return false;
-		const dismissed = JSON.parse(raw);
-		return Boolean(dismissed && typeof dismissed === 'object');
+		if (!raw) return null;
+		const record = JSON.parse(raw) as Record<string, unknown>;
+		if (!record || typeof record !== 'object') return null;
+
+		// Older entries saved only the top item. Ignore the old unpinned flag, which could be set while pins were loading.
+		const at = Number(record.at ?? record.dismissedAt) || 0;
+		const pinId = record.pinId ?? record.dismissedPinMessageId;
+		const topicId = record.topicId ?? record.dismissedTopicId;
+		const pinnedIds = Array.isArray(record.pinnedIds) ? record.pinnedIds.map(String) : pinId ? [String(pinId)] : [];
+		const pinnedAtByMessage =
+			record.pinnedAtByMessage && typeof record.pinnedAtByMessage === 'object'
+				? (record.pinnedAtByMessage as Record<string, number>)
+				: Object.fromEntries(pinnedIds.map((id) => [id, Math.floor(at / 1000)]));
+		const topicIds = Array.isArray(record.topicIds) ? record.topicIds.map(String) : topicId ? [String(topicId)] : [];
+		return at || Object.keys(pinnedAtByMessage).length || topicIds.length ? { at, pinnedAtByMessage, topicIds } : null;
 	} catch {
-		return false;
+		return null;
 	}
+};
+
+const isNewPin = (pin: ApiPinMessage, dismissed: ChannelBannerDismissState): boolean => {
+	if (!pin.message_id) return false;
+	const previousPinTime = dismissed.pinnedAtByMessage[pin.message_id];
+	const pinnedAt = pin.create_time_seconds;
+	if (!pinnedAt || !dismissed.at) return previousPinTime === undefined;
+	if (pinnedAt < Math.floor(dismissed.at / 1000)) return false;
+	// The same message can be pinned again, even during the second when the bar was hidden.
+	return previousPinTime === undefined || pinnedAt > previousPinTime;
+};
+
+const isNewTopic = (topic: ApiSdTopic, dismissed: ChannelBannerDismissState): boolean => {
+	if (!topic.id || dismissed.topicIds.includes(String(topic.id))) return false;
+	// A page loaded later may contain older topics. Live creation events can omit the creation time.
+	return !topic.create_time_seconds || topic.create_time_seconds >= Math.floor(dismissed.at / 1000);
 };
 
 export type ChannelTopicPinBannerProps = {
@@ -422,12 +371,18 @@ export type ChannelTopicPinBannerProps = {
 };
 
 export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: ChannelTopicPinBannerProps = {}) => {
+	const storeChannelId = useSelector(selectCurrentChannelId);
+	const currentChannelId = propChannelId || storeChannelId;
+	return currentChannelId ? <ChannelBanner key={currentChannelId} currentChannelId={currentChannelId} /> : null;
+});
+
+const ChannelBanner = ({ currentChannelId }: { currentChannelId: string }) => {
 	const { t } = useTranslation('channelTopbar');
 	const dispatch = useAppDispatch();
 	const { userProfile } = useAuth();
 	const currentClanId = useSelector(selectCurrentClanId);
-	const storeChannelId = useSelector(selectCurrentChannelId);
-	const currentChannelId = propChannelId || storeChannelId;
+	const [lastDismissal, setLastDismissal] = useState(() => readBannerDismissal(currentChannelId));
+	const [isHidden, setIsHidden] = useState(Boolean(lastDismissal));
 	const channelType = useSelector(selectCurrentChannelType);
 	const channelAgeRestricted = useSelector(selectCurrentChannelAgeRestricted);
 	const isShowCanvas = useSelector(selectIsShowCanvas);
@@ -501,11 +456,30 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 	}, [currentClanId, currentChannelId, dispatch, isChannelKnown, isExcludedRoute, isVoiceOrStream, isChannelGatePassed, hasFetchedTopics]);
 
 	const allTopics = useSelector(selectAllTopics);
+	const channelTopics = useMemo(() => allTopics.filter((topic) => topic.channel_id === currentChannelId), [allTopics, currentChannelId]);
+	const pinMessages = useAppSelector((state) => selectPinMessageByChannelId(state, currentChannelId));
+	const newPin = lastDismissal && pinMessages.find((pin) => isNewPin(pin, lastDismissal));
+	const newTopics = useMemo(
+		() => (lastDismissal ? channelTopics.filter((topic) => isNewTopic(topic, lastDismissal)) : []),
+		[channelTopics, lastDismissal]
+	);
+	const hasNewContent = Boolean(newPin || newTopics.length);
+
+	useEffect(() => {
+		if (!isHidden || !hasNewContent) return;
+		// A new pin or topic reopens the whole banner until the next dismissal.
+		setIsHidden(false);
+		try {
+			localStorage.removeItem(channelBannerDismissKey(currentChannelId));
+		} catch {
+			// Keep the banner visible for this visit when storage is unavailable.
+		}
+	}, [currentChannelId, isHidden, hasNewContent]);
+
 	const latestTopic = useMemo(() => {
-		if (!allTopics?.length || !currentChannelId) return null;
-		const channelTopics = allTopics.filter((tp) => tp.channel_id === currentChannelId);
-		if (!channelTopics.length) return null;
-		return [...channelTopics].sort((a, b) => {
+		if (isHidden || !channelTopics.length) return null;
+		const candidates = newTopics.length ? newTopics : channelTopics;
+		return [...candidates].sort((a, b) => {
 			const timeA = getTopicTimestamp(a);
 			const timeB = getTopicTimestamp(b);
 			if (timeB !== timeA) {
@@ -520,7 +494,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 			}
 			return 0;
 		})[0];
-	}, [allTopics, currentChannelId]);
+	}, [channelTopics, newTopics, isHidden]);
 
 	const topicOriginalMessage = useAppSelector((state) =>
 		latestTopic?.channel_id && latestTopic?.message_id ? selectMessageByMessageId(state, latestTopic.channel_id, latestTopic.message_id) : null
@@ -803,11 +777,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 
 	const showTopicBadge = hasNewTopicMessage || topicBadgeCount > 0;
 
-	const pinMessages = useAppSelector((state) => selectPinMessageByChannelId(state, currentChannelId || ''));
-	const latestPin = useMemo(() => {
-		if (!pinMessages?.length) return null;
-		return pinMessages[0];
-	}, [pinMessages]);
+	const latestPin = isHidden ? null : (newPin ?? pinMessages[0]);
 
 	const pinMessageInStore = useAppSelector((state) =>
 		latestPin?.message_id
@@ -964,100 +934,23 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 		);
 	}, [dispatch, isShowCanvas, latestPin, currentClanId, currentChannelId, isChannelGatePassed, isExcludedRoute, isVoiceOrStream]);
 
-	const pinnedMessageIds = useMemo(() => (pinMessages || []).map((p) => String(p.message_id || '')).filter(Boolean), [pinMessages]);
-	const pinnedMessageIdsKey = useMemo(() => pinnedMessageIds.join(','), [pinnedMessageIds]);
-
-	const latestTopicActivityMs = useMemo(() => getTopicTimestamp(latestTopic), [latestTopic]);
-
-	const [prevChannelId, setPrevChannelId] = useState(currentChannelId);
-	const [isDismissed, setIsDismissed] = useState<boolean>(() => checkIsChannelBannerDismissed(currentChannelId));
-
-	if (currentChannelId !== prevChannelId) {
-		setPrevChannelId(currentChannelId);
-		setIsDismissed(checkIsChannelBannerDismissed(currentChannelId));
-	}
-
-	useEffect(() => {
-		if (!currentChannelId) {
-			setIsDismissed(false);
-			return;
-		}
-
-		const storageKey = channelBannerDismissKey(currentChannelId);
-		let parsed: Record<string, unknown> | null = null;
-		try {
-			const raw = localStorage.getItem(storageKey);
-			if (!raw) {
-				setIsDismissed(false);
-				return;
-			}
-			const value = JSON.parse(raw);
-			if (!value || typeof value !== 'object') {
-				setIsDismissed(false);
-				return;
-			}
-			parsed = value as Record<string, unknown>;
-		} catch {
-			setIsDismissed(false);
-			return;
-		}
-
-		let dismissState = parseBannerDismissState(parsed);
-		let shouldReveal = false;
-
-		if (dismissState) {
-			const withUnpin = markUnpinnedIfNeeded(dismissState, pinnedMessageIds);
-			if (withUnpin.unpinned && !dismissState.unpinned) {
-				try {
-					localStorage.setItem(storageKey, JSON.stringify(withUnpin));
-				} catch {
-					console.error('Error setting item in localStorage', storageKey);
-				}
-			}
-			dismissState = withUnpin;
-			shouldReveal = shouldRevealBannerAfterDismiss(dismissState, latestTopic, latestPin, pinMessageInStore);
-		} else {
-			shouldReveal = shouldRevealBannerLegacy(parsed, latestTopic, latestPin);
-		}
-
-		if (shouldReveal) {
-			try {
-				localStorage.removeItem(storageKey);
-			} catch {
-				console.error('Error removing item from localStorage', storageKey);
-			}
-			setIsDismissed(false);
-			return;
-		}
-
-		setIsDismissed(true);
-	}, [
-		currentChannelId,
-		latestTopic?.id,
-		latestPin?.message_id,
-		latestPin?.create_time_seconds,
-		latestTopicActivityMs,
-		pinnedMessageIdsKey,
-		pinMessageInStore?.create_time_seconds
-	]);
-
 	const handleConfirmDismiss = useCallback(() => {
-		if (!currentChannelId) return;
-
-		const at = Date.now();
-		const dismissState: ChannelBannerDismissState = {
-			at,
-			pinId: latestPin?.message_id ? String(latestPin.message_id) : undefined,
-			topicId: latestTopic?.id ? String(latestTopic.id) : undefined,
-			topicAt: latestTopic ? getTopicTimestamp(latestTopic) : undefined
+		// Pins and topics load independently. Keep the previous IDs while either list is empty.
+		const next: ChannelBannerDismissState = {
+			at: Date.now(),
+			pinnedAtByMessage: pinMessages.length
+				? Object.fromEntries(pinMessages.filter((pin) => pin.message_id).map((pin) => [pin.message_id, pin.create_time_seconds || 0]))
+				: (lastDismissal?.pinnedAtByMessage ?? {}),
+			topicIds: channelTopics.length ? channelTopics.map((topic) => topic.id).filter(Boolean) : (lastDismissal?.topicIds ?? [])
 		};
 		try {
-			localStorage.setItem(channelBannerDismissKey(currentChannelId), JSON.stringify(dismissState));
+			localStorage.setItem(channelBannerDismissKey(currentChannelId), JSON.stringify(next));
 		} catch {
-			// ignore
+			// Still hide the banner for this visit when storage is unavailable.
 		}
-		setIsDismissed(true);
-	}, [currentChannelId, latestTopic, latestPin]);
+		setLastDismissal(next);
+		setIsHidden(true);
+	}, [currentChannelId, pinMessages, channelTopics, lastDismissal]);
 
 	const [openDismissModal, closeDismissModal] = useModal(
 		() => (
@@ -1084,15 +977,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 		[openDismissModal]
 	);
 
-	if (
-		!isRealClanId(currentClanId) ||
-		isExcludedRoute ||
-		isVoiceOrStream ||
-		(!latestTopic && !latestPin) ||
-		!isChannelGatePassed ||
-		isShowCanvas ||
-		isDismissed
-	) {
+	if (!isRealClanId(currentClanId) || isExcludedRoute || isVoiceOrStream || (!latestTopic && !latestPin) || !isChannelGatePassed || isShowCanvas) {
 		return null;
 	}
 
@@ -1205,7 +1090,7 @@ export const ChannelTopicPinBanner = memo(({ channelId: propChannelId }: Channel
 			</div>
 		</div>
 	);
-});
+};
 
 ChannelTopicPinBanner.displayName = 'ChannelTopicPinBanner';
 export default ChannelTopicPinBanner;
