@@ -67,7 +67,7 @@ export default function CustomCookieConsent({ useNativePolicyLink = false }: Cus
 		<div
 			data-testid="cookie-consent-box"
 			data-page={isClanDetailPage ? 'clan-detail' : undefined}
-			className="mz-hp-cookie-box z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 p-2.5 sm:p-6 sm:max-w-sm sm:w-[calc(100vw-48px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
+			className="mz-hp-cookie-box z-[70] bg-[#FFFFFF] text-[#1E1F22] rounded-2xl shadow-xl border border-[#1E1F22]/15 px-2.5 pt-2.5 pb-0 sm:px-6 sm:pt-6 sm:pb-0 sm:max-w-sm sm:w-[calc(100vw-48px)] overflow-y-auto text-[12px] sm:text-[15px] leading-[16px] sm:leading-relaxed flex flex-col gap-1.5 sm:gap-4"
 		>
 			{openSettings ? (
 				<>
@@ -125,7 +125,7 @@ export default function CustomCookieConsent({ useNativePolicyLink = false }: Cus
 							/>
 						</div>
 					</div>
-					<div className="flex items-center justify-center gap-3 sm:gap-4 mt-1 sm:mt-2">
+					<div className="sticky bottom-0 z-10 -mx-2.5 px-2.5 pt-1 pb-2.5 sm:-mx-6 sm:px-6 sm:pt-2 sm:pb-6 bg-[#FFFFFF] flex items-center justify-center gap-3 sm:gap-4 shrink-0">
 						<button
 							type="button"
 							onClick={handleReject}
@@ -158,7 +158,7 @@ export default function CustomCookieConsent({ useNativePolicyLink = false }: Cus
 						to manage your preferences. If you choose <b className="text-[#1E1F22]">Reject all</b>, we will only use necessary cookies. To
 						learn more, please read our {policyLink}.
 					</div>
-					<div className="flex items-center justify-center gap-2 sm:gap-4 mt-0.5 sm:mt-2">
+					<div className="sticky bottom-0 z-10 -mx-2.5 px-2.5 pt-0.5 pb-2.5 sm:-mx-6 sm:px-6 sm:pt-2 sm:pb-6 bg-[#FFFFFF] flex items-center justify-center gap-2 sm:gap-4 shrink-0">
 						<button
 							type="button"
 							onClick={handleReject}

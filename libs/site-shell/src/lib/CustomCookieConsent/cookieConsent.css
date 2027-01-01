@@ -4,6 +4,7 @@
 	right: 72px;
 	bottom: 8px;
 	max-height: calc(100vh - 96px);
+	scroll-padding-bottom: 60px;
 }
 
 .mz-hp-cookie-box[data-page='clan-detail'] {
@@ -19,6 +20,7 @@
 		right: 24px;
 		bottom: 24px;
 		max-height: calc(100vh - 112px);
+		scroll-padding-bottom: 84px;
 	}
 }
 

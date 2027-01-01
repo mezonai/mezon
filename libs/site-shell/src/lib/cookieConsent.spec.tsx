@@ -347,8 +347,33 @@ describe('cookie consent and analytics gating', () => {
 		);
 	});
 
-	it('hides the cookie box while the contact modal is open', () => {
+	it('hides the cookie box while the contact modal is open and defines scroll-padding-bottom', () => {
 		const css = readFileSync(resolve(__dirname, './CustomCookieConsent/cookieConsent.css'), 'utf8');
 		expect(css).toContain("body:has([data-testid='contact-us-modal']) .mz-hp-cookie-box");
+		expect(css).toContain('scroll-padding-bottom: 60px;');
+		expect(css).toMatch(/@media \(min-width: 640px\)\s*\{[^}]*scroll-padding-bottom:\s*84px;/);
+	});
+
+	it('keeps button rows sticky with white background and matching bottom padding in small and settings views', () => {
+		const view = render(
+			<BrowserRouter>
+				<CustomCookieConsent />
+			</BrowserRouter>
+		);
+		const box = screen.getByTestId('cookie-consent-box');
+		expect(box.className).toContain('pb-0');
+		expect(box.className).toContain('sm:pb-0');
+
+		const smallRow = screen.getByRole('button', { name: 'Accept all' }).parentElement as HTMLElement;
+		for (const cls of ['sticky', 'bottom-0', 'bg-[#FFFFFF]', 'pb-2.5', 'sm:pb-6']) {
+			expect(smallRow.className.split(/\s+/)).toContain(cls);
+		}
+
+		fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+		const settingsRow = screen.getByRole('button', { name: 'Save settings' }).parentElement as HTMLElement;
+		for (const cls of ['sticky', 'bottom-0', 'bg-[#FFFFFF]', 'pb-2.5', 'sm:pb-6']) {
+			expect(settingsRow.className.split(/\s+/)).toContain(cls);
+		}
+		view.unmount();
 	});
 });
