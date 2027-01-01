@@ -341,10 +341,32 @@ describe('cookie consent and analytics gating', () => {
 
 	it('guards low-viewport max-height rules against collapsing the cookie box', () => {
 		const css = readFileSync(resolve(__dirname, './CustomCookieConsent/cookieConsent.css'), 'utf8');
-		expect(css).toMatch(/@media \(max-width: 767px\) and \(min-height: 540px\) and \(max-height: 600px\)\s*\{[^}]*calc\(100vh - 402px\)/);
 		expect(css).toMatch(
-			/@media \(min-width: 1024px\) and \(max-height: 449px\)\s*\{[\s\S]*right:\s*292px;[\s\S]*max-height:\s*calc\(100vh - 112px\)/
+			/@media \(max-width: 767px\) and \(min-height: 540px\) and \(max-height: 600px\)\s*\{[^}]*calc\(var\(--mz-cookie-vh\) - 402px\)/
 		);
+		expect(css).toMatch(
+			/@media \(min-width: 1024px\) and \(max-height: 449px\)\s*\{[\s\S]*right:\s*292px;[\s\S]*max-height:\s*calc\(var\(--mz-cookie-vh\) - 112px\)/
+		);
+	});
+
+	it('uses 100dvh with 100vh fallback and applies compact layout at max-height 422px', () => {
+		const css = readFileSync(resolve(__dirname, './CustomCookieConsent/cookieConsent.css'), 'utf8');
+		expect(css).toContain('--mz-cookie-vh: 100vh;');
+		expect(css).toMatch(/@supports \(height:\s*100dvh\)\s*\{[^}]*--mz-cookie-vh:\s*100dvh;/);
+		const maxHeightDecls = css.match(/^\s*max-height:[^;]+;/gm) || [];
+		expect(maxHeightDecls.length).toBeGreaterThanOrEqual(8);
+		for (const decl of maxHeightDecls) {
+			expect(decl).toContain('var(--mz-cookie-vh)');
+			expect(decl).not.toMatch(/\b(100|50)vh\b/);
+		}
+		expect(css).toMatch(/@media \(min-width: 640px\) and \(max-width: 1023px\)[\s\S]*?calc\(var\(--mz-cookie-vh\) - 236px\)/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*padding:\s*10px 10px 0;/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*font-size:\s*12px;/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*line-height:\s*16px;/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*gap:\s*6px;/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*font-size:\s*13px;/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*padding:\s*2px 10px 10px;/);
+		expect(css).toMatch(/@media \(max-height: 422px\)[\s\S]*padding:\s*6px 12px;/);
 	});
 
 	it('hides the cookie box while the contact modal is open and defines scroll-padding-bottom', () => {
