@@ -32,6 +32,9 @@ beforeEach(() => {
 	process.env.NX_CLOUDFLARE_CDN_URL = 'https://r2.example';
 	process.env.NX_US_CDN_URL = 'https://us.example';
 	process.env.NX_US_SEAWEEDFS_CDN_URL = 'https://us-seaweedfs.example';
+	process.env.NX_PROFILE_IMG_URL = 'https://profile.mezon.ai';
+	process.env.NX_US_PROFILE_IMG_URL = 'https://profile.bwl.vn';
+	process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL = 'https://profile-us.bwl.vn';
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => new Response(null, { status: 200, headers: { ETag: '"etag"' } }));
 });
@@ -44,6 +47,59 @@ describe('profile cover uploads', () => {
 		const result = await handleUploadPublicFile(client, session, file.name, file, { preserveContentType: true });
 		expect(fetchMock).toHaveBeenCalledWith(url, { method: 'PUT', headers: { 'Content-Type': 'image/gif' }, body: file, credentials: 'omit' });
 		expect(result.url).toBe('https://profile.mezon.ai/cover.gif');
+	});
+
+	it('returns the US R2 profile URL for type 3 and rejects when unconfigured', async () => {
+		const url = 'https://account.us.r2.cloudflarestorage.com/oauth/avatar.png?signature=abc';
+		const client = { uploadOauthFile: jest.fn(async () => ({ url, filename: 'avatar.png', type_cdn: 3 })) } as unknown as Client;
+		const file = makeFile(100, 'avatar.png', 'image/png');
+		const result = await handleUploadPublicFile(client, session, file.name, file);
+		expect(result.url).toBe('https://profile.bwl.vn/avatar.png');
+
+		process.env.NX_US_PROFILE_IMG_URL = '';
+		await expect(handleUploadPublicFile(client, session, file.name, file)).rejects.toThrow('Profile CDN URL is not configured');
+	});
+
+	it('uses the US R2 profile URL when uploadOauthFile returns *.us.r2.cloudflarestorage.com even with type_cdn 1', async () => {
+		delete process.env.NX_US_PROFILE_IMG_URL;
+		const url = 'https://account.us.r2.cloudflarestorage.com/oauth/avatar.png?signature=abc';
+		const client = { uploadOauthFile: jest.fn(async () => ({ url, filename: 'avatar.png', type_cdn: 1 })) } as unknown as Client;
+		const file = makeFile(100, 'avatar.png', 'image/png');
+
+		expect((await handleUploadPublicFile(client, session, file.name, file)).url).toBe('https://profile.bwl.vn/avatar.png');
+		expect((await handleUploadPublicFile(client, session, file.name, file, { preserveContentType: true })).url).toBe(
+			'https://profile.bwl.vn/avatar.png'
+		);
+	});
+
+	it('returns the US SeaweedFS profile URL for type 4 and rejects when unconfigured', async () => {
+		const url = 'https://cdn-us-api.bwl.vn/oauth/avatar.png?signature=abc';
+		const client = { uploadOauthFile: jest.fn(async () => ({ url, filename: 'avatar.png', type_cdn: 4 })) } as unknown as Client;
+		const file = makeFile(100, 'avatar.png', 'image/png');
+		const result = await handleUploadPublicFile(client, session, file.name, file);
+		expect(result.url).toBe('https://profile-us.bwl.vn/avatar.png');
+
+		process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL = '';
+		await expect(handleUploadPublicFile(client, session, file.name, file)).rejects.toThrow('Profile CDN URL is not configured');
+	});
+
+	it('uses the US SeaweedFS profile URL when uploadOauthFile returns cdn-us-api.bwl.vn even with type_cdn 1', async () => {
+		delete process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL;
+		const url = 'https://cdn-us-api.bwl.vn/oauth/avatar.png?signature=abc';
+		const client = { uploadOauthFile: jest.fn(async () => ({ url, filename: 'avatar.png', type_cdn: 1 })) } as unknown as Client;
+		const file = makeFile(100, 'avatar.png', 'image/png');
+
+		expect((await handleUploadPublicFile(client, session, file.name, file)).url).toBe('https://profile-us.bwl.vn/avatar.png');
+		expect((await handleUploadPublicFile(client, session, file.name, file, { preserveContentType: true })).url).toBe(
+			'https://profile-us.bwl.vn/avatar.png'
+		);
+	});
+
+	it('returns the standard profile URL for VN uploads without preserveContentType', async () => {
+		const url = 'https://cdn-api.mezon.ai/oauth/avatar.png?signature=abc';
+		const client = { uploadOauthFile: jest.fn(async () => ({ url, filename: 'avatar.png', type_cdn: 1 })) } as unknown as Client;
+		const file = makeFile(100, 'avatar.png', 'image/png');
+		expect((await handleUploadPublicFile(client, session, file.name, file)).url).toBe('https://profile.mezon.ai/avatar.png');
 	});
 });
 

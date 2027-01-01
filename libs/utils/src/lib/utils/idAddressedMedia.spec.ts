@@ -80,6 +80,8 @@ describe('with a US CDN', () => {
 	afterEach(() => {
 		delete process.env.NX_US_CDN_URL;
 		delete process.env.NX_US_SEAWEEDFS_CDN_URL;
+		delete process.env.NX_US_PROFILE_IMG_URL;
+		delete process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL;
 		delete process.env.NX_US_IMGPROXY_BASE_URL;
 	});
 
@@ -150,4 +152,17 @@ describe('with a US CDN', () => {
 		expect(mod.getCdnFallbackUrl(us)).toBe(usSw);
 		expect(mod.getCdnFallbackUrl(usSw)).toBeUndefined();
 	});
+
+	it.each(['https://profile.bwl.vn/avatar.png', 'https://profile-us.bwl.vn/avatar.png'])(
+		'routes US profile host %s to US imgproxy without treating it as a signed channel CDN',
+		(profileFile) => {
+			const mod = load();
+			expect(mod.createImgproxyUrl(profileFile)).toBe(`https://us-imgproxy.example/${path}/${profileFile}@webp`);
+			expect(mod.isMezonCdnUrl(profileFile)).toBe(false);
+			expect(mod.appendCdnSignature(profileFile, '1-x')).toBe(profileFile);
+
+			process.env.NX_US_IMGPROXY_BASE_URL = '';
+			expect(load().createImgproxyUrl(profileFile)).toBe(profileFile);
+		}
+	);
 });

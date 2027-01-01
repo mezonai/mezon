@@ -42,7 +42,7 @@ import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
-import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl } from './urlSanitization';
+import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl, isUsProfileImageUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
 export * from './audioMessage';
@@ -239,8 +239,10 @@ export {
 	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
 	isMezonMediaUrl,
+	isProfileImageUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
+	isUsProfileImageUrl,
 	meetingShareUrl,
 	safeQrAvatarUrl,
 	safeShareUrl,
@@ -969,9 +971,9 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
-	const isUsCdn = isUsCdnUrl(sourceImageUrl);
-	const proxyBaseUrl = isUsCdn ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
-	if (isUsCdn && !proxyBaseUrl) return sourceImageUrl;
+	const isUsOrigin = isUsCdnUrl(sourceImageUrl) || isUsProfileImageUrl(sourceImageUrl);
+	const proxyBaseUrl = isUsOrigin ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
+	if (isUsOrigin && !proxyBaseUrl) return sourceImageUrl;
 	const { width, height, resizeType, enlarge = true } = options;
 	const enlargeFlag = enlarge ? 1 : 0;
 	const processingOptions = `rs:${resizeType}:${width}:${height}:${enlargeFlag}/mb:2097152`;

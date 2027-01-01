@@ -84,9 +84,16 @@ export function isMezonMediaUrl(url: string | undefined): boolean {
 	return isMezonCdnUrl(url) || isFromAllowedDomain(url, MEZON_MEDIA_ORIGINS);
 }
 
+export function isUsProfileImageUrl(url: string | undefined): boolean {
+	const configured = [process.env.NX_US_PROFILE_IMG_URL, process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL]
+		.filter((origin): origin is string => Boolean(origin))
+		.map((origin) => origin.replace(/\/+$/, ''));
+	return isFromAllowedDomain(url, ['https://profile.bwl.vn', 'https://profile-us.bwl.vn', ...configured]);
+}
+
 export function isProfileImageUrl(url: string): boolean {
 	const profileOrigin = process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
-	return isFromAllowedDomain(url, ['https://profile.mezon.ai', ...(profileOrigin ? [profileOrigin] : [])]);
+	return isFromAllowedDomain(url, ['https://profile.mezon.ai', ...(profileOrigin ? [profileOrigin] : [])]) || isUsProfileImageUrl(url);
 }
 
 export function safeQrAvatarUrl(value?: string): string {
