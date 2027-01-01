@@ -6,6 +6,8 @@ import {
 	handleUploadEmoticon,
 	handleUploadFile,
 	handleUploadPublicFile,
+	presignAttachmentWithHash,
+	presignMultipartWithHash,
 	uploadFileToPath,
 	uploadMultipart,
 	type CustomFile
@@ -202,6 +204,49 @@ describe('handleUploadFile', () => {
 		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
 		expect(client.multipartUploadAttachmentFileFinish).toHaveBeenCalledTimes(1);
 		expect(client.uploadAttachmentFile).not.toHaveBeenCalled();
+	});
+
+	it('forwards lowercase sha256 through client RPCs without fetch and detects deduped responses', async () => {
+		const hashUpper = 'A'.repeat(64);
+		const hashLower = 'a'.repeat(64);
+		const client = makeClient();
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'user/dedup-single.png', url: '', type_cdn: 1 });
+		client.multipartUploadAttachmentFile.mockResolvedValue({ upload_id: '', filename: 'user/dedup-mp.bin', type_cdn: 1, urls: [] });
+
+		const single = await presignAttachmentWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'photo.png', filetype: 'image', size: 10, channel_id: '123' },
+			hashUpper
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(client.uploadAttachmentFile).toHaveBeenCalledWith(session, expect.objectContaining({ sha256: hashLower }));
+		expect(single.deduped).toBe(true);
+
+		const mp = await presignMultipartWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'archive.bin', filetype: 'doc', size: 20 * MiB, part_count: 4, channel_id: '123' },
+			hashUpper
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledWith(session, expect.objectContaining({ sha256: hashLower }));
+		expect(mp.deduped).toBe(true);
+
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'user/fresh.png', url: 'https://storage.example/fresh', type_cdn: 1 });
+		const miss = await presignAttachmentWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'fresh.png', filetype: 'image', size: 10, channel_id: '123' },
+			'not-a-hash'
+		);
+		expect(client.uploadAttachmentFile).toHaveBeenLastCalledWith(session, {
+			filename: 'fresh.png',
+			filetype: 'image',
+			size: 10,
+			channel_id: '123'
+		});
+		expect(miss.deduped).toBe(false);
 	});
 });
 

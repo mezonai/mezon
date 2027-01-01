@@ -10128,21 +10128,21 @@ methods@~1.1.2:
   resolved "https://registry.yarnpkg.com/methods/-/methods-1.1.2.tgz#5529a4d67654134edcc5266656835b0f851afcee"
   integrity sha512-iclAHeNqNm68zFtnZ0e+1L2yUIdvzNoauKU4WBA3VvH/vPFieF7qfRlwUZU+DA9P9bPXIS90ulxoUoCH23sV2w==
 
-mezon-js-protobuf@1.10.111, mezon-js-protobuf@^1.10.111:
-  version "1.10.111"
-  resolved "https://registry.yarnpkg.com/mezon-js-protobuf/-/mezon-js-protobuf-1.10.111.tgz#9e375cf5cc352bbe1a6dee2bd5968ee7265f266d"
-  integrity sha512-RRRBU3T7mGfvaxcgURJNErAq3VL3d9w23RyZek79qhbpOFNxQhSeETkdV17l50j3cg99D1ekelCeNHLJKFYKEw==
+mezon-js-protobuf@1.10.112, mezon-js-protobuf@^1.10.112:
+  version "1.10.112"
+  resolved "https://registry.yarnpkg.com/mezon-js-protobuf/-/mezon-js-protobuf-1.10.112.tgz#2c2accebcc75cc68b54811cf537abad71a6a056a"
+  integrity sha512-QYSw1XqjFG7Yw2LLNp75eg9WBVI0eC4yTuvDiNS/k1pHAM96HBr/6wclyCz/IT+Aum6v5lB/w/TDoH9ZQyALyA==
   dependencies:
     protobufjs "^7.2.4"
 
-mezon-js@2.16.49:
-  version "2.16.49"
-  resolved "https://registry.yarnpkg.com/mezon-js/-/mezon-js-2.16.49.tgz#d184f5ef13c7d9e4db536239ac3e68d6056346f5"
-  integrity sha512-NcEUiBUrpu7k8NlIJ6k9VGLlzf05sUg42wPsUQL4nMOye0ib+YFhv1Plhy2m0YiY40kIiNGgPcVdU81yjiNx3g==
+mezon-js@2.16.50:
+  version "2.16.50"
+  resolved "https://registry.yarnpkg.com/mezon-js/-/mezon-js-2.16.50.tgz#83e993e887570f85be2d266ddd68926067628a1c"
+  integrity sha512-YKzhLz9xPdmKhTWuvhGEKEKaLhz3HF2Y4kytkmtfTlnGIazXReKeuQl70606rqdWLdrmWM+uZsoN2Ob6ZsFpBg==
   dependencies:
     base64-arraybuffer "^1.0.2"
     js-base64 "^3.7.8"
-    mezon-js-protobuf "^1.10.111"
+    mezon-js-protobuf "^1.10.112"
     whatwg-fetch "^3.6.2"
 
 micromatch@^4.0.2, micromatch@^4.0.4, micromatch@^4.0.5, micromatch@^4.0.8:

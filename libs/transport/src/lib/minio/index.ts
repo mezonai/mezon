@@ -1,6 +1,5 @@
 import type { ApiMessageAttachment, ApiSession, ApiUploadAttachment, Client } from 'mezon-js';
-import { MultipartUploadAttachment, UploadAttachment, UploadAttachmentRequest, type MultipartUploadAttachmentPart } from 'mezon-js-protobuf';
-import { allowedApiUrl } from '../apiHost';
+import type { MultipartUploadAttachmentPart } from 'mezon-js-protobuf';
 export class CustomFile extends File {
 	url?: string;
 	width?: number;
@@ -423,10 +422,15 @@ export type PresignWithHashRequest = {
 	part_count?: number;
 	channel_id?: string;
 	transcode_hls?: boolean;
+	sha256?: string;
 };
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
-const PRESIGN_TIMEOUT_MS = 15_000;
+
+function normalizeSha256Hex(sha256Hex?: string): string | undefined {
+	const trimmed = sha256Hex?.trim();
+	return trimmed && SHA256_HEX_RE.test(trimmed) ? trimmed.toLowerCase() : undefined;
+}
 
 export async function presignAttachmentWithHash(
 	client: Client,
@@ -434,36 +438,11 @@ export async function presignAttachmentWithHash(
 	request: PresignWithHashRequest,
 	sha256Hex?: string
 ): Promise<ApiUploadAttachment & { deduped?: boolean }> {
-	const apiOrigin = sha256Hex && SHA256_HEX_RE.test(sha256Hex) ? allowedApiUrl(session)?.replace(/\/+$/, '') : undefined;
-	if (apiOrigin && session?.token && sha256Hex) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), PRESIGN_TIMEOUT_MS);
-		try {
-			const body = UploadAttachmentRequest.encode(UploadAttachmentRequest.fromPartial(request)).finish();
-			const response = await fetch(`${apiOrigin}/mezon.api.Mezon/UploadAttachmentFile`, {
-				method: 'POST',
-				headers: {
-					Authorization: `Bearer ${session.token}`,
-					Accept: 'application/proto',
-					'Content-Type': 'application/proto',
-					'X-Content-SHA256': sha256Hex.toLowerCase()
-				},
-				body: body as BodyInit,
-				signal: controller.signal
-			});
-			if (response.ok) {
-				const bytes = new Uint8Array(await response.arrayBuffer());
-				const decoded = UploadAttachment.decode(bytes) as ApiUploadAttachment;
-				const deduped = response.headers.get('X-Upload-Dedup') === '1' || !decoded.url;
-				return { ...decoded, deduped };
-			}
-		} catch {
-			// Fall back to SDK client RPC below.
-		} finally {
-			clearTimeout(timer);
-		}
-	}
-	return client.uploadAttachmentFile(session, request);
+	const normalized = normalizeSha256Hex(sha256Hex ?? request.sha256);
+	const req = normalized ? { ...request, sha256: normalized } : request;
+	const decoded = await client.uploadAttachmentFile(session, req);
+	const deduped = Boolean(decoded?.filename && !decoded?.url);
+	return { ...decoded, deduped };
 }
 
 export async function presignMultipartWithHash(
@@ -472,42 +451,11 @@ export async function presignMultipartWithHash(
 	request: PresignWithHashRequest,
 	sha256Hex?: string
 ): Promise<{ filename: string; urls: string[]; upload_id: string; type_cdn: number; deduped?: boolean }> {
-	const apiOrigin = sha256Hex && SHA256_HEX_RE.test(sha256Hex) ? allowedApiUrl(session)?.replace(/\/+$/, '') : undefined;
-	if (apiOrigin && session?.token && sha256Hex) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), PRESIGN_TIMEOUT_MS);
-		try {
-			const body = UploadAttachmentRequest.encode(UploadAttachmentRequest.fromPartial(request)).finish();
-			const response = await fetch(`${apiOrigin}/mezon.api.Mezon/MultipartUploadAttachmentFileStart`, {
-				method: 'POST',
-				headers: {
-					Authorization: `Bearer ${session.token}`,
-					Accept: 'application/proto',
-					'Content-Type': 'application/proto',
-					'X-Content-SHA256': sha256Hex.toLowerCase()
-				},
-				body: body as BodyInit,
-				signal: controller.signal
-			});
-			if (response.ok) {
-				const bytes = new Uint8Array(await response.arrayBuffer());
-				const decoded = MultipartUploadAttachment.decode(bytes);
-				const deduped = response.headers.get('X-Upload-Dedup') === '1' || !decoded.urls?.length;
-				return {
-					filename: decoded.filename,
-					urls: decoded.urls,
-					upload_id: decoded.upload_id,
-					type_cdn: decoded.type_cdn,
-					deduped
-				};
-			}
-		} catch {
-			// Fall back to SDK client RPC below.
-		} finally {
-			clearTimeout(timer);
-		}
-	}
-	return client.multipartUploadAttachmentFile(session, request);
+	const normalized = normalizeSha256Hex(sha256Hex ?? request.sha256);
+	const req = normalized ? { ...request, sha256: normalized } : request;
+	const decoded = await client.multipartUploadAttachmentFile(session, req);
+	const deduped = Boolean(decoded?.filename && (!decoded?.urls?.length || !decoded?.upload_id));
+	return { ...decoded, deduped };
 }
 
 export async function handleUploadFile(
