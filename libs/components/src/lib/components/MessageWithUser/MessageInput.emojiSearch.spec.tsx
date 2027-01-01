@@ -43,7 +43,7 @@ jest.mock(
 		selectAllChannels: () => [],
 		selectAllRolesClan: () => [],
 		selectChannelById: () => undefined,
-		selectClanOverPageSize: () => false,
+		selectClanRosterCapped: () => false,
 		selectCurrentChannelId: () => 'ch-1',
 		useAppDispatch: () => mockDispatch,
 		useAppSelector: (selector: (s: unknown) => unknown) => selector({})

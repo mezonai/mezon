@@ -56,7 +56,7 @@ jest.mock(
 		selectAnonymousMode: () => false,
 		selectAttachmentByChannelId: () => ({ files: [] }),
 		selectChannelMetaById: () => undefined,
-		selectClanOverPageSize: () => false,
+		selectClanRosterCapped: () => false,
 		selectCloseMenu: () => false,
 		selectCurrentTopicId: () => '',
 		selectDataMentions: () => [],
