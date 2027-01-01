@@ -66,15 +66,6 @@
 		"anoDesc": "ユーザーが匿名モードを使用するのを防ぐ",
 		"privateWelcome": "ウェルカムチャンネルがプライベートチャンネルに設定されました。"
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "ゲーミングコンパニオンアプリ",
-			"popularTrending": "人気 & トレンドアプリ",
-			"serverMiniGames": "サーバーミニゲーム",
-			"rolePlayingFavorites": "RPGのお気に入り"
-		},
-		"inServers": "{{count}} サーバー内"
-	},
 	"emoji": {
 		"uploadInstructions": "アップロードガイドライン",
 		"title": "絵文字",

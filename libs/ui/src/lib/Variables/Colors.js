@@ -73,7 +73,6 @@ module.exports = {
 	textDarkTheme: '#ffffff',
 	textLightUserName: '#17AC86',
 	textThreadPrimary: '#B5BAC1',
-	textAppDirectory: '#dbdee1',
 	textPro: '#2DC770',
 	textIconFooterProfile: '#d6d9dc',
 

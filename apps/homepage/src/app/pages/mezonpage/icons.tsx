@@ -2,6 +2,7 @@ import { Platform, getPlatform } from '@mezon/utils';
 
 export const APP_STORE_URL = 'https://apps.apple.com/vn/app/mezon/id6502750046';
 export const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.mezon.mobile';
+export const BOTS_APPS_URL = 'https://top.mezon.ai/';
 
 export function resolveAppDownloadHref(desktopDownloadUrl?: string): { href?: string; isLinux: boolean; label: string; type: string } {
 	const platform = getPlatform();

@@ -316,31 +316,6 @@
 		"message": "Wysyłasz wiadomości zbyt szybko!",
 		"button": "Przejdź do trybu relaksu"
 	},
-	"appDirectory": {
-		"title": "Biblioteka aplikacji",
-		"heading": "Dostosuj swój clan z aplikacjami",
-		"searchPlaceholder": "Szukaj tysięcy aplikacji",
-		"enterToSearch": "'ENTER' do wyszukiwania",
-		"learnMore": "Dowiedz się więcej",
-		"viewApp": "Zobacz aplikację",
-		"categories": {
-			"all": "Wszystkie",
-			"entertainment": "Rozrywka",
-			"games": "Gry",
-			"moderation": "Moderacja i narzędzia",
-			"social": "Społeczność",
-			"utilities": "Narzędzia"
-		},
-		"featured": {
-			"listenTogether": "Słuchaj razem",
-			"rythm": "Rythm",
-			"description": "Słuchaj muzyki ze swoimi przyjaciółmi gdziekolwiek jesteś na Mezon."
-		},
-		"footer": {
-			"title": "Nowy z aplikacjami?",
-			"description": "Zobacz przewodnik po uruchamieniu, aby zapoznać się ze wszystkimi wspaniałymi rzeczami, które aplikacje mogą zrobić!"
-		}
-	},
 	"login": {
 		"welcomeBack": "WITAMY Z POWROTEM",
 		"gladToMeetAgain": "Radość z ponownego spotkania!",

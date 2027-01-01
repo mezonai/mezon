@@ -316,31 +316,6 @@
 		"message": "Você está enviando mensagens rápido demais!",
 		"button": "Entrar no modo relaxado"
 	},
-	"appDirectory": {
-		"title": "Diretório de aplicativos",
-		"heading": "Personalize seu clã com aplicativos",
-		"searchPlaceholder": "Pesquisar milhares de aplicativos",
-		"enterToSearch": "Pressione 'ENTER' para pesquisar",
-		"learnMore": "Saiba mais",
-		"viewApp": "Ver aplicativo",
-		"categories": {
-			"all": "Todos",
-			"entertainment": "Entretenimento",
-			"games": "Jogos",
-			"moderation": "Moderação e ferramentas",
-			"social": "Social",
-			"utilities": "Utilitários"
-		},
-		"featured": {
-			"listenTogether": "Ouvir juntos",
-			"rythm": "Rythm",
-			"description": "Ouça música com seus amigos em qualquer lugar do Mezon."
-		},
-		"footer": {
-			"title": "Novo nos aplicativos?",
-			"description": "Veja o guia de início para se familiarizar com tudo o que os aplicativos podem fazer!"
-		}
-	},
 	"login": {
 		"welcomeBack": "BEM-VINDO DE VOLTA",
 		"gladToMeetAgain": "Muito bom ver você novamente!",

@@ -66,15 +66,6 @@
 		"anoDesc": "Zapobiegaj użytkownikom używającym trybu anonimowego",
 		"privateWelcome": "Kanał powitalny został ustawiony jako kanał prywatny."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Aplikacje towarzyszące gier",
-			"popularTrending": "Popularne i modne aplikacje",
-			"serverMiniGames": "Mini-gry serwera",
-			"rolePlayingFavorites": "Ulubione gry RPG"
-		},
-		"inServers": "w {{count}} serwerach"
-	},
 	"emoji": {
 		"uploadInstructions": "INSTRUKCJE PRZEKAZYWANIA",
 		"title": "Emoji",

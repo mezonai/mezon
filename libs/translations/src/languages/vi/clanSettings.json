@@ -66,15 +66,6 @@
 		"anoDesc": "Chặn người dùng sử dụng chế độ ẩn danh",
 		"privateWelcome": "Kênh chào mừng đã được thiết lập thành kênh riêng tư."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Ứng dụng đồng hành Gaming",
-			"popularTrending": "Ứng dụng phổ biến & xu hướng",
-			"serverMiniGames": "Mini-Games máy chủ",
-			"rolePlayingFavorites": "Yêu thích nhập vai"
-		},
-		"inServers": "trong {{count}} máy chủ"
-	},
 	"emoji": {
 		"uploadInstructions": "HƯỚNG DẪN TẢI LÊN",
 		"title": "Biểu cảm",

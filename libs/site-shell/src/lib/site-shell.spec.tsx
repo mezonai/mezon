@@ -101,6 +101,7 @@ describe('site-shell', () => {
 	});
 
 	it('injects gtag once and skips reinjection when already defined', () => {
+		document.cookie = 'mezon_cookie_consent=accepted; path=/';
 		const { unmount } = render(<AnalyticsHarness />);
 		expect(document.head.querySelectorAll('script[src*="googletagmanager.com/gtag/js?id=G-9SD8R7Z8TJ"]')).toHaveLength(1);
 		expect(typeof (window as Window & { gtag?: unknown }).gtag).toBe('function');
@@ -109,6 +110,7 @@ describe('site-shell', () => {
 		const second = render(<AnalyticsHarness />);
 		expect(document.head.querySelectorAll('script[src*="googletagmanager.com/gtag/js?id=G-9SD8R7Z8TJ"]')).toHaveLength(1);
 		second.unmount();
+		document.cookie = 'mezon_cookie_consent=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 	});
 
 	it('does not load TalkToUsWidget on desktop viewports or empty peerId and loads lazily on mobile after page ready', async () => {

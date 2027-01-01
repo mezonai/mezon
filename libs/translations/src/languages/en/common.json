@@ -316,31 +316,6 @@
 		"message": "You're sending messages too quickly!",
 		"button": "Enter the chill zone"
 	},
-	"appDirectory": {
-		"title": "App Directory",
-		"heading": "Customise your clan with Apps",
-		"searchPlaceholder": "Search thousands of apps",
-		"enterToSearch": "'ENTER' to Search",
-		"learnMore": "Learn More",
-		"viewApp": "View app",
-		"categories": {
-			"all": "All",
-			"entertainment": "Entertainment",
-			"games": "Games",
-			"moderation": "Moderation and Tools",
-			"social": "Social",
-			"utilities": "Utilities"
-		},
-		"featured": {
-			"listenTogether": "Listen Together",
-			"rythm": "Rythm",
-			"description": "Listen to music together with your friends anywhere on Mezon ."
-		},
-		"footer": {
-			"title": "New too apps ?",
-			"description": "Check out our starter guide to get familiar with all the cool things apps can do!"
-		}
-	},
 	"login": {
 		"welcomeBack": "WELCOME BACK",
 		"gladToMeetAgain": "So glad to meet you again!",

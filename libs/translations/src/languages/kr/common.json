@@ -316,31 +316,6 @@
 		"message": "너무 빠르게 메시지를 보내고 있습니다!",
 		"button": "릴랙스 모드"
 	},
-	"appDirectory": {
-		"title": "앱 라이브러리",
-		"heading": "앱으로 클랜 커스터마이징",
-		"searchPlaceholder": "수천 개의 앱 검색",
-		"enterToSearch": "'ENTER'로 검색",
-		"learnMore": "자세히 알아보기",
-		"viewApp": "앱 보기",
-		"categories": {
-			"all": "모두",
-			"entertainment": "엔터테인먼트",
-			"games": "게임",
-			"moderation": "조정 및 도구",
-			"social": "소셜",
-			"utilities": "유틸리티"
-		},
-		"featured": {
-			"listenTogether": "함께 듣기",
-			"rythm": "Rythm",
-			"description": "어디서든 친구와 함께 Mezon 에서 음악을 즐기세요."
-		},
-		"footer": {
-			"title": "앱이 처음이신가요?",
-			"description": "앱이 할 수 있는 모든 멋진 것을 배우려면 시작 가이드를 확인하세요!"
-		}
-	},
 	"login": {
 		"welcomeBack": "다시 오신 것을 환영합니다",
 		"gladToMeetAgain": "다시 만나게 되어 기쁩니다!",

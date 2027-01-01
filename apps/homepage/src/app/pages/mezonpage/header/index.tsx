@@ -4,7 +4,7 @@ import React, { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useDesktopDownload } from '../../../hooks/useDesktopDownload';
-import { CloseMenuIcon, DownIcon, MenuIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop } from '../icons';
+import { BOTS_APPS_URL, CloseMenuIcon, DownIcon, MenuIcon, NextIcon, OutIcon, resolveAppDownloadHref, scrollWindowToTop } from '../icons';
 
 interface HeaderProps {
 	sideBarIsOpen: boolean;
@@ -75,7 +75,7 @@ const HeaderMezon = memo((props: HeaderProps) => {
 				<a href="/developers/" target="_blank" rel="noopener noreferrer">
 					{t('header.developers')}
 				</a>
-				<a href="https://top.mezon.ai" target="_blank" rel="noopener noreferrer">
+				<a href={BOTS_APPS_URL} target="_blank" rel="noopener noreferrer">
 					{t('header.botsApps')}
 					<OutIcon />
 				</a>

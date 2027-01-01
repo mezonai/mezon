@@ -66,15 +66,6 @@
 		"anoDesc": "Заборонити користувачам використовувати анонімний режим",
 		"privateWelcome": "Вітальний канал було налаштовано як приватний канал."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Ігрові супутникові додатки",
-			"popularTrending": "Популярні та трендові додатки",
-			"serverMiniGames": "Міні-ігри серверу",
-			"rolePlayingFavorites": "Улюблені RPG"
-		},
-		"inServers": "в {{count}} серверах"
-	},
 	"emoji": {
 		"uploadInstructions": "ІНСТРУКЦІЇ ЗАВАНТАЖЕННЯ",
 		"title": "Емодзі",
