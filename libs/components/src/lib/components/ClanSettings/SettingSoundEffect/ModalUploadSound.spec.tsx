@@ -68,6 +68,7 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		...jest.requireActual<Record<string, unknown>>('../../../../../../utils/src/lib/utils/planLimits'),
+		...jest.requireActual<Record<string, unknown>>('../../../../../../utils/src/lib/utils/fileNameToItemName'),
 		generateE2eId: (id: string) => id,
 		getIdSaleItemFromSource: () => 's-new'
 	}),
@@ -206,5 +207,170 @@ describe('ModalUploadSound plan limits', () => {
 		expect(mockDispatch.mock.calls.map(([sent]) => (sent as { type: string }).type)).toEqual([action]);
 		r.unmount();
 		fetchSpy.mockRestore();
+	});
+});
+
+describe('ModalUploadSound file name auto-fill', () => {
+	const makeFile = (name: string, type = 'audio/mpeg', size = 128) => ({
+		type,
+		size,
+		name,
+		arrayBuffer: async () => new ArrayBuffer(4)
+	});
+
+	const renderSoundModal = async (sound?: { id: string; name: string; url: string }) => {
+		let r!: RenderResult;
+		await act(async () => {
+			r = create(<ModalUploadSound sound={sound} onSuccess={jest.fn()} onClose={jest.fn()} />, {
+				createNodeMock: (element: ReactElement) =>
+					element.type === 'audio' ? { duration: 2, addEventListener: jest.fn(), removeEventListener: jest.fn() } : null
+			});
+		});
+		return r;
+	};
+
+	const getNameInput = (r: RenderResult) => r.root.findAllByType('input').find((n) => n.props['data-testid'] === 'name-input');
+	const getFileInput = (r: RenderResult) => r.root.findAllByType('input').find((n) => n.props.type === 'file');
+	const getDropZone = (r: RenderResult) => r.root.findAllByType('div').find((n) => typeof n.props.onDrop === 'function');
+	const getUploadBtn = (r: RenderResult) => r.root.findAllByType('button').find((n) => n.props['data-e2e'] === 'button.base');
+
+	it('auto-fills chosen and dropped files, replaces auto name, and clears on short name', async () => {
+		const r = await renderSoundModal();
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('M\u00e8o Vui V\u1ebb.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('Meo_Vui_Ve');
+		await act(async () => {
+			(getDropZone(r)?.props.onDrop as (e: unknown) => void)({
+				preventDefault: jest.fn(),
+				dataTransfer: { files: [makeFile('\u0110\u00e1 b\u00f3ng.wav', 'audio/wav')] }
+			});
+		});
+		expect(getNameInput(r)?.props.value).toBe('Da_bong');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('my.cat.v2.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('my_cat_v2');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('a..bc.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('a__bc');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('a.b.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('!@#$%^&*().mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({
+				target: {
+					files: [
+						makeFile(
+							'\u041c\u043e\u0439 \u043b\u044e\u0431\u0438\u043c\u044b\u0439 \u043a\u043e\u0442 \u043d\u0430 \u0434\u0430\u0447\u0435.mp3'
+						)
+					]
+				}
+			});
+		});
+		expect(getNameInput(r)?.props.value).toBe(
+			'\u041c\u043e\u0439_\u043b\u044e\u0431\u0438\u043c\u044b\u0439_\u043a\u043e\u0442_\u043d\u0430_\u0434\u0430\u0447\u0435'
+		);
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile(`${'\u3042'.repeat(27)}.mp3`)] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('\u3042'.repeat(21));
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({
+				target: { files: [makeFile('\u306d\u3053\u3061\u3083\u3093.wav', 'audio/wav')] }
+			});
+		});
+		expect(getNameInput(r)?.props.value).toBe('\u306d\u3053\u3061\u3083\u3093');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile(`${'a'.repeat(100)}.mp3`)] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('a'.repeat(62));
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('ab.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('');
+		r.unmount();
+	});
+
+	it('keeps typed name and ignores refused files', async () => {
+		const r = await renderSoundModal();
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('happy_cat.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('happy_cat');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('bad.txt', 'text/plain')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('happy_cat');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('big.mp3', 'audio/mpeg', aboveFree)] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('happy_cat');
+		await act(async () => {
+			(getNameInput(r)?.props.onChange as (e: unknown) => void)({ target: { value: 'My.Typed.Sound' } });
+		});
+		await act(async () => {
+			(getDropZone(r)?.props.onDrop as (e: unknown) => void)({
+				preventDefault: jest.fn(),
+				dataTransfer: { files: [makeFile('other_sound.wav', 'audio/wav')] }
+			});
+		});
+		expect(getNameInput(r)?.props.value).toBe('My.Typed.Sound');
+		await act(async () => {
+			(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('ab.mp3')] } });
+		});
+		expect(getNameInput(r)?.props.value).toBe('My.Typed.Sound');
+		r.unmount();
+	});
+
+	it('never changes name in edit mode', async () => {
+		const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, blob: async () => ({}) } as Response);
+		try {
+			const r = await renderSoundModal({ id: 'old-1', name: 'orig_sound', url: 'https://cdn.mezon.ai/old.wav' });
+			expect(getNameInput(r)?.props.value).toBe('orig_sound');
+			await act(async () => {
+				(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('new_sound.mp3')] } });
+			});
+			expect(getNameInput(r)?.props.value).toBe('orig_sound');
+			r.unmount();
+		} finally {
+			fetchSpy.mockRestore();
+		}
+	});
+
+	it('enables upload and submits auto-filled shortname', async () => {
+		const origWindow = (globalThis as { window?: unknown }).window;
+		(globalThis as { window?: unknown }).window = {
+			AudioContext: class {
+				state = 'running';
+				decodeAudioData = (_b: ArrayBuffer, ok: (v: unknown) => void) =>
+					ok({ duration: 1, sampleRate: 100, numberOfChannels: 1, getChannelData: () => new Float32Array(100) });
+			}
+		};
+		const createSound = jest.requireMock<{ soundEffectActions: { createSound: jest.Mock } }>('@mezon/store').soundEffectActions.createSound;
+		try {
+			const r = await renderSoundModal();
+			await act(async () => {
+				(getFileInput(r)?.props.onChange as (e: unknown) => void)({ target: { files: [makeFile('happy_cat.mp3')] } });
+			});
+			await act(async () => {
+				(r.root.findAllByType('audio')[0].props.onLoadedMetadata as () => void)();
+			});
+			expect(getNameInput(r)?.props.value).toBe('happy_cat');
+			expect(getUploadBtn(r)?.props.disabled).toBe(false);
+			await act(async () => {
+				await (getUploadBtn(r)?.props.onClick as () => Promise<void>)();
+			});
+			expect(createSound).toHaveBeenCalledWith(expect.objectContaining({ request: expect.objectContaining({ shortname: 'happy_cat' }) }));
+			r.unmount();
+		} finally {
+			(globalThis as { window?: unknown }).window = origWindow;
+		}
 	});
 });
