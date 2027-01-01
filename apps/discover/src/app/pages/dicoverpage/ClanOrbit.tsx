@@ -107,7 +107,7 @@ const OrbitNode = ({
 	const { t } = useTranslation('discover');
 	const [error, setError] = useState(false);
 	const name = clan.clan_name || t('detail.unnamed');
-	const src = clan.clan_logo || clan.banner;
+	const src = clan.clan_logo;
 	const size = index % 3 === 0 ? 'w-44 h-44 md:w-64 md:h-64' : 'w-32 h-32 md:w-48 md:h-48';
 	const href = getClanHref(clan);
 
