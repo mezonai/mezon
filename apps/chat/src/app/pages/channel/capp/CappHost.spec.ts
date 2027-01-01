@@ -925,6 +925,183 @@ describe('mezon-capp Web host protocol', () => {
 			)
 		).toBe(true);
 
+		// Section 8 (start section) is rejected before instantiation
+		const startHost = createSandboxHost();
+		const startWasm = new Uint8Array([
+			0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 8, 1, 0, 10, 4, 1, 2, 0, 0x0b
+		]);
+		startHost.dispatch({
+			type: 'mezon:capp:init',
+			payload: { appId: 'ai.mezon.start', entryWasmBytes: startWasm, maxHeapBytes: 32 * 1024 * 1024 }
+		});
+		await new Promise((r) => setTimeout(r, 30));
+		expect(
+			startHost.parentMessages.some(
+				(m) => m.type === 'mezon:capp:runtime-error' && String((m.payload as { message?: string }).message).includes('start section')
+			)
+		).toBe(true);
+
+		// Unbounded (memory 1) is synchronously clamped to maxHeapBytes so memory.grow past ceiling returns -1
+		const encName = (s: string) => {
+			const b = Array.from(new TextEncoder().encode(s));
+			return [b.length, ...b];
+		};
+		const sec = (id: number, body: number[]) => [id, body.length, ...body];
+		const growMountBody = [0, 0x41, 0x80, 0x08, 0x40, 0x00, 0x41, 0x7f, 0x47, 0x04, 0x40, 0x00, 0x0b, 0x0b];
+		const growWasm = new Uint8Array([
+			0x00,
+			0x61,
+			0x73,
+			0x6d,
+			0x01,
+			0x00,
+			0x00,
+			0x00,
+			...sec(1, [2, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 0]),
+			...sec(3, [3, 0, 1, 1]),
+			...sec(5, [1, 0, 1]),
+			...sec(7, [
+				4,
+				...encName('memory'),
+				2,
+				0,
+				...encName('capp_alloc'),
+				0,
+				0,
+				...encName('capp_mount'),
+				0,
+				1,
+				...encName('capp_on_host_message'),
+				0,
+				2
+			]),
+			...sec(10, [3, 5, 0, 0x41, 0x80, 0x08, 0x0b, growMountBody.length, ...growMountBody, 2, 0, 0x0b])
+		]);
+		const growHost = createSandboxHost();
+		growHost.dispatch({
+			type: 'mezon:capp:init',
+			payload: { appId: 'ai.mezon.grow-clamped', entryWasmBytes: growWasm, maxHeapBytes: 2 * 1024 * 1024 }
+		});
+		await new Promise((r) => setTimeout(r, 30));
+		expect(growHost.parentMessages.filter((m) => m.type === 'mezon:capp:runtime-error')).toHaveLength(0);
+
+		// capp_alloc returning 0 (null) is rejected
+		const nullAllocWasm = new Uint8Array([
+			0x00,
+			0x61,
+			0x73,
+			0x6d,
+			0x01,
+			0x00,
+			0x00,
+			0x00,
+			...sec(1, [2, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 0]),
+			...sec(3, [3, 0, 1, 1]),
+			...sec(5, [1, 0, 1]),
+			...sec(7, [
+				4,
+				...encName('memory'),
+				2,
+				0,
+				...encName('capp_alloc'),
+				0,
+				0,
+				...encName('capp_mount'),
+				0,
+				1,
+				...encName('capp_on_host_message'),
+				0,
+				2
+			]),
+			...sec(10, [3, 4, 0, 0x41, 0x00, 0x0b, 2, 0, 0x0b, 2, 0, 0x0b])
+		]);
+		const nullHost = createSandboxHost();
+		nullHost.dispatch({
+			type: 'mezon:capp:init',
+			payload: { appId: 'ai.mezon.null-alloc', entryWasmBytes: nullAllocWasm, maxHeapBytes: 32 * 1024 * 1024 }
+		});
+		await new Promise((r) => setTimeout(r, 30));
+		expect(
+			nullHost.parentMessages.some(
+				(m) => m.type === 'mezon:capp:runtime-error' && String((m.payload as { message?: string }).message).includes('invalid pointer 0')
+			)
+		).toBe(true);
+
+		// Per-tick outbound call cap (128 calls max; 129th returns -1)
+		const floodMountBody = [
+			1,
+			1,
+			0x7f, // local 2: i32 counter
+			0x03,
+			0x40,
+			0x41,
+			0x00,
+			0x41,
+			0x01,
+			0x10,
+			0x00, // send_commit(0, 1)
+			0x41,
+			0x7f,
+			0x46,
+			0x04,
+			0x40,
+			0x00,
+			0x0b, // trap if -1
+			0x20,
+			0x02,
+			0x41,
+			0x01,
+			0x6a,
+			0x22,
+			0x02,
+			0x41,
+			0x81,
+			0x01,
+			0x48,
+			0x0d,
+			0x00, // loop while i < 129
+			0x0b,
+			0x0b
+		];
+		const floodWasm = new Uint8Array([
+			0x00,
+			0x61,
+			0x73,
+			0x6d,
+			0x01,
+			0x00,
+			0x00,
+			0x00,
+			...sec(1, [3, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 0]),
+			...sec(2, [1, ...encName('mezon'), ...encName('send_commit'), 0, 0]),
+			...sec(3, [3, 1, 2, 2]),
+			...sec(5, [1, 0, 1]),
+			...sec(7, [
+				4,
+				...encName('memory'),
+				2,
+				0,
+				...encName('capp_alloc'),
+				0,
+				1,
+				...encName('capp_mount'),
+				0,
+				2,
+				...encName('capp_on_host_message'),
+				0,
+				3
+			]),
+			...sec(10, [3, 5, 0, 0x41, 0x80, 0x08, 0x0b, floodMountBody.length, ...floodMountBody, 2, 0, 0x0b])
+		]);
+		const floodHost = createSandboxHost();
+		floodHost.dispatch({
+			type: 'mezon:capp:init',
+			payload: { appId: 'ai.mezon.flood', entryWasmBytes: floodWasm, maxHeapBytes: 32 * 1024 * 1024 }
+		});
+		await new Promise((r) => setTimeout(r, 30));
+		expect(floodHost.parentMessages.filter((m) => m.type === 'mezon:capp:commit')).toHaveLength(128);
+		expect(floodHost.parentMessages.some((m) => m.type === 'mezon:capp:runtime-error')).toBe(true);
+
 		// Outer relay forwards allowlisted messages bidirectionally (including log) and kills inner sandbox on second load or post-init ready
 		const relaySource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-relay.js'), 'utf8');
 		const relayHostMessages: Array<{ type: string; payload: unknown }> = [];

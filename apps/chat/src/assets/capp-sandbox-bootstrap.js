@@ -9,6 +9,9 @@
 	const MAX_SURFACE2D_BYTES = 256 * 1024;
 	const MAX_LOG_BYTES = 4096;
 	const MAX_RANDOM_BYTES = 65_536;
+	const MAX_BRIDGE_CALLS_PER_TICK = 128;
+	const MAX_BRIDGE_BYTES_PER_TICK = 8 * 1024 * 1024;
+	const MAX_LOGS_PER_TICK = 128;
 	const MAX_TIMERS = 64;
 	const MAX_DELAY_MS = 3_600_000;
 	const MIN_INTERVAL_MS = 50;
@@ -25,6 +28,24 @@
 	let disposed = false;
 	let exportsObj = null;
 	let maxHeapBytes = DEFAULT_MAX_HEAP_BYTES;
+	let bridgeCallsThisTick = 0;
+	let bridgeBytesThisTick = 0;
+	let logsThisTick = 0;
+
+	function resetTickBudgets() {
+		bridgeCallsThisTick = 0;
+		bridgeBytesThisTick = 0;
+		logsThisTick = 0;
+	}
+
+	function consumeBridgeBudget(byteLength) {
+		if (bridgeCallsThisTick >= MAX_BRIDGE_CALLS_PER_TICK || byteLength > MAX_BRIDGE_BYTES_PER_TICK - bridgeBytesThisTick) {
+			return false;
+		}
+		bridgeCallsThisTick += 1;
+		bridgeBytesThisTick += byteLength;
+		return true;
+	}
 
 	function toU8(v) {
 		if (v instanceof Uint8Array) return v;
@@ -32,8 +53,24 @@
 		return new Uint8Array(v);
 	}
 
-	function post(type, payload) {
+	function post(type, payload, transferables) {
+		if (transferables && transferables.length > 0) {
+			try {
+				window.parent.postMessage({ type, payload }, '*', transferables);
+				return;
+			} catch {
+				// Fallback for environments/mocks that do not accept transfer lists.
+			}
+		}
 		window.parent.postMessage({ type, payload }, '*');
+	}
+
+	function postOwnedBytes(type, bytes) {
+		if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) {
+			post(type, bytes, [bytes.buffer]);
+		} else {
+			post(type, bytes);
+		}
 	}
 
 	function reportError(err, fallback) {
@@ -63,29 +100,57 @@
 		throw new Error('Unexpected EOF while parsing Wasm LEB128');
 	}
 
-	function validateInitialMemoryPages(bytes, maxPages) {
+	function encodeUleb32(n) {
+		const out = [];
+		let v = n >>> 0;
+		do {
+			let b = v & 0x7f;
+			v >>>= 7;
+			if (v !== 0) b |= 0x80;
+			out.push(b);
+		} while (v !== 0);
+		return out;
+	}
+
+	function validateAndClampWasmBinary(bytes, maxPages) {
+		const chunks = [bytes.slice(0, 8)];
+		let seenMemory = false;
 		const state = { pos: 8 };
 		while (state.pos < bytes.byteLength) {
+			const secStart = state.pos;
 			const secId = bytes[state.pos++];
 			const secLen = readUleb32(bytes, bytes.byteLength, state);
 			if (secLen > bytes.byteLength - state.pos) {
 				throw new Error('Wasm section length exceeds binary size');
 			}
-			const secEnd = state.pos + secLen;
+			const bodyStart = state.pos;
+			const secEnd = bodyStart + secLen;
+			if (secId === 8) {
+				throw new Error('Wasm start section (section 8) is forbidden; use capp_mount');
+			}
 			if (secId === 5) {
-				const memState = { pos: state.pos };
+				if (seenMemory) {
+					throw new Error('Duplicate Wasm memory section');
+				}
+				seenMemory = true;
+				const memState = { pos: bodyStart };
 				const count = readUleb32(bytes, secEnd, memState);
 				if (count > 1) {
 					throw new Error('Multiple Wasm memories are not supported');
 				}
+				const newBody = encodeUleb32(count);
 				for (let i = 0; i < count; i++) {
 					if (memState.pos >= secEnd) {
 						throw new Error('Truncated Wasm memory limits');
 					}
 					const flags = bytes[memState.pos++];
+					if ((flags & ~0x01) !== 0) {
+						throw new Error('Unsupported Wasm memory flags');
+					}
 					const initPages = readUleb32(bytes, secEnd, memState);
+					let maxDecl = maxPages;
 					if ((flags & 0x01) !== 0) {
-						const maxDecl = readUleb32(bytes, secEnd, memState);
+						maxDecl = readUleb32(bytes, secEnd, memState);
 						if (maxDecl < initPages) {
 							throw new Error('Wasm memory max pages < initial pages');
 						}
@@ -93,10 +158,25 @@
 					if (initPages > maxPages) {
 						throw new Error(`Wasm initial memory (${initPages} pages) exceeds ceiling (${maxPages} pages)`);
 					}
+					const clampedMax = Math.min(maxDecl, maxPages);
+					newBody.push(0x01, ...encodeUleb32(initPages), ...encodeUleb32(clampedMax));
 				}
+				const secLenEnc = encodeUleb32(newBody.length);
+				chunks.push(new Uint8Array([5, ...secLenEnc, ...newBody]));
+			} else {
+				chunks.push(bytes.subarray(secStart, secEnd));
 			}
 			state.pos = secEnd;
 		}
+		let total = 0;
+		for (let i = 0; i < chunks.length; i++) total += chunks[i].byteLength;
+		const out = new Uint8Array(total);
+		let off = 0;
+		for (let i = 0; i < chunks.length; i++) {
+			out.set(chunks[i], off);
+			off += chunks[i].byteLength;
+		}
+		return out;
 	}
 
 	function readGuestBytes(ptr, len, maxLen) {
@@ -121,8 +201,8 @@
 		const ptr = exportsObj.capp_alloc(bytes.byteLength);
 		checkMemoryCeiling();
 		const buf = exportsObj.memory.buffer;
-		if (!Number.isInteger(ptr) || ptr < 0 || ptr + bytes.byteLength > buf.byteLength) {
-			throw new Error(`capp_alloc returned out-of-bounds pointer ${ptr}`);
+		if (!Number.isInteger(ptr) || ptr <= 0 || ptr + bytes.byteLength > buf.byteLength) {
+			throw new Error(`capp_alloc returned invalid pointer ${ptr}`);
 		}
 		new Uint8Array(buf, ptr, bytes.byteLength).set(bytes);
 		return ptr;
@@ -159,6 +239,7 @@
 			if (!repeat) timers.delete(timerId);
 			try {
 				if (typeof exportsObj.capp_on_timer === 'function') {
+					resetTickBudgets();
 					exportsObj.capp_on_timer(timerId);
 					checkMemoryCeiling();
 				}
@@ -181,6 +262,7 @@
 
 	function deliverHostMessage(bytes) {
 		if (disposed || !exportsObj) return;
+		resetTickBudgets();
 		const ptr = allocAndCopy(bytes);
 		try {
 			exportsObj.capp_on_host_message(ptr, bytes.byteLength);
@@ -218,16 +300,14 @@
 		}
 
 		const maxPages = Math.max(1, Math.floor(maxHeapBytes / WASM_PAGE_BYTES));
-		validateInitialMemoryPages(rawBytes, maxPages);
+		const clampedBytes = validateAndClampWasmBinary(rawBytes, maxPages);
 
-		const copy = new Uint8Array(rawBytes.byteLength);
-		copy.set(rawBytes);
-		const mod = await WebAssembly.compile(copy);
+		const mod = await WebAssembly.compile(clampedBytes);
 		if (disposed) return;
 
 		for (const imp of WebAssembly.Module.imports(mod)) {
-			if (imp.module !== 'mezon') {
-				throw new Error(`Forbidden Wasm import module '${imp.module}' (only 'mezon' is allowed)`);
+			if (imp.module !== 'mezon' || imp.kind === 'memory') {
+				throw new Error(`Forbidden Wasm import '${imp.module}.${imp.name}' (only module 'mezon' non-memory imports are allowed)`);
 			}
 		}
 
@@ -235,23 +315,25 @@
 			mezon: {
 				send_commit: (ptr, len) => {
 					const bytes = readGuestBytes(ptr, len, MAX_COMMIT_BYTES);
-					if (!bytes) return -1;
-					post('mezon:capp:commit', bytes);
+					if (!bytes || !consumeBridgeBudget(bytes.byteLength)) return -1;
+					postOwnedBytes('mezon:capp:commit', bytes);
 					return 0;
 				},
 				send_cap_call: (ptr, len) => {
 					const bytes = readGuestBytes(ptr, len, MAX_CAP_CALL_BYTES);
-					if (!bytes) return -1;
-					post('mezon:capp:cap-call', bytes);
+					if (!bytes || !consumeBridgeBudget(bytes.byteLength)) return -1;
+					postOwnedBytes('mezon:capp:cap-call', bytes);
 					return 0;
 				},
 				send_surface_frame: (ptr, len) => {
 					const bytes = readGuestBytes(ptr, len, MAX_SURFACE2D_BYTES);
-					if (!bytes) return -1;
-					post('mezon:capp:surface2d', bytes);
+					if (!bytes || !consumeBridgeBudget(bytes.byteLength)) return -1;
+					postOwnedBytes('mezon:capp:surface2d', bytes);
 					return 0;
 				},
 				log: (level, ptr, len) => {
+					if (logsThisTick >= MAX_LOGS_PER_TICK) return;
+					logsThisTick += 1;
 					const bytes = readGuestBytes(ptr, len, MAX_LOG_BYTES);
 					if (!bytes) return;
 					post('mezon:capp:log', {
@@ -317,6 +399,7 @@
 			}
 		};
 		const cfgBytes = utf8Encoder.encode(JSON.stringify(mountConfig));
+		resetTickBudgets();
 		const cfgPtr = allocAndCopy(cfgBytes);
 		try {
 			exportsObj.capp_mount(cfgPtr, cfgBytes.byteLength);

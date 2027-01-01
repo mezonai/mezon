@@ -769,6 +769,13 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			};
 			terminateSandboxRef.current = terminateForUnexpectedNavigation;
 
+			let logWindowStartMs = Date.now();
+			let logWindowCount = 0;
+			const normalizeLogLevel = (raw: unknown): 'debug' | 'info' | 'warn' | 'error' => {
+				if (raw === 'debug' || raw === 'warn' || raw === 'error') return raw;
+				return 'info';
+			};
+
 			const handleMessage = async (ev: MessageEvent) => {
 				if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
 				if (ev.origin !== 'null' && ev.origin !== '') {
@@ -795,7 +802,18 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					return;
 				}
 				if (msg.type === 'mezon:capp:log' && typeof msg.payload === 'object' && msg.payload) {
-					onLogRef.current?.(msg.payload);
+					const now = Date.now();
+					if (now - logWindowStartMs >= 1000) {
+						logWindowStartMs = now;
+						logWindowCount = 0;
+					}
+					if (logWindowCount >= 200) return;
+					logWindowCount += 1;
+					const rawLog = msg.payload as { level?: unknown; message?: unknown };
+					onLogRef.current?.({
+						level: normalizeLogLevel(rawLog.level),
+						message: String(rawLog.message ?? '').slice(0, 4096)
+					});
 					return;
 				}
 				if (msg.type === 'mezon:capp:runtime-error' && typeof msg.payload === 'object' && msg.payload) {

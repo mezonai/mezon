@@ -98,7 +98,16 @@
 				}
 				innerReady = true;
 			}
-			window.parent.postMessage({ type: msgType, payload: ev.data.payload }, '*');
+			const payload = ev.data.payload;
+			if (payload instanceof Uint8Array && payload.byteOffset === 0 && payload.byteLength === payload.buffer.byteLength) {
+				try {
+					window.parent.postMessage({ type: msgType, payload }, '*', [payload.buffer]);
+					return;
+				} catch {
+					// Fallback for mocks that do not accept transfer lists.
+				}
+			}
+			window.parent.postMessage({ type: msgType, payload }, '*');
 		}
 	});
 
