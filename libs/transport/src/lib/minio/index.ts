@@ -439,9 +439,14 @@ export async function presignAttachmentWithHash(
 	sha256Hex?: string
 ): Promise<ApiUploadAttachment & { deduped?: boolean }> {
 	const normalized = normalizeSha256Hex(sha256Hex ?? request.sha256);
-	const req = normalized ? { ...request, sha256: normalized } : request;
+	const req: PresignWithHashRequest = { ...request };
+	if (normalized) {
+		req.sha256 = normalized;
+	} else {
+		delete req.sha256;
+	}
 	const decoded = await client.uploadAttachmentFile(session, req);
-	const deduped = Boolean(decoded?.filename && !decoded?.url);
+	const deduped = Boolean(normalized && decoded?.filename && !decoded?.url);
 	return { ...decoded, deduped };
 }
 
@@ -452,9 +457,14 @@ export async function presignMultipartWithHash(
 	sha256Hex?: string
 ): Promise<{ filename: string; urls: string[]; upload_id: string; type_cdn: number; deduped?: boolean }> {
 	const normalized = normalizeSha256Hex(sha256Hex ?? request.sha256);
-	const req = normalized ? { ...request, sha256: normalized } : request;
+	const req: PresignWithHashRequest = { ...request };
+	if (normalized) {
+		req.sha256 = normalized;
+	} else {
+		delete req.sha256;
+	}
 	const decoded = await client.multipartUploadAttachmentFile(session, req);
-	const deduped = Boolean(decoded?.filename && (!decoded?.urls?.length || !decoded?.upload_id));
+	const deduped = Boolean(normalized && decoded?.filename && !decoded?.urls?.length && !decoded?.upload_id);
 	return { ...decoded, deduped };
 }
 

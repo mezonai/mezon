@@ -237,8 +237,8 @@ describe('handleUploadFile', () => {
 		const miss = await presignAttachmentWithHash(
 			client as unknown as Client,
 			session,
-			{ filename: 'fresh.png', filetype: 'image', size: 10, channel_id: '123' },
-			'not-a-hash'
+			{ filename: 'fresh.png', filetype: 'image', size: 10, channel_id: '123', sha256: 'bad-hash' },
+			undefined
 		);
 		expect(client.uploadAttachmentFile).toHaveBeenLastCalledWith(session, {
 			filename: 'fresh.png',
@@ -247,6 +247,43 @@ describe('handleUploadFile', () => {
 			channel_id: '123'
 		});
 		expect(miss.deduped).toBe(false);
+
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'user/broken.png', url: '', type_cdn: 1 });
+		const noHashEmptyUrl = await presignAttachmentWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'broken.png', filetype: 'image', size: 10, channel_id: '123', sha256: 'bad-hash' },
+			undefined
+		);
+		expect(noHashEmptyUrl.deduped).toBe(false);
+
+		client.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: '',
+			filename: 'user/single-fallback.bin',
+			type_cdn: 1,
+			urls: ['https://storage.example/only-one']
+		});
+		const mpFallback = await presignMultipartWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'archive.bin', filetype: 'doc', size: 20 * MiB, part_count: 4, channel_id: '123' },
+			hashUpper
+		);
+		expect(mpFallback.deduped).toBe(false);
+
+		client.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: '',
+			filename: 'user/empty-no-hash.bin',
+			type_cdn: 1,
+			urls: []
+		});
+		const mpNoHashEmpty = await presignMultipartWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'archive.bin', filetype: 'doc', size: 20 * MiB, part_count: 4, channel_id: '123' },
+			undefined
+		);
+		expect(mpNoHashEmpty.deduped).toBe(false);
 	});
 });
 

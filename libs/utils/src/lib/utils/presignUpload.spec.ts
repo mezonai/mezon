@@ -235,3 +235,63 @@ describe('putAttachmentFile', () => {
 		await expect(putAttachmentFile(video, file, video.uploadPath)).rejects.toThrow('409');
 	});
 });
+
+describe('generatePathAttachments batch sha256 dedup', () => {
+	const originalCrypto = globalThis.crypto;
+
+	afterEach(() => {
+		Object.defineProperty(globalThis, 'crypto', { value: originalCrypto, configurable: true });
+	});
+
+	it('sends sha256 for non-HLS items, skips hashing for HLS items, and gates deduped on sent sha256', async () => {
+		const digestBytes = new Uint8Array(32).fill(0xab);
+		const expectedHash = 'ab'.repeat(32);
+		const digest = jest.fn(async () => digestBytes.buffer);
+		Object.defineProperty(globalThis, 'crypto', { value: { subtle: { digest } }, configurable: true });
+
+		const makeSource = (size: number) => ({ size, arrayBuffer: jest.fn(async () => new ArrayBuffer(size)) }) as unknown as Blob;
+		const hlsSource = makeSource(1024);
+
+		const client = {
+			uploadBatchAttachmentFile: jest.fn(async () => ({
+				uploaded_files: [
+					{ filename: '0001/hit.png', url: '', type_cdn: 1 },
+					{ filename: '0001/miss.png', url: presigned('miss.png'), type_cdn: 1 },
+					{ filename: '0001/unhashed-empty.png', url: '', type_cdn: 1 },
+					{ filename: '0001/hls.mp4', url: presigned('hls.mp4'), type_cdn: 1 }
+				]
+			})),
+			uploadAttachmentFile: jest.fn()
+		};
+
+		const result = await generatePathAttachments(
+			client as unknown as Client,
+			{} as ApiSession,
+			[
+				{ filename: 'hit.png', filetype: 'image/png', size: 100, url: 'blob:1', _sourceFile: makeSource(100) },
+				{ filename: 'miss.png', filetype: 'image/png', size: 100, url: 'blob:2', _sourceFile: makeSource(100) },
+				{ filename: 'unhashed.png', filetype: 'image/png', size: 100, url: 'blob:3' },
+				{ filename: 'hls.mp4', filetype: 'video/mp4', size: 1024, url: 'blob:4', _sourceFile: hlsSource }
+			] as Parameters<typeof generatePathAttachments>[2],
+			'channel'
+		);
+
+		expect(client.uploadBatchAttachmentFile).toHaveBeenCalledTimes(1);
+		const req = client.uploadBatchAttachmentFile.mock.calls[0][1] as {
+			upload_files: Array<{ sha256?: string; transcode_hls?: boolean }>;
+		};
+		expect(req.upload_files[0].sha256).toBe(expectedHash);
+		expect(req.upload_files[1].sha256).toBe(expectedHash);
+		expect(req.upload_files[2].sha256).toBeUndefined();
+		expect(req.upload_files[3].transcode_hls).toBe(true);
+		expect(req.upload_files[3].sha256).toBeUndefined();
+		expect(hlsSource.arrayBuffer).not.toHaveBeenCalled();
+
+		expect(result[0].deduped).toBe(true);
+		expect(result[0].uploadPath).toBeUndefined();
+		expect(result[1].deduped).toBe(false);
+		expect(result[1].uploadPath).toBe(presigned('miss.png'));
+		expect(result[2].deduped).toBe(false);
+		expect(result[3].deduped).toBe(false);
+	});
+});

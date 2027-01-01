@@ -132,11 +132,14 @@ export async function generatePathAttachments(
 	// Batch single-PUT attachments when multiple items exist and SDK exposes uploadBatchAttachmentFile.
 	const singleBatchItems = items.filter((item) => item.nonDirect && !item.useMultipart);
 	const batchResults = new Map<number, ApiUploadAttachment>();
+	const batchHasHash = new Set<number>();
 	if (singleBatchItems.length >= 2 && typeof client.uploadBatchAttachmentFile === 'function') {
 		try {
 			const batchHashes = await Promise.all(
 				singleBatchItems.map((item) =>
-					item.sourceFile && !item.ingestCandidate ? computeFileSha256Hex(item.sourceFile) : Promise.resolve(undefined)
+					item.sourceFile && !item.ingestCandidate && !item.transcodeHls
+						? computeFileSha256Hex(item.sourceFile)
+						: Promise.resolve(undefined)
 				)
 			);
 			const batchResp = await client.uploadBatchAttachmentFile(session, {
@@ -152,7 +155,10 @@ export async function generatePathAttachments(
 				}))
 			});
 			if (batchResp?.uploaded_files?.length === singleBatchItems.length) {
-				singleBatchItems.forEach((item, i) => batchResults.set(item.index, batchResp.uploaded_files[i]));
+				singleBatchItems.forEach((item, i) => {
+					batchResults.set(item.index, batchResp.uploaded_files[i]);
+					if (batchHashes[i]) batchHasHash.add(item.index);
+				});
 			}
 		} catch {
 			// Fall back to per-item presign below.
@@ -192,7 +198,10 @@ export async function generatePathAttachments(
 						: Promise.resolve(attach.thumbnail?.startsWith('blob:') ? undefined : attach.thumbnail);
 
 				const mainPromise = (async (): Promise<PreparedAttachment> => {
-					const sha256 = sourceFile && !ingestCandidate && !batchResults.has(index) ? await computeFileSha256Hex(sourceFile) : undefined;
+					const sha256 =
+						sourceFile && !ingestCandidate && !transcodeHls && !batchResults.has(index)
+							? await computeFileSha256Hex(sourceFile)
+							: undefined;
 
 					if (useMultipart) {
 						const partSize = typeof adaptiveMultipartPartSize === 'function' ? adaptiveMultipartPartSize(size) : 10 * 1024 * 1024;
@@ -213,11 +222,13 @@ export async function generatePathAttachments(
 							typeof presignMultipartWithHash === 'function'
 								? await presignMultipartWithHash(client, session, req, sha256)
 								: await client.multipartUploadAttachmentFile(session, req);
-						const deduped = Boolean((started as { deduped?: boolean }).deduped) || !started.urls?.length || !started.upload_id;
+						const deduped =
+							Boolean((started as { deduped?: boolean }).deduped) ||
+							Boolean(sha256 && started.filename && !started.urls?.length && !started.upload_id);
 						if (!started.filename) {
 							throw new Error('Multipart upload is missing its stored filename');
 						}
-						if (!deduped && started.urls.length !== partCount) {
+						if (!deduped && (!started.upload_id || started.urls.length !== partCount)) {
 							throw new Error(`Multipart upload returned ${started.urls.length} URLs for ${partCount} parts`);
 						}
 						return {
@@ -270,7 +281,8 @@ export async function generatePathAttachments(
 									transcode_hls: transcodeHls,
 									...(sha256 ? { sha256 } : {})
 								});
-					const deduped = Boolean((data as { deduped?: boolean }).deduped) || Boolean(data.filename && !data.url);
+					const sentHash = preBatched ? batchHasHash.has(index) : Boolean(sha256);
+					const deduped = Boolean((data as { deduped?: boolean }).deduped) || Boolean(sentHash && data.filename && !data.url);
 					if (!data.filename) {
 						throw new Error('Presigned upload is missing its stored filename');
 					}
