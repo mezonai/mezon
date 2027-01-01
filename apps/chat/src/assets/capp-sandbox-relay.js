@@ -9,7 +9,8 @@
 		'mezon:capp:commit',
 		'mezon:capp:surface2d',
 		'mezon:capp:cap-call',
-		'mezon:capp:cap-cancel'
+		'mezon:capp:cap-cancel',
+		'mezon:capp:log'
 	]);
 
 	let innerLoadCount = 0;

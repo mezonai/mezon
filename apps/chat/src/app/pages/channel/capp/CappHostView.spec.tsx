@@ -169,6 +169,8 @@ jest.mock('react-redux', () => {
 	};
 });
 
+const TEST_MINIMAL_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
 function makeTestMza(
 	entrySource: string,
 	codec = 0,
@@ -176,7 +178,8 @@ function makeTestMza(
 	extraManifest: Record<string, unknown> = {}
 ): Uint8Array {
 	const enc = new TextEncoder();
-	const entryRelPath = typeof extraManifest.entry === 'string' ? extraManifest.entry : 'dist/entry.js';
+	const uiMode = extraManifest.ui_mode === 'webview' ? 'webview' : 'retained';
+	const entryRelPath = typeof extraManifest.entry === 'string' ? extraManifest.entry : uiMode === 'webview' ? 'dist/index.html' : 'dist/app.wasm';
 	const manifest = enc.encode(
 		JSON.stringify({
 			id: 'ai.mezon.test-host',
@@ -184,7 +187,7 @@ function makeTestMza(
 			version_code: 1,
 			sdk_api_version: 1,
 			min_host_version: '2.4.0',
-			ui_mode: 'retained',
+			ui_mode: uiMode,
 			entry: entryRelPath,
 			requested_tier: 'standard',
 			...extraManifest,
@@ -202,7 +205,7 @@ function makeTestMza(
 		})
 	);
 	const entryPath = enc.encode(entryRelPath);
-	const rawEntryBytes = enc.encode(entrySource);
+	const rawEntryBytes = uiMode === 'retained' && entryRelPath.toLowerCase().endsWith('.wasm') ? TEST_MINIMAL_WASM : enc.encode(entrySource);
 	const chunkBytes =
 		codec === 1
 			? new Uint8Array((zlib as unknown as { zstdCompressSync: (input: Uint8Array) => Uint8Array }).zstdCompressSync(rawEntryBytes))
@@ -349,6 +352,7 @@ describe('CappHostView', () => {
 		const initialSrcDoc = iframe.getAttribute('srcdoc') ?? iframe.srcdoc;
 		expect(initialSrcDoc).toContain('capp-sandbox-relay.js');
 		expect(initialSrcDoc).toContain('frame-src &#39;none&#39;');
+		expect(initialSrcDoc).toContain('&#39;wasm-unsafe-eval&#39;');
 		expect(initialSrcDoc).toContain('capp-sandbox-bootstrap.js');
 		expect(initialSrcDoc).not.toContain('window.__ENTRY_RAN__');
 		expect(initialSrcDoc).not.toContain('<body></body>');
@@ -376,8 +380,9 @@ describe('CappHostView', () => {
 					displayName: 'Alice',
 					channelId: sha256Hex('ai.mezon.test-host:chan-1'),
 					supportedFeatures: ['surface2d'],
-					entrySource: 'window.__ENTRY_RAN__ = true;',
-					isModule: false
+					entryWasmBytes: TEST_MINIMAL_WASM,
+					maxHeapBytes: 32 * 1024 * 1024,
+					maxWasmBytes: 4 * 1024 * 1024
 				}
 			},
 			'*'
