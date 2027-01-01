@@ -267,9 +267,7 @@ function MessageContextMenu({
 		[EOverriddenPermission.manageThread, EOverriddenPermission.deleteMessage, EOverriddenPermission.sendMessage],
 		currentChannelId ?? ''
 	);
-	const hasPermissionCreateTopic =
-		(canSendMessage && activeMode === ChannelStreamMode.STREAM_MODE_CHANNEL) ||
-		(canSendMessage && activeMode === ChannelStreamMode.STREAM_MODE_THREAD);
+	const hasPermissionCreateTopic = activeMode === ChannelStreamMode.STREAM_MODE_CHANNEL || activeMode === ChannelStreamMode.STREAM_MODE_THREAD;
 
 	const { type } = useAppParams();
 
@@ -1082,7 +1080,6 @@ function MessageContextMenu({
 			!isPollMessage &&
 			notAllowedType &&
 			!isTopic &&
-			canSendMessage &&
 			currentChannelType !== ChannelType.CHANNEL_TYPE_APP &&
 			currentChannelType !== ChannelType.CHANNEL_TYPE_MEZON_VOICE &&
 			currentChannelType !== ChannelType.CHANNEL_TYPE_STREAMING &&
