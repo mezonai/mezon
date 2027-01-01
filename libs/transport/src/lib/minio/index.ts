@@ -23,7 +23,8 @@ export const isValidUrl = (urlString: string) => {
 export enum ETypesCDN {
 	MEZON = 1,
 	CLOUDFLARE = 2,
-	US = 3
+	US = 3,
+	US_SEAWEEDFS = 4
 }
 
 export const getCdnFileUrl = (typeCdn: number | undefined, filename = '') => {
@@ -32,7 +33,9 @@ export const getCdnFileUrl = (typeCdn: number | undefined, filename = '') => {
 			? process.env.NX_MEZON_CDN_URL
 			: typeCdn === ETypesCDN.US
 				? process.env.NX_US_CDN_URL
-				: process.env.NX_CLOUDFLARE_CDN_URL;
+				: typeCdn === ETypesCDN.US_SEAWEEDFS
+					? process.env.NX_US_SEAWEEDFS_CDN_URL
+					: process.env.NX_CLOUDFLARE_CDN_URL;
 	if (!cdn || !isValidUrl(cdn)) throw new Error(`CDN URL is not configured for type ${typeCdn}`);
 	return `${cdn.replace(/\/+$/, '')}/${filename.replace(/^\/+/, '')}`;
 };

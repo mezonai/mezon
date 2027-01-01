@@ -31,6 +31,7 @@ beforeEach(() => {
 	process.env.NX_MEZON_CDN_URL = 'https://cdn.example';
 	process.env.NX_CLOUDFLARE_CDN_URL = 'https://r2.example';
 	process.env.NX_US_CDN_URL = 'https://us.example';
+	process.env.NX_US_SEAWEEDFS_CDN_URL = 'https://us-seaweedfs.example';
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(async () => new Response(null, { status: 200, headers: { ETag: '"etag"' } }));
 });
@@ -70,7 +71,8 @@ describe('handleUploadFile', () => {
 	it.each([
 		[1, 'https://cdn.example'],
 		[2, 'https://r2.example'],
-		[3, 'https://us.example']
+		[3, 'https://us.example'],
+		[4, 'https://us-seaweedfs.example']
 	])('returns the stored key on CDN type %i after multipart completion', async (type_cdn, cdn) => {
 		const client = makeClient();
 		client.multipartUploadAttachmentFile.mockResolvedValue({
@@ -99,7 +101,8 @@ describe('handleUploadFile', () => {
 	it.each([
 		[1, 'https://cdn.example/stored'],
 		[2, 'https://r2.example/stored'],
-		[3, 'https://us.example/stored']
+		[3, 'https://us.example/stored'],
+		[4, 'https://us-seaweedfs.example/stored']
 	])('returns files, emojis, stickers and sounds on CDN type %i', async (type_cdn, url) => {
 		const client = makeClient();
 		client.uploadAttachmentFile.mockResolvedValue({ filename: 'stored', url: 'https://storage.example/stored', type_cdn });
@@ -118,6 +121,13 @@ describe('handleUploadFile', () => {
 		process.env.NX_US_CDN_URL = '';
 		const client = makeClient();
 		client.uploadAttachmentFile.mockResolvedValue({ filename: 'stored', url: 'https://storage.example/stored', type_cdn: 3 });
+		await expect(upload(client, 'photo.png', makeFile(10, 'photo.png', 'image/png'))).rejects.toThrow('CDN URL is not configured');
+	});
+
+	it('rejects a US SeaweedFS upload instead of publishing it on another CDN when unconfigured', async () => {
+		process.env.NX_US_SEAWEEDFS_CDN_URL = '';
+		const client = makeClient();
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'stored', url: 'https://storage.example/stored', type_cdn: 4 });
 		await expect(upload(client, 'photo.png', makeFile(10, 'photo.png', 'image/png'))).rejects.toThrow('CDN URL is not configured');
 	});
 
