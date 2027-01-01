@@ -5,13 +5,13 @@ import {
 	getStoreAsync,
 	listChannelsByUserActions,
 	putFetchedChannel,
+	selectChannelById,
 	selectChannelDetailById,
 	selectChannelFetchSuccessByClanId,
 	selectClanById,
 	selectClanExists,
 	selectClanView,
 	selectDirectById,
-	subscribeChannelDetail,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -20,7 +20,7 @@ import type { IChannel } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { MouseEvent } from 'react';
-import { memo, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
@@ -74,8 +74,11 @@ const ChannelHashtag = ({
 	const { toChannelPage, toDmGroupPage, navigate } = useAppNavigation();
 	const direct = useAppSelector((state) => (directType === undefined ? undefined : selectDirectById(state, channelHashtagId)));
 
-	const storedChannel = getTagById(channelHashtagId);
-	const clanExist = useAppSelector((state) => selectClanExists(state, clanId || storedChannel?.clan_id || ''));
+	const storedChannel = useAppSelector((state) => selectChannelById(state, channelHashtagId)) || undefined;
+	const channelDetail = useAppSelector((state) => selectChannelDetailById(state, channelHashtagId));
+	const knownClanId = storedChannel?.clan_id || channelDetail?.clan_id;
+	const channelClanId = isRealClanId(knownClanId) ? knownClanId : clanId || '';
+	const clanExist = useAppSelector((state) => selectClanExists(state, channelClanId));
 	const checkFetchChannel = useAppSelector((state) => selectChannelFetchSuccessByClanId(state, clanId || ''));
 	const metaVisible =
 		channelType === ChannelType.CHANNEL_TYPE_THREAD ? !!parentId && !!getTagById(parentId) && !channelPrivate : !checkFetchChannel;
@@ -94,9 +97,6 @@ const ChannelHashtag = ({
 				: undefined,
 		[metaVisible, channelHashtagId, channelLabel, channelType, channelPrivate, clanId, parentId, clanExist]
 	);
-	const subscribeDetail = useCallback((onChange: () => void) => subscribeChannelDetail(channelHashtagId, onChange), [channelHashtagId]);
-	const readDetail = useCallback(() => selectChannelDetailById(getStore().getState(), channelHashtagId), [channelHashtagId]);
-	const channelDetail = useSyncExternalStore(subscribeDetail, readDetail);
 	const channel = storedChannel || sentChannel || channelDetail;
 	const parentChannel = getTagById(parentId);
 	const threadNeedsDetail = channelType === ChannelType.CHANNEL_TYPE_THREAD && clanExist && !storedChannel && !metaVisible;
@@ -108,9 +108,13 @@ const ChannelHashtag = ({
 	const checkGetChannelData = checkFetchChannel && !channel;
 
 	const handleClick = useCallback(async () => {
+		if (!clanExist && (storedChannel || channelDetail)) {
+			if (isClanView) openUnknown();
+			return;
+		}
 		const store = await getStoreAsync();
 		if (clanId) {
-			const clan = selectClanById(clanId)(store.getState());
+			const clan = selectClanById(channelClanId)(store.getState());
 			if (!clan) {
 				openUnknown();
 				return;
@@ -135,7 +139,7 @@ const ChannelHashtag = ({
 				openUnknown();
 				return;
 			}
-			if (!checkFetchChannel && channelHashtagId) {
+			if (!checkFetchChannel && !channel && channelHashtagId) {
 				const channelUrl = toChannelPage(channelHashtagId, clanId);
 				dispatch(categoriesActions.setCtrlKFocusChannel({ id: channelHashtagId, parentId: parentId ?? '' }));
 				navigate(channelUrl + jumpSearch);
@@ -145,7 +149,7 @@ const ChannelHashtag = ({
 		if (!channel && !parentId) return;
 
 		if (channel) {
-			const channelUrl = toChannelPage(channel?.id, channel?.clan_id ?? '');
+			const channelUrl = toChannelPage(channel?.id, channelClanId);
 			dispatch(categoriesActions.setCtrlKFocusChannel({ id: channel?.id, parentId: channel?.parent_id ?? '' }));
 			navigate(channelUrl + jumpSearch);
 			return;
@@ -155,7 +159,22 @@ const ChannelHashtag = ({
 			dispatch(categoriesActions.setCtrlKFocusChannel({ id: channelId, parentId }));
 			navigate(channelUrl + jumpSearch);
 		}
-	}, [channel, channelDetail, checkFetchChannel, channelHashtagId, dispatch, navigate, threadNeedsDetail, toChannelPage, jumpSearch]);
+	}, [
+		channel,
+		channelClanId,
+		storedChannel,
+		clanExist,
+		isClanView,
+		channelDetail,
+		checkFetchChannel,
+		channelHashtagId,
+		clanId,
+		dispatch,
+		navigate,
+		threadNeedsDetail,
+		toChannelPage,
+		jumpSearch
+	]);
 
 	const tokenClickAble = () => {
 		if (!isJumMessageEnabled || isTokenClickAble) {

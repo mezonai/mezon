@@ -158,7 +158,7 @@ jest.mock('../ChannelSetting/Component/useRemoteClanMembers', () => ({
 	}),
 	useRemoteClanMembers: (q: string) => {
 		mockUseRemoteClanMembers(q);
-		return { users: q ? mockRemoteUsers : [], pending: false };
+		return { users: q ? mockRemoteUsers : [], pending: false, saveSelectedUsers: jest.fn() };
 	}
 }));
 jest.mock('./ListSearchForwardMessage', () => ({
@@ -301,6 +301,9 @@ describe('ForwardMessageModal member completion and lookups', () => {
 		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Remote Clan Nick');
 		expect(mockUseEnsureVisibleClanMembers).toHaveBeenLastCalledWith('clan-1', []);
 		expect(screen.queryByTestId('row-u-outsider')).toBeNull();
+
+		fireEvent.change(input, { target: { value: 'Friend Clan Nick' } });
+		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('Friend Clan Nick');
 
 		fireEvent.change(input, { target: { value: '#general' } });
 		expect(mockUseRemoteClanMembers).toHaveBeenLastCalledWith('');

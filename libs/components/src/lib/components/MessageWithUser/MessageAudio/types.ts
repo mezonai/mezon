@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 export type AudioMessageStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
 export type AudioMessageViewProps = {
@@ -12,5 +10,4 @@ export type AudioMessageViewProps = {
 	onSeek: (seconds: number, relative?: boolean) => void;
 	onDownload: () => void;
 	posInPopUp?: boolean;
-	quickReaction?: ReactNode;
 };

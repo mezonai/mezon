@@ -46,6 +46,8 @@ describe('ImagePreview', () => {
 			resizeType: 'force'
 		});
 		expect(renderer.root.findByType('img').props.src).toBe(`proxy:${imageUrl}`);
+		act(() => (renderer.root.findByType('img').props.onError as () => void)());
+		expect(renderer.root.findByType('img').props.src).toBe(imageUrl);
 		renderer.unmount();
 	});
 });
