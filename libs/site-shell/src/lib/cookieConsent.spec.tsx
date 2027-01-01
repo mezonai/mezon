@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import type * as NodeUtil from 'node:util';
 import { BrowserRouter } from 'react-router-dom';
 import CustomCookieConsent from './CustomCookieConsent';
+import { isClanDetailPathname } from './clanDetailRoute';
 import {
 	COOKIE_CONSENT_NAME,
 	GA_MEASUREMENT_ID,
@@ -272,5 +273,34 @@ describe('cookie consent and analytics gating', () => {
 
 		applyAnalyticsConsent(null);
 		expect(getGtagScripts()).toHaveLength(0);
+	});
+
+	it('marks clan detail routes on the cookie box without relying on data-offset or static positioning', () => {
+		expect(isClanDetailPathname('/clans/12345')).toBe(true);
+		expect(isClanDetailPathname('/clans/my-clan/extra')).toBe(true);
+		expect(isClanDetailPathname('/clans')).toBe(false);
+		expect(isClanDetailPathname('/clans/')).toBe(false);
+		expect(isClanDetailPathname('/')).toBe(false);
+
+		for (const [pathname, expected] of [
+			['/clans/12345', 'clan-detail'],
+			['/clans/my-clan/extra', 'clan-detail'],
+			['/clans/', null],
+			['/', null]
+		] as const) {
+			window.history.replaceState(null, '', pathname);
+			const view = render(
+				<BrowserRouter>
+					<CustomCookieConsent />
+				</BrowserRouter>
+			);
+			expect(screen.getByTestId('cookie-consent-box').getAttribute('data-page')).toBe(expected);
+			view.unmount();
+		}
+		window.history.replaceState(null, '', '/');
+
+		const css = readFileSync(resolve(__dirname, './CustomCookieConsent/cookieConsent.css'), 'utf8');
+		expect(css).not.toContain('data-offset');
+		expect(css).not.toContain('position: static');
 	});
 });

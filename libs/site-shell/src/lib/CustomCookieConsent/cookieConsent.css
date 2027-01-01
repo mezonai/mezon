@@ -1,12 +1,16 @@
 .mz-hp-cookie-box {
 	position: fixed;
 	left: 8px;
-	right: 8px;
+	right: 72px;
 	bottom: 8px;
+	max-height: calc(100vh - 96px);
 }
 
-body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
-	display: none;
+.mz-hp-cookie-box[data-page='clan-detail'] {
+	left: 8px;
+	right: 8px;
+	bottom: 152px;
+	max-height: calc(100vh - 236px);
 }
 
 @media (min-width: 640px) {
@@ -14,6 +18,7 @@ body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
 		left: auto;
 		right: 24px;
 		bottom: 24px;
+		max-height: calc(100vh - 112px);
 	}
 }
 
@@ -21,6 +26,13 @@ body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
 	.mz-hp-cookie-box {
 		left: 24px;
 		right: auto;
+	}
+
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		left: auto;
+		right: 24px;
+		bottom: 152px;
+		max-height: calc(100vh - 244px);
 	}
 }
 
@@ -30,17 +42,35 @@ body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
 		left: auto;
 		right: 24px;
 		bottom: 92px;
+		max-height: calc(100vh - 180px);
 	}
-	body:has([data-testid='talk-to-us-widget'][data-offset='clan-detail']) .mz-hp-cookie-box {
+
+	.mz-hp-cookie-box[data-page='clan-detail'] {
 		bottom: 152px;
+		max-height: calc(100vh - 244px);
 	}
 }
 
 @media (max-width: 767px) and (max-height: 600px) {
 	.mz-hp-cookie-box {
-		position: static;
-		margin: 16px;
-		width: auto;
-		max-height: none;
+		max-height: calc(100vh - 402px);
 	}
+
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		max-height: min(50vh, calc(100vh - 236px));
+	}
+}
+
+@media (min-width: 1024px) {
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		top: 88px;
+		right: 24px;
+		bottom: auto;
+		left: auto;
+		max-height: calc(100vh - 316px);
+	}
+}
+
+body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box {
+	display: none;
 }
