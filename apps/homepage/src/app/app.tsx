@@ -45,7 +45,7 @@ const LoadingSpinner = () => (
 
 function AppRoutes() {
 	const location = useLocation();
-	const isAppsRedirect = /^\/apps\/?$/.test(location.pathname);
+	const isAppsRedirect = /^\/apps\/?$/i.test(location.pathname);
 
 	useDiscoverAnalytics();
 	useCanonicalHeadTags();

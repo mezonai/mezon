@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, expect, it, jest } from '@jest/globals';
 import type * as SiteShell from '@mezon/site-shell';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type * as NodeUtil from 'node:util';
 import { BrowserRouter } from 'react-router-dom';
 import App, { externalRedirect } from './app';
@@ -102,7 +104,7 @@ it.each([
 	unmount();
 });
 
-it.each(['/apps', '/apps/'])('replaces %s with the Bots/Apps directory without rendering sample content', (path) => {
+it.each(['/apps', '/apps/', '/APPS', '/Apps/'])('replaces %s with the Bots/Apps directory without rendering sample content', (path) => {
 	const replaceSpy = jest.spyOn(externalRedirect, 'replace').mockImplementation(() => undefined);
 	const { container, unmount } = visit(path);
 	expect(replaceSpy).toHaveBeenCalledTimes(1);
@@ -124,13 +126,21 @@ it.each([
 	unmount();
 });
 
-it.each(['/mezon', '/nonexistent', '/unknown/nested/path'])('returns %s to the home page', (path) => {
+it.each(['/mezon', '/appsx', '/nonexistent', '/unknown/nested/path'])('returns %s to the home page', (path) => {
+	const replaceSpy = jest.spyOn(externalRedirect, 'replace').mockImplementation(() => undefined);
 	const historyLength = window.history.length;
 	const { unmount } = visit(path);
 	expect(window.location.pathname).toBe('/');
 	expect(window.history.length).toBe(historyLength);
+	expect(replaceSpy).not.toHaveBeenCalled();
 	expect(screen.getByRole('heading', { name: 'Homepage home' })).toBeTruthy();
 	unmount();
+	replaceSpy.mockRestore();
+});
+
+it('omits /apps from the chat sitemap', () => {
+	const sitemap = readFileSync(resolve(__dirname, '../../../chat/src/sitemap.xml'), 'utf8');
+	expect(sitemap).not.toContain('<loc>https://mezon.ai/apps</loc>');
 });
 
 it.each(['/about', '/aigeneration', '/contact-us', '/customize', '/organize'])('opens and closes the mobile menu on %s', async (path) => {
