@@ -195,7 +195,6 @@ jobs:
         if: github.event_name == 'release' || inputs.target == 'all' || inputs.target == 'admin'
         env:
           NODE_ENV: 'production'
-          BABEL_ENV: 'remove-e2e'
         run: |
           yarn build:admin
           test -f dist/apps/admin/index.html
