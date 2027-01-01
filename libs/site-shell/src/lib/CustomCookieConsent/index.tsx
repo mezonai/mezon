@@ -45,14 +45,18 @@ export default function CustomCookieConsent({ useNativePolicyLink = false }: Cus
 		setOpenSettings(false);
 	};
 
+	const handlePolicyClick = () => {
+		setOpenSettings(false);
+	};
+
 	const policyLinkClass =
 		'text-[var(--mezon-violet,#882BDA)] underline decoration-[var(--mezon-violet,#882BDA)] underline-offset-2 hover:text-[var(--mezon-deep,#5C0F97)] font-medium';
 	const policyLink = useNativePolicyLink ? (
-		<a href="/privacy-policy#cookies" className={policyLinkClass}>
+		<a href="/privacy-policy#cookies" className={policyLinkClass} onClick={handlePolicyClick}>
 			Cookie Policy
 		</a>
 	) : (
-		<Link to="/privacy-policy#cookies" className={policyLinkClass}>
+		<Link to="/privacy-policy#cookies" className={policyLinkClass} onClick={handlePolicyClick}>
 			Cookie Policy
 		</Link>
 	);

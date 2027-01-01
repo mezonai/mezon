@@ -303,4 +303,39 @@ describe('cookie consent and analytics gating', () => {
 		expect(css).not.toContain('data-offset');
 		expect(css).not.toContain('position: static');
 	});
+
+	it.each([false, true])(
+		'closes Settings and preserves toggle switches when Cookie Policy is clicked (useNativePolicyLink=%s)',
+		(useNativePolicyLink) => {
+			window.history.replaceState(null, '', '/');
+			const view = render(
+				<BrowserRouter>
+					<CustomCookieConsent useNativePolicyLink={useNativePolicyLink} />
+				</BrowserRouter>
+			);
+
+			fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+			const marketing = screen.getByRole('checkbox', { name: 'Marketing/Tracking' }) as HTMLInputElement;
+			const statistics = screen.getByRole('checkbox', { name: 'Statistics' }) as HTMLInputElement;
+			fireEvent.click(marketing);
+			fireEvent.click(statistics);
+			expect(marketing.checked).toBe(true);
+			expect(statistics.checked).toBe(true);
+
+			const policyLink = screen.getAllByRole('link', { name: 'Cookie Policy' })[0];
+			if (useNativePolicyLink) {
+				policyLink.addEventListener('click', (event) => event.preventDefault());
+			}
+			fireEvent.click(policyLink);
+
+			expect(screen.queryByText('Cookies settings')).toBeNull();
+			expect(screen.getByRole('button', { name: 'Accept all' })).toBeTruthy();
+			expect(readCookieConsent()).toBeNull();
+
+			fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+			expect((screen.getByRole('checkbox', { name: 'Marketing/Tracking' }) as HTMLInputElement).checked).toBe(true);
+			expect((screen.getByRole('checkbox', { name: 'Statistics' }) as HTMLInputElement).checked).toBe(true);
+			view.unmount();
+		}
+	);
 });
