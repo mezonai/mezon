@@ -139,6 +139,59 @@ describe('GalleryModal date range', () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 		expect(apply.disabled).toBe(false);
 	});
+
+	it('reloads the shared feed when clearing dates on the Audio tab and refetches the new tab while a date is set', async () => {
+		const { galleryActions } = jest.requireMock<{ galleryActions: { fetchGalleryAttachments: jest.Mock } }>('@mezon/store');
+		galleryActions.fetchGalleryAttachments.mockClear();
+
+		render(<GalleryModal onClose={jest.fn()} />);
+		fireEvent.click(screen.getByText('gallery.filters.audio'));
+		expect(galleryActions.fetchGalleryAttachments).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByText('gallery.sentDate'));
+		const from = await screen.findByLabelText('gallery.fromDate');
+		const to = screen.getByLabelText('gallery.toDate');
+		fireEvent.change(from, { target: { value: '01/01/2024' } });
+		fireEvent.change(to, { target: { value: '15/01/2024' } });
+		fireEvent.click(screen.getByRole('button', { name: 'gallery.buttons.apply' }));
+
+		fireEvent.click(screen.getByText('gallery.filters.images'));
+		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				channelId: 'c1',
+				mediaFilter: 'image',
+				direction: 'initial',
+				noCache: true,
+				after: expect.any(Number),
+				before: expect.any(Number)
+			})
+		);
+
+		fireEvent.click(screen.getByText('gallery.filters.audio'));
+		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				channelId: 'c1',
+				mediaFilter: 'audio',
+				direction: 'initial',
+				noCache: true,
+				after: expect.any(Number),
+				before: expect.any(Number)
+			})
+		);
+		fireEvent.click(screen.getByText('gallery.dateRange.range'));
+		fireEvent.click(await screen.findByRole('button', { name: 'gallery.buttons.clearAll' }));
+
+		expect(galleryActions.fetchGalleryAttachments).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				channelId: 'c1',
+				mediaFilter: 'image',
+				direction: 'initial',
+				noCache: true,
+				before: undefined,
+				after: undefined
+			})
+		);
+	});
 });
 
 describe('GalleryModal video classification', () => {
@@ -175,6 +228,39 @@ describe('GalleryModal video classification', () => {
 
 		expect(renderer.root.findAllByType('img')).toHaveLength(0);
 		expect(renderer.root.findAllByType('div').filter((node) => node.props.className === 'relative w-full h-full bg-gray-900')).toHaveLength(3);
+		renderer.unmount();
+	});
+
+	it('renders pre-August legacy image and video MIME types, URL-extension fallback media, and excludes stickers', () => {
+		const createTime = '2026-07-20T08:30:00.000Z';
+		mockGalleryAttachments = [
+			{ id: '1', url: 'https://cdn.mezon.ai/1/checkin1.jpeg', filetype: 'IMAGE/JPEG', filename: 'checkin1.jpeg', create_time: createTime },
+			{ id: '2', url: 'https://cdn.mezon.ai/1/checkin2.jpg', filetype: 'image/jpg', filename: 'checkin2.jpg', create_time: createTime },
+			{
+				id: '3',
+				url: 'https://cdn.mezon.ai/1/checkin3.png',
+				filetype: 'application/octet-stream',
+				filename: 'checkin3.png',
+				create_time: createTime
+			},
+			{ id: '4', url: 'https://cdn.mezon.ai/stickers/wave.webp', filetype: 'sticker', filename: 'wave.webp', create_time: createTime },
+			{ id: '5', url: 'https://cdn.mezon.ai/1/clip.mp4', filetype: 'VIDEO/MP4', filename: 'clip.mp4', create_time: createTime }
+		] as AttachmentEntity[];
+
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<GalleryModal onClose={jest.fn()} />);
+		});
+
+		expect(renderer.root.findAllByType('img')).toHaveLength(3);
+
+		const videoTab = renderer.root.findByProps({ 'data-e2e': 'clan_page.modal.gallery.tab.video' });
+		act(() => {
+			(videoTab.props.onClick as () => void)();
+		});
+
+		expect(renderer.root.findAllByType('img')).toHaveLength(0);
+		expect(renderer.root.findAllByType('div').filter((node) => node.props.className === 'relative w-full h-full bg-gray-900')).toHaveLength(1);
 		renderer.unmount();
 	});
 });
