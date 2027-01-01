@@ -51,11 +51,13 @@
 	}
 }
 
-@media (max-width: 767px) and (max-height: 600px) {
+@media (max-width: 767px) and (min-height: 540px) and (max-height: 600px) {
 	.mz-hp-cookie-box {
 		max-height: calc(100vh - 402px);
 	}
+}
 
+@media (max-width: 767px) and (max-height: 600px) {
 	.mz-hp-cookie-box[data-page='clan-detail'] {
 		max-height: min(50vh, calc(100vh - 236px));
 	}
@@ -68,6 +70,13 @@
 		bottom: auto;
 		left: auto;
 		max-height: calc(100vh - 316px);
+	}
+}
+
+@media (min-width: 1024px) and (max-height: 449px) {
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		right: 292px;
+		max-height: calc(100vh - 112px);
 	}
 }
 

@@ -338,4 +338,12 @@ describe('cookie consent and analytics gating', () => {
 			view.unmount();
 		}
 	);
+
+	it('guards low-viewport max-height rules against collapsing the cookie box', () => {
+		const css = readFileSync(resolve(__dirname, './CustomCookieConsent/cookieConsent.css'), 'utf8');
+		expect(css).toMatch(/@media \(max-width: 767px\) and \(min-height: 540px\) and \(max-height: 600px\)\s*\{[^}]*calc\(100vh - 402px\)/);
+		expect(css).toMatch(
+			/@media \(min-width: 1024px\) and \(max-height: 449px\)\s*\{[\s\S]*right:\s*292px;[\s\S]*max-height:\s*calc\(100vh - 112px\)/
+		);
+	});
 });
