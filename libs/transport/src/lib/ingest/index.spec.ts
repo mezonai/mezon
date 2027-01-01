@@ -309,8 +309,10 @@ describe('uploadToFileIngest', () => {
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST, (fraction) => progress.push(fraction)));
 
 		expect(ranges(log)).toEqual([`bytes 0-${8 * MiB - 1}/${size}`, `bytes ${8 * MiB}-${size - 1}/${size}`, 'GET', 'GET', 'GET']);
+		// Instant mock GET responses trigger the <200ms spin guard so subsequent polls back off to 2 s.
 		expect(log[3].at - log[2].at).toBe(2000);
 		expect(log[4].at - log[3].at).toBe(2000);
+		expect(log[2].url).toBe(`${INGEST}&wait=1`);
 		expect(log[2].init?.credentials).toBe('omit');
 		expect(log[2].init?.body).toBeUndefined();
 		expect(progress).toEqual([0.8, 1, 1, 1, 1]);
@@ -350,7 +352,8 @@ describe('uploadToFileIngest', () => {
 
 		await run(uploadToFileIngest(file, url, INGEST, progress));
 
-		expect(Date.now() - started).toBeGreaterThan(FILE_INGEST_TIMEOUT_MS);
+		expect(Date.now() - started).toBeGreaterThan(200_000);
+		expect(Date.now() - started).toBeLessThan(FILE_INGEST_TIMEOUT_MS);
 		expect(fetchMock).toHaveBeenCalledTimes(size / FILE_INGEST_CHUNK_SIZE);
 		expect(progress).toHaveBeenLastCalledWith(1);
 		expect(jest.getTimerCount()).toBe(0);
@@ -473,7 +476,8 @@ describe('uploadToFileIngest', () => {
 		const size = 20 * MiB;
 		const log = serve(status(size, [[0, 8 * MiB - 1]]), answer(409));
 		await expect(run(uploadToFileIngest(flat(size), PRESIGNED, INGEST))).rejects.toThrow('409');
-		expect(log).toHaveLength(2);
+		// Chunk 1 runs serially, then the remaining 2 chunks launch in parallel before 409 aborts the batch.
+		expect(log).toHaveLength(3);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
 	});
 
@@ -491,17 +495,24 @@ describe('uploadToFileIngest', () => {
 		['a dropped connection', 'drop']
 	])('waits after %s, then sends only what the status says is missing', async (_name, failure) => {
 		const size = 20 * MiB;
-		const log = serve(status(size, [[0, 8 * MiB - 1]]), failure, status(size, [[0, 12 * MiB - 1]]), status(size, [[0, size - 1]], true));
+		const log = serve(
+			status(size, [[0, 8 * MiB - 1]]),
+			failure,
+			answer(503),
+			status(size, [[0, 12 * MiB - 1]]),
+			status(size, [[0, size - 1]], true)
+		);
 
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
 
 		expect(ranges(log)).toEqual([
 			`bytes 0-${8 * MiB - 1}/${size}`,
 			`bytes ${8 * MiB}-${16 * MiB - 1}/${size}`,
+			`bytes ${16 * MiB}-${size - 1}/${size}`,
 			'GET',
 			`bytes ${12 * MiB}-${size - 1}/${size}`
 		]);
-		expect(log[2].at - log[1].at).toBe(1000);
+		expect(log[3].at - log[2].at).toBe(1000);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
 	});
 
@@ -520,6 +531,7 @@ describe('uploadToFileIngest', () => {
 		const log = serve(
 			status(size, [[moov, size - 1]]),
 			'drop',
+			answer(503),
 			answer(404),
 			status(size, [[moov, size - 1]]),
 			status(size, [
@@ -534,6 +546,7 @@ describe('uploadToFileIngest', () => {
 		expect(ranges(log)).toEqual([
 			`bytes ${moov}-${size - 1}/${size}`,
 			`bytes 0-${8 * MiB - 1}/${size}`,
+			`bytes ${8 * MiB}-${moov - 1}/${size}`,
 			'GET',
 			`bytes ${moov}-${size - 1}/${size}`,
 			`bytes 0-${8 * MiB - 1}/${size}`,
@@ -545,11 +558,12 @@ describe('uploadToFileIngest', () => {
 	it('takes a 503 on the first chunk of the restarted upload as a new upload', async () => {
 		const size = 20 * MiB;
 		jest.mocked(uploadFileToPath).mockResolvedValue(new Response(null, { status: 200 }));
-		const log = serve(status(size, [[0, 8 * MiB - 1]]), answer(500), answer(404), answer(503));
+		const log = serve(status(size, [[0, 8 * MiB - 1]]), answer(500), answer(503), answer(404), answer(503));
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
 		expect(ranges(log)).toEqual([
 			`bytes 0-${8 * MiB - 1}/${size}`,
 			`bytes ${8 * MiB}-${16 * MiB - 1}/${size}`,
+			`bytes ${16 * MiB}-${size - 1}/${size}`,
 			'GET',
 			`bytes 0-${8 * MiB - 1}/${size}`
 		]);
@@ -599,7 +613,7 @@ describe('uploadToFileIngest', () => {
 		jest.setSystemTime(SIGNED_AT + 895_000);
 		serve(status(16, [[0, 15]]), status(16, [[0, 15]]), status(16, [[0, 15]]), status(16, [[0, 15]], true));
 		await run(uploadToFileIngest(flat(16), PRESIGNED, INGEST));
-		expect(Date.now()).toBe(SIGNED_AT + 901_000);
+		expect(Date.now()).toBe(SIGNED_AT + 899_000);
 		expect(fetchMock).toHaveBeenCalledTimes(4);
 	});
 
@@ -659,12 +673,24 @@ describe('uploadToFileIngest', () => {
 	});
 
 	it.each(['poll', 'retry'])('does not restart an expired upload after a %s returns 404', async (phase) => {
-		jest.setSystemTime(SIGNED_AT + 899_500);
+		jest.setSystemTime(SIGNED_AT + (phase === 'poll' ? 900_000 : 899_500));
 		const log = serve(phase === 'poll' ? status(16, [[0, 15]]) : 'drop', answer(404));
 		await expect(run(uploadToFileIngest(flat(16), PRESIGNED, INGEST))).rejects.toThrow('expired');
-		expect(ranges(log)).toEqual(['bytes 0-15/16', 'GET']);
+		expect(ranges(log)).toEqual([phase === 'poll' ? 'GET' : 'bytes 0-15/16', 'GET']);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
 		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('falls back to plain GET polling if server rejects &wait=1 with 403, and aborts on external signal', async () => {
+		const size = MiB;
+		const log = serve(status(size, [[0, size - 1]]), answer(403), status(size, [[0, size - 1]], true));
+		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
+		expect(log[1].url).toBe(`${INGEST}&wait=1`);
+		expect(log[2].url).toBe(INGEST);
+
+		const controller = new AbortController();
+		controller.abort();
+		await expect(uploadToFileIngest(flat(size), PRESIGNED, INGEST, undefined, undefined, controller.signal)).rejects.toThrow('aborted');
 	});
 
 	it('does not start a direct fallback after the presigned URL expires', async () => {

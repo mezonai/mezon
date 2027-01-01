@@ -2,15 +2,25 @@ import { useDragAndDrop } from '@mezon/core';
 import {
 	createChannelPoll,
 	referencesActions,
+	selectAnonymousMode,
 	selectAttachmentByChannelId,
 	selectChannelById,
 	selectDirectById,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
-import { IMAGE_MAX_FILE_SIZE, MAX_FILE_ATTACHMENTS, MAX_FILE_SIZE, UploadLimitReason, generateE2eId, processFilesForAttachment } from '@mezon/utils';
-import { ChannelType } from 'mezon-js';
+import {
+	IMAGE_MAX_FILE_SIZE,
+	MAX_FILE_ATTACHMENTS,
+	MAX_FILE_SIZE,
+	UploadLimitReason,
+	generateE2eId,
+	processFilesForAttachment,
+	startEagerPreUploads
+} from '@mezon/utils';
+import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -23,17 +33,21 @@ export type FileSelectionButtonProps = {
 	mode?: number;
 };
 
-function FileSelectionButton({ currentChannelId }: FileSelectionButtonProps) {
+function FileSelectionButton({ currentChannelId, mode }: FileSelectionButtonProps) {
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
 	const uploadedAttachmentsInChannel = useAppSelector((state) => selectAttachmentByChannelId(state, currentChannelId))?.files || [];
 	const currentChannel = useAppSelector((state) => selectChannelById(state, currentChannelId));
 	const currentDirect = useAppSelector((state) => selectDirectById(state, currentChannelId));
+	const anonymousMode = useAppSelector((state) => selectAnonymousMode(state, currentChannelId));
 	const channelType = currentChannel?.type ?? currentDirect?.type;
 	const clanId = currentChannel?.clan_id ?? currentDirect?.clan_id ?? '0';
+	const isThread = mode === ChannelStreamMode.STREAM_MODE_THREAD || channelType === ChannelType.CHANNEL_TYPE_THREAD;
+	const canEagerUpload = /^\d+$/.test(currentChannelId) && currentChannelId !== '0' && !anonymousMode;
 	const isOneToOneDM = channelType === ChannelType.CHANNEL_TYPE_DM;
 	const isPollDisabled = !channelType || isOneToOneDM;
 	const { setOverUploadingState } = useDragAndDrop();
+	const { clientRef, sessionRef } = useMezon();
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const buttonRef = useRef<HTMLDivElement>(null);
@@ -63,6 +77,22 @@ function FileSelectionButton({ currentChannelId }: FileSelectionButtonProps) {
 					files: updatedFiles
 				})
 			);
+			const client = clientRef.current;
+			const session = sessionRef.current;
+			if (client && session && canEagerUpload) {
+				startEagerPreUploads({
+					client,
+					session,
+					channelId: currentChannelId,
+					attachments: updatedFiles,
+					ingest: !isThread,
+					finishMultipart: async (uploadId, parts, filename) => {
+						const liveClient = clientRef.current ?? client;
+						const liveSession = sessionRef.current ?? session;
+						await liveClient.multipartUploadAttachmentFileFinish(liveSession, { upload_id: uploadId, parts, filename });
+					}
+				});
+			}
 			e.target.value = '';
 		}
 	};

@@ -1,5 +1,6 @@
 import type { ApiMessageAttachment, ApiSession, ApiUploadAttachment, Client } from 'mezon-js';
-import type { MultipartUploadAttachmentPart } from 'mezon-js-protobuf';
+import { MultipartUploadAttachment, UploadAttachment, UploadAttachmentRequest, type MultipartUploadAttachmentPart } from 'mezon-js-protobuf';
+import { allowedApiUrl } from '../apiHost';
 export class CustomFile extends File {
 	url?: string;
 	width?: number;
@@ -164,64 +165,351 @@ async function resolveThumbnailForUpload(
 	return thumbnail;
 }
 
-const MULTIPART_MIN_FILE_SIZE = 50 * 1024 * 1024;
+export const MULTIPART_MIN_FILE_SIZE = 8 * 1024 * 1024;
+export const MULTIPART_PART_SIZE = 10 * 1024 * 1024;
+export const MULTIPART_PART_CONCURRENCY = 6;
+export const MULTIPART_PART_ATTEMPTS = 3;
+const MAX_MULTIPART_PARTS = 10000;
+const RETRYABLE_PART_STATUSES = new Set([408, 429]);
 
-const MULTIPART_PART_SIZE = 10 * 1024 * 1024;
-
-function multipartPartCount(fileSize: number) {
-	return Math.max(1, Math.floor((fileSize + MULTIPART_PART_SIZE - 1) / MULTIPART_PART_SIZE));
+export function adaptiveMultipartPartSize(fileSize: number): number {
+	let partSize: number;
+	if (fileSize <= 50 * 1024 * 1024) {
+		partSize = 5 * 1024 * 1024;
+	} else if (fileSize <= 200 * 1024 * 1024) {
+		partSize = 8 * 1024 * 1024;
+	} else {
+		partSize = 16 * 1024 * 1024;
+	}
+	const minForLimit = Math.ceil(Math.max(1, fileSize) / MAX_MULTIPART_PARTS);
+	return Math.max(partSize, minForLimit);
 }
 
-async function putFilePartToPresignedUrl(presignedUrl: string, partBytes: Blob, contentType: string) {
-	const response = await fetch(presignedUrl, {
-		method: 'PUT',
-		headers: {
-			'Content-Type': contentType
-		},
-		body: partBytes
+export function multipartPartCount(fileSize: number, partSize = adaptiveMultipartPartSize(fileSize)): number {
+	return Math.max(1, Math.floor((fileSize + partSize - 1) / partSize));
+}
+
+function isRetryablePartStatus(status: number): boolean {
+	return RETRYABLE_PART_STATUSES.has(status) || status >= 500;
+}
+
+class PartUploadError extends Error {
+	retryable: boolean;
+	constructor(message: string, retryable: boolean) {
+		super(message);
+		this.retryable = retryable;
+	}
+}
+
+function putFilePartWithXhr(
+	presignedUrl: string,
+	partBytes: Blob,
+	contentType: string,
+	onSentBytes: (loaded: number) => void,
+	signal?: AbortSignal
+): Promise<string> {
+	return new Promise((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(new PartUploadError('Upload aborted', false));
+			return;
+		}
+		const xhr = new XMLHttpRequest();
+		const onAbort = () => xhr.abort();
+		const cleanup = () => signal?.removeEventListener('abort', onAbort);
+		xhr.open('PUT', presignedUrl);
+		xhr.timeout = 120_000;
+		if (contentType) {
+			xhr.setRequestHeader('Content-Type', contentType);
+		}
+		xhr.upload.onprogress = (event) => {
+			if (event.lengthComputable) onSentBytes(Math.min(partBytes.size, Math.max(0, event.loaded)));
+		};
+		xhr.onload = () => {
+			cleanup();
+			if (xhr.status < 200 || xhr.status >= 300) {
+				reject(new PartUploadError(`File part upload failed (${xhr.status})`, isRetryablePartStatus(xhr.status)));
+				return;
+			}
+			const etag = xhr.getResponseHeader('ETag')?.trim()?.replace(/^"|"$/g, '');
+			if (!etag) {
+				reject(new PartUploadError('File part upload missing ETag', false));
+				return;
+			}
+			onSentBytes(partBytes.size);
+			resolve(etag);
+		};
+		xhr.onerror = () => {
+			cleanup();
+			reject(new PartUploadError('File part upload network error', true));
+		};
+		xhr.ontimeout = () => {
+			cleanup();
+			reject(new PartUploadError('File part upload timed out', true));
+		};
+		xhr.onabort = () => {
+			cleanup();
+			reject(new PartUploadError('Upload aborted', false));
+		};
+		signal?.addEventListener('abort', onAbort, { once: true });
+		xhr.send(partBytes);
 	});
+}
+
+async function putFilePartToPresignedUrl(
+	presignedUrl: string,
+	partBytes: Blob,
+	contentType: string,
+	onSentBytes?: (loaded: number) => void,
+	signal?: AbortSignal
+) {
+	if (onSentBytes && typeof XMLHttpRequest !== 'undefined') {
+		return putFilePartWithXhr(presignedUrl, partBytes, contentType, onSentBytes, signal);
+	}
+	let response: Response;
+	try {
+		response = await fetch(presignedUrl, {
+			method: 'PUT',
+			headers: {
+				'Content-Type': contentType
+			},
+			body: partBytes,
+			signal
+		});
+	} catch (error) {
+		if (signal?.aborted) {
+			throw new PartUploadError('Upload aborted', false);
+		}
+		throw new PartUploadError(`File part upload network error: ${error}`, true);
+	}
 
 	if (!response.ok) {
-		throw new Error(`File part upload failed (${response.status})`);
+		throw new PartUploadError(`File part upload failed (${response.status})`, isRetryablePartStatus(response.status));
 	}
 
 	const etag = response.headers.get('ETag')?.trim()?.replace(/^"|"$/g, '');
 
 	if (!etag) {
-		throw new Error('File part upload missing ETag');
+		throw new PartUploadError('File part upload missing ETag', false);
 	}
 
+	onSentBytes?.(partBytes.size);
 	return etag;
 }
+
+const waitPartRetry = (ms: number, signal?: AbortSignal) =>
+	new Promise<void>((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(new PartUploadError('Upload aborted', false));
+			return;
+		}
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(new PartUploadError('Upload aborted', false));
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener('abort', onAbort);
+			resolve();
+		}, ms);
+		signal?.addEventListener('abort', onAbort, { once: true });
+	});
 
 type UploadMultipartParams = {
 	file: Blob;
 	urls: string[];
 	partSize: number;
 	mimeType: string;
+	onProgress?: (fraction: number) => void;
+	signal?: AbortSignal;
 };
 
-export async function uploadMultipart({ file, urls, partSize, mimeType }: UploadMultipartParams): Promise<MultipartUploadAttachmentPart[]> {
+export async function uploadMultipart({
+	file,
+	urls,
+	partSize,
+	mimeType,
+	onProgress,
+	signal
+}: UploadMultipartParams): Promise<MultipartUploadAttachmentPart[]> {
 	const partCount = urls.length;
+	const results: MultipartUploadAttachmentPart[] = new Array(partCount);
+	const partSent = new Array<number>(partCount).fill(0);
+	let lastReported = 0;
+	const report = () => {
+		if (!onProgress || file.size <= 0) return;
+		const sum = partSent.reduce((acc, v) => acc + v, 0);
+		const fraction = Math.min(1, sum / file.size);
+		if (fraction >= lastReported) {
+			lastReported = fraction;
+			onProgress(fraction);
+		}
+	};
 
-	const results: MultipartUploadAttachmentPart[] = [];
-
-	for (let index = 0; index < partCount; index++) {
-		const offset = index * partSize;
-		const end = index === partCount - 1 ? file.size : offset + partSize;
-
-		const chunk = file.slice(offset, end);
-
-		const etag = await putFilePartToPresignedUrl(urls[index], chunk, mimeType);
-
-		results.push({
-			part_number: index + 1,
-			e_tag: etag
-		});
+	const batchController = new AbortController();
+	const onExternalAbort = () => batchController.abort();
+	if (signal) {
+		if (signal.aborted) throw new PartUploadError('Upload aborted', false);
+		signal.addEventListener('abort', onExternalAbort, { once: true });
 	}
 
-	return results.sort((a, b) => a.part_number - b.part_number);
+	let nextIndex = 0;
+	let firstError: unknown;
+	const worker = async () => {
+		while (!batchController.signal.aborted && !firstError) {
+			const index = nextIndex++;
+			if (index >= partCount) return;
+			const offset = index * partSize;
+			const end = index === partCount - 1 ? file.size : offset + partSize;
+			const chunk = file.slice(offset, end);
+
+			let lastErr: unknown;
+			for (let attempt = 1; attempt <= MULTIPART_PART_ATTEMPTS; attempt++) {
+				try {
+					const etag = await putFilePartToPresignedUrl(
+						urls[index],
+						chunk,
+						mimeType,
+						onProgress
+							? (loaded) => {
+									partSent[index] = loaded;
+									report();
+								}
+							: undefined,
+						batchController.signal
+					);
+					results[index] = { part_number: index + 1, e_tag: etag };
+					lastErr = undefined;
+					break;
+				} catch (err) {
+					lastErr = err;
+					partSent[index] = 0;
+					const retryable = err instanceof PartUploadError ? err.retryable : !batchController.signal.aborted;
+					if (!retryable || attempt >= MULTIPART_PART_ATTEMPTS || batchController.signal.aborted) {
+						break;
+					}
+					try {
+						await waitPartRetry(1000 * 2 ** (attempt - 1), batchController.signal);
+					} catch {
+						break;
+					}
+				}
+			}
+			if (lastErr) {
+				if (!firstError) {
+					firstError = lastErr;
+					batchController.abort();
+				}
+				return;
+			}
+		}
+	};
+
+	try {
+		const workerCount = Math.min(MULTIPART_PART_CONCURRENCY, partCount);
+		await Promise.all(Array.from({ length: workerCount }, () => worker()));
+		if (firstError) throw firstError;
+		if (batchController.signal.aborted) throw new PartUploadError('Upload aborted', false);
+		return results.sort((a, b) => a.part_number - b.part_number);
+	} finally {
+		signal?.removeEventListener('abort', onExternalAbort);
+	}
 }
+
+export type PresignWithHashRequest = {
+	filename: string;
+	filetype?: string;
+	size?: number;
+	width?: number;
+	height?: number;
+	part_count?: number;
+	channel_id?: string;
+	transcode_hls?: boolean;
+};
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+const PRESIGN_TIMEOUT_MS = 15_000;
+
+export async function presignAttachmentWithHash(
+	client: Client,
+	session: ApiSession,
+	request: PresignWithHashRequest,
+	sha256Hex?: string
+): Promise<ApiUploadAttachment & { deduped?: boolean }> {
+	const apiOrigin = sha256Hex && SHA256_HEX_RE.test(sha256Hex) ? allowedApiUrl(session)?.replace(/\/+$/, '') : undefined;
+	if (apiOrigin && session?.token && sha256Hex) {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), PRESIGN_TIMEOUT_MS);
+		try {
+			const body = UploadAttachmentRequest.encode(UploadAttachmentRequest.fromPartial(request)).finish();
+			const response = await fetch(`${apiOrigin}/mezon.api.Mezon/UploadAttachmentFile`, {
+				method: 'POST',
+				headers: {
+					Authorization: `Bearer ${session.token}`,
+					Accept: 'application/proto',
+					'Content-Type': 'application/proto',
+					'X-Content-SHA256': sha256Hex.toLowerCase()
+				},
+				body: body as BodyInit,
+				signal: controller.signal
+			});
+			if (response.ok) {
+				const bytes = new Uint8Array(await response.arrayBuffer());
+				const decoded = UploadAttachment.decode(bytes) as ApiUploadAttachment;
+				const deduped = response.headers.get('X-Upload-Dedup') === '1' || !decoded.url;
+				return { ...decoded, deduped };
+			}
+		} catch {
+			// Fall back to SDK client RPC below.
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+	return client.uploadAttachmentFile(session, request);
+}
+
+export async function presignMultipartWithHash(
+	client: Client,
+	session: ApiSession,
+	request: PresignWithHashRequest,
+	sha256Hex?: string
+): Promise<{ filename: string; urls: string[]; upload_id: string; type_cdn: number; deduped?: boolean }> {
+	const apiOrigin = sha256Hex && SHA256_HEX_RE.test(sha256Hex) ? allowedApiUrl(session)?.replace(/\/+$/, '') : undefined;
+	if (apiOrigin && session?.token && sha256Hex) {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), PRESIGN_TIMEOUT_MS);
+		try {
+			const body = UploadAttachmentRequest.encode(UploadAttachmentRequest.fromPartial(request)).finish();
+			const response = await fetch(`${apiOrigin}/mezon.api.Mezon/MultipartUploadAttachmentFileStart`, {
+				method: 'POST',
+				headers: {
+					Authorization: `Bearer ${session.token}`,
+					Accept: 'application/proto',
+					'Content-Type': 'application/proto',
+					'X-Content-SHA256': sha256Hex.toLowerCase()
+				},
+				body: body as BodyInit,
+				signal: controller.signal
+			});
+			if (response.ok) {
+				const bytes = new Uint8Array(await response.arrayBuffer());
+				const decoded = MultipartUploadAttachment.decode(bytes);
+				const deduped = response.headers.get('X-Upload-Dedup') === '1' || !decoded.urls?.length;
+				return {
+					filename: decoded.filename,
+					urls: decoded.urls,
+					upload_id: decoded.upload_id,
+					type_cdn: decoded.type_cdn,
+					deduped
+				};
+			}
+		} catch {
+			// Fall back to SDK client RPC below.
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+	return client.multipartUploadAttachmentFile(session, request);
+}
+
 export async function handleUploadFile(
 	client: Client,
 	session: ApiSession,
@@ -237,11 +525,61 @@ export async function handleUploadFile(
 			const shortFileType = getFileType(fileType);
 			const { filePath, originalFilename } = createUploadFilePath(filename, index);
 			const isVideo = fileType.startsWith('video/');
+			const thumbPromise = isVideo ? resolveThumbnailForUpload(client, session, file, true, index, channelId) : Promise.resolve(file.thumbnail);
 
-			if (isVideo) {
-				const thumbPromise = resolveThumbnailForUpload(client, session, file, true, index, channelId);
+			const bodyPromise: Promise<ApiMessageAttachment> = (async () => {
+				if (file.size >= MULTIPART_MIN_FILE_SIZE) {
+					const partSize = adaptiveMultipartPartSize(file.size);
+					const start = await client.multipartUploadAttachmentFile(session, {
+						filename,
+						filetype: fileType,
+						height: file.height,
+						size: file.size,
+						width: file.width,
+						part_count: multipartPartCount(file.size, partSize),
+						channel_id: channelId
+					});
 
-				const videoPromise = uploadFile(
+					if (!start.upload_id || !start.urls?.length) {
+						if (!start.filename) throw new Error('Multipart upload is missing its stored filename');
+						return {
+							url: getCdnFileUrl(start.type_cdn, start.filename),
+							filetype: shortFileType,
+							size: file.size,
+							filename,
+							height: file.height,
+							width: file.width
+						};
+					}
+
+					const uploadMultipartFiles = await uploadMultipart({
+						file,
+						urls: start.urls,
+						partSize,
+						mimeType: fileType
+					});
+
+					const finish = await client.multipartUploadAttachmentFileFinish(session, {
+						filename: start.filename,
+						parts: uploadMultipartFiles,
+						upload_id: start.upload_id
+					});
+
+					// The SDK currently returns an acknowledgement from finish; start owns the stored key and CDN.
+					const storedFilename = finish?.filename || start.filename;
+					const typeCdn = finish?.type_cdn ?? start.type_cdn;
+					if (!storedFilename) throw new Error('Multipart upload is missing its stored filename');
+					return {
+						url: getCdnFileUrl(typeCdn, storedFilename),
+						filetype: shortFileType,
+						size: file.size,
+						filename,
+						height: file.height,
+						width: file.width
+					};
+				}
+
+				return uploadFile(
 					client,
 					session,
 					filePath,
@@ -251,68 +589,13 @@ export async function handleUploadFile(
 					originalFilename,
 					file.width,
 					file.height,
-					undefined,
+					isVideo ? undefined : file.thumbnail,
 					channelId
 				);
-				const [thumbnail, videoResult] = await Promise.all([thumbPromise, videoPromise]);
-				resolve({ ...videoResult, thumbnail: thumbnail ?? videoResult.thumbnail });
-				return;
-			}
+			})();
 
-			if (file.size > MULTIPART_MIN_FILE_SIZE) {
-				const start = await client.multipartUploadAttachmentFile(session, {
-					filename,
-					filetype: file.type,
-					height: file.height,
-					size: file.size,
-					width: file.width,
-					part_count: multipartPartCount(file.size),
-					channel_id: channelId
-				});
-
-				const uploadMultipartFiles = await uploadMultipart({
-					file,
-					urls: start.urls,
-					partSize: MULTIPART_PART_SIZE,
-					mimeType: file.type
-				});
-
-				const finish = await client.multipartUploadAttachmentFileFinish(session, {
-					filename: start.filename,
-					parts: uploadMultipartFiles,
-					upload_id: start.upload_id
-				});
-
-				// The SDK currently returns an acknowledgement from finish; start owns the stored key and CDN.
-				const storedFilename = finish?.filename || start.filename;
-				const typeCdn = finish?.type_cdn ?? start.type_cdn;
-				if (!storedFilename) throw new Error('Multipart upload is missing its stored filename');
-				resolve({
-					url: getCdnFileUrl(typeCdn, storedFilename),
-					filetype: shortFileType,
-					size: file.size,
-					filename,
-					height: file.height,
-					width: file.width
-				});
-				return;
-			}
-
-			resolve(
-				uploadFile(
-					client,
-					session,
-					filePath,
-					shortFileType,
-					file.size,
-					file,
-					originalFilename,
-					file.width,
-					file.height,
-					file.thumbnail,
-					channelId
-				)
-			);
+			const [thumbnail, bodyResult] = await Promise.all([thumbPromise, bodyPromise]);
+			resolve({ ...bodyResult, thumbnail: thumbnail ?? bodyResult.thumbnail });
 		} catch (error) {
 			reject(new Error(`${error}`));
 		}

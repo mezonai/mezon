@@ -136,10 +136,23 @@ export function revokePreSendAttachmentUrls(attachment: ApiMessageAttachment, ke
 /** Strip in-memory pre-send fields before persisting on a message entity. */
 export function toPublicMessageAttachments(attachments: ApiMessageAttachment[]): ApiMessageAttachment[] {
 	return attachments.map((attachment) => {
-		const { _sourceFile: _sf, _thumbnailBlob: _tb, _previewBlob: _pb, ...publicAttachment } = attachment as PreSendMediaAttachment;
+		const {
+			_sourceFile: _sf,
+			_thumbnailBlob: _tb,
+			_previewBlob: _pb,
+			_originalFile: _of,
+			_compressedFile: _cf,
+			_sendOriginal: _so,
+			_originalDimensions: _od,
+			_compressedDimensions: _cd,
+			_draftUploadId: _id,
+			...publicAttachment
+		} = attachment as PreSendMediaAttachment;
 		return publicAttachment;
 	});
 }
+
+let draftUploadSeq = 0;
 
 function createFileMetadata<T>(file: File): T {
 	const checkIsImage = getImageExtension(file.name);
@@ -147,7 +160,8 @@ function createFileMetadata<T>(file: File): T {
 		filename: file.name,
 		filetype: checkIsImage || file.type,
 		size: file.size,
-		url: URL.createObjectURL(file)
+		url: URL.createObjectURL(file),
+		_draftUploadId: `draft_${Date.now()}_${++draftUploadSeq}`
 	} as T;
 }
 
@@ -174,7 +188,8 @@ async function processVideoFile<T>(file: File): Promise<T> {
 		filetype: getImageExtension(file.name) || file.type,
 		size: file.size,
 		url: objectUrl,
-		_sourceFile: file
+		_sourceFile: file,
+		_draftUploadId: `draft_${Date.now()}_${++draftUploadSeq}`
 	};
 
 	try {
@@ -243,6 +258,62 @@ function downscaledPreviewBlob(img: HTMLImageElement, type: string): Promise<Blo
 	});
 }
 
+const IMAGE_COMPRESS_MAX_EDGE = 2560;
+const IMAGE_COMPRESS_QUALITY = 0.85;
+const IMAGE_COMPRESS_MIN_BYTES = 256 * 1024;
+
+function replaceFileExtension(filename: string, mimeType: string): string {
+	const ext = mimeType === 'image/webp' ? '.webp' : mimeType === 'image/jpeg' ? '.jpg' : '.png';
+	const dot = filename.lastIndexOf('.');
+	return dot > 0 ? `${filename.slice(0, dot)}${ext}` : `${filename}${ext}`;
+}
+
+function encodeCanvasBlob(canvas: HTMLCanvasElement, mimeType: string, quality: number): Promise<Blob | null> {
+	return new Promise((resolve) => {
+		try {
+			canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+		} catch {
+			resolve(null);
+		}
+	});
+}
+
+export async function compressImageForUpload(img: HTMLImageElement, file: File): Promise<{ file: File; width: number; height: number } | undefined> {
+	if (ANIMATED_IMAGE_TYPES.has(file.type) || file.type === 'image/svg+xml' || !file.type.startsWith('image/')) {
+		return undefined;
+	}
+	const longest = Math.max(img.width, img.height);
+	if (!longest) return undefined;
+	if (file.size < IMAGE_COMPRESS_MIN_BYTES && longest <= IMAGE_COMPRESS_MAX_EDGE) {
+		return undefined;
+	}
+	try {
+		const scale = Math.min(1, IMAGE_COMPRESS_MAX_EDGE / longest);
+		const width = Math.max(1, Math.round(img.width * scale));
+		const height = Math.max(1, Math.round(img.height * scale));
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return undefined;
+		ctx.drawImage(img, 0, 0, width, height);
+
+		let blob = await encodeCanvasBlob(canvas, 'image/webp', IMAGE_COMPRESS_QUALITY);
+		let outputType = blob?.type === 'image/webp' ? 'image/webp' : '';
+		if (!outputType && file.type !== 'image/png') {
+			blob = await encodeCanvasBlob(canvas, 'image/jpeg', IMAGE_COMPRESS_QUALITY);
+			outputType = blob?.type === 'image/jpeg' ? 'image/jpeg' : '';
+		}
+		if (!blob || !outputType || blob.size === 0 || blob.size >= file.size) {
+			return undefined;
+		}
+		const compressed = new File([blob], replaceFileExtension(file.name, outputType), { type: outputType, lastModified: file.lastModified });
+		return { file: compressed, width, height };
+	} catch {
+		return undefined;
+	}
+}
+
 function processImageFile<T>(file: File): Promise<T> {
 	return new Promise((resolve) => {
 		const reader = new FileReader();
@@ -256,15 +327,37 @@ function processImageFile<T>(file: File): Promise<T> {
 			}
 			const img = new Image();
 			img.onload = async () => {
-				const metadata = {
-					...createFileMetadata(file),
-					width: img.width,
-					height: img.height,
-					_sourceFile: file,
-					_previewBlob: ANIMATED_IMAGE_TYPES.has(file.type) ? undefined : await downscaledPreviewBlob(img, file.type)
-				} as T;
+				const isAnimated = ANIMATED_IMAGE_TYPES.has(file.type);
+				const [previewBlob, compressed] = await Promise.all([
+					isAnimated ? Promise.resolve(undefined) : downscaledPreviewBlob(img, file.type),
+					isAnimated ? Promise.resolve(undefined) : compressImageForUpload(img, file)
+				]);
+				const base = createFileMetadata<PreSendMediaAttachment>(file);
+				const metadata: PreSendMediaAttachment = compressed
+					? {
+							...base,
+							filename: compressed.file.name,
+							filetype: compressed.file.type,
+							size: compressed.file.size,
+							width: compressed.width,
+							height: compressed.height,
+							_sourceFile: compressed.file,
+							_originalFile: file,
+							_compressedFile: compressed.file,
+							_sendOriginal: false,
+							_originalDimensions: { width: img.width, height: img.height },
+							_compressedDimensions: { width: compressed.width, height: compressed.height },
+							_previewBlob: previewBlob
+						}
+					: {
+							...base,
+							width: img.width,
+							height: img.height,
+							_sourceFile: file,
+							_previewBlob: previewBlob
+						};
 
-				resolve(metadata);
+				resolve(metadata as T);
 			};
 			img.onerror = fallback;
 			img.src = event.target.result;

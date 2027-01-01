@@ -1,5 +1,5 @@
-import type { IMessage, PreSendAttachment } from '@mezon/utils';
-import { AttachmentTypeUpload, MAX_FILE_ATTACHMENTS, revokePreSendAttachmentUrls } from '@mezon/utils';
+import type { IMessage, PreSendAttachment, PreSendMediaAttachment } from '@mezon/utils';
+import { AttachmentTypeUpload, MAX_FILE_ATTACHMENTS, cancelEagerPreUpload, revokePreSendAttachmentUrls } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
 import { safeJSONParse, type ApiMessageRef } from 'mezon-js';
@@ -156,7 +156,10 @@ export const referencesSlice = createSlice({
 			}
 
 			if (files && files.length === 0) {
-				state.attachmentAfterUpload[channelId]?.files.forEach((file) => revokePreSendAttachmentUrls(file));
+				state.attachmentAfterUpload[channelId]?.files.forEach((file) => {
+					if (typeof cancelEagerPreUpload === 'function') cancelEagerPreUpload((file as PreSendMediaAttachment)._draftUploadId);
+					revokePreSendAttachmentUrls(file);
+				});
 				delete state.attachmentAfterUpload[channelId];
 			}
 		},
@@ -168,7 +171,9 @@ export const referencesSlice = createSlice({
 
 			if (attachment) {
 				if (index >= 0 && index < attachment.files.length) {
-					revokePreSendAttachmentUrls(attachment.files[index]);
+					const target = attachment.files[index] as PreSendMediaAttachment;
+					if (typeof cancelEagerPreUpload === 'function') cancelEagerPreUpload(target._draftUploadId);
+					revokePreSendAttachmentUrls(target);
 					attachment.files.splice(index, 1);
 
 					// If no files are left, remove the attachment entry
@@ -193,7 +198,9 @@ export const referencesSlice = createSlice({
 				const fileIndex = attachment.files.findIndex((file) => file?.filename === fileName);
 
 				if (fileIndex >= 0) {
-					revokePreSendAttachmentUrls(attachment.files[fileIndex]);
+					const target = attachment.files[fileIndex] as PreSendMediaAttachment;
+					if (typeof cancelEagerPreUpload === 'function') cancelEagerPreUpload(target._draftUploadId);
+					revokePreSendAttachmentUrls(target);
 					attachment.files.splice(fileIndex, 1);
 
 					// If no files are left, remove the attachment entry
@@ -229,6 +236,13 @@ export const referencesSlice = createSlice({
 			if (filesAreIdentical) return;
 
 			///
+			const nextNonBlobUrls = new Set(newFilesExcBlob.map((file) => file.url));
+			existingFilesExcBlob.forEach((file) => {
+				if (!nextNonBlobUrls.has(file.url) && typeof cancelEagerPreUpload === 'function') {
+					cancelEagerPreUpload((file as PreSendMediaAttachment)._draftUploadId);
+				}
+			});
+
 			const existingFilesBlob = state.attachmentAfterUpload[channelId].files.filter(
 				(file) => file.url && file.url.startsWith(AttachmentTypeUpload.BLOB)
 			);
@@ -282,8 +296,33 @@ export const referencesSlice = createSlice({
 		) {
 			state.ogpData = action.payload;
 		},
+		toggleAttachmentOriginal(state, action: PayloadAction<{ channelId: string; index: number }>) {
+			const { channelId, index } = action.payload;
+			const attachment = state.attachmentAfterUpload[channelId];
+			if (!attachment || index < 0 || index >= attachment.files.length) return;
+			const target = attachment.files[index] as PreSendMediaAttachment;
+			if (!target._originalFile || !target._compressedFile) return;
+			if (typeof cancelEagerPreUpload === 'function') cancelEagerPreUpload(target._draftUploadId);
+			const nextOriginal = !target._sendOriginal;
+			const activeFile = nextOriginal ? target._originalFile : target._compressedFile;
+			const activeDims = nextOriginal ? target._originalDimensions : target._compressedDimensions;
+			target._sendOriginal = nextOriginal;
+			target._sourceFile = activeFile;
+			target.filename = activeFile.name;
+			target.filetype = activeFile.type;
+			target.size = activeFile.size;
+			if (activeDims) {
+				target.width = activeDims.width;
+				target.height = activeDims.height;
+			}
+			attachment.files = [...attachment.files];
+		},
+
 		clearAttachmentDraft(state, action: PayloadAction<string>) {
-			state.attachmentAfterUpload[action.payload]?.files.forEach((file) => revokePreSendAttachmentUrls(file));
+			state.attachmentAfterUpload[action.payload]?.files.forEach((file) => {
+				if (typeof cancelEagerPreUpload === 'function') cancelEagerPreUpload((file as PreSendMediaAttachment)._draftUploadId);
+				revokePreSendAttachmentUrls(file);
+			});
 			delete state.attachmentAfterUpload[action.payload];
 		},
 		clearAttachmentDraftAfterSend(state, action: PayloadAction<string>) {

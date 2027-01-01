@@ -1,4 +1,6 @@
+import { referencesActions, useAppDispatch } from '@mezon/store';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
+import type { PreSendMediaAttachment } from '@mezon/utils';
 import type { ApiMessageAttachment } from 'mezon-js';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,12 +13,24 @@ interface AttachmentPreviewThumbnailProps {
 	channelId: string;
 }
 
+const formatCompactSize = (bytes: number) => {
+	if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+
 const AttachmentPreviewThumbnail: React.FC<AttachmentPreviewThumbnailProps> = ({ attachment, onRemove, indexOfItem, channelId }) => {
 	const { t } = useTranslation('message');
+	const dispatch = useAppDispatch();
+	const pre = attachment as PreSendMediaAttachment;
+	const canToggleOriginal = Boolean(pre._originalFile && pre._compressedFile);
 	const handleRemove = () => {
 		if (onRemove) {
 			onRemove(channelId, indexOfItem);
 		}
+	};
+	const handleToggleOriginal = (e: React.MouseEvent<HTMLButtonElement>) => {
+		e.stopPropagation();
+		dispatch(referencesActions.toggleAttachmentOriginal({ channelId, index: indexOfItem }));
 	};
 
 	const thumbnailAttachment = RenderAttachmentThumbnail({ attachment });
@@ -32,6 +46,23 @@ const AttachmentPreviewThumbnail: React.FC<AttachmentPreviewThumbnailProps> = ({
 					<MezonIcon icon={MzIcons20.mzTrash} className="text-colorDanger hover:text-colorDangerHover" />
 				</button>
 			</div>
+
+			{canToggleOriginal && pre._originalFile && pre._compressedFile && (
+				<button
+					type="button"
+					onClick={handleToggleOriginal}
+					title={
+						pre._sendOriginal
+							? `Original (${formatCompactSize(pre._originalFile.size)}) — click to compress (${formatCompactSize(pre._compressedFile.size)})`
+							: `Optimized (${formatCompactSize(pre._compressedFile.size)}) — click for original (${formatCompactSize(pre._originalFile.size)})`
+					}
+					className={`absolute bottom-1 left-1 z-10 rounded px-1 py-0.5 text-[10px] font-semibold leading-none ${
+						pre._sendOriginal ? 'bg-indigo-600 text-white' : 'bg-black/70 text-white'
+					}`}
+				>
+					{pre._sendOriginal ? 'Orig' : 'OPT'}
+				</button>
+			)}
 
 			<div title={attachment.filename} className="flex flex-col rounded bg-item-theme w-[80px] h-[80px] border-theme-primary">
 				<div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden rounded-md">

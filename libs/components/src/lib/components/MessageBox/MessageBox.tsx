@@ -1,6 +1,7 @@
 import { useDragAndDrop, useEscapeKey, usePermissionChecker, useReference } from '@mezon/core';
 import {
 	referencesActions,
+	selectAnonymousMode,
 	selectCloseMenu,
 	selectDataReferences,
 	selectIsQuickReply,
@@ -8,6 +9,7 @@ import {
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
+import { useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import type { ILongPressType, IMessageSendPayload, MentionDataProps, RequestInput, ThreadValue } from '@mezon/utils';
 import {
@@ -18,9 +20,11 @@ import {
 	getAttachmentLimitViolation,
 	processFilesForAttachment,
 	readPastedFiles,
+	startEagerPreUploads,
 	useLongPress
 } from '@mezon/utils';
 import type { ApiMessageAttachment, ApiMessageMention, ApiMessageRef } from 'mezon-js';
+import { ChannelStreamMode } from 'mezon-js';
 import type { ReactElement } from 'react';
 import { Fragment, Suspense, lazy, memo, useCallback, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -66,6 +70,10 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 	});
 
 	const { setOverUploadingState } = useDragAndDrop();
+	const { clientRef, sessionRef } = useMezon();
+	const anonymousMode = useAppSelector((state) => selectAnonymousMode(state, currentChannelId ?? ''));
+	const isThread = props.mode === ChannelStreamMode.STREAM_MODE_THREAD;
+	const isNumericChannelId = Boolean(currentChannelId && /^\d+$/.test(currentChannelId) && currentChannelId !== '0');
 
 	const onConvertToFiles = useCallback(
 		async (content: string, anonymousMessage?: boolean) => {
@@ -87,8 +95,34 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 					files: updatedFiles
 				})
 			);
+			const client = clientRef.current;
+			const session = sessionRef.current;
+			if (client && session && isNumericChannelId && currentChannelId && !anonymousMessage && !anonymousMode) {
+				startEagerPreUploads({
+					client,
+					session,
+					channelId: currentChannelId,
+					attachments: updatedFiles,
+					ingest: !isThread,
+					finishMultipart: async (uploadId, parts, filename) => {
+						const liveClient = clientRef.current ?? client;
+						const liveSession = sessionRef.current ?? session;
+						await liveClient.multipartUploadAttachmentFileFinish(liveSession, { upload_id: uploadId, parts, filename });
+					}
+				});
+			}
 		},
-		[attachmentFilteredByChannelId?.files?.length, currentChannelId]
+		[
+			attachmentFilteredByChannelId?.files?.length,
+			currentChannelId,
+			isNumericChannelId,
+			anonymousMode,
+			isThread,
+			clientRef,
+			sessionRef,
+			dispatch,
+			setOverUploadingState
+		]
 	);
 
 	const onPastedFiles = useCallback(
@@ -109,8 +143,34 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 					files: updatedFiles
 				})
 			);
+			const client = clientRef.current;
+			const session = sessionRef.current;
+			if (client && session && isNumericChannelId && currentChannelId && !anonymousMessage && !anonymousMode) {
+				startEagerPreUploads({
+					client,
+					session,
+					channelId: currentChannelId,
+					attachments: updatedFiles,
+					ingest: !isThread,
+					finishMultipart: async (uploadId, parts, filename) => {
+						const liveClient = clientRef.current ?? client;
+						const liveSession = sessionRef.current ?? session;
+						await liveClient.multipartUploadAttachmentFileFinish(liveSession, { upload_id: uploadId, parts, filename });
+					}
+				});
+			}
 		},
-		[currentChannelId, attachmentFilteredByChannelId?.files?.length, dispatch, setOverUploadingState]
+		[
+			currentChannelId,
+			isNumericChannelId,
+			anonymousMode,
+			isThread,
+			attachmentFilteredByChannelId?.files?.length,
+			dispatch,
+			setOverUploadingState,
+			clientRef,
+			sessionRef
+		]
 	);
 
 	const closeMenu = useSelector(selectCloseMenu);

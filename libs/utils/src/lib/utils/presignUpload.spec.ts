@@ -205,7 +205,7 @@ describe('putAttachmentFile', () => {
 
 		await expect(putAttachmentFile(attachment, file, attachment.uploadPath, onProgress, onSent)).resolves.toBe(true);
 
-		expect(uploadToFileIngest).toHaveBeenCalledWith(file, attachment.uploadPath, attachment.ingestUrl, expect.any(Function), onSent);
+		expect(uploadToFileIngest).toHaveBeenCalledWith(file, attachment.uploadPath, attachment.ingestUrl, expect.any(Function), onSent, undefined);
 		expect(onProgress.mock.calls).toEqual([
 			['1846031000000002001_clip', 0.5],
 			['1846031000000002001_clip', 1]
@@ -217,11 +217,11 @@ describe('putAttachmentFile', () => {
 	it('PUTs straight to the presigned URL whatever was not prepared for the ingest, videos included', async () => {
 		const photo = prepared('photo.png', 'image', 4);
 		await expect(putAttachmentFile(photo, file, photo.uploadPath)).resolves.toBe(true);
-		expect(uploadFileToPath).toHaveBeenLastCalledWith(photo.uploadPath, file, 4);
+		expect(uploadFileToPath).toHaveBeenLastCalledWith(photo.uploadPath, file, 4, undefined, undefined);
 
 		const video = prepared('clip.mp4', 'video', 4);
 		await putAttachmentFile(video, file, video.uploadPath);
-		expect(uploadFileToPath).toHaveBeenLastCalledWith(video.uploadPath, file, 4);
+		expect(uploadFileToPath).toHaveBeenLastCalledWith(video.uploadPath, file, 4, undefined, undefined);
 		expect(uploadToFileIngest).not.toHaveBeenCalled();
 	});
 

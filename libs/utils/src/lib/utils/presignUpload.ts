@@ -1,11 +1,43 @@
-import { getCdnFileUrl, getFileIngestUrl, isFileIngestCandidate, isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
-import type { ApiMessageAttachment, ApiMessageMention, ApiSession, Client } from 'mezon-js';
-import type { IMessageSendPayload } from '../types';
+import {
+	adaptiveMultipartPartSize,
+	getCdnFileUrl,
+	getFileIngestUrl,
+	isFileIngestCandidate,
+	isFileIngestStored,
+	multipartPartCount,
+	presignAttachmentWithHash,
+	presignMultipartWithHash,
+	uploadFileToPath,
+	uploadMultipart,
+	uploadToFileIngest
+} from '@mezon/transport';
+import type { ApiMessageAttachment, ApiMessageMention, ApiSession, ApiUploadAttachment, Client } from 'mezon-js';
+import type { MultipartUploadAttachmentPart } from 'mezon-js-protobuf';
+import type { IMessageSendPayload, PreSendMediaAttachment } from '../types';
 import { AttachmentTypeUpload, ETypeLinkMedia } from '../types';
+import { computeFileSha256Hex } from './contentHash';
 import { isMezonMediaUrl, isTenorUrl } from './urlSanitization';
 import { wantsHlsTranscode } from './videoSource';
 
-type PreparedAttachment = ApiMessageAttachment & { uploadPath?: string; uploadName?: string; ingestUrl?: string };
+export const PRESIGN_MULTIPART_MIN_FILE_SIZE = 8 * 1024 * 1024;
+
+export type PreparedMultipartPlan = {
+	uploadId: string;
+	urls: string[];
+	partSize: number;
+	filename: string;
+	mimeType: string;
+};
+
+export type FinishMultipartFn = (uploadId: string, parts: MultipartUploadAttachmentPart[], filename: string) => Promise<void>;
+
+export type PreparedAttachment = ApiMessageAttachment & {
+	uploadPath?: string;
+	uploadName?: string;
+	ingestUrl?: string;
+	multipart?: PreparedMultipartPlan;
+	deduped?: boolean;
+};
 
 export function getPresignUploadKey(uploadName?: string): string | undefined {
 	return uploadName?.split('/').pop()?.split('.')[0];
@@ -33,12 +65,40 @@ export async function putAttachmentFile(
 	file: Blob,
 	presignedUrl: string,
 	onProgress?: (key: string, fraction: number) => void,
-	onSent?: () => void
+	onSent?: () => void,
+	finishMultipart?: FinishMultipartFn,
+	signal?: AbortSignal
 ): Promise<boolean> {
-	const { ingestUrl } = attachment;
-	if (!ingestUrl) return Boolean(await uploadFileToPath(presignedUrl, file, file.size));
 	const key = getPresignUploadKey(attachment.uploadName);
-	await uploadToFileIngest(file, presignedUrl, ingestUrl, (fraction) => key && onProgress?.(key, fraction), onSent);
+	if (attachment.deduped) {
+		if (key) onProgress?.(key, 1);
+		onSent?.();
+		return true;
+	}
+	if (attachment.multipart) {
+		if (!finishMultipart) {
+			throw new Error('Multipart finish callback is required');
+		}
+		const parts = await uploadMultipart({
+			file,
+			urls: attachment.multipart.urls,
+			partSize: attachment.multipart.partSize,
+			mimeType: attachment.multipart.mimeType,
+			onProgress: (fraction) => key && onProgress?.(key, fraction),
+			signal
+		});
+		await finishMultipart(attachment.multipart.uploadId, parts, attachment.multipart.filename);
+		onSent?.();
+		return true;
+	}
+	const { ingestUrl } = attachment;
+	if (!ingestUrl) {
+		const progressCb = onProgress ? (fraction: number) => key && onProgress(key, fraction) : undefined;
+		const ok = Boolean(await uploadFileToPath(presignedUrl, file, file.size, progressCb, signal));
+		if (ok) onSent?.();
+		return ok;
+	}
+	await uploadToFileIngest(file, presignedUrl, ingestUrl, (fraction) => key && onProgress?.(key, fraction), onSent, signal);
 	return true;
 }
 
@@ -49,72 +109,182 @@ export async function generatePathAttachments(
 	channelId?: string,
 	ingest = false
 ) {
-	const result = await Promise.all(
-		attachments.map(async (attach) => {
-			const nonDirectAttachments = !isTenorUrl(attach.url) && !isMezonMediaUrl(attach.url);
+	const items = attachments.map((attach, index) => {
+		const nonDirect = !isTenorUrl(attach.url) && !isMezonMediaUrl(attach.url);
+		const uploadName = (attach.filename || '').replace(/[^a-zA-Z0-9.]/g, '_');
+		const isVideoTsMime = Boolean(attach.filetype?.endsWith(ETypeLinkMedia.VIDEO_TS_FILE));
+		const fileType = attach.filetype?.includes(AttachmentTypeUpload.image)
+			? AttachmentTypeUpload.image
+			: (attach.filetype?.includes(AttachmentTypeUpload.video) && !isVideoTsMime) || wantsHlsTranscode(uploadName)
+				? AttachmentTypeUpload.video
+				: attach.filetype?.includes(AttachmentTypeUpload.audio)
+					? AttachmentTypeUpload.audio
+					: AttachmentTypeUpload.doc;
+		const ingestCandidate = ingest && isFileIngestCandidate({ type: fileType, name: attach.filename, size: attach.size });
+		const transcodeHls = wantsHlsTranscode(uploadName) && !ingestCandidate;
+		const sourceFile = (attach as PreSendMediaAttachment)?._sourceFile;
+		const size = attach.size ?? sourceFile?.size ?? 0;
+		const useMultipart =
+			nonDirect && !ingestCandidate && size >= PRESIGN_MULTIPART_MIN_FILE_SIZE && typeof client.multipartUploadAttachmentFile === 'function';
+		return { index, attach, nonDirect, uploadName, fileType, ingestCandidate, transcodeHls, sourceFile, size, useMultipart };
+	});
 
-			if (!nonDirectAttachments) {
+	// Batch single-PUT attachments when multiple items exist and SDK exposes uploadBatchAttachmentFile.
+	const singleBatchItems = items.filter((item) => item.nonDirect && !item.useMultipart);
+	const batchResults = new Map<number, ApiUploadAttachment>();
+	if (singleBatchItems.length >= 2 && typeof client.uploadBatchAttachmentFile === 'function') {
+		try {
+			const batchResp = await client.uploadBatchAttachmentFile(session, {
+				upload_files: singleBatchItems.map((item) => ({
+					filename: item.uploadName,
+					filetype: item.fileType,
+					size: item.size,
+					width: item.attach.width,
+					height: item.attach.height,
+					channel_id: channelId,
+					transcode_hls: item.transcodeHls
+				}))
+			});
+			if (batchResp?.uploaded_files?.length === singleBatchItems.length) {
+				singleBatchItems.forEach((item, i) => batchResults.set(item.index, batchResp.uploaded_files[i]));
+			}
+		} catch {
+			// Fall back to per-item presign below.
+		}
+	}
+
+	const result = await Promise.all(
+		items.map(async (item) => {
+			const { index, attach, nonDirect, uploadName, fileType, ingestCandidate, transcodeHls, sourceFile, size, useMultipart } = item;
+			if (!nonDirect) {
 				return attach;
 			}
 			try {
-				const uploadName = (attach.filename || '').replace(/[^a-zA-Z0-9.]/g, '_');
-				const isVideoTsMime = Boolean(attach.filetype?.endsWith(ETypeLinkMedia.VIDEO_TS_FILE));
-				const fileType = attach.filetype?.includes(AttachmentTypeUpload.image)
-					? AttachmentTypeUpload.image
-					: (attach.filetype?.includes(AttachmentTypeUpload.video) && !isVideoTsMime) || wantsHlsTranscode(uploadName)
-						? AttachmentTypeUpload.video
-						: attach.filetype?.includes(AttachmentTypeUpload.audio)
-							? AttachmentTypeUpload.audio
-							: AttachmentTypeUpload.doc;
-				const data = await client.uploadAttachmentFile(session, {
-					filename: uploadName,
-					filetype: fileType,
-					size: attach.size,
-					width: attach.width,
-					height: attach.height,
-					channel_id: channelId,
-					transcode_hls:
-						wantsHlsTranscode(uploadName) &&
-						!(ingest && isFileIngestCandidate({ type: fileType, name: attach.filename, size: attach.size }))
-				});
-				// The poster is uploaded HERE, before the message is posted, and its url
-				// is published only once the object is actually on the CDN. It used to
-				// ride along after the main file, with its result thrown away — so a
-				// failed poster PUT left every client pointing at an object that was
-				// never written, and one imgproxy miss on that url is cached for a
-				// week. It is a few tens of kilobytes; paying for it up front is what
-				// makes the url on the wire a promise the sender has already kept.
-				let thumbnail = attach.thumbnail?.startsWith('blob:') ? undefined : attach.thumbnail;
 				const thumbnailBlob = (attach as File & { _thumbnailBlob?: Blob })?._thumbnailBlob;
-				if (attach.filetype?.startsWith('video') && thumbnailBlob) {
-					const ms = Date.now();
-					const filename = `${ms}_thumbnail.${thumbnailBlob.type === 'image/png' ? 'png' : 'jpg'}`;
-					const presignedThumbnail = await client
-						.uploadAttachmentFile(session, {
-							filename,
-							filetype: thumbnailBlob.type,
-							size: thumbnailBlob.size,
-							channel_id: channelId
-						})
-						.catch(() => undefined);
-					if (
-						presignedThumbnail?.url &&
-						presignedThumbnail.filename &&
-						(await uploadFileToPath(presignedThumbnail.url, thumbnailBlob, thumbnailBlob.size))
-					) {
-						thumbnail = getCdnFileUrl(presignedThumbnail.type_cdn, presignedThumbnail.filename);
-					}
-				}
+				const thumbPromise: Promise<string | undefined> =
+					attach.filetype?.startsWith('video') && thumbnailBlob
+						? (async () => {
+								const ms = Date.now();
+								const thumbName = `${ms}_thumbnail.${thumbnailBlob.type === 'image/png' ? 'png' : 'jpg'}`;
+								const presignedThumbnail = await client
+									.uploadAttachmentFile(session, {
+										filename: thumbName,
+										filetype: thumbnailBlob.type,
+										size: thumbnailBlob.size,
+										channel_id: channelId
+									})
+									.catch(() => undefined);
+								if (
+									presignedThumbnail?.url &&
+									presignedThumbnail.filename &&
+									(await uploadFileToPath(presignedThumbnail.url, thumbnailBlob, thumbnailBlob.size))
+								) {
+									return getCdnFileUrl(presignedThumbnail.type_cdn, presignedThumbnail.filename);
+								}
+								return undefined;
+							})()
+						: Promise.resolve(attach.thumbnail?.startsWith('blob:') ? undefined : attach.thumbnail);
 
+				const mainPromise = (async (): Promise<PreparedAttachment> => {
+					const sha256 =
+						sourceFile && !ingestCandidate && !batchResults.has(index) && session?.api_url
+							? await computeFileSha256Hex(sourceFile)
+							: undefined;
+
+					if (useMultipart) {
+						const partSize = typeof adaptiveMultipartPartSize === 'function' ? adaptiveMultipartPartSize(size) : 10 * 1024 * 1024;
+						const partCount =
+							typeof multipartPartCount === 'function' ? multipartPartCount(size, partSize) : Math.max(1, Math.ceil(size / partSize));
+						const req = {
+							filename: uploadName,
+							filetype: fileType,
+							size,
+							width: attach.width,
+							height: attach.height,
+							part_count: partCount,
+							channel_id: channelId,
+							transcode_hls: transcodeHls
+						};
+						const started =
+							typeof presignMultipartWithHash === 'function'
+								? await presignMultipartWithHash(client, session, req, sha256)
+								: await client.multipartUploadAttachmentFile(session, req);
+						const deduped = Boolean((started as { deduped?: boolean }).deduped) || !started.urls?.length || !started.upload_id;
+						if (!started.filename) {
+							throw new Error('Multipart upload is missing its stored filename');
+						}
+						if (!deduped && started.urls.length !== partCount) {
+							throw new Error(`Multipart upload returned ${started.urls.length} URLs for ${partCount} parts`);
+						}
+						return {
+							...attach,
+							filetype: fileType,
+							filename: attach.filename,
+							uploadName: started.filename,
+							url: getCdnFileUrl(started.type_cdn, started.filename),
+							uploadPath: undefined,
+							ingestUrl: undefined,
+							multipart: deduped
+								? undefined
+								: {
+										uploadId: started.upload_id,
+										urls: started.urls,
+										partSize,
+										filename: started.filename,
+										mimeType: sourceFile?.type || attach.filetype || fileType
+									},
+							deduped
+						};
+					}
+
+					const preBatched = batchResults.get(index);
+					const data = preBatched
+						? preBatched
+						: typeof presignAttachmentWithHash === 'function'
+							? await presignAttachmentWithHash(
+									client,
+									session,
+									{
+										filename: uploadName,
+										filetype: fileType,
+										size,
+										width: attach.width,
+										height: attach.height,
+										channel_id: channelId,
+										transcode_hls: transcodeHls
+									},
+									sha256
+								)
+							: await client.uploadAttachmentFile(session, {
+									filename: uploadName,
+									filetype: fileType,
+									size,
+									width: attach.width,
+									height: attach.height,
+									channel_id: channelId,
+									transcode_hls: transcodeHls
+								});
+					const deduped = Boolean((data as { deduped?: boolean }).deduped) || (!preBatched && !data.url);
+					if (!data.filename) {
+						throw new Error('Presigned upload is missing its stored filename');
+					}
+					return {
+						...attach,
+						filetype: fileType,
+						filename: attach.filename,
+						uploadName: data.filename,
+						url: getCdnFileUrl(data.type_cdn, data.filename),
+						uploadPath: deduped ? undefined : data.url,
+						ingestUrl: !deduped && ingest ? getFileIngestUrl(data.url, { type: fileType, name: attach.filename, size }) : undefined,
+						deduped
+					};
+				})();
+
+				// Presign + upload the video poster in parallel with the main file presign.
+				const [mainPrepared, thumbnail] = await Promise.all([mainPromise, thumbPromise]);
 				return {
-					...attach,
-					filetype: fileType,
-					filename: attach.filename,
-					uploadName: data.filename,
-					url: getCdnFileUrl(data.type_cdn, data.filename),
-					uploadPath: data.url,
-					ingestUrl: ingest ? getFileIngestUrl(data.url, { type: fileType, name: attach.filename, size: attach.size }) : undefined,
-					thumbnail
+					...mainPrepared,
+					thumbnail: thumbnail ?? (attach.thumbnail?.startsWith('blob:') ? undefined : attach.thumbnail)
 				};
 			} catch (error) {
 				console.error('error: ', error);
@@ -129,6 +299,8 @@ export async function generatePathAttachments(
 		thumbnailUpload?: string;
 		uploadName?: string;
 		ingestUrl?: string;
+		multipart?: PreparedMultipartPlan;
+		deduped?: boolean;
 	})[];
 }
 
