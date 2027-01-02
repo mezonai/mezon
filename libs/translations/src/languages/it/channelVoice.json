@@ -213,9 +213,9 @@
 		"undo": "Annulla",
 		"redo": "Ripeti",
 		"clear": "Cancella tutti i disegni",
-		"textPlaceholder": "Scrivi una nota, Invio per posizionarla",
-		"commit": "Posiziona (Invio)",
-		"cancel": "Annulla (Esc)"
+		"textPlaceholder": "Scrivi una nota, Esc o {{shortcut}} per terminare",
+		"commit": "Posiziona (Esc, {{shortcut}})",
+		"cancel": "Annulla"
 	},
 	"breakout": {
 		"title": "Stanze secondarie",
@@ -305,6 +305,41 @@
 		"reactionSound": {
 			"title": "Effetti sonori delle reazioni",
 			"description": "Riproduci i suoni inviati dalla soundboard."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Voce privata Capp",
+		"inRoom": "({{count}} nella stanza)",
+		"camOn": "· Cam attiva",
+		"screenOn": "· Schermo attivo",
+		"mute": "Silenzia",
+		"unmute": "Riattiva audio",
+		"muteAriaLabel": "Silenzia microfono privato",
+		"leave": "Esci",
+		"leaveAriaLabel": "Esci dalla stanza vocale privata",
+		"toggleMicFailed": "Impossibile cambiare stato al microfono privato",
+		"leaveFailed": "Impossibile uscire dalla stanza vocale privata",
+		"consent": {
+			"joinTitle": "Partecipare alla stanza vocale privata?",
+			"micTitle": "Attivare il microfono?",
+			"cameraTitle": "Attivare la fotocamera?",
+			"screenTitle": "Consentire la condivisione dello schermo?",
+			"joinDescription": "{{appName}} richiede l'accesso alla stanza privata {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} richiede l'accesso per attivare il microfono nella stanza privata {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} richiede l'accesso per attivare il microfono.",
+			"cameraDescription": "{{appName}} richiede l'accesso per attivare la fotocamera nella stanza privata {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} richiede l'accesso per attivare la fotocamera.",
+			"screenDescription": "{{appName}} richiede l'accesso per condividere lo schermo nella stanza privata {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} richiede l'accesso per condividere lo schermo.",
+			"accessMicAndCamera": "Microfono e fotocamera",
+			"accessMic": "Microfono",
+			"accessCamera": "Fotocamera",
+			"accessListenOnly": "Solo ascolto",
+			"cancel": "Annulla",
+			"allowJoin": "Consenti e partecipa",
+			"allowMic": "Consenti microfono",
+			"allowCamera": "Consenti fotocamera",
+			"allowScreen": "Consenti condivisione schermo"
 		}
 	}
 }

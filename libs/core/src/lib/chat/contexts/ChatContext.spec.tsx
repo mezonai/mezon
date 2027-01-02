@@ -5,12 +5,14 @@ import { StrictMode } from 'react';
 import { ChatContextProvider } from './ChatContext';
 
 const mockDispatch = jest.fn();
-const mockStoreDispatch = jest.fn(async () => undefined);
+const mockStoreDispatch = jest.fn(async (..._args: unknown[]) => undefined);
 const mockNavigate = jest.fn();
 const mockNotify = jest.fn();
 const mockSessionRef = { current: { token: 'session' } };
 const mockClientRef: { current: Record<string, (...args: unknown[]) => unknown> } = { current: {} };
 let mockUserId: string;
+const mockSetOnScreenResolver = jest.fn();
+const mockView: Record<string, unknown> = {};
 let mockDirectMessages: Array<{ id: string; type: number; user_ids: string[] }> = [];
 let mockMembersById: Record<
 	string,
@@ -44,7 +46,9 @@ jest.mock('@mezon/utils', () => ({
 	AMOUNT_TOKEN: { TEN_TOKENS: 10 },
 	TOKEN_TO_AMOUNT: { ONE_THOUNSAND: 1000 },
 	EMuteState: { UN_MUTE: 0 },
-	ChannelStatusEnum: { isPrivate: 1 }
+	EEventAction: { CREATED: 1, UPDATE: 2, DELETE: 3 },
+	ChannelStatusEnum: { isPrivate: 1 },
+	notificationService: { setOnScreenResolver: (...args: unknown[]) => mockSetOnScreenResolver(...args) }
 }));
 jest.mock('@mezon/store', () => mockStoreModule(), { virtual: true });
 
@@ -60,7 +64,7 @@ function mockStoreModule() {
 		selectCurrentClanId: () => '10',
 		selectCurrentChannelId: () => 'thread',
 		selectCurrentChannel: () => ({ parent_id: 'parent' }),
-		selectChannelById: () => ({ channel_private: 0 }),
+		selectChannelById: () => ({ channel_private: 0, type: mockView.type }),
 		selectChannelByIdAndClanId: () => ({ channel_private: 0 }),
 		selectCategoryEntityStateByClanId: (_state: unknown, clanId: string) =>
 			clanId === '20' ? { entities: { '2': { category_name: 'Second' }, '4': { category_name: '' } } } : undefined,
@@ -97,8 +101,15 @@ function mockStoreModule() {
 		messagesActions: actions('messages', 'clearChannelMessages', 'updateMessageReactions'),
 		emojiRecentActions: actions('emojiRecent', 'addFirstEmojiRecent'),
 		mapReactionToEntity: (event: unknown) => event,
-		selectIsShowCreateTopic: () => false,
-		selectCurrentTopicId: () => undefined,
+		selectIsShowCreateTopic: () => Boolean(mockView.topicId),
+		selectCurrentTopicId: () => mockView.topicId,
+		selectClanView: () => !mockView.direct,
+		selectMediaChannelViewMode: () => Boolean(mockView.mediaView),
+		selectOpenModalAttachment: () => Boolean(mockView.mediaViewer),
+		selectIsShowChatVoice: () => Boolean(mockView.voiceChat),
+		selectIsShowChatStream: () => Boolean(mockView.streamChat),
+		selectBreakoutRoom: () => mockView.breakout,
+		selectShowScrollDownButton: (_state: unknown, id: string) => mockView.scrolledUp === id,
 		galleryActions: actions('gallery', 'clearGalleryChannel'),
 		directMetaActions: actions('directMeta', 'remove'),
 		cdnSignatureActions: actions('cdn', 'removeByChannelId'),
@@ -109,7 +120,7 @@ function mockStoreModule() {
 		rolesClanActions: actions('roles', 'updateRemoveUserRole'),
 		inviteActions: actions('invite', 'removeByClanId'),
 		stickerSettingActions: actions('sticker', 'removeStickersByClanId', 'invalidateCache'),
-		emojiSuggestionActions: actions('emoji', 'invalidateCache'),
+		emojiSuggestionActions: actions('emoji', 'add', 'invalidateCache'),
 		topicsActions: actions('topics', 'removeClanTopics'),
 		defaultNotificationCategoryActions: actions('category', 'unmuteCate'),
 		notificationSettingActions: actions('notifications', 'updateNotiState')
@@ -125,6 +136,7 @@ const dispatched = (type: string) =>
 beforeEach(() => {
 	jest.clearAllMocks();
 	mockUserId = 'first-user';
+	Object.keys(mockView).forEach((key) => delete mockView[key]);
 	mockDirectMessages = [];
 	mockMembersById = { sender: { user: { display_name: 'Sender' } } };
 	mockProfileCacheById = {};
@@ -264,6 +276,17 @@ it('moves an emoji to the front of the recent list when the current user adds a 
 	expect(dispatched('messages/updateMessageReactions')).toHaveLength(3);
 });
 
+it('keeps the for-sale mark of an emoji somebody just uploaded', async () => {
+	render(<ChatContextProvider>{null}</ChatContextProvider>);
+	const event = { action: 1, clan_id: '20', user_id: 'peer', source: 'emoji.webp' };
+	await mockClientRef.current.oneventemoji({ ...event, id: '1', is_for_sale: true });
+	await mockClientRef.current.oneventemoji({ ...event, id: '2', is_for_sale: false });
+	expect(dispatched('emoji/add').map(({ id, is_for_sale }) => [id, is_for_sale])).toEqual([
+		['1', true],
+		['2', false]
+	]);
+});
+
 it.each([
 	['channel', 'category'],
 	['channel', '0'],
@@ -291,6 +314,59 @@ it('removes the active thread by channel ID and removes clan channels only for t
 	await onuserclanremoved({ clan_id: '20', user_ids: [mockUserId] });
 	expect(dispatched('list/remove')).toEqual(['thread']);
 	expect(dispatched('list/removeByClanId')).toEqual([{ clanId: '20' }]);
+});
+
+describe('tells the notification service whether a message is on screen', () => {
+	const text = ChannelType.CHANNEL_TYPE_CHANNEL;
+	const voice = ChannelType.CHANNEL_TYPE_MEZON_VOICE;
+	const stream = ChannelType.CHANNEL_TYPE_STREAMING;
+
+	it.each([
+		['a text channel at the latest message', { type: text }, '0', true],
+		['a direct message', { direct: true }, undefined, true],
+		['a direct message opened after a channel in Media view', { direct: true, mediaView: true }, undefined, true],
+		['a text channel scrolled up', { type: text, scrolledUp: 'thread' }, '0', false],
+		['a text channel in Media view', { type: text, mediaView: true }, '0', false],
+		['a text channel behind an open picture or video', { type: text, mediaViewer: true }, '0', false],
+		['a direct message behind an open picture or video', { direct: true, mediaViewer: true }, undefined, false],
+		['an open topic behind an open picture or video', { type: text, topicId: 'topic', mediaViewer: true }, 'topic', false],
+		['a text channel next to an open topic', { type: text, topicId: 'topic' }, '0', true],
+		['a voice room with its chat closed', { type: voice }, '0', false],
+		['a voice room with its chat open', { type: voice, voiceChat: true }, '0', true],
+		['a voice room whose chat is scrolled up', { type: voice, voiceChat: true, scrolledUp: 'thread' }, '0', false],
+		['a voice room whose chat shows a topic', { type: voice, voiceChat: true, topicId: 'topic' }, '0', false],
+		['a voice room while in its breakout room', { type: voice, voiceChat: true, breakout: { parentChannelId: 'thread' } }, '0', false],
+		['a stream with its chat closed', { type: stream }, '0', false],
+		['a stream with its chat open', { type: stream, streamChat: true }, '0', true],
+		['a topic that is open', { type: text, topicId: 'topic' }, 'topic', true],
+		['a topic that is open next to Media view', { type: text, topicId: 'topic', mediaView: true }, 'topic', true],
+		['a topic that is closed', { type: text }, 'topic', false],
+		['another topic', { type: text, topicId: 'other' }, 'topic', false],
+		['an open topic scrolled up', { type: text, topicId: 'topic', scrolledUp: 'topic' }, 'topic', false]
+	])('%s', (_name, view, topicId, expected) => {
+		Object.assign(mockView, view);
+		const { unmount } = render(<ChatContextProvider>{null}</ChatContextProvider>);
+		const [resolver] = mockSetOnScreenResolver.mock.calls[0];
+		expect(resolver('thread', topicId)).toBe(expected);
+		unmount();
+		expect(mockSetOnScreenResolver).toHaveBeenLastCalledWith(null);
+	});
+
+	it.each([
+		['a text channel', { type: text }, '0'],
+		['a direct message', { direct: true }, undefined],
+		['an open topic', { type: text, topicId: 'topic' }, 'topic']
+	])('%s is hidden while a settings page covers it', (_name, view, topicId) => {
+		Object.assign(mockView, view);
+		render(<ChatContextProvider>{null}</ChatContextProvider>);
+		const [resolver] = mockSetOnScreenResolver.mock.calls[0];
+		const settings = document.createElement('div');
+		settings.className = 'mz-glass-settings-shell';
+		document.body.appendChild(settings);
+		expect(resolver('thread', topicId)).toBe(false);
+		settings.remove();
+		expect(resolver('thread', topicId)).toBe(true);
+	});
 });
 
 it('fetches missing coffee sender via fetchClanUserById and still notifies if sender remains absent', async () => {

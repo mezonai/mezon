@@ -89,6 +89,8 @@ jest.mock(
 	{ virtual: true }
 );
 
+const mockSaveSelectedUsers = jest.fn();
+
 jest.mock('../../ChannelSetting/Component/useRemoteClanMembers', () => {
 	const actual = jest.requireActual<typeof import('../../ChannelSetting/Component/useRemoteClanMembers')>(
 		'../../ChannelSetting/Component/useRemoteClanMembers'
@@ -96,7 +98,12 @@ jest.mock('../../ChannelSetting/Component/useRemoteClanMembers', () => {
 	return {
 		clanUserFromMentionUser: actual.clanUserFromMentionUser,
 		memberNames: actual.memberNames,
-		useRemoteClanMembers: () => ({ users: mockRemoteUsers, pending: mockRemotePending, profilesOf: () => ({}) })
+		useRemoteClanMembers: () => ({
+			users: mockRemoteUsers,
+			pending: mockRemotePending,
+			profilesOf: () => ({}),
+			saveSelectedUsers: mockSaveSelectedUsers
+		})
 	};
 });
 
@@ -162,6 +169,7 @@ describe('TransferOwnership settings page', () => {
 		mockHasMore = false;
 		mockPaginationLoading = false;
 		mockDispatch.mockClear();
+		mockSaveSelectedUsers.mockClear();
 		mockDispatch.mockImplementation(() => Promise.resolve());
 		mockMembers = [
 			makeMember('owner-1', 'owner_user', 'Owner Display', 'Owner Nick'),
@@ -243,10 +251,11 @@ describe('TransferOwnership settings page', () => {
 		const modals = r.root.findAllByType(MockTransferOwnerModal);
 		expect(modals).toHaveLength(1);
 		expect(modals[0].props.member).toEqual(mockMembers[2]);
+		expect(mockSaveSelectedUsers).toHaveBeenCalledWith(['user-3']);
 		r.unmount();
 	});
 
-	it('merges remote server search results outside page 1, deduplicates local hits, and excludes the owner', () => {
+	it('merges remote server search results outside page 1, deduplicates local hits, excludes the owner, and saves selected member', () => {
 		mockRemoteUsers = [
 			{ id: 'owner-1', username: 'owner_user', display_name: 'Owner Display' },
 			{ id: 'user-2', username: 'alice_handle', display_name: 'Alice Display', clan_nick: 'Alice Nick' },
@@ -265,6 +274,14 @@ describe('TransferOwnership settings page', () => {
 		expect(texts).toContain('alice_handle');
 		expect(texts).toContain('early_joiner');
 		expect(texts).not.toContain('owner_user');
+
+		const transferButtons = r.root.findAll(
+			(node) => node.type === 'button' && node.props['data-testid'] === 'transfer-ownership-transfer-button'
+		);
+		act(() => {
+			(transferButtons[0].props.onClick as () => void)();
+		});
+		expect(mockSaveSelectedUsers).toHaveBeenCalledWith(['user-999']);
 		r.unmount();
 	});
 

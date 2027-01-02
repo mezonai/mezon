@@ -213,9 +213,9 @@
 		"undo": "Кире кайтару",
 		"redo": "Кабатлау",
 		"clear": "Барлык рәсемнәрне бетерү",
-		"textPlaceholder": "Язма языгыз, урнаштыру өчен Enter",
-		"commit": "Урнаштыру (Enter)",
-		"cancel": "Баш тарту (Esc)"
+		"textPlaceholder": "Язма языгыз, тәмамлау өчен Esc яки {{shortcut}}",
+		"commit": "Урнаштыру (Esc, {{shortcut}})",
+		"cancel": "Баш тарту"
 	},
 	"breakout": {
 		"title": "Аерым бүлмәләр",
@@ -305,6 +305,41 @@
 		"reactionSound": {
 			"title": "Реакция тавыш эффектлары",
 			"description": "Тавыш панеленнән җибәрелгән тавышларны уйнату."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Шәхси Capp тавыш бүлмәсе",
+		"inRoom": "(бүлмәдә {{count}})",
+		"camOn": "· Камера кабызылган",
+		"screenOn": "· Экран кабызылган",
+		"mute": "Сүндерергә",
+		"unmute": "Кабызырга",
+		"muteAriaLabel": "Шәхси тавыш микрофоны",
+		"leave": "Чыгу",
+		"leaveAriaLabel": "Шәхси тавыштан чыгу",
+		"toggleMicFailed": "Шәхси микрофонны күчереп булмады",
+		"leaveFailed": "Шәхси тавыш бүлмәсеннән чыгып булмады",
+		"consent": {
+			"joinTitle": "Шәхси тавыш бүлмәсенә кушылыргамы?",
+			"micTitle": "Микрофонны кабызыргамы?",
+			"cameraTitle": "Камераны кабызыргамы?",
+			"screenTitle": "Экран белән уртаклашуны рөхсәт итәргәме?",
+			"joinDescription": "{{appName}} {{roomKey}} шәхси бүлмәсенә кушылу өчен рөхсәт сорый ({{access}}).",
+			"micDescription": "{{appName}} {{roomKey}} шәхси бүлмәсендә микрофонны кабызу өчен рөхсәт сорый.",
+			"micDescriptionNoRoom": "{{appName}} микрофоныгызны кабызу өчен рөхсәт сорый.",
+			"cameraDescription": "{{appName}} {{roomKey}} шәхси бүлмәсендә камераны кабызу өчен рөхсәт сорый.",
+			"cameraDescriptionNoRoom": "{{appName}} камерагызны кабызу өчен рөхсәт сорый.",
+			"screenDescription": "{{appName}} {{roomKey}} шәхси бүлмәсендә экран белән уртаклашу өчен рөхсәт сорый.",
+			"screenDescriptionNoRoom": "{{appName}} экраныгыз белән уртаклашу өчен рөхсәт сорый.",
+			"accessMicAndCamera": "Микрофон һәм камера",
+			"accessMic": "Микрофон",
+			"accessCamera": "Камера",
+			"accessListenOnly": "Тыңлау гына",
+			"cancel": "Кире кагу",
+			"allowJoin": "Рөхсәт итү һәм кушылу",
+			"allowMic": "Микрофонга рөхсәт",
+			"allowCamera": "Камерага рөхсәт",
+			"allowScreen": "Экран уртаклашуга рөхсәт"
 		}
 	}
 }

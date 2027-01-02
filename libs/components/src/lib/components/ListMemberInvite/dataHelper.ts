@@ -13,12 +13,19 @@ export interface ProcessedUser {
 	type?: ChannelType;
 	dmId?: string;
 }
-export function processUserData(membersClan: UsersClanEntity[], dmGroupChatList: DirectEntity[], friends: FriendsEntity[]): ProcessedUser[] {
+const ACCEPTED_FRIEND_STATE = 0;
+
+export function processUserData(
+	membersClan: UsersClanEntity[],
+	dmGroupChatList: DirectEntity[],
+	friends: FriendsEntity[],
+	currentUserId?: string
+): ProcessedUser[] {
 	const existingUserMap = new Map<string, UsersClanEntity>();
 
 	membersClan.forEach((user) => {
 		const userId = user?.id;
-		if (!userId) return;
+		if (!userId || userId === currentUserId) return;
 
 		existingUserMap.set(userId, user);
 	});
@@ -26,7 +33,7 @@ export function processUserData(membersClan: UsersClanEntity[], dmGroupChatList:
 	const usersFromDmGroupChat: ProcessedUser[] = dmGroupChatList.reduce<ProcessedUser[]>((acc, chat) => {
 		if (chat.type === ChannelType.CHANNEL_TYPE_DM) {
 			const userId = chat.user_ids?.[0];
-			if (!userId) return acc;
+			if (!userId || userId === currentUserId) return acc;
 
 			const clanData = existingUserMap.get(userId);
 			existingUserMap.set(userId, chat);
@@ -60,6 +67,7 @@ export function processUserData(membersClan: UsersClanEntity[], dmGroupChatList:
 	}, []);
 
 	const usersFromAllClans = membersClan.reduce<ProcessedUser[]>((acc, user) => {
+		if (!user?.id || user.id === currentUserId) return acc;
 		const direct = existingUserMap.get(user.id);
 
 		if (!direct) {
@@ -79,7 +87,8 @@ export function processUserData(membersClan: UsersClanEntity[], dmGroupChatList:
 	const usersFromFriends: ProcessedUser[] = friends.reduce<ProcessedUser[]>((acc, friend) => {
 		const user = friend.user;
 
-		if (!user?.id || !user.username) return acc;
+		if (!user?.id || !user.username || user.id === currentUserId) return acc;
+		if (friend.state !== undefined && friend.state !== ACCEPTED_FRIEND_STATE) return acc;
 		const direct = existingUserMap.get(user.id);
 		if (!direct) {
 			const data: ProcessedUser = {

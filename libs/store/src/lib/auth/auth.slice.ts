@@ -4,14 +4,15 @@ import {
 	getSessionUserId,
 	grpcCodeFromEnvelopeStatus,
 	isDifferentSessionAccount,
+	noteServerIssuedToken,
 	publishSessionUpdate,
 	resolveSessionWsUrl,
 	subscribeSessionUpdate
 } from '@mezon/transport';
 import type { LoadingStatus } from '@mezon/utils';
-import { clearPendingUploads } from '@mezon/utils';
+import { clearCappKvStorage, clearPendingUploads } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
-import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createListenerMiddleware, createSelector, createSlice, isAnyOf } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 import type { ApiLinkAccountConfirmRequest, ApiSession } from 'mezon-js';
 import { toast } from 'react-toastify';
@@ -35,6 +36,7 @@ import type { StreamState, VIDEO_STREAM_FEATURE_KEY } from '../stream/videoStrea
 import { getVideoStreamState, videoStreamActions, watchStream } from '../stream/videoStream.slice';
 import { voiceActions } from '../voice/voice.slice';
 import { walletActions } from '../wallet/wallet.slice';
+import { setAuthPersistPaused } from './authPersistStorage';
 
 export const AUTH_FEATURE_KEY = 'auth';
 export const LOGOUT_REVOKE_TIMEOUT_MS = 3000;
@@ -88,6 +90,9 @@ async function persistSessionConnectAfterLogin(mezon: MezonContextValue, session
 	}
 	const wsUrl = resolveSessionWsUrl(session);
 	const merged: ApiSession = { ...session, ws_url: wsUrl };
+	if (typeof noteServerIssuedToken === 'function') {
+		noteServerIssuedToken(merged.token);
+	}
 	mezon.sessionRef.current = merged;
 
 	try {
@@ -334,6 +339,7 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
+		await clearCappKvStorage().catch(() => undefined);
 		const ownReminderKey = logoutUserId ? getPersonalRemindersStorageKey(logoutUserId) : null;
 		const otherReminderKeys = listPersonalRemindersStorageKeys().filter((key) => key !== ownReminderKey);
 		const restoreKey = [
@@ -347,6 +353,7 @@ export const logOut = createAsyncThunk(
 			'mezon-icon-motion',
 			'mezon:surface-material:v1',
 			'voice-call-pip-size',
+			'side-panel-widths',
 			...otherReminderKeys
 		];
 		if (sessionState) {
@@ -633,6 +640,23 @@ export const authSlice = createSlice({
 				state.isRegistering = 'error';
 				state.error = action.error.message;
 			});
+		builder.addMatcher(
+			(action): action is PayloadAction<ISession> => action.type === 'auth/ensureAdminSession/fulfilled',
+			(state: AuthState, action) => {
+				if (action.payload) {
+					state.session = action.payload;
+				}
+				state.isLogin = true;
+			}
+		);
+	}
+});
+
+export const authLogoutCleanupListenerMiddleware = createListenerMiddleware();
+authLogoutCleanupListenerMiddleware.startListening({
+	matcher: isAnyOf(authSlice.actions.setLogout, authSlice.actions.resetSession),
+	effect: async () => {
+		await clearCappKvStorage().catch(() => undefined);
 	}
 });
 
@@ -686,6 +710,7 @@ const reloadForCrossTabAccountChange = (store: any): boolean => {
 	} catch {
 		return false;
 	}
+	setAuthPersistPaused(true);
 	store.dispatch({ type: PAUSE });
 	return true;
 };
@@ -706,7 +731,17 @@ export const setupSessionSyncListener = (store: any) => {
 				}
 				store.dispatch(authActions.setSession(session as ISession));
 			} else {
-				store.dispatch(authActions.updateSession(session as ISession));
+				const existing = selectSession(store.getState());
+				if (
+					!existing ||
+					existing.token !== session.token ||
+					existing.refresh_token !== session.refresh_token ||
+					existing.session_id !== session.session_id ||
+					existing.api_url !== session.api_url ||
+					existing.ws_url !== session.ws_url
+				) {
+					store.dispatch(authActions.updateSession(session as ISession));
+				}
 			}
 		} else {
 			if (source === 'cross-tab' && currentSession && reloadForCrossTabAccountChange(store)) {

@@ -24,6 +24,7 @@
 		"personalizeDescription": "¡Personaliza stickers de voz para tu clan!",
 		"uploadSound": "Subir sticker de voz",
 		"soundEffectList": "Lista de Stickers de Voz",
+		"slotsAvailable": "{{left}} ESPACIOS DISPONIBLES DE STICKER DE VOZ",
 		"noSoundEffects": "Aún no hay stickers de voz. ¡Haz clic en \"Subir sticker de voz\" para añadir!"
 	},
 	"modal": {

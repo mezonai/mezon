@@ -418,6 +418,7 @@ describe('TalkToUsWidget', () => {
 		});
 		const wrapper = renderer.root.findByProps({ 'data-testid': 'talk-to-us-widget' });
 		expect(String(wrapper.props.className)).toContain('bottom-[84px]');
+		expect(wrapper.props['data-offset']).toBeUndefined();
 
 		const launcher = renderer.root.findByProps({ 'data-testid': 'talk-to-us-launcher' });
 		act(() => {

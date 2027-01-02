@@ -46,7 +46,10 @@ export function MediaImage({ src, alt = '', className = '', loading = 'lazy', im
 
 	if (!processedSrc || hasError) {
 		return (
-			<div className={`flex items-center justify-center dark:bg-skeleton-dark bg-skeleton-white ${className}`}>
+			<div
+				className={`flex items-center justify-center dark:bg-skeleton-dark bg-skeleton-white ${onClick ? 'cursor-pointer' : ''} ${className}`}
+				onClick={onClick}
+			>
 				<MezonIcon icon={MzIcons20.mzFileImage} className="text-contentTertiary opacity-40" />
 			</div>
 		);

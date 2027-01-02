@@ -11,7 +11,7 @@ jest.mock('react-router-dom', () => {
 	Object.assign(globalThis, { TextEncoder });
 	return jest.requireActual('react-router-dom');
 });
-jest.mock('@mezon/assets', () => ({ appDirectoryBanner: 'banner.svg', mezonLogoOnDark: 'logo.svg', mezonMarkOnDark: 'mark.svg' }), {
+jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'logo.svg', mezonMarkOnDark: 'mark.svg' }), {
 	virtual: true
 });
 jest.mock('@mezon/translations', () => ({}), { virtual: true });

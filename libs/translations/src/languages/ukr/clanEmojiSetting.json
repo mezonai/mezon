@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "СПИСОК EMOJI",
+		"slotsAvailable": "Залишилось {{left}} місць для емодзі",
 		"delete": "Видалити"
 	},
 	"image": "ЗОБРАЖЕННЯ",

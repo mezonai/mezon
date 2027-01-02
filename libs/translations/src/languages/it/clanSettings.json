@@ -66,15 +66,6 @@
 		"anoDesc": "Impedisci agli utenti di utilizzare la modalità anonima",
 		"privateWelcome": "Il canale di benvenuto è stato impostato come canale privato."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "App per il gaming",
-			"popularTrending": "App popolari e di tendenza",
-			"serverMiniGames": "Mini-giochi del server",
-			"rolePlayingFavorites": "Preferiti per il gioco di ruolo"
-		},
-		"inServers": "in {{count}} server"
-	},
 	"emoji": {
 		"uploadInstructions": "ISTRUZIONI PER IL CARICAMENTO",
 		"title": "Emoji",

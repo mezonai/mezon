@@ -13,9 +13,20 @@ type ModalFooterProfileProps = {
 	rootRef?: RefObject<HTMLElement>;
 	onCloseModal?: () => void;
 	modalControlRef?: RefObject<HTMLDivElement>;
+	onOpenHistory?: () => void;
 };
 
-const ModalFooterProfile = ({ userId, avatar, name, isDM, userStatusProfile, rootRef, onCloseModal, modalControlRef }: ModalFooterProfileProps) => {
+const ModalFooterProfile = ({
+	userId,
+	avatar,
+	name,
+	isDM,
+	userStatusProfile,
+	rootRef,
+	onCloseModal,
+	modalControlRef,
+	onOpenHistory
+}: ModalFooterProfileProps) => {
 	const modalRef = useRef<HTMLDivElement>(null);
 
 	const handleCloseModalFooterProfile = useCallback(() => {
@@ -83,6 +94,7 @@ const ModalFooterProfile = ({ userId, avatar, name, isDM, userStatusProfile, roo
 				isDM={isDM}
 				userStatusProfile={userStatusProfile}
 				modalControlRef={modalControlRef}
+				onOpenHistory={onOpenHistory}
 			/>
 		</div>
 	);

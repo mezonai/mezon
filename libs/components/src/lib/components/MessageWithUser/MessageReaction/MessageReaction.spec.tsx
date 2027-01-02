@@ -5,6 +5,7 @@ import { memo } from 'react';
 import MessageReaction from './MessageReaction';
 
 type TestRenderer = {
+	root: { findAll: (match: (node: { props: Record<string, unknown> }) => boolean) => unknown[] };
 	update: (element: ReactElement) => void;
 	unmount: () => void;
 };
@@ -17,12 +18,13 @@ const { act, create } = jest.requireActual<{
 let itemEmojiRenderCount = 0;
 let latestRenderedEmojis: Array<{ emojiId?: string; senders?: Array<{ sender_id?: string; count?: number }> }> = [];
 let mockStoreReactions: Array<{ emoji_id: string; emoji: string; sender_id: string; count: number }> = [];
+let mockIsQuickReactionEnabled = false;
 
 jest.mock(
 	'@mezon/core',
 	() => ({
 		useIdleRender: () => true,
-		useQuickReactionEmoji: () => null
+		useQuickReactionEmoji: () => ({ id: 'e-quick', shortname: ':heart:' })
 	}),
 	{ virtual: true }
 );
@@ -30,10 +32,12 @@ jest.mock(
 jest.mock(
 	'@mezon/store',
 	() => ({
+		quickReactionActions: { fetchQuickReactionSetting: jest.fn() },
 		selectBanMeInChannel: () => false,
 		selectEmojiSrcById: () => '',
-		selectIsQuickReactionEnabled: () => false,
+		selectIsQuickReactionEnabled: () => mockIsQuickReactionEnabled,
 		selectMessageByMessageId: () => ({ reactions: mockStoreReactions }),
+		useAppDispatch: () => jest.fn(),
 		useAppSelector: (selector: (state: unknown) => unknown) => selector({})
 	}),
 	{ virtual: true }
@@ -83,6 +87,7 @@ describe('MessageReaction memoization', () => {
 	} as IMessageWithUser;
 
 	beforeEach(() => {
+		mockIsQuickReactionEnabled = false;
 		itemEmojiRenderCount = 0;
 		latestRenderedEmojis = [];
 		mockStoreReactions = [
@@ -117,6 +122,28 @@ describe('MessageReaction memoization', () => {
 		expect(itemEmojiRenderCount).toBe(4);
 		expect(latestRenderedEmojis.slice(-2)[0].senders?.[0].count).toBe(3);
 
+		act(() => {
+			renderer.unmount();
+		});
+	});
+
+	it.each([
+		{ name: 'shows on the target message without reactions', enabled: true, target: true, reacted: [], shown: true },
+		{ name: 'shows next to other reactions', enabled: true, target: true, reacted: ['e-1'], shown: true },
+		{ name: 'hides once the message has the same reaction', enabled: true, target: true, reacted: ['e-1', 'e-quick'], shown: false },
+		{ name: 'hides on other messages', enabled: true, target: false, reacted: ['e-1'], shown: false },
+		{ name: 'hides when the setting is off', enabled: false, target: true, reacted: [], shown: false }
+	])('quick reaction $name', ({ enabled, target, reacted, shown }) => {
+		mockIsQuickReactionEnabled = enabled;
+		mockStoreReactions = reacted.map((id) => ({ emoji_id: id, emoji: id, sender_id: 'u-1', count: 1 }));
+		let renderer!: TestRenderer;
+		act(() => {
+			renderer = create(<MessageReaction message={baseMessage} isTopic={false} isQuickReactionTarget={target} />);
+		});
+		expect(renderer.root.findAll((node) => node.props.emojiId === 'e-quick' && node.props.openSettingOnLongPress === true)).toHaveLength(
+			shown ? 1 : 0
+		);
+		expect(itemEmojiRenderCount).toBe(reacted.length);
 		act(() => {
 			renderer.unmount();
 		});

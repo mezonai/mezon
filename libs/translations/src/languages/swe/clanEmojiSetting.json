@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "UTTRYCKSLISTA",
+		"slotsAvailable": "{{left}} LEDIGA PLATSER EMOJI",
 		"delete": "Ta bort"
 	},
 	"image": "BILD",

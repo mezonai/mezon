@@ -81,12 +81,12 @@ export const fileTypeImage = ['image/jpeg', 'image/png', 'image/gif', 'image/web
 
 export const isImageFileType = (filetype?: string): boolean => {
 	if (!filetype) return false;
-	return fileTypeImage.includes(filetype) || filetype.startsWith('image/') || filetype === 'sticker';
+	return filetype === 'image' || filetype.startsWith('image/') || filetype === 'sticker';
 };
 
 export const isVideoFileType = (filetype?: string): boolean => {
 	if (!filetype) return false;
-	return fileTypeVideo.includes(filetype) || filetype.startsWith('video/');
+	return filetype === 'video' || filetype.startsWith('video/');
 };
 
 export const isFileAttachment = (filetype?: string): boolean => {
@@ -121,10 +121,7 @@ export const EMOJI_GIVE_COFFEE = {
 };
 export const SYSTEM_NAME = 'System';
 export const SYSTEM_SENDER_ID = '0';
-export const HEIGHT_PANEL_PROFILE = 600;
 export const WIDTH_PANEL_PROFILE = 300;
-export const HEIGHT_PANEL_PROFILE_DM = 420;
-export const HEIGHT_PANEL_PROFILE_DM_PEER = 314;
 export const ACTIVITY_PANEL_HEIGHT = 73;
 export const WIDTH_CLAN_SIDE_BAR = 72;
 export const WIDTH_CHANNEL_LIST_BOX = 272;

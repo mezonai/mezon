@@ -316,31 +316,6 @@
 		"message": "Je stuurt berichten te snel!",
 		"button": "Ga naar ontspanningsmodus"
 	},
-	"appDirectory": {
-		"title": "App-bibliotheek",
-		"heading": "Pas je clan aan met apps",
-		"searchPlaceholder": "Zoek naar duizenden apps",
-		"enterToSearch": "'ENTER' om te zoeken",
-		"learnMore": "Meer informatie",
-		"viewApp": "App bekijken",
-		"categories": {
-			"all": "Alle",
-			"entertainment": "Entertainment",
-			"games": "Spellen",
-			"moderation": "Moderatie en hulpmiddelen",
-			"social": "Sociaal",
-			"utilities": "Hulpprogramma's"
-		},
-		"featured": {
-			"listenTogether": "Luister samen",
-			"rythm": "Rythm",
-			"description": "Luister muziek samen met je vrienden op Mezon waar je ook bent."
-		},
-		"footer": {
-			"title": "Nieuw bij apps?",
-			"description": "Bekijk de startgids om alles te weten te komen wat de apps kunnen doen!"
-		}
-	},
 	"login": {
 		"welcomeBack": "WELKOM TERUG",
 		"gladToMeetAgain": "Leuk je weer te zien!",

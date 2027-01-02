@@ -18,11 +18,21 @@ describe('urlSanitization', () => {
 	});
 
 	it('only allows QR images on known media and profile origins', () => {
-		for (const url of ['https://cdn.mezon.ai/a.png', 'https://profile.mezon.ai/avatar.jpg', 'https://cdn.komu.vn/a.png']) {
+		for (const url of [
+			'https://cdn.mezon.ai/a.png',
+			'https://profile.mezon.ai/avatar.jpg',
+			'https://profile.bwl.vn/avatar.jpg',
+			'https://profile-us.bwl.vn/avatar.jpg',
+			'https://cdn.komu.vn/a.png'
+		]) {
 			expect(safeQrAvatarUrl(url)).toBe(url);
 		}
 		for (const url of [
 			'https://profile.mezon.ai.external.test/a',
+			'https://profile.bwl.vn.external.test/a',
+			'https://user@profile.bwl.vn/a',
+			'https://profile-us.bwl.vn.external.test/a',
+			'https://user@profile-us.bwl.vn/a',
 			'https://user@cdn.mezon.ai/a',
 			'https://outside.test/a',
 			'data:image/png,b',

@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import CustomCookieConsent from '../../components/CustomCookieConsent';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
 import { DesktopDownloadDropdown } from './DesktopDownloadDropdown';
 import avatar1 from './avatars/1.svg';
@@ -97,27 +96,6 @@ function MezonPage() {
 		return false;
 	};
 
-	useEffect(() => {
-		const externalScript = document.createElement('script');
-		externalScript.async = true;
-		externalScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-9SD8R7Z8TJ';
-		document.body.appendChild(externalScript);
-
-		const inlineScript = document.createElement('script');
-		inlineScript.innerHTML = `
-			window.dataLayer = window.dataLayer || [];
-			function gtag(){dataLayer.push(arguments);}
-			gtag('js', new Date());
-			gtag('config', 'G-9SD8R7Z8TJ');
-		`;
-		document.body.appendChild(inlineScript);
-
-		return () => {
-			document.body.removeChild(externalScript);
-			document.body.removeChild(inlineScript);
-		};
-	}, []);
-
 	const your = t('sections.hero.title.your');
 	const live = t('sections.hero.title.live').trim();
 	const work = t('sections.hero.title.work').trim();
@@ -205,8 +183,6 @@ function MezonPage() {
 						<time>11:59</time>
 					</div>
 				</section>
-
-				<CustomCookieConsent />
 
 				<div className="mz-hp-greet" aria-hidden="true">
 					<span style={{ left: '7%', top: '20px' }}>

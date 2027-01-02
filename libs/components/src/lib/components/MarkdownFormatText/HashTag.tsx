@@ -5,23 +5,26 @@ import {
 	getStoreAsync,
 	listChannelsByUserActions,
 	putFetchedChannel,
+	selectChannelById,
 	selectChannelDetailById,
 	selectChannelFetchSuccessByClanId,
 	selectClanById,
 	selectClanExists,
 	selectClanView,
-	subscribeChannelDetail,
+	selectDirectById,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
 import { MezonIcon, MzIcons16 } from '@mezon/ui';
 import type { IChannel } from '@mezon/utils';
 import { isRealClanId } from '@mezon/utils';
-import { ChannelType } from 'mezon-js';
-import { memo, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { ChannelStreamMode, ChannelType } from 'mezon-js';
+import type { MouseEvent } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
 import { useSelector } from 'react-redux';
+import { useMessageContextMenu } from '../ContextMenu';
 import ModalUnknowChannel from './ModalUnknowChannel';
 type ChannelHashtagProps = {
 	channelHashtagId: string;
@@ -34,6 +37,9 @@ type ChannelHashtagProps = {
 	parentId?: string;
 	channelId?: string;
 	isLink?: boolean;
+	linkUrl?: string;
+	messageId?: string;
+	directType?: number;
 };
 
 const ChannelHashtag = ({
@@ -46,14 +52,33 @@ const ChannelHashtag = ({
 	channelPrivate,
 	channelId,
 	clanId,
-	isLink
+	isLink,
+	linkUrl,
+	messageId,
+	directType
 }: ChannelHashtagProps) => {
 	const dispatch = useAppDispatch();
+	const { t } = useTranslation('channelTopbar');
+	const { showMessageContextMenu } = useMessageContextMenu();
+	const jumpSearch = linkUrl ? `?${linkUrl.split('#')[0].split('?')[1] ?? ''}` : '';
+	const handleLinkContextMenu = useCallback(
+		(event: MouseEvent<HTMLElement>) => {
+			if (!linkUrl || !messageId) return;
+			event.preventDefault();
+			event.stopPropagation();
+			showMessageContextMenu(event, messageId, ChannelStreamMode.STREAM_MODE_CHANNEL, false, { linkContent: linkUrl, isLinkContent: true });
+		},
+		[linkUrl, messageId, showMessageContextMenu]
+	);
 	const isClanView = useSelector(selectClanView);
-	const { toChannelPage, navigate } = useAppNavigation();
+	const { toChannelPage, toDmGroupPage, navigate } = useAppNavigation();
+	const direct = useAppSelector((state) => (directType === undefined ? undefined : selectDirectById(state, channelHashtagId)));
 
-	const storedChannel = getTagById(channelHashtagId);
-	const clanExist = useAppSelector((state) => selectClanExists(state, clanId || storedChannel?.clan_id || ''));
+	const storedChannel = useAppSelector((state) => selectChannelById(state, channelHashtagId)) || undefined;
+	const channelDetail = useAppSelector((state) => selectChannelDetailById(state, channelHashtagId));
+	const knownClanId = storedChannel?.clan_id || channelDetail?.clan_id;
+	const channelClanId = isRealClanId(knownClanId) ? knownClanId : clanId || '';
+	const clanExist = useAppSelector((state) => selectClanExists(state, channelClanId));
 	const checkFetchChannel = useAppSelector((state) => selectChannelFetchSuccessByClanId(state, clanId || ''));
 	const metaVisible =
 		channelType === ChannelType.CHANNEL_TYPE_THREAD ? !!parentId && !!getTagById(parentId) && !channelPrivate : !checkFetchChannel;
@@ -72,9 +97,6 @@ const ChannelHashtag = ({
 				: undefined,
 		[metaVisible, channelHashtagId, channelLabel, channelType, channelPrivate, clanId, parentId, clanExist]
 	);
-	const subscribeDetail = useCallback((onChange: () => void) => subscribeChannelDetail(channelHashtagId, onChange), [channelHashtagId]);
-	const readDetail = useCallback(() => selectChannelDetailById(getStore().getState(), channelHashtagId), [channelHashtagId]);
-	const channelDetail = useSyncExternalStore(subscribeDetail, readDetail);
 	const channel = storedChannel || sentChannel || channelDetail;
 	const parentChannel = getTagById(parentId);
 	const threadNeedsDetail = channelType === ChannelType.CHANNEL_TYPE_THREAD && clanExist && !storedChannel && !metaVisible;
@@ -86,9 +108,13 @@ const ChannelHashtag = ({
 	const checkGetChannelData = checkFetchChannel && !channel;
 
 	const handleClick = useCallback(async () => {
+		if (!clanExist && (storedChannel || channelDetail)) {
+			if (isClanView) openUnknown();
+			return;
+		}
 		const store = await getStoreAsync();
 		if (clanId) {
-			const clan = selectClanById(clanId)(store.getState());
+			const clan = selectClanById(channelClanId)(store.getState());
 			if (!clan) {
 				openUnknown();
 				return;
@@ -106,40 +132,74 @@ const ChannelHashtag = ({
 				const detailClanId = isRealClanId(detail.clan_id) ? detail.clan_id : clanId;
 				const opened = putFetchedChannel(dispatch, detailClanId, detail);
 				dispatch(categoriesActions.setCtrlKFocusChannel({ id: opened.id, parentId: opened.parent_id ?? '' }));
-				navigate(toChannelPage(opened.id, detailClanId));
+				navigate(toChannelPage(opened.id, detailClanId) + jumpSearch);
 				return;
 			}
 			if (checkFetchChannel && !channel) {
 				openUnknown();
 				return;
 			}
-			if (!checkFetchChannel && channelHashtagId) {
+			if (!checkFetchChannel && !channel && channelHashtagId) {
 				const channelUrl = toChannelPage(channelHashtagId, clanId);
 				dispatch(categoriesActions.setCtrlKFocusChannel({ id: channelHashtagId, parentId: parentId ?? '' }));
-				navigate(channelUrl);
+				navigate(channelUrl + jumpSearch);
 			}
 		}
 
 		if (!channel && !parentId) return;
 
 		if (channel) {
-			const channelUrl = toChannelPage(channel?.id, channel?.clan_id ?? '');
+			const channelUrl = toChannelPage(channel?.id, channelClanId);
 			dispatch(categoriesActions.setCtrlKFocusChannel({ id: channel?.id, parentId: channel?.parent_id ?? '' }));
-			navigate(channelUrl);
+			navigate(channelUrl + jumpSearch);
 			return;
 		}
 		if (channelId && clanId && parentId) {
 			const channelUrl = toChannelPage(channelId, clanId);
 			dispatch(categoriesActions.setCtrlKFocusChannel({ id: channelId, parentId }));
-			navigate(channelUrl);
+			navigate(channelUrl + jumpSearch);
 		}
-	}, [channel, channelDetail, checkFetchChannel, channelHashtagId, dispatch, navigate, threadNeedsDetail, toChannelPage]);
+	}, [
+		channel,
+		channelClanId,
+		storedChannel,
+		clanExist,
+		isClanView,
+		channelDetail,
+		checkFetchChannel,
+		channelHashtagId,
+		clanId,
+		dispatch,
+		navigate,
+		threadNeedsDetail,
+		toChannelPage,
+		jumpSearch
+	]);
 
 	const tokenClickAble = () => {
 		if (!isJumMessageEnabled || isTokenClickAble) {
 			handleClick();
 		}
 	};
+
+	if (directType !== undefined) {
+		return (
+			<span
+				data-copy-text={linkUrl}
+				onClick={() => (!isJumMessageEnabled || isTokenClickAble) && navigate(toDmGroupPage(channelHashtagId, directType) + jumpSearch)}
+				onContextMenu={handleLinkContextMenu}
+				className={`no-underline font-medium rounded-sm inline whitespace-nowrap cursor-pointer bg-mention color-mention ${!isJumMessageEnabled ? 'hover-mention' : 'cursor-text'}`}
+			>
+				<MezonIcon
+					icon={directType === ChannelType.CHANNEL_TYPE_GROUP ? MzIcons16.mzFriends : MzIcons16.mzUser}
+					className="inline-block -mt-[0.2rem]"
+				/>
+				<span className="inline-block max-w-[15rem] truncate align-bottom">{direct?.channel_label || t('directMessage')}</span>
+				<MezonIcon icon={MzIcons16.mzChevronRight} className="inline-block -mt-[0.2rem] opacity-70" />
+				<MezonIcon icon={MzIcons16.mzChat} className="inline-block -mt-[0.2rem]" />
+			</span>
+		);
+	}
 
 	const isTextChannel = channel?.type === ChannelType.CHANNEL_TYPE_CHANNEL;
 	const isStreamingChannel = channel?.type === ChannelType.CHANNEL_TYPE_STREAMING;
@@ -155,7 +215,9 @@ const ChannelHashtag = ({
 		<span
 			data-entity-type="MessageEntityHashtag"
 			data-id={channel?.id || channelHashtagId}
+			data-copy-text={linkUrl}
 			onClick={tokenClickAble}
+			onContextMenu={handleLinkContextMenu}
 			className={`no-underline font-medium rounded-sm ${isStreamingChannel ? 'inline-flex items-center gap-0.5 align-baseline' : 'inline'} whitespace-nowrap cursor-pointer bg-mention color-mention ${!isJumMessageEnabled ? 'hover-mention' : 'cursor-text'}`}
 		>
 			{isVoiceChannel ? (
@@ -174,7 +236,7 @@ const ChannelHashtag = ({
 				) : !channel.channel_private || channel.channel_private === 0 ? (
 					<MezonIcon icon={MzIcons16.mzChannel} className={`inline-block -mt-[0.2rem]`} />
 				) : (
-					<MezonIcon icon={MzIcons16.mzChannelPrivate} className={`inline-block -mt-[0.2rem] text-[var(--mz-icon)]`} />
+					<MezonIcon icon={MzIcons16.mzChannelPrivate} className={`inline-block -mt-[0.2rem]`} />
 				)
 			) : isThreadChannel ? (
 				(channel && (!channel.channel_private || channel.channel_private === 0)) || parentId ? (
@@ -184,11 +246,22 @@ const ChannelHashtag = ({
 				)
 			) : null}
 			<span className="inline">{channel ? channel.channel_label : channelLabel || null}</span>
+			{jumpSearch && (
+				<>
+					<MezonIcon icon={MzIcons16.mzChevronRight} className="inline-block -mt-[0.2rem] opacity-70" />
+					<MezonIcon
+						icon={/[?&]messageId=/.test(jumpSearch) ? MzIcons16.mzChat : MzIcons16.mzTopic}
+						className="inline-block -mt-[0.2rem]"
+					/>
+				</>
+			)}
 		</span>
 	) : (
 		<PrivateChannel
 			onClick={handleClick}
+			onContextMenu={handleLinkContextMenu}
 			isLink={isLink}
+			linkUrl={linkUrl}
 			channelLabel={clanExist && metaVisible ? channelLabel : ''}
 			checkGetChannelData={checkGetChannelData}
 		/>
@@ -198,19 +271,25 @@ const ChannelHashtag = ({
 export default memo(ChannelHashtag);
 function PrivateChannel({
 	onClick,
+	onContextMenu,
 	isLink,
+	linkUrl,
 	channelLabel,
 	checkGetChannelData
 }: {
 	onClick: () => void;
+	onContextMenu: (event: MouseEvent<HTMLElement>) => void;
 	isLink?: boolean;
+	linkUrl?: string;
 	channelLabel?: string;
 	checkGetChannelData: boolean;
 }) {
 	const { t } = useTranslation('message');
 	return (
 		<span
+			data-copy-text={linkUrl}
 			onClick={onClick}
+			onContextMenu={onContextMenu}
 			className={`px-0.1 items-center rounded-sm inline-flex w-fit whitespace-nowrap color-mention bg-mention relative top-[3px] cursor-pointer`}
 		>
 			{channelLabel ? null : <MezonIcon icon={MzIcons16.mzLock} />}

@@ -316,31 +316,6 @@
 		"message": "Bạn đang gửi tin nhắn quá nhanh!",
 		"button": "Vào chế độ thư giãn"
 	},
-	"appDirectory": {
-		"title": "Thư viện ứng dụng",
-		"heading": "Tùy chỉnh clan của bạn với ứng dụng",
-		"searchPlaceholder": "Tìm kiếm hàng nghìn ứng dụng",
-		"enterToSearch": "'ENTER' để tìm kiếm",
-		"learnMore": "Tìm hiểu thêm",
-		"viewApp": "Xem ứng dụng",
-		"categories": {
-			"all": "Tất cả",
-			"entertainment": "Giải trí",
-			"games": "Trò chơi",
-			"moderation": "Quản lý và công cụ",
-			"social": "Xã hội",
-			"utilities": "Tiện ích"
-		},
-		"featured": {
-			"listenTogether": "Nghe cùng nhau",
-			"rythm": "Rythm",
-			"description": "Nghe nhạc cùng bạn bè của bạn ở bất cứ đâu trên Mezon."
-		},
-		"footer": {
-			"title": "Mới với ứng dụng?",
-			"description": "Xem hướng dẫn bắt đầu để làm quen với tất cả những điều tuyệt vời mà ứng dụng có thể làm!"
-		}
-	},
 	"login": {
 		"welcomeBack": "CHÀO MỪNG TRỞ LẠI",
 		"gladToMeetAgain": "Rất vui được gặp lại bạn!",

@@ -13,8 +13,7 @@ export const MessageAudioUI: React.FC<AudioMessageViewProps> = ({
 	onToggle,
 	onSeek,
 	onDownload,
-	posInPopUp = false,
-	quickReaction
+	posInPopUp = false
 }) => {
 	const { t } = useTranslation('media');
 	const timeRef = useRef<HTMLSpanElement>(null);
@@ -86,7 +85,6 @@ export const MessageAudioUI: React.FC<AudioMessageViewProps> = ({
 				<button type="button" onClick={onDownload} aria-label={`${t('audioPlayer.download')}: ${filename}`} title={t('audioPlayer.download')}>
 					<MezonIcon icon={MzIcons20.mzDownload} />
 				</button>
-				{quickReaction}
 			</div>
 		</>
 	);

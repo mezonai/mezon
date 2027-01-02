@@ -23,7 +23,8 @@ export const isValidUrl = (urlString: string) => {
 export enum ETypesCDN {
 	MEZON = 1,
 	CLOUDFLARE = 2,
-	US = 3
+	US = 3,
+	US_SEAWEEDFS = 4
 }
 
 export const getCdnFileUrl = (typeCdn: number | undefined, filename = '') => {
@@ -32,7 +33,9 @@ export const getCdnFileUrl = (typeCdn: number | undefined, filename = '') => {
 			? process.env.NX_MEZON_CDN_URL
 			: typeCdn === ETypesCDN.US
 				? process.env.NX_US_CDN_URL
-				: process.env.NX_CLOUDFLARE_CDN_URL;
+				: typeCdn === ETypesCDN.US_SEAWEEDFS
+					? process.env.NX_US_SEAWEEDFS_CDN_URL
+					: process.env.NX_CLOUDFLARE_CDN_URL;
 	if (!cdn || !isValidUrl(cdn)) throw new Error(`CDN URL is not configured for type ${typeCdn}`);
 	return `${cdn.replace(/\/+$/, '')}/${filename.replace(/^\/+/, '')}`;
 };
@@ -606,10 +609,9 @@ export async function uploadPublicFile(
 			height
 		});
 		await putFileToPresignedUrl(data, buf, size, options?.preserveContentType ? type : undefined);
-		const profileBase = options?.preserveContentType ? coverProfileReadBase(data.url) : process.env.NX_PROFILE_IMG_URL;
 		return {
 			filename: originalFilename,
-			url: `${profileBase}/${data.filename}`,
+			url: getProfileFileUrl(data.type_cdn, data.filename, data.url, options),
 			filetype: type,
 			size,
 			width,
@@ -621,9 +623,58 @@ export async function uploadPublicFile(
 	}
 }
 
+const US_SEAWEEDFS_UPLOAD_HOST = 'cdn-us-api.bwl.vn';
+const US_R2_UPLOAD_HOST_SUFFIX = '.us.r2.cloudflarestorage.com';
+
+function isUsSeaweedfsUploadHost(uploadUrl?: string): boolean {
+	try {
+		return new URL(uploadUrl || '').hostname.toLowerCase() === US_SEAWEEDFS_UPLOAD_HOST;
+	} catch {
+		return false;
+	}
+}
+
+function isUsR2UploadHost(uploadUrl?: string): boolean {
+	try {
+		return new URL(uploadUrl || '').hostname.toLowerCase().endsWith(US_R2_UPLOAD_HOST_SUFFIX);
+	} catch {
+		return false;
+	}
+}
+
+function resolveProfileReadBase(typeCdn: number | undefined, uploadUrl?: string, preserveContentType?: boolean): string | undefined {
+	if (typeCdn === ETypesCDN.US) {
+		return process.env.NX_US_PROFILE_IMG_URL?.replace(/\/+$/, '');
+	}
+	if (typeCdn === ETypesCDN.US_SEAWEEDFS) {
+		return process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL?.replace(/\/+$/, '');
+	}
+	if (isUsSeaweedfsUploadHost(uploadUrl)) {
+		const configured = process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL?.replace(/\/+$/, '');
+		return configured && isValidUrl(configured) ? configured : 'https://profile-us.bwl.vn';
+	}
+	if (isUsR2UploadHost(uploadUrl)) {
+		const configured = process.env.NX_US_PROFILE_IMG_URL?.replace(/\/+$/, '');
+		return configured && isValidUrl(configured) ? configured : 'https://profile.bwl.vn';
+	}
+	if (preserveContentType) {
+		return coverProfileReadBase(uploadUrl);
+	}
+	return process.env.NX_PROFILE_IMG_URL?.replace(/\/+$/, '');
+}
+
+export const getProfileFileUrl = (typeCdn: number | undefined, filename = '', uploadUrl?: string, options?: PublicUploadOptions) => {
+	const profileBase = resolveProfileReadBase(typeCdn, uploadUrl, options?.preserveContentType);
+	if (!profileBase || !isValidUrl(profileBase)) {
+		throw new Error(`Profile CDN URL is not configured for type ${typeCdn}`);
+	}
+	return `${profileBase.replace(/\/+$/, '')}/${filename.replace(/^\/+/, '')}`;
+};
+
 function coverProfileReadBase(uploadUrl?: string) {
 	try {
-		switch (new URL(uploadUrl || '').hostname) {
+		const hostname = new URL(uploadUrl || '').hostname.toLowerCase();
+		switch (hostname) {
 			case 'cdn-api.mezon.ai':
 				return 'https://profile.mezon.ai';
 			case 'cdn-api-dev.nccsoft.vn':

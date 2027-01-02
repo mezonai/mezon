@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useDebouncedCallback } from 'use-debounce';
-import { rankByMatch, searchNeedle } from '../PermissionsChannel/permissionMemberList';
+import { rankByMatch, searchNeedle, serverRowsFor } from '../PermissionsChannel/permissionMemberList';
 import { clanUserFromMentionUser, memberNames, useRemoteClanMembers } from '../useRemoteClanMembers';
 import ListMembers from './listMembers';
 import ListRole from './listRoles';
@@ -101,7 +101,7 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 	// The search the member list is filtered by, once typing pauses.
 	const [appliedNeedle, setAppliedNeedle] = useState('');
 	// The roster stops at the newest 1000 members: the server finds the rest, ranked with the local matches.
-	const { users: remoteUsers, profilesOf } = useRemoteClanMembers(valueSearch);
+	const { users: remoteUsers, profilesOf, saveSelectedUsers } = useRemoteClanMembers(valueSearch);
 	const memberRows = useMemo(() => {
 		const skipped = new Set(filterItem.listMembersNotInChannel.map((member) => member.id));
 		if (isPrivateChannel) {
@@ -132,6 +132,9 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 	};
 
 	const handleAddMember = async () => {
+		if (selectedUserIds.length > 0) {
+			saveSelectedUsers?.(selectedUserIds);
+		}
 		onClose();
 		if (isPrivateChannel) {
 			if (selectedUserIds.length > 0) {
@@ -166,34 +169,28 @@ export const AddMemRole: React.FC<AddMemRoleProps> = ({
 	const filterData = useCallback(
 		(input: string) => {
 			const inputData = input.trim().toLowerCase();
+			const memberNeedle = searchNeedle(input);
+			const eligible = listUserInvite.filter((member) => !selectedUserIds.includes(member?.id || ''));
+			const filteredMembers = memberNeedle
+				? serverRowsFor(
+						{
+							needle: '',
+							users: eligible.map((member) => ({
+								...member,
+								display_name: member.user?.display_name,
+								username: member.user?.username
+							}))
+						},
+						memberNeedle
+					)
+				: eligible;
 			if (inputData.startsWith('@')) {
-				const searchValue = inputData.substring(1);
-				const filteredMembers = listUserInvite.filter((member) => {
-					const user = member.user;
-					const clanName = member?.clan_nick?.toLowerCase();
-					const displayName = user?.display_name?.toLowerCase();
-					const username = user?.username?.toLowerCase();
-					return (
-						(clanName?.includes(searchValue) || displayName?.includes(searchValue) || username?.includes(searchValue)) &&
-						!selectedUserIds.includes(member?.id || '')
-					);
-				});
 				setFilterItem({
 					listMembersNotInChannel: filteredMembers,
 					listRolesNotAddChannel: []
 				});
 				return;
 			}
-			const filteredMembers = listUserInvite.filter((member) => {
-				const user = member.user;
-				const clanName = member?.clan_nick?.toLowerCase();
-				const displayName = user?.display_name?.toLowerCase();
-				const username = user?.username?.toLowerCase();
-				return (
-					(clanName?.includes(inputData) || displayName?.includes(inputData) || username?.includes(inputData)) &&
-					!selectedUserIds.includes(member?.id || '')
-				);
-			});
 			const filteredRoles = listRolesNotAddChannel.filter(
 				(item) =>
 					item?.title?.toLowerCase().trim().includes(inputData.toLowerCase().trim()) &&

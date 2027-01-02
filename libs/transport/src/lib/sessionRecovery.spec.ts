@@ -1,4 +1,12 @@
-import { getSessionUserId, isDifferentSessionAccount, isSameSessionAccount } from './sessionRecovery';
+import {
+	clearServerIssuedToken,
+	getSessionUserId,
+	isDifferentSessionAccount,
+	isSameSessionAccount,
+	isServerIssuedTokenFresh,
+	noteServerIssuedToken,
+	withSessionRecoveryLock
+} from './sessionRecovery';
 
 const token = (payload: string, signature = 'signature') => `header.${Buffer.from(payload).toString('base64url')}.${signature}`;
 
@@ -49,5 +57,69 @@ describe('session account identity', () => {
 		expect(isDifferentSessionAccount(userA, { ...userA, token: token('{"uid":"user-a","exp":2}') })).toBe(false);
 		expect(isDifferentSessionAccount(null, userB)).toBe(false);
 		expect(isDifferentSessionAccount({ token: 'legacy', refresh_token: 'legacy-r' }, { token: 'other', refresh_token: 'other-r' })).toBe(false);
+	});
+
+	it('falls back to sub claim or explicit session user_id when uid claim is absent', () => {
+		expect(getSessionUserId({ token: token('{"sub":"sub-user-1"}') })).toBe('sub-user-1');
+		expect(getSessionUserId({ token: token('{}'), user_id: 'explicit-user-1' })).toBe('explicit-user-1');
+		expect(
+			isSameSessionAccount(
+				{ token: 'rotated-opaque-access', refresh_token: 'rotated-opaque-refresh', user_id: 'explicit-user-1' },
+				{ token: 'old-opaque-access', refresh_token: 'old-opaque-refresh', user_id: 'explicit-user-1' }
+			)
+		).toBe(true);
+	});
+
+	it('serializes concurrent recovery callbacks via in-memory queue when navigator.locks is unavailable', async () => {
+		const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+		delete (globalThis as { navigator?: unknown }).navigator;
+		try {
+			const order: string[] = [];
+			let releaseFirst!: () => void;
+			const firstGate = new Promise<void>((resolve) => {
+				releaseFirst = resolve;
+			});
+
+			const p1 = withSessionRecoveryLock(async () => {
+				order.push('start-1');
+				await firstGate;
+				order.push('end-1');
+				return 1;
+			});
+			const p2 = withSessionRecoveryLock(async () => {
+				order.push('start-2');
+				order.push('end-2');
+				return 2;
+			});
+
+			await Promise.resolve();
+			expect(order).toEqual(['start-1']);
+			releaseFirst();
+			await expect(Promise.all([p1, p2])).resolves.toEqual([1, 2]);
+			expect(order).toEqual(['start-1', 'end-1', 'start-2', 'end-2']);
+		} finally {
+			if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+		}
+	});
+
+	it('shares server-issued token trust window across tabs through localStorage and clears it on rejection', () => {
+		const store = new Map<string, string>();
+		Object.defineProperty(globalThis, 'localStorage', {
+			value: {
+				getItem: (k: string) => store.get(k) ?? null,
+				setItem: (k: string, v: string) => store.set(k, v),
+				removeItem: (k: string) => store.delete(k)
+			},
+			configurable: true
+		});
+		try {
+			noteServerIssuedToken('jwt-abc', 1000);
+			expect(isServerIssuedTokenFresh('jwt-abc', 5000, 3500)).toBe(true);
+			expect(isServerIssuedTokenFresh('jwt-abc', 5000, 6500)).toBe(false);
+			clearServerIssuedToken('jwt-abc');
+			expect(isServerIssuedTokenFresh('jwt-abc', 5000, 2000)).toBe(false);
+		} finally {
+			delete (globalThis as { localStorage?: unknown }).localStorage;
+		}
 	});
 });

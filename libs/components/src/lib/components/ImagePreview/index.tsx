@@ -1,6 +1,12 @@
 import { useEscapeKeyClose, useOnClickOutside } from '@mezon/core';
 import { createImgproxyUrl } from '@mezon/utils';
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+
+export const IMAGE_PREVIEW_PROXY_OPTIONS = {
+	width: 0,
+	height: 0,
+	resizeType: 'force'
+};
 
 type ImagePreviewProps = {
 	imageUrl: string;
@@ -10,6 +16,7 @@ type ImagePreviewProps = {
 export const ImagePreview: React.FC<ImagePreviewProps> = ({ imageUrl, onClose }) => {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const imageRef = useRef<HTMLImageElement>(null);
+	const [refusedUrl, setRefusedUrl] = useState('');
 
 	useOnClickOutside(imageRef, onClose);
 
@@ -30,9 +37,10 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ imageUrl, onClose })
 		>
 			<img
 				ref={imageRef}
-				src={createImgproxyUrl(imageUrl, { width: 0, height: 0, resizeType: 'force' })}
+				src={refusedUrl === imageUrl ? imageUrl : createImgproxyUrl(imageUrl, IMAGE_PREVIEW_PROXY_OPTIONS)}
 				alt=""
 				className={'max-h-full w-auto max-w-full'}
+				onError={() => setRefusedUrl(imageUrl)}
 			/>
 		</div>
 	);

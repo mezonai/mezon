@@ -7,6 +7,7 @@ import {
 	isJwtExpired,
 	isRefreshRefused,
 	isSameSessionAccount,
+	noteServerIssuedToken,
 	persistSessionTokens,
 	readStoredSession,
 	resolveSessionWsUrl,
@@ -117,6 +118,9 @@ async function refreshSessionIfNeeded(
 		const { status, tokens } = await fetchSessionRefresh(apiUrl, cfg.serverKey, latestRefreshToken, Boolean(active.is_remember));
 		if (tokens) {
 			const nextSession: ApiSession = { ...active, ...tokens };
+			if (typeof noteServerIssuedToken === 'function') {
+				noteServerIssuedToken(tokens.token);
+			}
 			if (isSameSessionAccount(readStoredSession(), active)) {
 				persistSessionTokens(nextSession);
 			}
@@ -141,13 +145,15 @@ async function resolveHealthySession(session: ApiSession): Promise<{ session: Ap
 
 	const answeredWs = (payload.ws_url || '').trim();
 	const nextWsUrl = answeredWs && isAllowedWsUrl(answeredWs) ? answeredWs : session.ws_url;
+	const latestStored = readStoredSession();
+	const baseSession = isSameSessionAccount(latestStored, session) ? { ...session, ...latestStored } : session;
 	const nextSession: ApiSession = {
-		...session,
+		...baseSession,
 		ws_url: nextWsUrl,
-		api_url: (payload.api_url || '').trim() || session.api_url,
-		session_id: (payload.session_id || '').trim() || session.session_id
+		api_url: (payload.api_url || '').trim() || baseSession.api_url,
+		session_id: (payload.session_id || '').trim() || baseSession.session_id
 	};
-	if (isSameSessionAccount(readStoredSession(), session)) {
+	if (isSameSessionAccount(latestStored, session)) {
 		persistSessionTokens(nextSession);
 	}
 	return { session: nextSession, rejected: false };
@@ -365,25 +371,38 @@ export function useQuickChatSession({ enabled, isOpen, peerId }: UseQuickChatSes
 				}
 			}
 
-			const persistRefreshedSessionId = (nextSidRaw?: string) => {
+			const persistRefreshedSessionId = (nextSidRaw?: string, refreshedSession?: ApiSession) => {
 				const nextSid = nextSidRaw?.trim();
 				const baseSession = sessionRef.current || activeSession;
 				if (!nextSid || !baseSession || baseSession.session_id === nextSid) {
 					return;
 				}
-				const updated: ApiSession = { ...baseSession, session_id: nextSid };
+				const latestStored = readStoredSession();
+				const mergedBase = isSameSessionAccount(latestStored, baseSession) ? { ...baseSession, ...latestStored } : baseSession;
+				const candidateToken = refreshedSession?.token?.trim();
+				const adoptToken = Boolean(candidateToken && !isJwtExpired(candidateToken) && isJwtExpired(mergedBase.token || ''));
+				const incomingToken = adoptToken ? candidateToken : undefined;
+				const candidateRt = refreshedSession?.refresh_token?.trim();
+				const incomingRefreshToken =
+					candidateRt && (adoptToken || !mergedBase.refresh_token?.trim()) && !isJwtExpired(candidateRt) ? candidateRt : undefined;
+				const updated: ApiSession = {
+					...mergedBase,
+					...(incomingToken ? { token: incomingToken } : {}),
+					...(incomingRefreshToken ? { refresh_token: incomingRefreshToken } : {}),
+					session_id: nextSid
+				};
 				activeSession = updated;
 				if (sessionRef.current) {
 					sessionRef.current = updated;
 				}
-				if (isSameSessionAccount(readStoredSession(), baseSession)) {
+				if (isSameSessionAccount(latestStored, baseSession)) {
 					persistSessionTokens(updated);
 				}
 			};
 
 			client.onrefreshsession = (refreshed: ApiSession) => {
 				if (isStale()) return;
-				persistRefreshedSessionId(refreshed?.session_id);
+				persistRefreshedSessionId(refreshed?.session_id, refreshed);
 			};
 
 			const openSessionAndConversation = async (

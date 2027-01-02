@@ -29,7 +29,6 @@ export { default as PreClass } from './components/MarkdownFormatText/PreClass';
 export { default as StreamInfo } from './components/StreamInfo';
 
 export * from './components/AvatarImage/AvatarImage';
-export { default as AppDirectoryList } from './components/ClanSettings/AppDirectory/AppDirectoryList';
 export { default as ModalSaveChanges } from './components/ClanSettings/ClanSettingOverview/ModalSaveChanges';
 export { default as SettingOnBoarding } from './components/ClanSettings/SettingOnBoarding';
 export { default as CustomDropdown } from './components/CustomDropdown';
@@ -72,6 +71,7 @@ export { default as ModalUserProfile } from './components/ModalUserProfile';
 export { ModalErrorTypeUpload, ModalOverData } from './components/ModalValidateFile/ModalOverData';
 export { default as NavLinkComponent } from './components/NavLink';
 export { default as ModalNotificationSetting } from './components/NotificationSetting';
+export { PanelResizeHandle } from './components/PanelResizeHandle';
 export { ReplyMessageBox } from './components/ReplyMessageBox';
 export { default as SearchMessageChannelRender } from './components/SearchMessageChannel/SearchMessageChannelRender';
 export { default as SearchModal } from './components/SearchModal';

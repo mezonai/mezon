@@ -10,7 +10,7 @@ type GraphemeSegmenter = new (
 	options: { granularity: 'grapheme' }
 ) => { segment: (text: string) => Iterable<{ segment: string }> };
 
-const splitCharacters = (text: string): string[] => {
+export const splitCharacters = (text: string): string[] => {
 	const { Segmenter } = Intl as typeof Intl & { Segmenter?: GraphemeSegmenter };
 	if (!Segmenter) return Array.from(text);
 	return Array.from(new Segmenter(undefined, { granularity: 'grapheme' }).segment(text), ({ segment }) => segment);

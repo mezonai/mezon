@@ -15,6 +15,7 @@ import type { ProcessedUser } from './dataHelper';
 type ItemPorp = {
 	url: string;
 	inviteOgp?: SendInviteOgpPreview | null;
+	inviteQrBlob?: () => Promise<Blob | null>;
 	dmGroup?: DirectEntity;
 	user?: UsersClanEntity;
 	isSent?: boolean;
@@ -23,17 +24,31 @@ type ItemPorp = {
 	isExternalCalling?: boolean;
 };
 const ListMemberInviteItem = (props: ItemPorp) => {
-	const { dmGroup, isSent, url, inviteOgp, onSend, usersInviteExternal, isExternalCalling } = props;
+	const { dmGroup, isSent, url, inviteOgp, inviteQrBlob, onSend, usersInviteExternal, isExternalCalling } = props;
 	const { t } = useTranslation('inviteToChannel');
 	const [sending, setSending] = useState(false);
 	const [isInviteSent, setIsInviteSent] = useState(isSent);
-	const { sendInviteMessage } = useSendInviteMessage();
+	const { sendInviteMessage, sendInviteQrMessage } = useSendInviteMessage();
 	const { createDirectMessageWithUser } = useDirect();
 	const dispatch = useAppDispatch();
+	const hasInvitePayload = Boolean(url || inviteQrBlob);
+
+	const sendToChannel = async (channelId: string, channelMode: number) => {
+		if (inviteQrBlob) {
+			const blob = await inviteQrBlob();
+			if (!blob) {
+				throw new Error('Failed to generate QR image');
+			}
+			await sendInviteQrMessage(blob, channelId, channelMode, url);
+			return;
+		}
+		await sendInviteMessage(url, channelId, channelMode, undefined, inviteOgp);
+	};
+
 	const directMessageWithUser = async (userId: string, username?: string, displayName?: string, avatar?: string) => {
 		const response = await createDirectMessageWithUser(userId, displayName, username, avatar);
-		if (response?.channel_id && url) {
-			await sendInviteMessage(url, response.channel_id, ChannelStreamMode.STREAM_MODE_DM, undefined, inviteOgp);
+		if (response?.channel_id && hasInvitePayload) {
+			await sendToChannel(response.channel_id, ChannelStreamMode.STREAM_MODE_DM);
 		}
 		return response;
 	};
@@ -64,6 +79,16 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 						}
 					])
 				);
+				onSend(
+					dmGroup
+						? { ...dmGroup, channel_id: response.channel_id }
+						: {
+								id: userId,
+								channel_id: response.channel_id,
+								user_ids: [userId],
+								type: type ?? ChannelType.CHANNEL_TYPE_DM
+							}
+				);
 			}
 			return Boolean(response?.channel_id);
 		}
@@ -75,7 +100,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			if (type === ChannelType.CHANNEL_TYPE_GROUP) {
 				channelMode = ChannelStreamMode.STREAM_MODE_GROUP;
 			}
-			await sendInviteMessage(url, directParamId, channelMode, undefined, inviteOgp);
+			await sendToChannel(directParamId, channelMode);
 			onSend(getDirect);
 			return true;
 		}
@@ -83,7 +108,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 	};
 
 	const handleButtonClick = async (directParamId?: string, type?: number, userId?: string) => {
-		if (!url || sending || isInviteSent) return;
+		if (!hasInvitePayload || sending || isInviteSent) return;
 		setSending(true);
 		try {
 			if (await sendToRecipient(directParamId, type, userId)) {
@@ -109,7 +134,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			displayName={usersInviteExternal?.clan_nick}
 			username={usersInviteExternal?.username}
 			isInviteSent={isInviteSent}
-			isDisabled={!url || sending}
+			isDisabled={!hasInvitePayload || sending}
 			onHandle={() =>
 				handleButtonClick(
 					usersInviteExternal?.dmId || (usersInviteExternal?.type === ChannelType.CHANNEL_TYPE_GROUP ? usersInviteExternal.id : '0'),
@@ -127,7 +152,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			}
 			label={dmGroup.channel_label}
 			isInviteSent={isInviteSent}
-			isDisabled={!url || sending}
+			isDisabled={!hasInvitePayload || sending}
 			onHandle={() => handleButtonClick(dmGroup.channel_id || '0', dmGroup.type || 0, dmGroup.user_ids?.at(0))}
 			username={dmGroup.usernames?.toString()}
 		/>

@@ -28,6 +28,7 @@ import { MezonIcon, MzIcons16, MzIcons20, MzIcons24 } from '@mezon/ui';
 import {
 	GUEST_NAME,
 	OUTPUT_DEVICE_CHANGE_EVENT,
+	clearCappRemoteVideoState,
 	createImgproxyUrl,
 	ensureMediaPermission,
 	generateE2eId,
@@ -39,10 +40,12 @@ import {
 	getPreferredOutputDeviceId,
 	isPermissionRefusal,
 	parseOutputDeviceChangeEventDetail,
+	publishCappRemoteVideoState,
 	reportMediaAccessError,
 	setPreferredInputDeviceId,
 	setPreferredOutputDeviceId,
-	useMediaPermissions
+	useMediaPermissions,
+	type CappLiveRemoteVideoEntry
 } from '@mezon/utils';
 import {
 	useCallback,
@@ -2521,7 +2524,7 @@ export function MezonSfuVoiceRoom({
 					sessionToken = newToken;
 					signalingTokenRef.current = newToken;
 					tokenRejected = false;
-					dispatch(voiceActions.setToken(newToken));
+					dispatch(isExternalCalling ? voiceActions.setExternalToken(newToken) : voiceActions.setToken(newToken));
 					onReady();
 				})
 				.catch(() => {
@@ -2572,6 +2575,7 @@ export function MezonSfuVoiceRoom({
 					room: roomId,
 					token: sessionToken,
 					role: joinRole,
+					device_type: 'desktop',
 					screen_codec: SCREEN_CODEC.toLowerCase(),
 					media_pool_version: SFU_MEDIA_POOL_VERSION
 				};
@@ -2980,7 +2984,7 @@ export function MezonSfuVoiceRoom({
 					signalingTokenRef.current = nextToken;
 					tokenRejected = false;
 					reconnectAttempts = 0;
-					dispatch(voiceActions.setToken(nextToken));
+					dispatch(isExternalCalling ? voiceActions.setExternalToken(nextToken) : voiceActions.setToken(nextToken));
 					reconnect();
 				});
 		};
@@ -3501,6 +3505,52 @@ export function MezonSfuVoiceRoom({
 	}, [pushToTalkActive]);
 
 	const participants = useMemo(() => getRemoteParticipants(remoteMedia.values(), selfPeerId), [remoteMedia, selfPeerId]);
+
+	useEffect(() => {
+		if (isExternalCalling || isPrivateVoice) {
+			clearCappRemoteVideoState(roomId ?? undefined);
+			return;
+		}
+		const entries: CappLiveRemoteVideoEntry[] = [];
+		for (const participant of participants) {
+			const peerKey = participant.peerId || participant.userId || participant.id;
+			if (!peerKey) continue;
+			const displayName = participant.username || 'Participant';
+			if (participant.video || participant.cameraActive) {
+				const camEnabled = participant.cameraActive !== false && participant.video?.readyState === 'live' && !participant.video.muted;
+				entries.push({
+					peerKey,
+					displayName,
+					source: 'camera',
+					enabled: camEnabled,
+					muted: !camEnabled,
+					track: participant.video ?? null
+				});
+			}
+			if (isRemoteScreenSharing(participant) && participant.screen) {
+				entries.push({
+					peerKey,
+					displayName,
+					source: 'screen',
+					enabled: true,
+					muted: false,
+					track: participant.screen
+				});
+			}
+		}
+		publishCappRemoteVideoState({
+			callActive: connectionState === 'connected',
+			roomId: roomId ?? null,
+			clanId: activeClanId || null,
+			entries
+		});
+	}, [activeClanId, connectionState, isExternalCalling, isPrivateVoice, participants, roomId]);
+
+	useEffect(() => {
+		return () => {
+			clearCappRemoteVideoState(roomId ?? undefined);
+		};
+	}, [roomId]);
 	const unnamedParticipantIds = useMemo(
 		() => getUnnamedVoiceParticipantIds(participants, currentUserId, process.env.NX_VOICE_AGENT_ID),
 		[currentUserId, participants]

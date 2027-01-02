@@ -213,9 +213,9 @@
 		"undo": "Ongedaan maken",
 		"redo": "Opnieuw",
 		"clear": "Alle tekeningen wissen",
-		"textPlaceholder": "Typ een notitie, Enter om te plaatsen",
-		"commit": "Plaatsen (Enter)",
-		"cancel": "Annuleren (Esc)"
+		"textPlaceholder": "Typ een notitie, Esc of {{shortcut}} om te voltooien",
+		"commit": "Plaatsen (Esc, {{shortcut}})",
+		"cancel": "Annuleren"
 	},
 	"breakout": {
 		"title": "Subgroepen",
@@ -305,6 +305,41 @@
 		"reactionSound": {
 			"title": "Reactiegeluiden",
 			"description": "Geluiden van het soundboard afspelen."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Privé Capp-spraak",
+		"inRoom": "({{count}} in kamer)",
+		"camOn": "· Camera aan",
+		"screenOn": "· Scherm aan",
+		"mute": "Dempen",
+		"unmute": "Dempen opheffen",
+		"muteAriaLabel": "Privémicrofoon schakelen",
+		"leave": "Verlaten",
+		"leaveAriaLabel": "Privéspraak verlaten",
+		"toggleMicFailed": "Kan privémicrofoon niet schakelen",
+		"leaveFailed": "Kan privéspraak niet verlaten",
+		"consent": {
+			"joinTitle": "Deelnemen aan privé-spraakkamer?",
+			"micTitle": "Microfoon inschakelen?",
+			"cameraTitle": "Camera inschakelen?",
+			"screenTitle": "Scherm delen toestaan?",
+			"joinDescription": "{{appName}} vraagt toegang om deel te nemen aan privékamer {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} vraagt toegang om je microfoon in te schakelen in privékamer {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} vraagt toegang om je microfoon in te schakelen.",
+			"cameraDescription": "{{appName}} vraagt toegang om je camera in te schakelen in privékamer {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} vraagt toegang om je camera in te schakelen.",
+			"screenDescription": "{{appName}} vraagt toegang om je scherm te delen in privékamer {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} vraagt toegang om je scherm te delen.",
+			"accessMicAndCamera": "Microfoon en camera",
+			"accessMic": "Microfoon",
+			"accessCamera": "Camera",
+			"accessListenOnly": "Alleen luisteren",
+			"cancel": "Annuleren",
+			"allowJoin": "Toestaan en deelnemen",
+			"allowMic": "Microfoon toestaan",
+			"allowCamera": "Camera toestaan",
+			"allowScreen": "Scherm delen toestaan"
 		}
 	}
 }

@@ -66,15 +66,6 @@
 		"anoDesc": "Забараніць карыстальнікам выкарыстоўваць ананімны рэжым",
 		"privateWelcome": "Канал прывітання быў настроены як прыватны канал."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Гульнявыя дадаткі",
-			"popularTrending": "Папулярныя і трендавыя дадаткі",
-			"serverMiniGames": "Міні-гульні клана",
-			"rolePlayingFavorites": "Любімыя RPG"
-		},
-		"inServers": "у {{count}} кланах"
-	},
 	"emoji": {
 		"uploadInstructions": "ІНСТРУКЦЫІ ЗАГРУЗКІ",
 		"title": "Эмодзі",

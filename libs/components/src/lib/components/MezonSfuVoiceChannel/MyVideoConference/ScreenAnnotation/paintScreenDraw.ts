@@ -1,5 +1,5 @@
 import type { CanvasSize, MeasureText, NormalizedPoint, PenStroke, ScreenDrawState, TextAnnotation } from './screenDrawState';
-import { TEXT_HANDLE_SIZE, TEXT_LINE_HEIGHT, textFontPx } from './screenDrawState';
+import { TEXT_HANDLE_SIZE, TEXT_LINE_HEIGHT, textFontPx, textLines } from './screenDrawState';
 
 export interface ContentViewport {
 	offsetX: number;
@@ -10,7 +10,7 @@ export interface ContentViewport {
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-const ANNOTATION_FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const ANNOTATION_FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const SELECTION_COLOR = '#5865F2';
 const MIN_FRAME_SCALE = 0.25;
 const MAX_FRAME_SCALE = 8;
@@ -38,9 +38,10 @@ let measureContext: CanvasRenderingContext2D | null = null;
 export const measureTextWidth: MeasureText = (text) => {
 	if (!text.content) return 0;
 	measureContext ??= document.createElement('canvas').getContext('2d');
-	if (!measureContext) return 0;
-	measureContext.font = annotationFont(textFontPx(text.fontSize));
-	return measureContext.measureText(text.content).width;
+	const context = measureContext;
+	if (!context) return 0;
+	context.font = annotationFont(textFontPx(text.fontSize));
+	return Math.max(...textLines(text).map((line) => context.measureText(line).width));
 };
 
 const toPixels = (viewport: ContentViewport, point: NormalizedPoint): [number, number] => [
@@ -77,7 +78,8 @@ const paintText = (ctx: Context2D, viewport: ContentViewport, text: TextAnnotati
 	ctx.fillStyle = text.color;
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'middle';
-	ctx.fillText(text.content, x, y + (size * TEXT_LINE_HEIGHT) / 2);
+	const lineHeight = size * TEXT_LINE_HEIGHT;
+	textLines(text).forEach((line, index) => ctx.fillText(line, x, y + lineHeight * (index + 0.5)));
 };
 
 const paintSelection = (ctx: Context2D, state: ScreenDrawState, viewport: ContentViewport) => {

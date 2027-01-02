@@ -5,7 +5,8 @@ import { createTransform, persistReducer, persistStore } from 'redux-persist';
 import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
-import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { authLogoutCleanupListenerMiddleware, authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { createAuthPersistStorage, setAuthPersistPaused } from './auth/authPersistStorage';
 import { setupAuthStorageSync } from './auth/authStorageSync';
 import { categoriesReducer } from './categories/categories.slice';
 import { channelMembersReducer } from './channelmembers/channel.members';
@@ -84,6 +85,7 @@ import { PLAN_LIMIT_FEATURE_KEY, planLimitReducer } from './planLimit/planLimit.
 import { OVERRIDDEN_POLICIES_FEATURE_KEY, overriddenPoliciesReducer } from './policies/overriddenPolicies.slice';
 import { POLLS_FEATURE_KEY, pollsReducer } from './polls/polls.slice';
 import { QUICK_MENU_FEATURE_KEY, quickMenuReducer } from './quickMenu/quickMenu.slice';
+import { QUICK_REACTION_FEATURE_KEY, quickReactionReducer } from './quickReaction/quickReaction.slice';
 import { REPORT_MESSAGE_FEATURE_KEY, reportMessageReducer } from './reportMessage/reportMessage.slice';
 import { IsShowReducer, RolesClanReducer, roleIdReducer } from './roleclan/roleclan.slice';
 import { SEARCH_MESSAGES_FEATURE_KEY, searchMessageReducer } from './searchmessages/searchmessage.slice';
@@ -124,7 +126,7 @@ const persistedPollsReducer = persistReducer(
 const persistedReducer = persistReducer(
 	{
 		key: 'auth',
-		storage
+		storage: createAuthPersistStorage(storage)
 	},
 	authReducer
 );
@@ -147,14 +149,24 @@ const persistedAppReducer = persistReducer(
 			'isFromFcmMobile',
 			'hasInternetMobile',
 			'isShowChatStream',
-			'chatStreamWidth',
 			'isShowCanvas',
 			'isShowSettingFooter',
 			'isShowWelcomeMobile',
-			'isOpenRecommand'
+			'history',
+			'isOpenRecommand',
+			'quickReactionEmoji',
+			'isQuickReactionEnabled'
 		]
 	},
 	appReducer
+);
+
+const persistedQuickReactionReducer = persistReducer(
+	{
+		key: QUICK_REACTION_FEATURE_KEY,
+		storage
+	},
+	quickReactionReducer
 );
 
 const persistedEmojiSuggestionReducer = persistReducer(
@@ -449,6 +461,7 @@ const reducer = {
 	[COMPOSE_FEATURE_KEY]: persistedCompose,
 	groupCall: groupCallReducer,
 	[QUICK_MENU_FEATURE_KEY]: quickMenuReducer,
+	[QUICK_REACTION_FEATURE_KEY]: persistedQuickReactionReducer,
 	[COMUNITY_FEATURE_KEY]: persistedComunityReducer,
 	[TRANSACTION_HISTORY_FEATURE_KEY]: transactionHistoryReducer,
 	[WALLET_FEATURE_KEY]: persistedWalletStore,
@@ -476,6 +489,7 @@ const _storeReadyPromise: Promise<typeof storeInstance> = new Promise((resolve) 
 
 // Singleton guards — prevent duplicate listener registration on HMR / repeated initStore calls.
 let _storageListenerActive = false;
+let _sessionSyncCleanup: (() => void) | null = null;
 let _friendSyncCleanup: (() => void) | null = null;
 
 export type RootState = ReturnType<typeof storeInstance.getState>;
@@ -513,7 +527,8 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 			const withListeners = base.prepend(
 				errorListenerMiddleware.middleware,
 				toastListenerMiddleware.middleware,
-				walletVaultListenerMiddleware.middleware
+				walletVaultListenerMiddleware.middleware,
+				authLogoutCleanupListenerMiddleware.middleware
 			);
 
 			if (isDev) {
@@ -533,6 +548,7 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 	});
 
 	captureAndScrubLegacyWalletStorage();
+	setAuthPersistPaused(false);
 
 	const persistor = persistStore(store);
 
@@ -541,7 +557,8 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 		_storageListenerActive = true;
 	}
 
-	setupSessionSyncListener(store);
+	_sessionSyncCleanup?.();
+	_sessionSyncCleanup = setupSessionSyncListener(store);
 
 	if (!_friendSyncCleanup) {
 		_friendSyncCleanup = initFriendRelationCrossTabSync(store.dispatch);

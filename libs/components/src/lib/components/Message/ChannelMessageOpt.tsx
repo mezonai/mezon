@@ -1,4 +1,14 @@
-import { useAuth, useChatReaction, useDirect, useEmojiConverted, useGifs, usePermissionChecker, useSendInviteMessage, useTopics } from '@mezon/core';
+import {
+	useAuth,
+	useChatReaction,
+	useDirect,
+	useEmojiConverted,
+	useGifs,
+	usePermissionChecker,
+	useQuickReactionEmoji,
+	useSendInviteMessage,
+	useTopics
+} from '@mezon/core';
 import {
 	getStore,
 	gifsStickerEmojiActions,
@@ -14,6 +24,7 @@ import {
 	selectCurrentClanId,
 	selectCurrentTopicId,
 	selectIsMessageChannelIdMatched,
+	selectIsQuickReactionEnabled,
 	selectMessageByMessageId,
 	threadsActions,
 	topicsActions,
@@ -45,6 +56,7 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import ReactionPart from '../ContextMenu/ReactionPart';
+import { QuickReaction } from '../MessageWithUser/MessageReaction/MessageReaction';
 
 type ChannelMessageOptProps = {
 	message: IMessageWithUser;
@@ -108,42 +120,46 @@ const ChannelMessageOpt = ({
 	}
 	return (
 		<div
-			className={`mz-glass-hover-bar mz-glass-surface mz-glass-pill chooseForText z-[1] absolute min-h-[34px] p-0.5 bg-theme-contexify rounded-lg block ${!isCombine ? (message?.references ? '-top-8' : 'top-0') : '-top-8'} ${isDifferentDay ? '-top-12 mt-1' : ''} right-6 w-fit`}
-			data-e2e={generateE2eId('chat.hover_message_actions')}
+			className={`z-40 absolute bottom-0 pointer-events-none ${!isCombine ? (message?.references ? '-top-8' : 'top-0') : '-top-8'} ${isDifferentDay ? '-top-12 mt-1' : ''} right-6`}
 		>
-			<div className="flex justify-between bg-theme-contexify rounded select-none">
-				<div className="w-fit h-full flex items-center justify-between" ref={refOpt}>
-					<RecentEmoji message={message} isTopic={isTopic} />
-					{items
-						.filter((item) => {
-							if (currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && item.id === EMessageOpt.THREAD) {
-								return false;
-							}
-							if (message?.content?.tp && item.id === 'edit') {
-								return false;
-							}
-							if (
-								message?.code === TypeMessage.Poll &&
-								(item.id === 'edit' || item.id === EMessageOpt.THREAD || item.id === EMessageOpt.TOPIC)
-							) {
-								return false;
-							}
-							return true;
-						})
-						.map((item, index) => (
-							<button
-								title={item.label}
-								key={index}
-								onClick={(e) => (item?.handleItemClick ? item?.handleItemClick(e) : undefined)}
-								className={clx(
-									'h-full p-1 rounded-lg cursor-pointer popup-btn text-theme-primary text-theme-primary-hover bg-item-hover group/mzi',
-									item.classNames
-								)}
-								data-e2e={generateE2eId('chat.hover_message_actions.button.base')}
-							>
-								{item.icon}
-							</button>
-						))}
+			<div
+				className="mz-glass-hover-bar mz-glass-surface mz-glass-pill chooseForText sticky top-[var(--mz-messages-top,4px)] pointer-events-auto min-h-[34px] p-0.5 bg-theme-contexify rounded-lg w-fit"
+				data-e2e={generateE2eId('chat.hover_message_actions')}
+			>
+				<div className="flex justify-between bg-theme-contexify rounded select-none">
+					<div className="w-fit h-full flex items-center justify-between" ref={refOpt}>
+						<RecentEmoji message={message} isTopic={isTopic} />
+						{items
+							.filter((item) => {
+								if (currentChannelType === ChannelType.CHANNEL_TYPE_STREAMING && item.id === EMessageOpt.THREAD) {
+									return false;
+								}
+								if (message?.content?.tp && item.id === 'edit') {
+									return false;
+								}
+								if (
+									message?.code === TypeMessage.Poll &&
+									(item.id === 'edit' || item.id === EMessageOpt.THREAD || item.id === EMessageOpt.TOPIC)
+								) {
+									return false;
+								}
+								return true;
+							})
+							.map((item, index) => (
+								<button
+									title={item.label}
+									key={index}
+									onClick={(e) => (item?.handleItemClick ? item?.handleItemClick(e) : undefined)}
+									className={clx(
+										'h-full p-1 rounded-lg cursor-pointer popup-btn text-theme-primary text-theme-primary-hover bg-item-hover group/mzi',
+										item.classNames
+									)}
+									data-e2e={generateE2eId('chat.hover_message_actions.button.base')}
+								>
+									{item.icon}
+								</button>
+							))}
+					</div>
 				</div>
 			</div>
 		</div>
@@ -200,15 +216,20 @@ interface RecentEmojiProps {
 
 const RecentEmoji: React.FC<RecentEmojiProps> = ({ message, isTopic }) => {
 	const emojiConverted = useEmojiConverted();
-	const firstThreeElements = useMemo(() => {
-		return emojiConverted.slice(0, 3);
-	}, [emojiConverted]);
+	const quickReaction = useQuickReactionEmoji();
+	const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
+	const quickReactionId = isQuickReactionEnabled ? quickReaction?.id : undefined;
+	const recentEmojis = useMemo(
+		() => emojiConverted.filter((emoji) => emoji.id !== quickReactionId).slice(0, quickReactionId ? 2 : 3),
+		[emojiConverted, quickReactionId]
+	);
 
 	return (
-		<div className="flex items-center">
-			<ReactionPart emojiList={firstThreeElements} messageId={message.id} isOption={true} message={message} isTopic={isTopic} />
-			{firstThreeElements.length > 0 && (
-				<span className="opacity-50 px-1 ml-2 border-l dark:border-borderDividerLight border-borderDivider h-6 inline-flex "></span>
+		<div className="flex items-center gap-x-1">
+			<QuickReaction message={message} isTopic={isTopic} />
+			<ReactionPart emojiList={recentEmojis} messageId={message.id} isOption={true} message={message} isTopic={isTopic} />
+			{(!!quickReactionId || recentEmojis.length > 0) && (
+				<span className="opacity-50 px-1 ml-1 border-l dark:border-borderDividerLight border-borderDivider h-6 inline-flex "></span>
 			)}
 		</div>
 	);

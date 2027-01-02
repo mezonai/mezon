@@ -316,31 +316,6 @@
 		"message": "メッセージを速すぎて送信しています!",
 		"button": "リラックスモードに入る"
 	},
-	"appDirectory": {
-		"title": "アプリライブラリ",
-		"heading": "アプリでクランをカスタマイズ",
-		"searchPlaceholder": "何千ものアプリを検索",
-		"enterToSearch": "検索するには'ENTER'",
-		"learnMore": "詳しく学ぶ",
-		"viewApp": "アプリを表示",
-		"categories": {
-			"all": "すべて",
-			"entertainment": "エンターテインメント",
-			"games": "ゲーム",
-			"moderation": "モデレーションとツール",
-			"social": "ソーシャル",
-			"utilities": "ユーティリティ"
-		},
-		"featured": {
-			"listenTogether": "一緒に聴く",
-			"rythm": "リズム",
-			"description": "Mezonのどこでも友達と一緒に音楽を聴きましょう。"
-		},
-		"footer": {
-			"title": "アプリ初心者ですか?",
-			"description": "アプリが何ができるかを知るために始め方のガイドをご覧ください!"
-		}
-	},
 	"login": {
 		"welcomeBack": "おかえりなさい",
 		"gladToMeetAgain": "お会いできて嬉しいです!",

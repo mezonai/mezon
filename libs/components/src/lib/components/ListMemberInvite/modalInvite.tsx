@@ -2,23 +2,18 @@
 import type { SendInviteOgpPreview } from '@mezon/core';
 import { useInvite } from '@mezon/core';
 import type { InvitePeopleTarget } from '@mezon/store';
-import {
-	getStore,
-	referencesActions,
-	selectClanRosterCapped,
-	selectCurrentClan,
-	selectCurrentClanId,
-	selectMembersClanCount,
-	useAppDispatch
-} from '@mezon/store';
+import { getStore, referencesActions, selectCurrentClan, selectCurrentClanId, selectMembersClanCount, useAppDispatch } from '@mezon/store';
 import { Button } from '@mezon/ui';
-import { generateE2eId, safeShareUrl } from '@mezon/utils';
+import { generateE2eId, loadPngBlob, safeShareUrl, toQrUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import ListMemberInvite from '.';
 import ModalLayout from '../Modal';
+import { buildDottedQrDataUrl } from '../SettingAccount/DottedQrCode';
 import { ShareQrModal, formatInviteExpiryTime } from '../SettingAccount/ShareQrModal';
+
+const MEET_INVITE_QR_SIZE = 512;
 
 export type ModalParam = {
 	onClose: () => void;
@@ -27,6 +22,7 @@ export type ModalParam = {
 	setShowClanListMenuContext?: () => void;
 	isInviteExternalCalling?: boolean;
 	privateRoomLink?: string;
+	sendInviteAsQr?: boolean;
 	privateChannelTarget?: InvitePeopleTarget;
 	preparedInvite?: InviteLoadState;
 };
@@ -100,7 +96,7 @@ export function useInviteLink(privateChannelTarget?: InvitePeopleTarget, skipFet
 					url: canonicalUrl || shareUrl,
 					image: currentClan?.logo || '',
 					banner: currentClan?.banner || '',
-					member_count: (selectClanRosterCapped(state, currentClanId) && currentClan?.total_members) || selectMembersClanCount(state),
+					member_count: selectMembersClanCount(state),
 					clan_id: currentClanId,
 					is_community: currentClan?.is_community,
 					type: 'invite',
@@ -156,7 +152,15 @@ const ModalInvite = (props: ModalParam) => {
 	const [modalQR, setModalQR] = useState(false);
 	const [isCopied, setIsCopied] = useState(false);
 	const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const { onClose, setShowClanListMenuContext, isInviteExternalCalling = false, privateChannelTarget, preparedInvite } = props;
+	const qrBlobCacheRef = useRef<{ url: string; promise: Promise<Blob | null> } | null>(null);
+	const {
+		onClose,
+		setShowClanListMenuContext,
+		isInviteExternalCalling = false,
+		sendInviteAsQr = false,
+		privateChannelTarget,
+		preparedInvite
+	} = props;
 	const clan = useSelector(selectCurrentClan);
 	const currentClanId = useSelector(selectCurrentClanId);
 	const membersCount = useSelector(selectMembersClanCount);
@@ -230,6 +234,28 @@ const ModalInvite = (props: ModalParam) => {
 		setModalQR(false);
 	}, []);
 
+	const getInviteQrBlob = useCallback((): Promise<Blob | null> => {
+		if (!displayUrl) return Promise.resolve(null);
+		if (qrBlobCacheRef.current?.url === displayUrl) {
+			return qrBlobCacheRef.current.promise;
+		}
+		const dataUrl = buildDottedQrDataUrl(toQrUrl(displayUrl), {
+			size: MEET_INVITE_QR_SIZE,
+			margin: 4,
+			level: 'M'
+		});
+		const promise = loadPngBlob(dataUrl)
+			.catch(() => null)
+			.then((blob) => {
+				if (!blob && qrBlobCacheRef.current?.promise === promise) {
+					qrBlobCacheRef.current = null;
+				}
+				return blob;
+			});
+		qrBlobCacheRef.current = { url: displayUrl, promise };
+		return promise;
+	}, [displayUrl]);
+
 	if (!isInviteExternalCalling && modalQR && urlInvite) {
 		return (
 			<ShareQrModal
@@ -238,7 +264,7 @@ const ModalInvite = (props: ModalParam) => {
 				value={urlInvite}
 				displayName={clan?.clan_name || 'Clan'}
 				avatarUrl={clan?.logo || ''}
-				memberCount={clan?.total_members || membersCount || (clan as { member_count?: number })?.member_count || 0}
+				memberCount={membersCount}
 				expiryTimeSeconds={inviteExpiryTimeSeconds}
 			/>
 		);
@@ -268,6 +294,7 @@ const ModalInvite = (props: ModalParam) => {
 						includeClanMembers={isPrivateChannelInvite}
 						url={displayUrl}
 						inviteOgp={isInviteExternalCalling ? null : (activeInvite?.previewData ?? null)}
+						inviteQrBlob={sendInviteAsQr ? getInviteQrBlob : undefined}
 					/>
 					<div className="relative w-full">
 						<p className="pt-4 pb-1 text-[12px] mb-12px cursor-default uppercase font-semibold text-theme-primary-active">

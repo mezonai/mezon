@@ -26,7 +26,6 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 jest.mock('react-modal-hook', () => ({ useModal: () => [mockOpenBenefits, jest.fn()] }));
 jest.mock('../../../components', () => ({ ButtonCopy: () => null }));
 jest.mock('../../BenefitModal', () => () => null);
-jest.mock('../../TransactionHistory', () => () => null);
 jest.mock('./ItemStatus', () => () => null);
 jest.mock('./ItemStatusUpdate', () => () => null);
 

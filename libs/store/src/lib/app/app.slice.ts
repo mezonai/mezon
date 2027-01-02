@@ -139,7 +139,6 @@ export interface AppState {
 	isShowMemberList: boolean;
 	isShowChatStream: boolean;
 	isShowChatVoice: boolean;
-	chatStreamWidth: number;
 	isShowCanvas: boolean;
 	isShowMemberListDM: boolean;
 	isUseProfileDM: boolean;
@@ -159,8 +158,6 @@ export interface AppState {
 	isTimelineViewMode: boolean;
 	isMediaChannelViewMode: boolean;
 	isQuickReply: boolean;
-	quickReactionEmoji: { id: string; shortname: string } | null;
-	isQuickReactionEnabled: boolean;
 	voiceUserVolumes: Record<string, number>;
 	voiceCallPipAutoOpen: VoiceCallPipAutoOpen;
 	voiceCallEffects: VoiceCallEffects;
@@ -197,7 +194,6 @@ export const initialAppState: AppState = {
 	isShowMemberList: true,
 	isShowChatStream: false,
 	isShowChatVoice: false,
-	chatStreamWidth: 0,
 	isShowCanvas: true,
 	isShowMemberListDM: true,
 	isUseProfileDM: true,
@@ -217,8 +213,6 @@ export const initialAppState: AppState = {
 	isTimelineViewMode: false,
 	isMediaChannelViewMode: false,
 	isQuickReply: false,
-	quickReactionEmoji: null,
-	isQuickReactionEnabled: true,
 	voiceUserVolumes: {},
 	voiceCallPipAutoOpen: 'never',
 	voiceCallEffects: DEFAULT_VOICE_CALL_EFFECTS,
@@ -433,9 +427,6 @@ export const appSlice = createSlice({
 		setIsShowChatVoice: (state, action) => {
 			state.isShowChatVoice = action.payload;
 		},
-		setChatStreamWidth: (state, action) => {
-			state.chatStreamWidth = action.payload;
-		},
 		setIsShowCanvas: (state, action) => {
 			state.isShowCanvas = action.payload;
 		},
@@ -526,12 +517,6 @@ export const appSlice = createSlice({
 		toggleIsQuickReply: (state) => {
 			state.isQuickReply = !state.isQuickReply;
 		},
-		setQuickReactionEmoji: (state, action: PayloadAction<{ id: string; shortname: string }>) => {
-			state.quickReactionEmoji = action.payload;
-		},
-		toggleIsQuickReactionEnabled: (state) => {
-			state.isQuickReactionEnabled = !(state.isQuickReactionEnabled ?? true);
-		},
 		setVoiceUserVolume: (state, action: PayloadAction<{ userId: string; percent: number }>) => {
 			const { userId } = action.payload;
 			if (!userId) return;
@@ -577,8 +562,6 @@ export const selectIsShowMemberList = createSelector(getAppState, (state: AppSta
 export const selectIsShowChatStream = createSelector(getAppState, (state: AppState) => state.isShowChatStream);
 export const selectIsShowChatVoice = createSelector(getAppState, (state: AppState) => state.isShowChatVoice);
 
-export const selectChatStreamWidth = createSelector(getAppState, (state: AppState) => state.chatStreamWidth);
-
 export const selectIsShowCanvas = createSelector(getAppState, (state: AppState) => state.isShowCanvas);
 
 export const selectInitialPath = createCachedSelector(getAppState, (state: AppState) => state.initialPath);
@@ -612,8 +595,6 @@ export const selectTimelineViewMode = createSelector(getAppState, (state: AppSta
 export const selectMediaChannelViewMode = createSelector(getAppState, (state: AppState) => state.isMediaChannelViewMode);
 
 export const selectIsQuickReply = createSelector(getAppState, (state: AppState) => state.isQuickReply);
-export const selectQuickReactionEmoji = createSelector(getAppState, (state: AppState) => state.quickReactionEmoji);
-export const selectIsQuickReactionEnabled = createSelector(getAppState, (state: AppState) => state.isQuickReactionEnabled ?? true);
 
 const EMPTY: Record<string, number> = Object.freeze({});
 

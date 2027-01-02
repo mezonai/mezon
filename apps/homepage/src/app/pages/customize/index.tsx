@@ -2,6 +2,7 @@
 
 import { MezonIcon, MzIcons20 } from '@mezon/ui';
 import { useEffect, useState } from 'react';
+import customeImg from '../../assets/custome.webp';
 import { useDesktopDownload } from '../../hooks/useDesktopDownload';
 import SubpageNavigation from '../mezonpage/SubpageNavigation';
 import Footer from '../mezonpage/footer';
@@ -16,25 +17,25 @@ const CustomizePage = () => {
 			id: 0,
 			title: 'Custom Themes',
 			description: 'Choose from light, dark, or create your own custom theme to match your personal style.',
-			image: '/custome.webp'
+			image: customeImg
 		},
 		{
 			id: 1,
 			title: 'Server Branding',
 			description: 'Add your logo, banner, and custom colors to your server to reflect your brand identity.',
-			image: '/custome.webp'
+			image: customeImg
 		},
 		{
 			id: 2,
 			title: 'Custom Emojis',
 			description: 'Upload and use your own custom emojis and stickers to express yourself in unique ways.',
-			image: '/custome.webp'
+			image: customeImg
 		},
 		{
 			id: 3,
 			title: 'Layout Customization',
 			description: 'Rearrange and customize the layout of your workspace to fit your workflow and preferences perfectly.',
-			image: '/custome.webp'
+			image: customeImg
 		}
 	];
 
@@ -68,7 +69,7 @@ const CustomizePage = () => {
 						</div>
 
 						<div className="flex justify-center lg:justify-end">
-							<img src="/custome.webp" alt="Customize" className="w-full max-w-[500px] h-auto object-contain drop-shadow-2xl" />
+							<img src={customeImg} alt="Customize" className="w-full max-w-[500px] h-auto object-contain drop-shadow-2xl" />
 						</div>
 					</div>
 				</div>

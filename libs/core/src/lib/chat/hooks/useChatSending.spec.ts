@@ -64,6 +64,7 @@ jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/types/messageLine'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/clanChannel'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/calendarIntent'),
+	...jest.requireActual('../../../../../utils/src/lib/utils/bankTransfer'),
 	getMessageCreateTimeSeconds: (msg?: { create_time_seconds?: number }) => msg?.create_time_seconds ?? mockDefaultCreateTimeSeconds,
 	hasImageQrFlag: () => false,
 	withCreateTimeSecondsInUpdateContent: (c: unknown) => c,
@@ -134,6 +135,45 @@ describe('useChatSending calendar intent integration', () => {
 		const buzzAction = mockDispatch.mock.calls[2][0] as unknown as { payload: { code?: number; content: { cal?: unknown } } };
 		expect(buzzAction.payload.code).toBe(TypeMessage.MessageBuzz);
 		expect(buzzAction.payload.content.cal).toBeUndefined();
+
+		unmount();
+	});
+
+	it('keeps a message that carries a bank account out of calendar detection on send and edit', async () => {
+		const { hook, unmount } = renderUseChatSending();
+		const text = 'Mai 9h họp nhé, ck vcb stk 1028984042';
+
+		await hook.sendMessage({ t: text });
+		const sentAction = mockDispatch.mock.calls[0][0] as unknown as { payload: { code?: number; content: { cal?: unknown } } };
+		expect(sentAction.payload.code).toBeUndefined();
+		expect(sentAction.payload.content.cal).toBeUndefined();
+
+		await hook.editSendMessage({ t: text }, 'msg-bank', []);
+		const editedPayload = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(editedPayload.bk).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(editedPayload.cal).toBeUndefined();
+
+		unmount();
+	});
+
+	it('drops a bk read from an image when an attachment is removed, and keeps only the one from the text', async () => {
+		const imageBk = { bin: '970407', acc: '19035883770012', name: 'DANG QUOC VIET' };
+		const remainingAttachments = [{ url: 'https://cdn.example/photo.jpg', filetype: 'image/jpeg' }];
+		mockExistingMessage = {
+			id: 'msg-photos',
+			code: TypeMessage.Chat,
+			content: { t: 'quét mã này nhé', is_qr: 'true', bk: imageBk },
+			attachments: [{ url: 'https://cdn.example/vietqr.jpg', filetype: 'image/jpeg' }, ...remainingAttachments]
+		};
+		const { hook, unmount } = renderUseChatSending();
+
+		await hook.editSendMessage({ t: 'quét mã này nhé', is_qr: 'true', bk: imageBk }, 'msg-photos', [], remainingAttachments, true);
+		const withoutTextAccount = JSON.parse(mockUpdateChannelMessage.mock.calls[0][6]);
+		expect(withoutTextAccount.bk).toBeUndefined();
+
+		await hook.editSendMessage({ t: 'vcb stk 1028984042', is_qr: 'true', bk: imageBk }, 'msg-photos', [], remainingAttachments, true);
+		const withTextAccount = JSON.parse(mockUpdateChannelMessage.mock.calls[1][6]);
+		expect(withTextAccount.bk).toEqual({ bin: '970436', acc: '1028984042' });
 
 		unmount();
 	});

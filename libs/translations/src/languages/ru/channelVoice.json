@@ -213,9 +213,9 @@
 		"undo": "Отменить",
 		"redo": "Повторить",
 		"clear": "Стереть все рисунки",
-		"textPlaceholder": "Введите заметку, Enter — разместить",
-		"commit": "Разместить (Enter)",
-		"cancel": "Отмена (Esc)"
+		"textPlaceholder": "Введите заметку, Esc или {{shortcut}} — завершить",
+		"commit": "Разместить (Esc, {{shortcut}})",
+		"cancel": "Отмена"
 	},
 	"breakout": {
 		"title": "Сессионные залы",
@@ -305,6 +305,41 @@
 		"reactionSound": {
 			"title": "Звуковые эффекты реакций",
 			"description": "Воспроизводить звуки, отправленные из звуковой панели."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Приватная голосовая комната Capp",
+		"inRoom": "({{count}} в комнате)",
+		"camOn": "· Камера вкл.",
+		"screenOn": "· Экран вкл.",
+		"mute": "Выкл. звук",
+		"unmute": "Вкл. звук",
+		"muteAriaLabel": "Выключить микрофон в приватной комнате",
+		"leave": "Выйти",
+		"leaveAriaLabel": "Выйти из приватной комнаты",
+		"toggleMicFailed": "Не удалось переключить микрофон",
+		"leaveFailed": "Не удалось выйти из приватной комнаты",
+		"consent": {
+			"joinTitle": "Войти в приватную голосовую комнату?",
+			"micTitle": "Включить микрофон?",
+			"cameraTitle": "Включить камеру?",
+			"screenTitle": "Разрешить демонстрацию экрана?",
+			"joinDescription": "{{appName}} запрашивает доступ к приватной комнате {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} запрашивает доступ к включению микрофона в приватной комнате {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} запрашивает доступ к включению вашего микрофона.",
+			"cameraDescription": "{{appName}} запрашивает доступ к включению камеры в приватной комнате {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} запрашивает доступ к включению вашей камеры.",
+			"screenDescription": "{{appName}} запрашивает доступ к демонстрации экрана в приватной комнате {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} запрашивает доступ к демонстрации вашего экрана.",
+			"accessMicAndCamera": "Микрофон и камера",
+			"accessMic": "Микрофон",
+			"accessCamera": "Камера",
+			"accessListenOnly": "Только прослушивание",
+			"cancel": "Отмена",
+			"allowJoin": "Разрешить и войти",
+			"allowMic": "Разрешить микрофон",
+			"allowCamera": "Разрешить камеру",
+			"allowScreen": "Разрешить демонстрацию экрана"
 		}
 	}
 }

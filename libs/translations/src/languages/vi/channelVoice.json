@@ -220,9 +220,9 @@
 		"undo": "Hoàn tác",
 		"redo": "Làm lại",
 		"clear": "Xoá tất cả nét vẽ",
-		"textPlaceholder": "Nhập ghi chú, Enter để đặt",
-		"commit": "Đặt chữ (Enter)",
-		"cancel": "Huỷ (Esc)"
+		"textPlaceholder": "Nhập ghi chú, Esc hoặc {{shortcut}} để xong",
+		"commit": "Đặt chữ (Esc, {{shortcut}})",
+		"cancel": "Huỷ"
 	},
 	"breakout": {
 		"title": "Phòng chia nhóm",
@@ -306,6 +306,41 @@
 		"reactionSound": {
 			"title": "Hiệu ứng âm thanh",
 			"description": "Phát âm thanh được gửi từ bảng âm thanh."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Phòng thoại riêng Capp",
+		"inRoom": "({{count}} trong phòng)",
+		"camOn": "· Camera bật",
+		"screenOn": "· Chia sẻ màn hình",
+		"mute": "Tắt tiếng",
+		"unmute": "Bật tiếng",
+		"muteAriaLabel": "Tắt/bật micro thoại riêng",
+		"leave": "Rời phòng",
+		"leaveAriaLabel": "Rời phòng thoại riêng",
+		"toggleMicFailed": "Không thể chuyển trạng thái micro riêng",
+		"leaveFailed": "Không thể rời phòng thoại riêng",
+		"consent": {
+			"joinTitle": "Tham gia phòng thoại riêng?",
+			"micTitle": "Bật micro?",
+			"cameraTitle": "Bật camera?",
+			"screenTitle": "Cho phép chia sẻ màn hình?",
+			"joinDescription": "{{appName}} yêu cầu quyền tham gia phòng riêng {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} yêu cầu quyền bật micro của bạn trong phòng riêng {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} yêu cầu quyền bật micro của bạn.",
+			"cameraDescription": "{{appName}} yêu cầu quyền bật camera của bạn trong phòng riêng {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} yêu cầu quyền bật camera của bạn.",
+			"screenDescription": "{{appName}} yêu cầu quyền chia sẻ màn hình của bạn trong phòng riêng {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} yêu cầu quyền chia sẻ màn hình của bạn.",
+			"accessMicAndCamera": "Micro & Camera",
+			"accessMic": "Micro",
+			"accessCamera": "Camera",
+			"accessListenOnly": "Chỉ nghe",
+			"cancel": "Hủy",
+			"allowJoin": "Cho phép & Tham gia",
+			"allowMic": "Cho phép micro",
+			"allowCamera": "Cho phép camera",
+			"allowScreen": "Cho phép chia sẻ màn hình"
 		}
 	}
 }

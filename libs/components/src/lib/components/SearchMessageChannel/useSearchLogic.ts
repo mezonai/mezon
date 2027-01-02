@@ -83,6 +83,7 @@ export const useSearchLogic = (mode?: ChannelStreamMode) => {
 		setIsShowMemberListDMBefore(isShowMemberListDM);
 		setIsUseProfileDMBefore(isUseProfileDM);
 		setExpanded(true);
+		searchRef.current?.focus();
 		if (!hasKeySearch(valueInputSearch)) {
 			setIsShowSearchMessageModal(true);
 		}
@@ -257,8 +258,11 @@ export const useSearchLogic = (mode?: ChannelStreamMode) => {
 		searchRef.current?.focus();
 		if (isSearchMessage) {
 			resetSearchBar();
+		} else if (!isShowSearchMessageModal) {
+			setExpanded(false);
+			searchRef.current?.blur();
 		}
-	}, [isSearchMessage, clearSearchInput, resetSearchBar]);
+	}, [isSearchMessage, isShowSearchMessageModal, clearSearchInput, resetSearchBar]);
 
 	const handleClickSearchOptions = useCallback(
 		(value: string) => {
@@ -285,6 +289,10 @@ export const useSearchLogic = (mode?: ChannelStreamMode) => {
 		},
 		[handleInputClick]
 	);
+
+	useEffect(() => {
+		setExpanded(Boolean(valueInputSearch));
+	}, [channelId]);
 
 	useEffect(() => {
 		if (!currentPage || !channelId || !isSearchMessage) return;

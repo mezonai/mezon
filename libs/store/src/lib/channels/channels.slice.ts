@@ -1106,6 +1106,16 @@ export const initialChannelsState: ChannelsState = {
 	showScrollDownButton: {}
 };
 
+const categoryOf = ({ category_id, category_name }: Partial<ChannelsEntity>): Partial<ChannelsEntity> =>
+	category_id && category_id !== '0' ? { category_id, ...(category_name && { category_name }) } : {};
+
+const moveThreadsWithChannel = (entityState: EntityState<ChannelsEntity, string>, channelId: string, channel: Partial<ChannelsEntity>) => {
+	const changes = categoryOf(channel);
+	if (!changes.category_id || entityState.entities[channelId]?.category_id === changes.category_id) return;
+	const updates = (entityState.ids as string[]).filter((id) => entityState.entities[id]?.parent_id === channelId).map((id) => ({ id, changes }));
+	channelsAdapter.updateMany(entityState, updates);
+};
+
 export const channelsSlice = createSlice({
 	name: CHANNELS_FEATURE_KEY,
 	initialState: initialChannelsState,
@@ -1177,6 +1187,7 @@ export const channelsSlice = createSlice({
 			if (!state.byClans[clanId]) {
 				state.byClans[clanId] = getInitialClanState();
 			}
+			moveThreadsWithChannel(state.byClans[clanId].entities, update.id, update.changes);
 			//For the case: There is no changes in channel label
 			if (!update?.changes?.channel_label) {
 				const newUpdateValue: Update<ChannelsEntity, string> = {
@@ -1196,10 +1207,12 @@ export const channelsSlice = createSlice({
 		},
 
 		upsertOne: (state: ChannelsState, action: PayloadAction<{ clanId: string; channel: ChannelsEntity }>) => {
-			const { clanId, channel } = action.payload;
+			const { clanId } = action.payload;
 			if (!state.byClans[clanId]) {
 				state.byClans[clanId] = getInitialClanState();
 			}
+			const parent = state.byClans[clanId].entities.entities[action.payload.channel.parent_id as string];
+			const channel = parent ? { ...action.payload.channel, ...categoryOf(parent) } : action.payload.channel;
 			const existingEntity = state.byClans[clanId].entities.entities[channel.id];
 			if (
 				!existingEntity ||
@@ -1318,6 +1331,7 @@ export const channelsSlice = createSlice({
 			if (isDmOrGroupChannelType(payload.channel_type) || !isRealClanId(clanId)) return;
 
 			if (state.byClans[clanId]) {
+				moveThreadsWithChannel(state.byClans[clanId].entities, payload.channel_id, payload);
 				channelsAdapter.updateOne(state.byClans[clanId].entities, {
 					id: payload.channel_id,
 					changes: {
@@ -1476,21 +1490,18 @@ export const channelsSlice = createSlice({
 			const { clanId, channelId } = action.payload;
 			const clanState = state.byClans[clanId];
 
-			if (!clanState || !Array.isArray(clanState.appChannelsListShowOnPopUp)) return;
+			if (!clanState) return;
 
-			const appList = clanState.appChannelsListShowOnPopUp;
-			const index = appList.findIndex((app) => app.channel_id === channelId);
+			if (Array.isArray(clanState.appChannelsListShowOnPopUp)) {
+				const index = clanState.appChannelsListShowOnPopUp.findIndex((app) => app.channel_id === channelId);
+				if (index !== -1) {
+					clanState.appChannelsListShowOnPopUp.splice(index, 1);
+				}
+			}
 
-			if (index === -1) return;
-
-			const focusCandidates = index === 0 ? [appList[1]] : [appList[index - 1], appList[index]].filter(Boolean);
-
-			appList.splice(index, 1);
-
-			if (appList.length > 0 && focusCandidates.length > 0) {
-				const newFocusApp = focusCandidates[0];
-				clanState.appFocused = { [newFocusApp.channel_id as string]: { ...newFocusApp, isBlank: false } };
-			} else {
+			if (!channelId || clanState.appFocused?.[channelId]) {
+				clanState.appFocused = {};
+			} else if (clanState.appFocused && Object.keys(clanState.appFocused).length > 0) {
 				clanState.appFocused = {};
 			}
 		},
@@ -1527,6 +1538,7 @@ export const channelsSlice = createSlice({
 			}
 
 			state.byClans[clanId].appChannelsListShowOnPopUp = [];
+			state.byClans[clanId].appFocused = {};
 		},
 		setShowPinBadgeOfChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; isShow: boolean }>) => {
 			const { clanId, channelId, isShow } = action.payload;
@@ -1738,7 +1750,24 @@ export const channelsSlice = createSlice({
 				if (favoriteFromCache || !favoriteChannelIds || !state.byClans[clanId]) return;
 				state.byClans[clanId].favoriteChannels = favoriteChannelIds;
 				state.byClans[clanId].favoriteChannelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
-			});
+			})
+			.addCase('auth/setLogout', (state) => {
+				state.byClans = {};
+				state.loadingStatus = 'not loaded';
+				state.socketStatus = 'not loaded';
+			})
+			.addMatcher(
+				(action): action is PayloadAction<string> => action.type === 'clans/setCurrentClanId',
+				(state, action) => {
+					const nextClanId = action.payload;
+					for (const [clanId, clan] of Object.entries(state.byClans)) {
+						if (clan && clanId !== nextClanId) {
+							clan.appFocused = {};
+							clan.appChannelsListShowOnPopUp = [];
+						}
+					}
+				}
+			);
 	}
 });
 
@@ -2023,6 +2052,15 @@ export const selectToCheckAppIsOpening = createSelector(
 
 export const selectAppChannelsList = createSelector([getChannelsState, (state: RootState) => state.clans.currentClanId as string], (state, clanId) =>
 	Object.values(state.byClans[clanId]?.appChannelsList || {})
+);
+
+export const selectAppChannelFocus = createSelector(
+	[getChannelsState, (state: RootState) => state.clans.currentClanId as string],
+	(state, clanId): ApiChannelAppResponseExtend | undefined => {
+		const focused = state.byClans[clanId]?.appFocused;
+		if (!focused) return undefined;
+		return Object.values(focused)[0];
+	}
 );
 
 const getScrollStateKey = (_: unknown, channelId: string, viewMode?: 'default' | 'timeline') =>

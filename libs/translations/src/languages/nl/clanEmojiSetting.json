@@ -33,6 +33,7 @@
 	},
 	"emojiList": {
 		"slotsDetails": "EMOJI LIJST",
+		"slotsAvailable": "{{left}} PLAATSEN BESCHIKBAAR VOOR EMOJI'S",
 		"delete": "Verwijderen"
 	},
 	"image": "AFBEELDING",

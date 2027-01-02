@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, cleanup, render } from '@testing-library/react';
-import { Component, type ReactNode } from 'react';
+import type { Component, ReactNode } from 'react';
 import SearchInput from './SearchInput';
 
 type Row = { id: string; display: string };
@@ -9,6 +9,7 @@ type Search = (search: string, callback: (rows: Row[]) => void) => void;
 type Found = { id: string; username: string; display_name?: string; clan_nick?: string };
 
 const mockSearches: Record<string, Search> = {};
+const mockOnAdd: Record<string, (id: string, display: string) => void> = {};
 let mockKeyDown: (event: { key: string }) => void = () => undefined;
 let mockPicker: Component<object, { suggestions: object; focusIndex: number }> & { _queryId: number };
 const mockEnter = jest.fn();
@@ -17,6 +18,7 @@ const mockLoaded = [
 	{ id: 'other', display: 'Someone', username: 'someone' }
 ];
 const mockRequests: Array<{ clanId: string; channelId: string; text: string }> = [];
+const mockUpserts: unknown[] = [];
 let mockCapped = true;
 let mockChannel: { id: string; parent_id: string } = { id: 'channel-1', parent_id: '0' };
 let mockAnswer: (text: string) => Promise<Found[]> = async () => [];
@@ -34,8 +36,9 @@ jest.mock('react-mentions', () => ({
 			return <div>{this.props.children}</div>;
 		}
 	},
-	Mention: ({ trigger, data }: { trigger: string; data: Search }) => {
+	Mention: ({ trigger, data, onAdd }: { trigger: string; data: Search; onAdd?: (id: string, display: string) => void }) => {
 		mockSearches[trigger] = data;
+		if (onAdd) mockOnAdd[trigger] = onAdd;
 		return null;
 	}
 }));
@@ -53,12 +56,19 @@ jest.mock(
 		const searchMentionUsers = Object.assign((request: { clanId: string; channelId: string; text: string }) => request, {
 			fulfilled: { match: () => true }
 		});
-		const dispatch = async (request: { clanId: string; channelId: string; text: string }) => {
+		const upsertMentionUsers = (payload: unknown) => ({ kind: 'upsert', payload });
+		const dispatch = async (action: { kind?: string; payload?: unknown; clanId?: string; channelId?: string; text?: string }) => {
+			if (action.kind === 'upsert') {
+				mockUpserts.push(action.payload);
+				return action;
+			}
+			const request = { clanId: action.clanId ?? '', channelId: action.channelId ?? '', text: action.text ?? '' };
 			mockRequests.push(request);
 			return { payload: { users: await mockAnswer(request.text) } };
 		};
 		return {
 			searchMentionUsers,
+			usersClanActions: { upsertMentionUsers },
 			useAppDispatch: () => dispatch,
 			useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
 			selectChannelById: () => mockChannel,
@@ -71,6 +81,7 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		generateE2eId: (id: string) => id,
+		isRealClanId: (id?: string | null) => Boolean(id && id !== '0'),
 		getNameForPrioritize: (nick?: string, display?: string, username?: string) => nick || display || username,
 		normalizeString: (text: string) => text.toUpperCase(),
 		sleep: (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -111,6 +122,7 @@ describe('people filters of the message search', () => {
 	beforeEach(() => {
 		jest.useFakeTimers();
 		mockRequests.length = 0;
+		mockUpserts.length = 0;
 		mockEnter.mockClear();
 		mockCapped = true;
 		mockChannel = { id: 'channel-1', parent_id: '0' };
@@ -124,14 +136,22 @@ describe('people filters of the message search', () => {
 		jest.useRealTimers();
 	});
 
-	it.each(['>', '~'])('shows the loaded people at once, then a member only the server knows (%s)', async (trigger) => {
-		show();
-		const lists = type(trigger, 'ol');
-		expect(lists).toEqual([['near']]);
-		await wait(0);
-		expect(lists).toEqual([['near'], ['far', 'near']]);
-		expect(mockRequests).toEqual([{ clanId: 'clan-1', channelId: 'channel-1', text: 'ol' }]);
-	});
+	it.each(['>', '~'])(
+		'shows the loaded people at once, then a member only the server knows, and saves only selected remote user (%s)',
+		async (trigger) => {
+			show();
+			const lists = type(trigger, 'ol');
+			expect(lists).toEqual([['near']]);
+			await wait(0);
+			expect(lists).toEqual([['near'], ['far', 'near']]);
+			expect(mockRequests).toEqual([{ clanId: 'clan-1', channelId: 'channel-1', text: 'ol' }]);
+			expect(mockUpserts).toEqual([]);
+			mockOnAdd[trigger]('other', 'Someone');
+			expect(mockUpserts).toEqual([]);
+			mockOnAdd[trigger]('far', 'Olga Far');
+			expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [{ id: 'far', username: 'olga', display_name: 'Olga Far' }] }]);
+		}
+	);
 
 	it.each(['>', '~'])('starts asking once the member list turns out to be partial (%s)', async (trigger) => {
 		mockCapped = false;

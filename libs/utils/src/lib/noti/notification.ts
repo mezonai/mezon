@@ -10,6 +10,8 @@ export interface IMessageExtras {
 	e2eemess: string;
 	topicId: string;
 	messageId?: string;
+	channel?: string;
+	topic?: string;
 }
 
 export interface NotificationData {
@@ -35,6 +37,7 @@ const DEFAULT_RECONNECT_INTERVAL = 1000; // 1s
 const MAX_RECONNECT_INTERVAL = 32000; // 32s
 const PING_TIMEOUT = 60000; // 60 seconds
 const AUTH_CHECK_TIMEOUT = 5000;
+const NUMERIC_ID_REGEX = /"(channel_id|sender_id)"\s*:\s*([1-9]\d*)/g;
 
 interface UserNotificationConnection {
 	userId: string;
@@ -44,7 +47,6 @@ interface UserNotificationConnection {
 	reconnectTimer: NodeJS.Timeout | null;
 	isDisconnected: boolean;
 	authController: AbortController | null;
-	currentChannelId: string | undefined;
 	pingTimeout: NodeJS.Timeout | null;
 	previousAppId: number;
 	activeNotifications: Map<string, Notification>;
@@ -63,6 +65,8 @@ export class MezonNotificationService {
 
 	private e2eeSenderPublicKeyResolver: ((senderId: string) => Promise<PublicKeyMaterial | undefined>) | null = null;
 
+	private onScreenResolver: ((channelId: string, topicId?: string) => boolean) | null = null;
+
 	public static instance: MezonNotificationService;
 
 	public static getInstance() {
@@ -78,6 +82,10 @@ export class MezonNotificationService {
 
 	public setE2eeSenderPublicKeyResolver = (resolver: ((senderId: string) => Promise<PublicKeyMaterial | undefined>) | null) => {
 		this.e2eeSenderPublicKeyResolver = resolver;
+	};
+
+	public setOnScreenResolver = (resolver: ((channelId: string, topicId?: string) => boolean) | null) => {
+		this.onScreenResolver = resolver;
 	};
 
 	public getCurrentActiveUserId = (): string | null => {
@@ -124,7 +132,6 @@ export class MezonNotificationService {
 			reconnectTimer: null,
 			isDisconnected: false,
 			authController: null,
-			currentChannelId: undefined,
 			pingTimeout: null,
 			previousAppId: 0,
 			activeNotifications: new Map(),
@@ -176,7 +183,7 @@ export class MezonNotificationService {
 		ws.onmessage = async (data: MessageEvent<string>) => {
 			if (!isCurrentSocket()) return;
 			try {
-				const objMsg = data.data === 'ping' ? 'ping' : safeJSONParse(data.data);
+				const objMsg = data.data === 'ping' ? 'ping' : safeJSONParse(data.data.replace(NUMERIC_ID_REGEX, '"$1":"$2"'));
 				if (objMsg === 'ping') {
 					// Gotify can drop a newly opened socket before enrollment succeeds.
 					connection.reconnectInterval = DEFAULT_RECONNECT_INTERVAL;
@@ -193,10 +200,9 @@ export class MezonNotificationService {
 
 					const { link, e2eemess } = msg?.extras ?? {};
 
-					if (
-						(msg?.channel_id && msg?.channel_id === connection.currentChannelId && isFocus) ||
-						msg?.sender_id === this.currentActiveUserId
-					) {
+					const channelId = msg?.channel_id || msg?.extras?.channel;
+
+					if ((isFocus && this.isOnScreen(channelId, msg?.extras?.topic)) || msg?.sender_id === this.currentActiveUserId) {
 						return;
 					}
 					let msgContent = message;
@@ -427,14 +433,11 @@ export class MezonNotificationService {
 		}
 	};
 
-	public setCurrentChannelId = (channelId: string, userId?: string) => {
-		const targetUserId = userId || this.currentActiveUserId;
-		if (!targetUserId) return;
-
-		const connection = this.userConnections.get(targetUserId);
-		if (connection) {
-			connection.currentChannelId = channelId;
-		}
+	private isOnScreen = (channelId?: string, topicId?: string): boolean => {
+		if (!channelId) return false;
+		const { pathname } = window.location;
+		if (pathname.includes('/canvas/') || !pathname.split('/').includes(channelId)) return false;
+		return Boolean(this.onScreenResolver?.(channelId, topicId));
 	};
 
 	private reconnect = (connection: UserNotificationConnection) => {

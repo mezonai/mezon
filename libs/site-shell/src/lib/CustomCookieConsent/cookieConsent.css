@@ -1,0 +1,133 @@
+.mz-hp-cookie-box {
+	--mz-cookie-vh: 100vh;
+	position: fixed;
+	left: 8px;
+	right: 72px;
+	bottom: 8px;
+	max-height: calc(var(--mz-cookie-vh) - 96px);
+	scroll-padding-bottom: 60px;
+}
+
+@supports (height: 100dvh) {
+	.mz-hp-cookie-box {
+		--mz-cookie-vh: 100dvh;
+	}
+}
+
+.mz-hp-cookie-box[data-page='clan-detail'] {
+	left: 8px;
+	right: 8px;
+	bottom: 152px;
+	max-height: calc(var(--mz-cookie-vh) - 236px);
+}
+
+@media (min-width: 640px) {
+	.mz-hp-cookie-box {
+		left: auto;
+		right: 24px;
+		bottom: 24px;
+		max-height: calc(var(--mz-cookie-vh) - 112px);
+		scroll-padding-bottom: 84px;
+	}
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+	.mz-hp-cookie-box {
+		left: 24px;
+		right: auto;
+	}
+
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		left: auto;
+		right: 24px;
+		bottom: 152px;
+		max-height: calc(var(--mz-cookie-vh) - 236px);
+	}
+}
+
+@media (min-width: 640px) and (max-width: 767px) and (max-height: 699px),
+	(min-width: 768px) and (max-width: 1023px) and (max-height: 959px) {
+	.mz-hp-cookie-box {
+		left: auto;
+		right: 24px;
+		bottom: 92px;
+		max-height: calc(var(--mz-cookie-vh) - 180px);
+	}
+
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		bottom: 152px;
+		max-height: calc(var(--mz-cookie-vh) - 236px);
+	}
+}
+
+@media (max-width: 767px) and (min-height: 540px) and (max-height: 600px) {
+	.mz-hp-cookie-box {
+		max-height: calc(var(--mz-cookie-vh) - 402px);
+	}
+}
+
+@media (max-width: 767px) and (max-height: 600px) {
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		max-height: min(calc(var(--mz-cookie-vh) * 0.5), calc(var(--mz-cookie-vh) - 236px));
+	}
+}
+
+@media (min-width: 1024px) {
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		top: 88px;
+		right: 24px;
+		bottom: auto;
+		left: auto;
+		max-height: calc(var(--mz-cookie-vh) - 316px);
+	}
+}
+
+@media (min-width: 1024px) and (max-height: 449px) {
+	.mz-hp-cookie-box[data-page='clan-detail'] {
+		right: 292px;
+		max-height: calc(var(--mz-cookie-vh) - 112px);
+	}
+}
+
+@media (max-height: 422px) {
+	.mz-hp-cookie-box[data-testid='cookie-consent-box'] {
+		padding: 10px 10px 0;
+		gap: 6px;
+		font-size: 12px;
+		line-height: 16px;
+		scroll-padding-bottom: 52px;
+	}
+
+	.mz-hp-cookie-box[data-testid='cookie-consent-box'] > :first-child {
+		font-size: 13px;
+		line-height: 16px;
+	}
+
+	.mz-hp-cookie-box[data-testid='cookie-consent-box'] > :first-child > span {
+		font-size: 13px;
+		line-height: 16px;
+	}
+
+	.mz-hp-cookie-box[data-testid='cookie-consent-box'] > :first-child > button {
+		font-size: 14px;
+		line-height: 16px;
+	}
+
+	.mz-hp-cookie-box[data-testid='cookie-consent-box'] > :last-child {
+		margin-left: -10px;
+		margin-right: -10px;
+		padding: 2px 10px 10px;
+		gap: 8px;
+	}
+
+	.mz-hp-cookie-box[data-testid='cookie-consent-box'] > :last-child > button {
+		padding: 6px 12px;
+		font-size: 12px;
+		line-height: 16px;
+	}
+}
+
+body:has([data-testid='talk-to-us-panel']) .mz-hp-cookie-box,
+body:has([data-testid='contact-us-modal']) .mz-hp-cookie-box {
+	display: none;
+}

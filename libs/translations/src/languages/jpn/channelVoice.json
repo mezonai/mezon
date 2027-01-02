@@ -213,9 +213,9 @@
 		"undo": "元に戻す",
 		"redo": "やり直す",
 		"clear": "すべての描画を消去",
-		"textPlaceholder": "メモを入力し、Enterで配置",
-		"commit": "配置 (Enter)",
-		"cancel": "キャンセル (Esc)"
+		"textPlaceholder": "メモを入力し、Escまたは{{shortcut}}で完了",
+		"commit": "配置 (Esc, {{shortcut}})",
+		"cancel": "キャンセル"
 	},
 	"breakout": {
 		"title": "ブレイクアウトルーム",
@@ -305,6 +305,41 @@
 		"reactionSound": {
 			"title": "リアクションの効果音",
 			"description": "サウンドボードから送られた音を再生します。"
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "プライベートCapp音声",
+		"inRoom": "({{count}}人が参加中)",
+		"camOn": "· カメラオン",
+		"screenOn": "· 画面共有オン",
+		"mute": "ミュート",
+		"unmute": "ミュート解除",
+		"muteAriaLabel": "プライベート音声のミュート",
+		"leave": "退出",
+		"leaveAriaLabel": "プライベート音声から退出",
+		"toggleMicFailed": "プライベートマイクを切り替えられません",
+		"leaveFailed": "プライベート音声から退出できません",
+		"consent": {
+			"joinTitle": "プライベート音声ルームに参加しますか？",
+			"micTitle": "マイクを有効にしますか？",
+			"cameraTitle": "カメラを有効にしますか？",
+			"screenTitle": "画面共有を許可しますか？",
+			"joinDescription": "{{appName}}がプライベートルーム{{roomKey}}への参加アクセスを求めています（{{access}}）。",
+			"micDescription": "{{appName}}がプライベートルーム{{roomKey}}でマイクをオンにするアクセスを求めています。",
+			"micDescriptionNoRoom": "{{appName}}がマイクをオンにするアクセスを求めています。",
+			"cameraDescription": "{{appName}}がプライベートルーム{{roomKey}}でカメラをオンにするアクセスを求めています。",
+			"cameraDescriptionNoRoom": "{{appName}}がカメラをオンにするアクセスを求めています。",
+			"screenDescription": "{{appName}}がプライベートルーム{{roomKey}}で画面を共有するアクセスを求めています。",
+			"screenDescriptionNoRoom": "{{appName}}が画面を共有するアクセスを求めています。",
+			"accessMicAndCamera": "マイクとカメラ",
+			"accessMic": "マイク",
+			"accessCamera": "カメラ",
+			"accessListenOnly": "聴くのみ",
+			"cancel": "キャンセル",
+			"allowJoin": "許可して参加",
+			"allowMic": "マイクを許可",
+			"allowCamera": "カメラを許可",
+			"allowScreen": "画面共有を許可"
 		}
 	}
 }

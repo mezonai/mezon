@@ -2,22 +2,21 @@
 import { afterAll, beforeAll, expect, it, jest } from '@jest/globals';
 import type * as SiteShell from '@mezon/site-shell';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type * as NodeUtil from 'node:util';
 import { BrowserRouter } from 'react-router-dom';
-import App from './app';
+import App, { externalRedirect } from './app';
+import { BOTS_APPS_URL } from './pages/mezonpage/icons';
 
 jest.mock('react-router-dom', () => {
 	const { TextEncoder } = jest.requireActual<typeof NodeUtil>('node:util');
 	Object.assign(globalThis, { TextEncoder });
 	return jest.requireActual('react-router-dom');
 });
-jest.mock(
-	'@mezon/assets',
-	() => ({ appDirectoryBanner: 'banner.svg', mezonLogoOnDark: 'logo-dark.svg', mezonLogoOnLight: 'logo-light.svg', mezonMarkOnDark: 'mark.svg' }),
-	{
-		virtual: true
-	}
-);
+jest.mock('@mezon/assets', () => ({ mezonLogoOnDark: 'logo-dark.svg', mezonLogoOnLight: 'logo-light.svg', mezonMarkOnDark: 'mark.svg' }), {
+	virtual: true
+});
 jest.mock('@mezon/translations', () => ({}), { virtual: true });
 jest.mock('@mezon/transport', () => ({ WINDOW_EVENTS: { scroll: 'scroll', resize: 'resize' } }), { virtual: true });
 jest.mock('@mezon/utils', () => ({ generateE2eId: (id: string) => id, getPlatform: () => 'web', Platform: {} }), { virtual: true });
@@ -54,7 +53,6 @@ jest.mock('react-i18next', () => ({
 		}
 	})
 }));
-jest.mock('./pages/AppDirectory', () => () => <h1>App Directory</h1>);
 jest.mock('./pages/mezonpage', () => () => <h1>Homepage home</h1>);
 jest.mock('./pages/mezonpage/footer', () => () => null);
 jest.mock('./pages/mezonpage/components/ContactUs', () => ({ ContactUs: () => null }));
@@ -98,13 +96,22 @@ it.each([
 	['/fastmessage', /textchannel:sections\.section1\.title/],
 	['/mezondong', /mezondong:sections\.section1\.title/],
 	['/mobile-download', /common:mobileDownload\.title/],
-	['/brand-center', /Mezon Brand Center/],
-	['/apps', /App Directory/]
+	['/brand-center', /Mezon Brand Center/]
 ])('renders %s directly', async (path, expectedText) => {
 	const { unmount } = visit(path);
 	expect((await screen.findAllByText(expectedText)).length).toBeGreaterThan(0);
 	expect(window.location.pathname).toBe(path);
 	unmount();
+});
+
+it.each(['/apps', '/apps/', '/APPS', '/Apps/'])('replaces %s with the Bots/Apps directory without rendering sample content', (path) => {
+	const replaceSpy = jest.spyOn(externalRedirect, 'replace').mockImplementation(() => undefined);
+	const { container, unmount } = visit(path);
+	expect(replaceSpy).toHaveBeenCalledTimes(1);
+	expect(replaceSpy).toHaveBeenCalledWith(BOTS_APPS_URL);
+	expect(container.textContent).toBe('');
+	unmount();
+	replaceSpy.mockRestore();
 });
 
 it.each([
@@ -119,13 +126,21 @@ it.each([
 	unmount();
 });
 
-it.each(['/mezon', '/nonexistent', '/unknown/nested/path'])('returns %s to the home page', (path) => {
+it.each(['/mezon', '/appsx', '/nonexistent', '/unknown/nested/path'])('returns %s to the home page', (path) => {
+	const replaceSpy = jest.spyOn(externalRedirect, 'replace').mockImplementation(() => undefined);
 	const historyLength = window.history.length;
 	const { unmount } = visit(path);
 	expect(window.location.pathname).toBe('/');
 	expect(window.history.length).toBe(historyLength);
+	expect(replaceSpy).not.toHaveBeenCalled();
 	expect(screen.getByRole('heading', { name: 'Homepage home' })).toBeTruthy();
 	unmount();
+	replaceSpy.mockRestore();
+});
+
+it('omits /apps from the chat sitemap', () => {
+	const sitemap = readFileSync(resolve(__dirname, '../../../chat/src/sitemap.xml'), 'utf8');
+	expect(sitemap).not.toContain('<loc>https://mezon.ai/apps</loc>');
 });
 
 it.each(['/about', '/aigeneration', '/contact-us', '/customize', '/organize'])('opens and closes the mobile menu on %s', async (path) => {

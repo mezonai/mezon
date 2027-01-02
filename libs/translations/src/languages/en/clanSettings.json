@@ -66,15 +66,6 @@
 		"anoDesc": "Prevent users from using anonymous mode",
 		"privateWelcome": "The welcome channel has been set to a private channel."
 	},
-	"appDirectory": {
-		"categories": {
-			"gamingCompanion": "Gaming Companion Apps",
-			"popularTrending": "Popular & Trending Apps",
-			"serverMiniGames": "clan Mini-Games",
-			"rolePlayingFavorites": "Role-Playing Favorites"
-		},
-		"inServers": "in {{count}} clans"
-	},
 	"emoji": {
 		"uploadInstructions": "UPLOAD INSTRUCTIONS",
 		"title": "Emoji",

@@ -43,11 +43,12 @@ import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
 import type { FinishMultipartFn, PreparedMultipartPlan } from './presignUpload';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
-import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl } from './urlSanitization';
+import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl, isUsProfileImageUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
 export * from './audioMessage';
 export * from './avatarFrames';
+export * from './bankTransfer';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
 export * from './calendarIntent';
@@ -64,6 +65,7 @@ export * from './developerPortalRedirect';
 export * from './downloadBlob';
 export * from './embed-social';
 export * from './file';
+export * from './fileNameToItemName';
 export * from './forceReflow';
 export * from './forwardSearch';
 export * from './fragmentedMp4';
@@ -240,8 +242,10 @@ export {
 	isHttpOrHttpsUrl,
 	isMezonCdnUrl,
 	isMezonMediaUrl,
+	isProfileImageUrl,
 	isSecureAttachmentUrl,
 	isTenorUrl,
+	isUsProfileImageUrl,
 	meetingShareUrl,
 	safeQrAvatarUrl,
 	safeShareUrl,
@@ -443,7 +447,14 @@ export function searchMentionsHashtag(searchValue: string, list: MentionDataProp
 	const filteredList: MentionDataProps[] = list.filter((mention) => {
 		const displayNormalized = normalizeSearchString(mention.display ?? '');
 		const usernameNormalized = normalizeSearchString(mention.username ?? '');
-		return displayNormalized.includes(normalizedSearchValue) || usernameNormalized.includes(normalizedSearchValue);
+		const displayNameNormalized = normalizeSearchString(mention.displayName ?? '');
+		const clanNickNormalized = normalizeSearchString(mention.clanNick ?? '');
+		return (
+			displayNormalized.includes(normalizedSearchValue) ||
+			usernameNormalized.includes(normalizedSearchValue) ||
+			displayNameNormalized.includes(normalizedSearchValue) ||
+			clanNickNormalized.includes(normalizedSearchValue)
+		);
 	});
 	const sortedList = filteredList.sort((a, b) => compareObjects(a, b, normalizedSearchValue, 'display', 'display'));
 	return sortedList;
@@ -872,6 +883,11 @@ export const blankReferenceObj: ApiMessageRef = {
 	channel_label: ''
 };
 
+export const getPanelProfileTopStyle = (top = 0) => ({
+	top: `${top}px`,
+	translate: `0 clamp(${-top}px, calc(100dvh - 100% - ${top + 8}px), 0px)`
+});
+
 export const handleShowShortProfile = (
 	ref: React.RefObject<HTMLElement>,
 	WIDTH_PANEL_PROFILE: number,
@@ -955,6 +971,7 @@ type ImgproxyOptions = {
 	width?: number;
 	height?: number;
 	resizeType?: string;
+	enlarge?: boolean;
 };
 
 export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptions = { width: 100, height: 100, resizeType: 'fit' }) => {
@@ -963,14 +980,15 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	// presign gate does not recognise lets imgproxy cache a not-found for an
 	// upload that has not finished. Still https-only, as before.
 	const isProxyableCdn = sourceImageUrl.startsWith('https://') && isMezonCdnUrl(sourceImageUrl);
-	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
+	if ((!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) || isUsProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
 	const isUsCdn = isUsCdnUrl(sourceImageUrl);
 	const proxyBaseUrl = isUsCdn ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
 	if (isUsCdn && !proxyBaseUrl) return sourceImageUrl;
-	const { width, height, resizeType } = options;
-	const processingOptions = `rs:${resizeType}:${width}:${height}:1/mb:2097152`;
+	const { width, height, resizeType, enlarge = true } = options;
+	const enlargeFlag = enlarge ? 1 : 0;
+	const processingOptions = `rs:${resizeType}:${width}:${height}:${enlargeFlag}/mb:2097152`;
 	// imgproxy reads a plain source url up to its own `?` / `@`, so a CDN url that
 	// carries its signature as a query string has to be escaped to reach the CDN whole.
 	const source = /[?@]/.test(sourceImageUrl) ? encodeURIComponent(sourceImageUrl) : sourceImageUrl;

@@ -41,12 +41,11 @@ function useVideoMediaDimensions(attachmentData: ApiMessageAttachment, isMobile:
 				},
 				isMobile
 			});
-	const mediaBoxStyle = isPreview
+	const mediaStyle: React.CSSProperties = isPreview
 		? { width: '100%', height: '100%' }
-		: { width: '100%', maxWidth: `${width}px`, aspectRatio: `${width} / ${height}` };
-	const mediaStyle: React.CSSProperties = { width, maxWidth: '100%', aspectRatio: `${width} / ${height}` };
+		: { width, maxWidth: '100%', aspectRatio: `${width} / ${height}` };
 
-	return { width, height, mediaBoxStyle, mediaStyle };
+	return { width, height, mediaStyle };
 }
 
 function useDownloadVideo(url?: string, filename?: string, expectedSize?: number) {
@@ -259,7 +258,7 @@ function DefaultVideo({
 	const showMedia = isUploading || isIntersecting || hasLocalPoster;
 
 	return (
-		<div ref={containerRef} className="relative overflow-hidden group rounded-lg max-w-full">
+		<div ref={containerRef} className={`relative overflow-hidden group rounded-lg max-w-full ${isPreview ? 'h-full' : ''}`}>
 			{!showMedia && <VideoSkeleton style={mediaStyle} />}
 
 			{showMedia && !activated && (

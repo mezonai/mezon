@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVideoSource } from '../MessageWithUser/useVideoSource';
 
 export const MAX_SCALE_IMAGE = 5;
+const VIEWER_IMAGE_PROXY_OPTIONS = { width: 1600, height: 1600, resizeType: 'fit', enlarge: false };
+const ORIGINAL_IMAGE_PROXY_OPTIONS = { width: 0, height: 0, resizeType: 'force' };
 
 interface MediaImageModalProps {
 	attachments: ChannelTimelineAttachment[];
@@ -21,6 +23,8 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 	const [currentIndex, setCurrentIndex] = useState(initialIndex);
 	const [scale, setScale] = useState(1);
 	const [rotate, setRotate] = useState(0);
+	const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
+	const [original, setOriginal] = useState<{ url: string; src: string; failed?: boolean } | null>(null);
 	const [position, setPosition] = useState({ x: 0, y: 0 });
 	const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 	const [dragging, setDragging] = useState(false);
@@ -34,7 +38,9 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 	const currentAttachment = attachments[currentIndex];
 	const cdnUrls = useMemo(() => attachments.flatMap((att) => [att.file_url, att.thumbnail]), [attachments]);
 	const { signCdnUrl } = useCdnUrlSigner(cdnUrls);
-	const currentUrl = signCdnUrl(currentAttachment?.file_url || '');
+	const rawUrl = currentAttachment?.file_url || '';
+	const currentUrl = signCdnUrl(rawUrl);
+	const useOriginalSize = Boolean(rawUrl) && zoomedImageUrl === rawUrl;
 
 	const isVideo = useMemo(() => {
 		if (
@@ -51,6 +57,7 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 		setScale(1);
 		setRotate(0);
 		setPosition({ x: 0, y: 0 });
+		setZoomedImageUrl(null);
 		setIsPlaying(false);
 		if (videoRef.current) {
 			videoRef.current.pause();
@@ -70,6 +77,20 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 	useEffect(() => {
 		if (isVideoFailed) handleMediaLoaded();
 	}, [isVideoFailed, handleMediaLoaded]);
+
+	const imageSrc =
+		original && (original.failed ? original.src === currentUrl : original.url === rawUrl)
+			? original.src
+			: createImgproxyUrl(currentUrl, useOriginalSize ? ORIGINAL_IMAGE_PROXY_OPTIONS : VIEWER_IMAGE_PROXY_OPTIONS);
+
+	const handleImageError = () => {
+		if (imageSrc !== currentUrl && imageSrc !== original?.src) {
+			setOriginal({ url: rawUrl, src: currentUrl });
+			return;
+		}
+		setOriginal({ url: rawUrl, src: imageSrc, failed: true });
+		handleMediaLoaded();
+	};
 
 	useEffect(() => {
 		setIsMediaLoading(true);
@@ -153,13 +174,16 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 
 	const handleWheel = useCallback(
 		(event: React.WheelEvent) => {
+			if (event.deltaY <= 0 && rawUrl) {
+				setZoomedImageUrl(rawUrl);
+			}
 			setScale((prev) => {
 				const next = event.deltaY > 0 ? Math.max(1, prev - 0.05) : Math.min(MAX_SCALE_IMAGE, prev + 0.05);
 				return next;
 			});
 			if (scale === 1) setPosition({ x: 0, y: 0 });
 		},
-		[scale]
+		[rawUrl, scale]
 	);
 
 	const handleMouseDown = useCallback(
@@ -198,8 +222,11 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 	);
 
 	const handleScaleUp = useCallback(() => {
+		if (rawUrl) {
+			setZoomedImageUrl(rawUrl);
+		}
 		if (scale < MAX_SCALE_IMAGE) setScale(scale + 1.5);
-	}, [scale]);
+	}, [rawUrl, scale]);
 
 	const handleScaleReset = useCallback(() => {
 		setScale(1);
@@ -262,7 +289,7 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 						/>
 					) : (
 						<img
-							src={createImgproxyUrl(currentUrl, { width: 0, height: 0, resizeType: 'force' })}
+							src={imageSrc}
 							alt=""
 							className={`max-h-full object-scale-down rounded-[10px] cursor-default transition-opacity duration-300 ${isMediaLoading ? 'opacity-0' : 'opacity-100'} ${rotate % 180 === 90 ? 'w-[calc(100dvh_-_30px_-_56px_-_var(--app-top-strip,0px))] h-auto' : 'h-auto'}`}
 							onDragStart={handleDrag}
@@ -278,7 +305,7 @@ export function MediaImageModal({ attachments, initialIndex, onClose }: MediaIma
 							}}
 							onClick={stopPropagation}
 							onLoad={handleMediaLoaded}
-							onError={handleMediaLoaded}
+							onError={handleImageError}
 						/>
 					)}
 

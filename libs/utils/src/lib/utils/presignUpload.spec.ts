@@ -69,6 +69,7 @@ afterEach(() => {
 	delete process.env.NX_CHAT_APP_FILE_INGEST;
 	delete process.env.NX_MEZON_CDN_URL;
 	delete process.env.NX_US_CDN_URL;
+	delete process.env.NX_US_SEAWEEDFS_CDN_URL;
 });
 
 describe('generatePathAttachments', () => {
@@ -116,6 +117,18 @@ describe('generatePathAttachments', () => {
 		const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 		process.env.NX_US_CDN_URL = '';
 		await expect(prepare([clip], true, undefined, 3)).rejects.toThrow('CDN URL is not configured');
+		logged.mockRestore();
+	});
+
+	it('puts the video and its poster on the US SeaweedFS CDN for type 4 and refuses the send when that CDN is unconfigured', async () => {
+		process.env.NX_US_SEAWEEDFS_CDN_URL = 'https://us-seaweedfs.example';
+		const { result } = await prepare([withPoster], true, 'cdn-us-api.bwl.vn', 4);
+		expect(result[0].url).toBe('https://us-seaweedfs.example/0000000000031031/1846031000000002001_clip.mp4');
+		expect(result[0].thumbnail).toMatch(/^https:\/\/us-seaweedfs\.example\/0000000000031031\/1846031000000002001_\d+_thumbnail\.jpg$/);
+
+		const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		process.env.NX_US_SEAWEEDFS_CDN_URL = '';
+		await expect(prepare([clip], true, undefined, 4)).rejects.toThrow('CDN URL is not configured');
 		logged.mockRestore();
 	});
 

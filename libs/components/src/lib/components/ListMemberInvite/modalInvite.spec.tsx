@@ -1,10 +1,17 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type * as NodeUtil from 'node:util';
 import type { ReactNode } from 'react';
 import InvitesChannel from '../ChannelSetting/Component/InvitesChannel';
+import { buildDottedQrDataUrl } from '../SettingAccount/DottedQrCode';
 import QrProfile from '../SettingAccount/QrProfile';
 import ModalInvite from './modalInvite';
+
+if (!globalThis.TextEncoder) {
+	const { TextEncoder } = jest.requireActual<typeof NodeUtil>('node:util');
+	Object.assign(globalThis, { TextEncoder });
+}
 
 type MockInviteResponse = {
 	invite_link?: string;
@@ -14,19 +21,29 @@ type MockInviteResponse = {
 };
 
 const mockWriteText = jest.fn(async (_url: string) => undefined);
+const mockLoadPngBlob = jest.fn<(url: string) => Promise<Blob | null>>();
 const mockProfile = { user: { id: '123', username: 'alice', display_name: 'Alice' }, short_url: '' };
-const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png', total_members: 128 };
+const mockClan = { id: '123', clan_name: 'Mezon Community', logo: '/clan.png' };
 const mockCreateInvite = jest.fn<() => Promise<MockInviteResponse>>(async () => ({ invite_link: 'abc-123' }));
 const mockDispatch = jest.fn();
 const mockSetOgpData = jest.fn();
-let mockRosterCapped = false;
-let mockMembersCount = 0;
-let mockListMemberInviteProps: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean } | null = null;
+let mockMembersCount = 128;
+let mockListMemberInviteProps: {
+	url?: string;
+	inviteOgp?: unknown;
+	includeClanMembers?: boolean;
+	inviteQrBlob?: () => Promise<Blob | null>;
+} | null = null;
 
 jest.mock(
 	'.',
 	() =>
-		function MockListMemberInvite(props: { url?: string; inviteOgp?: unknown; includeClanMembers?: boolean }) {
+		function MockListMemberInvite(props: {
+			url?: string;
+			inviteOgp?: unknown;
+			includeClanMembers?: boolean;
+			inviteQrBlob?: () => Promise<Blob | null>;
+		}) {
 			mockListMemberInviteProps = props;
 			return null;
 		}
@@ -47,7 +64,6 @@ jest.mock(
 		getStore: () => ({ getState: () => ({}) }),
 		selectCurrentClan: () => mockClan,
 		selectCurrentClanId: () => mockClan.id,
-		selectClanRosterCapped: (_state: unknown, clanId: string) => clanId === mockClan.id && mockRosterCapped,
 		selectMembersClanCount: () => mockMembersCount,
 		referencesActions: { setOgpData: (...args: unknown[]) => mockSetOgpData(...args) }
 	}),
@@ -72,7 +88,8 @@ jest.mock(
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/chatInviteData'),
 		...jest.requireActual<object>('../../../../../utils/src/lib/utils/urlSanitization'),
 		createImgproxyUrl: (url: string) => url,
-		generateE2eId: (id: string) => id
+		generateE2eId: (id: string) => id,
+		loadPngBlob: (url: string) => mockLoadPngBlob(url)
 	}),
 	{ virtual: true }
 );
@@ -82,7 +99,9 @@ jest.mock('../ProfileBadges', () => ({
 }));
 const mockQr = jest.fn(({ value, label }: { value: string; label: string }) => <svg aria-label={label} data-value={value} />);
 jest.mock('../SettingAccount/DottedQrCode', () => ({
-	DottedQrCode: (props: { value: string; label: string }) => mockQr(props)
+	DottedQrCode: (props: { value: string; label: string }) => mockQr(props),
+	buildDottedQrDataUrl: jest.requireActual<{ buildDottedQrDataUrl: typeof buildDottedQrDataUrl }>('../SettingAccount/DottedQrCode')
+		.buildDottedQrDataUrl
 }));
 
 describe('Profile and clan QR sharing', () => {
@@ -106,13 +125,13 @@ describe('Profile and clan QR sharing', () => {
 		mockProfile.short_url = '';
 		mockCreateInvite.mockClear();
 		mockWriteText.mockClear();
+		mockLoadPngBlob.mockReset();
 		Reflect.deleteProperty(window, 'isSecureContext');
 		Reflect.deleteProperty(navigator, 'clipboard');
 		mockDispatch.mockClear();
 		mockSetOgpData.mockClear();
 		mockListMemberInviteProps = null;
-		mockRosterCapped = false;
-		mockMembersCount = 0;
+		mockMembersCount = 128;
 	});
 
 	it('copies the profile QR URL without offering logo customization', async () => {
@@ -174,6 +193,47 @@ describe('Profile and clan QR sharing', () => {
 		expect(mockCreateInvite).not.toHaveBeenCalled();
 	});
 
+	it('builds a standalone SVG data URL with hyphenated stroke attributes and a white quiet zone', () => {
+		const dataUrl = buildDottedQrDataUrl('https://mzlk.me/Room1', { size: 512, margin: 4, level: 'M' });
+		expect(dataUrl.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true);
+		const svg = decodeURIComponent(dataUrl.slice('data:image/svg+xml;charset=utf-8,'.length));
+		expect(svg).toContain('width="512" height="512"');
+		expect(svg).toContain('stroke-width="1.05"');
+		expect(svg).toContain('stroke-linecap="round"');
+		expect(svg).toContain('stroke-width="1"');
+		expect(svg).toContain('x="-4" y="-4"');
+		expect(svg).toContain('fill="#fff"');
+		expect(svg).not.toContain('strokeWidth');
+		expect(svg).not.toContain('strokeLinecap');
+		expect(svg).not.toContain('aria-label');
+	});
+
+	it('keeps Copy Link box, converts short link to mzlk.me, caches resolved QR blob, and evicts null for retry in sendInviteAsQr mode', async () => {
+		const qrBlob = new Blob(['qr-png'], { type: 'image/png' });
+		render(<ModalInvite open onClose={jest.fn()} isInviteExternalCalling privateRoomLink="https://s.mezon.ai/Room1" sendInviteAsQr />);
+
+		expect(screen.getByDisplayValue('https://s.mezon.ai/Room1')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'buttons.copy' }));
+		await screen.findByText('buttons.copied');
+		expect(mockWriteText).toHaveBeenCalledWith('https://s.mezon.ai/Room1');
+		expect(mockCreateInvite).not.toHaveBeenCalled();
+
+		const getQrBlob = mockListMemberInviteProps?.inviteQrBlob;
+		expect(typeof getQrBlob).toBe('function');
+
+		// First attempt fails (returns null) -> cache must evict so next call retries.
+		mockLoadPngBlob.mockResolvedValueOnce(null);
+		expect(await getQrBlob?.()).toBeNull();
+		expect(mockLoadPngBlob).toHaveBeenCalledTimes(1);
+		expect(mockLoadPngBlob).toHaveBeenLastCalledWith(buildDottedQrDataUrl('https://mzlk.me/Room1', { size: 512, margin: 4, level: 'M' }));
+
+		// Second attempt succeeds -> subsequent call must reuse cached promise.
+		mockLoadPngBlob.mockResolvedValueOnce(qrBlob);
+		expect(await getQrBlob?.()).toBe(qrBlob);
+		expect(await getQrBlob?.()).toBe(qrBlob);
+		expect(mockLoadPngBlob).toHaveBeenCalledTimes(2);
+	});
+
 	it('creates a private channel invite using short_url, skips welcome lookup and global OGP, and displays exact expiry', async () => {
 		const expiryTimeSeconds = 1766000123;
 		const expectedFormattedTime = new Date(expiryTimeSeconds * 1000).toLocaleString('en-US', {
@@ -201,7 +261,7 @@ describe('Profile and clan QR sharing', () => {
 			url: `${window.location.origin}/invite/priv-code`,
 			image: mockClan.logo,
 			banner: '',
-			member_count: 0,
+			member_count: 128,
 			clan_id: '123',
 			is_community: undefined,
 			type: 'invite',
@@ -277,17 +337,13 @@ describe('Profile and clan QR sharing', () => {
 		expect(screen.queryByText(/modal\.expiresAt/)).toBeNull();
 	});
 
-	it.each([
-		{ rosterCapped: false, expected: 127 },
-		{ rosterCapped: true, expected: mockClan.total_members }
-	])('sends $expected members when rosterCapped is $rosterCapped', async ({ rosterCapped, expected }) => {
-		mockRosterCapped = rosterCapped;
+	it('sends the roster total as the member count', async () => {
 		mockMembersCount = 127;
 		render(<ModalInvite open onClose={jest.fn()} />);
 
 		await screen.findByDisplayValue(`${window.location.origin}/invite/abc-123`);
-		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: expected }));
-		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: expected }));
+		expect(mockSetOgpData).toHaveBeenCalledWith(expect.objectContaining({ member_count: 127 }));
+		expect(mockListMemberInviteProps?.inviteOgp).toEqual(expect.objectContaining({ member_count: 127 }));
 	});
 
 	it('keeps clan and private-channel invites isolated even when preparedInvite is mismatched or channelId is invalid', async () => {

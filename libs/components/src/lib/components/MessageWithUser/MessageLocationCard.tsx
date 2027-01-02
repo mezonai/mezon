@@ -1,6 +1,6 @@
 import type { IMessageWithUser } from '@mezon/utils';
 import { buildLocationMapPreview, createImgproxyUrl, parseLocationFromMessage } from '@mezon/utils';
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AvatarImage } from '../AvatarImage/AvatarImage';
@@ -11,10 +11,9 @@ export type MessageLocationCardProps = {
 	message: IMessageWithUser;
 	isMe: boolean;
 	onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
-	quickReaction?: ReactNode;
 };
 
-const MessageLocationCard = ({ message, isMe, onContextMenu, quickReaction }: MessageLocationCardProps) => {
+const MessageLocationCard = ({ message, isMe, onContextMenu }: MessageLocationCardProps) => {
 	const { t } = useTranslation('message');
 	const location = useMemo(() => parseLocationFromMessage(message.code, message.content?.t), [message.code, message.content?.t]);
 	const preview = useMemo(() => (location ? buildLocationMapPreview(location.latitude, location.longitude) : null), [location]);
@@ -42,7 +41,7 @@ const MessageLocationCard = ({ message, isMe, onContextMenu, quickReaction }: Me
 
 	return (
 		<div className="w-full min-w-0 mt-1">
-			<div className="relative w-full max-w-[520px]">
+			<div className="w-full max-w-[520px]">
 				<div
 					onClick={handleCardClick}
 					onContextMenu={onContextMenu}
@@ -89,7 +88,6 @@ const MessageLocationCard = ({ message, isMe, onContextMenu, quickReaction }: Me
 						<span className="truncate text-[14px] font-bold text-theme-primary-active">{title}</span>
 					</div>
 				</div>
-				{quickReaction}
 			</div>
 		</div>
 	);
