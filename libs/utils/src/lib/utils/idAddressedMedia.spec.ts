@@ -79,6 +79,9 @@ describe('with a US CDN', () => {
 
 	afterEach(() => {
 		delete process.env.NX_US_CDN_URL;
+		delete process.env.NX_US_SEAWEEDFS_CDN_URL;
+		delete process.env.NX_US_PROFILE_IMG_URL;
+		delete process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL;
 		delete process.env.NX_US_IMGPROXY_BASE_URL;
 	});
 
@@ -126,4 +129,41 @@ describe('with a US CDN', () => {
 		markCdnPrimaryFailed(us);
 		expect(getSrcSticker('7')).toBe(us);
 	});
+
+	it('routes and signs the US SeaweedFS CDN host and chains it after the US CDN', () => {
+		process.env.NX_US_SEAWEEDFS_CDN_URL = 'https://us-seaweedfs.example/';
+		const US_SW_FILE = 'https://us-seaweedfs.example/198b4ed087001000/1840651530236071937_abc.png';
+		const mod = load();
+		expect(mod.createImgproxyUrl(US_SW_FILE)).toBe(`https://us-imgproxy.example/${path}/${US_SW_FILE}@webp`);
+		expect(mod.isMezonCdnUrl(US_SW_FILE)).toBe(true);
+		expect(mod.getCdnSignatureChannelId(US_SW_FILE)).toBe('1840651530236071936');
+		expect(mod.appendCdnSignature(US_SW_FILE, '1-x')).toBe(`${US_SW_FILE}?1-x`);
+
+		const [mezon, cloudflare, us, usSw] = [
+			'https://cdn.mezon.ai',
+			'https://cdn.komu.vn',
+			'https://us-cdn.example',
+			'https://us-seaweedfs.example'
+		].map((cdn) => `${cdn}/stickers/8.webp`);
+
+		expect(mod.getSrcSticker('8')).toBe(mezon);
+		expect(mod.getCdnFallbackUrl(mezon)).toBe(cloudflare);
+		expect(mod.getCdnFallbackUrl(cloudflare)).toBe(us);
+		expect(mod.getCdnFallbackUrl(us)).toBe(usSw);
+		expect(mod.getCdnFallbackUrl(usSw)).toBeUndefined();
+	});
+
+	it.each(['https://profile.bwl.vn/avatar.png', 'https://profile-us.bwl.vn/avatar.png'])(
+		'keeps US profile host %s direct without treating it as a signed channel CDN',
+		(profileFile) => {
+			const mod = load();
+			expect(mod.createImgproxyUrl(profileFile)).toBe(profileFile);
+			expect(mod.isProfileImageUrl(profileFile)).toBe(true);
+			expect(mod.isMezonCdnUrl(profileFile)).toBe(false);
+			expect(mod.appendCdnSignature(profileFile, '1-x')).toBe(profileFile);
+
+			process.env.NX_US_IMGPROXY_BASE_URL = '';
+			expect(load().createImgproxyUrl(profileFile)).toBe(profileFile);
+		}
+	);
 });

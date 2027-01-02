@@ -1,6 +1,6 @@
 import { ModalSaveChanges } from '@mezon/components';
 import { editApplication, selectAppDetail, uploadAppLogoAdmin, useAppDispatch } from '@mezon/store';
-import { uploadImageToMinIO } from '@mezon/transport';
+import { getProfileFileUrl, uploadImageToMinIO } from '@mezon/transport';
 import { MezonIcon, MzIcons24 } from '@mezon/ui';
 import { createImgproxyUrl, isHttpOrHttpsUrl } from '@mezon/utils';
 import type { ApiApp, MezonUpdateAppBody } from 'mezon-js';
@@ -60,7 +60,7 @@ const GeneralInformation = () => {
 				throw new Error(`Logo upload failed with status ${response.status}`);
 			}
 
-			setAppLogoUrl(`${process.env.NX_PROFILE_IMG_URL}/${result.filename}`);
+			setAppLogoUrl(getProfileFileUrl(result.type_cdn, result.filename, result.url));
 		} catch (error) {
 			console.error(error);
 		}

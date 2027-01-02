@@ -42,7 +42,7 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('@mezon/transport', () => ({ uploadImageToMinIO: jest.fn() }), { virtual: true });
+jest.mock('@mezon/transport', () => ({ getProfileFileUrl: jest.fn(), uploadImageToMinIO: jest.fn() }), { virtual: true });
 jest.mock('@mezon/ui', () => ({ MezonIcon: () => null, MzIcons24: { mzImageAdd: 'image-add' } }), { virtual: true });
 jest.mock('@mezon/utils', () => ({ createImgproxyUrl: (url: string) => url, isHttpOrHttpsUrl: () => true }), { virtual: true });
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
