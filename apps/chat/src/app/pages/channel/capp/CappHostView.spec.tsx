@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { clearCappRemoteVideoState, publishCappRemoteVideoState } from '@mezon/utils';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,7 +61,14 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('@mezon/ui', () => ({ Loading: () => <div data-testid="loading" /> }), { virtual: true });
+jest.mock(
+	'@mezon/ui',
+	() => {
+		const ReactActual = jest.requireActual<typeof ReactModule>('react');
+		return { Loading: () => ReactActual.createElement('div', { 'data-testid': 'loading' }) };
+	},
+	{ virtual: true }
+);
 const mockEnChannelVoice = JSON.parse(
 	fs.readFileSync(path.resolve(__dirname, '../../../../../../../libs/translations/src/languages/en/channelVoice.json'), 'utf8')
 ) as Record<string, unknown>;
@@ -120,7 +127,7 @@ function encodeCapCancel(reqId: number): Uint8Array {
 	return buf;
 }
 
-function isCapMsgPayload(msg: { type: string; payload: unknown }): msg is { type: string; payload: Uint8Array } {
+function isCapMsgPayload(msg: { type: string; payload?: unknown }): msg is { type: string; payload: Uint8Array } {
 	return (
 		msg.type === 'mezon:capp:host-msg' &&
 		msg.payload instanceof Uint8Array &&
@@ -274,8 +281,68 @@ function decodeCapResult(bytes: Uint8Array): { reqId: number; status: number; pa
 	return { reqId, status, payload: JSON.parse(raw) };
 }
 
+class MockSandboxWorker {
+	static instances: MockSandboxWorker[] = [];
+	static latest(): MockSandboxWorker | undefined {
+		return MockSandboxWorker.instances[MockSandboxWorker.instances.length - 1];
+	}
+	static reset(): void {
+		MockSandboxWorker.instances = [];
+	}
+
+	readonly url: string;
+	readonly sent: Array<{ type: string; payload?: unknown }> = [];
+	onmessage: ((ev: MessageEvent) => void) | null = null;
+	onerror: ((ev: ErrorEvent) => void) | null = null;
+	terminated = false;
+
+	constructor(url: string | URL) {
+		this.url = String(url);
+		MockSandboxWorker.instances.push(this);
+	}
+
+	postMessage(message: { type: string; payload?: unknown }, _transfer?: Transferable[]): void {
+		if (this.terminated) return;
+		this.sent.push(message);
+		if (
+			message.type === 'mezon:capp:lifecycle' &&
+			typeof message.payload === 'object' &&
+			message.payload !== null &&
+			(message.payload as { action?: unknown }).action === 'unmount'
+		) {
+			this.onmessage?.({ data: { type: 'mezon:capp:unmounted', payload: { ok: true } } } as MessageEvent);
+		}
+	}
+
+	terminate(): void {
+		this.terminated = true;
+	}
+
+	emit(data: unknown): void {
+		if (this.terminated) return;
+		this.onmessage?.({ data } as MessageEvent);
+	}
+
+	emitError(message: string): void {
+		if (this.terminated) return;
+		this.onerror?.({ message } as ErrorEvent);
+	}
+}
+
+async function waitForWorker(previous?: MockSandboxWorker): Promise<MockSandboxWorker> {
+	return waitFor(() => {
+		const latest = MockSandboxWorker.latest();
+		expect(latest).toBeDefined();
+		if (previous) {
+			expect(latest).not.toBe(previous);
+		}
+		return latest!;
+	});
+}
+
 describe('CappHostView', () => {
 	const originalFetch = global.fetch;
+	const originalWorker = (globalThis as { Worker?: unknown }).Worker;
 	const originalDevKeysEnv = process.env.NX_CAPP_TRUSTED_DEVELOPER_KEYS;
 	const originalRegKeysEnv = process.env.NX_CAPP_TRUSTED_REGISTRY_KEYS;
 
@@ -317,12 +384,17 @@ describe('CappHostView', () => {
 		mockStateListeners.clear();
 		clearInMemoryCappKvForTests();
 		clearCappVersionCodeStoreForTests();
+		MockSandboxWorker.reset();
+		Object.defineProperty(globalThis, 'Worker', { value: MockSandboxWorker, configurable: true, writable: true });
 		process.env.NX_CAPP_TRUSTED_DEVELOPER_KEYS = TEST_DEV_KEY.publicKeyHex;
 		process.env.NX_CAPP_TRUSTED_REGISTRY_KEYS = TEST_REG_KEY.publicKeyHex;
 	});
 
 	afterEach(() => {
 		global.fetch = originalFetch;
+		MockSandboxWorker.reset();
+		if (originalWorker === undefined) delete (globalThis as { Worker?: unknown }).Worker;
+		else Object.defineProperty(globalThis, 'Worker', { value: originalWorker, configurable: true, writable: true });
 		if (originalDevKeysEnv !== undefined) process.env.NX_CAPP_TRUSTED_DEVELOPER_KEYS = originalDevKeysEnv;
 		else delete process.env.NX_CAPP_TRUSTED_DEVELOPER_KEYS;
 		if (originalRegKeysEnv !== undefined) process.env.NX_CAPP_TRUSTED_REGISTRY_KEYS = originalRegKeysEnv;
@@ -330,7 +402,7 @@ describe('CappHostView', () => {
 		jest.restoreAllMocks();
 	});
 
-	it('loads external sandbox bootstrap without inline script, dispatches init on sandbox-ready, and updates theme without reloading', async () => {
+	it('spawns a dedicated Worker sandbox without an iframe, dispatches init on sandbox-ready, and updates theme without restarting', async () => {
 		const mzaBytes = makeTestMza('window.__ENTRY_RAN__ = true;');
 		global.fetch = jest.fn(async () => ({
 			ok: true,
@@ -343,51 +415,31 @@ describe('CappHostView', () => {
 
 		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/test.mza" />);
 
-		await waitFor(() => {
-			const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(iframe).not.toBeNull();
-			expect(attachShadowSpy).toHaveBeenCalledTimes(1);
-		});
-
-		const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-		const initialSrcDoc = iframe.getAttribute('srcdoc') ?? iframe.srcdoc;
-		expect(initialSrcDoc).toContain('capp-sandbox-relay.js');
-		expect(initialSrcDoc).toContain('frame-src &#39;none&#39;');
-		expect(initialSrcDoc).toContain('&#39;wasm-unsafe-eval&#39;');
-		expect(initialSrcDoc).toContain('capp-sandbox-bootstrap.js');
-		expect(initialSrcDoc).not.toContain('window.__ENTRY_RAN__');
-		expect(initialSrcDoc).not.toContain('<body></body>');
-
-		const postMessageSpy = jest.fn();
-		Object.defineProperty(iframe.contentWindow, 'postMessage', { value: postMessageSpy, configurable: true });
+		const worker = await waitForWorker();
+		expect(worker.url).toContain('/assets/capp-sandbox-bootstrap.js');
+		expect(container.querySelector('iframe')).toBeNull();
+		expect(attachShadowSpy).toHaveBeenCalledTimes(1);
+		expect(worker.sent).toEqual([{ type: 'mezon:capp:ping' }]);
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:sandbox-ready', payload: { ok: true } }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:sandbox-ready', payload: { ok: true } });
 		});
 
-		expect(postMessageSpy).toHaveBeenCalledWith(
-			{
-				type: 'mezon:capp:init',
-				payload: {
-					appId: 'ai.mezon.test-host',
-					instanceId: 'web-app-1',
-					hostVersion: '2.5.0',
-					userId: sha256Hex('ai.mezon.test-host:user-1'),
-					displayName: 'Alice',
-					channelId: sha256Hex('ai.mezon.test-host:chan-1'),
-					supportedFeatures: ['surface2d'],
-					entryWasmBytes: TEST_MINIMAL_WASM,
-					maxHeapBytes: 32 * 1024 * 1024,
-					maxWasmBytes: 4 * 1024 * 1024
-				}
-			},
-			'*'
-		);
+		expect(worker.sent).toContainEqual({
+			type: 'mezon:capp:init',
+			payload: {
+				appId: 'ai.mezon.test-host',
+				instanceId: 'web-app-1',
+				hostVersion: '2.5.0',
+				userId: sha256Hex('ai.mezon.test-host:user-1'),
+				displayName: 'Alice',
+				channelId: sha256Hex('ai.mezon.test-host:chan-1'),
+				supportedFeatures: ['surface2d'],
+				entryWasmBytes: TEST_MINIMAL_WASM,
+				maxHeapBytes: 32 * 1024 * 1024,
+				maxWasmBytes: 4 * 1024 * 1024
+			}
+		});
 
 		const mountDiv = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
 		expect(mountDiv.getAttribute('data-theme')).toBe('light');
@@ -398,7 +450,8 @@ describe('CappHostView', () => {
 
 		expect(attachShadowSpy).toHaveBeenCalledTimes(1);
 		expect(mountDiv.getAttribute('data-theme')).toBe('dark');
-		expect(iframe.getAttribute('srcdoc') ?? iframe.srcdoc).toBe(initialSrcDoc);
+		expect(MockSandboxWorker.instances).toHaveLength(1);
+		expect(worker.terminated).toBe(false);
 	});
 
 	it('maps sunrise and cisher themes via ThemeManager to light (ThemeTokenSet.LIGHT in HOST_UPDATE)', async () => {
@@ -413,31 +466,16 @@ describe('CappHostView', () => {
 		const appChannel = { app_id: 'app-theme', channel_id: 'chan-theme', app_url: 'https://cdn.mezon.ai/apps/theme.mza' };
 		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/theme.mza" />);
 
-		const iframe = await waitFor(() => {
-			const el = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-
-		const sent: Array<{ type: string; payload: unknown }> = [];
-		Object.defineProperty(iframe.contentWindow, 'postMessage', {
-			value: (msg: { type: string; payload: unknown }) => sent.push(msg),
-			configurable: true
-		});
+		const worker = await waitForWorker();
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:sandbox-ready', payload: { ok: true } }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:sandbox-ready', payload: { ok: true } });
 		});
 
 		const mountDiv = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
 		expect(mountDiv.getAttribute('data-theme')).toBe('light');
 		const hostUpdates = () =>
-			sent.filter(
+			worker.sent.filter(
 				(m): m is { type: string; payload: Uint8Array } =>
 					m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.HOST_UPDATE
 			);
@@ -468,55 +506,44 @@ describe('CappHostView', () => {
 		})) as unknown as typeof fetch;
 
 		const appChannel = { app_id: 'app-kv', channel_id: 'chan-1', app_url: 'https://cdn.mezon.ai/apps/kv.mza' };
-		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/kv.mza" />);
+		render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/kv.mza" />);
 
-		await waitFor(() => {
-			expect(container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-		});
+		const worker1 = await waitForWorker();
 
-		const sendKvCall = async (reqId: number, methodId: number, payload: unknown) => {
-			const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-			const sent: Array<{ type: string; payload: Uint8Array }> = [];
-			Object.defineProperty(iframe.contentWindow, 'postMessage', {
-				value: (msg: { type: string; payload: Uint8Array }) => {
-					sent.push(msg);
-				},
-				configurable: true
-			});
-
+		const sendKvCall = async (worker: MockSandboxWorker, reqId: number, methodId: number, payload: unknown) => {
+			const startIdx = worker.sent.length;
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(reqId, CapId.KV, methodId, payload) }
-					})
-				);
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(reqId, CapId.KV, methodId, payload) });
 				await Promise.resolve();
 			});
 
 			await waitFor(() => {
-				expect(sent.some((m) => m.type === 'mezon:capp:host-msg')).toBe(true);
+				expect(worker.sent.slice(startIdx).some((m) => m.type === 'mezon:capp:host-msg')).toBe(true);
 			});
-			const hostMsg = sent.find((m) => m.type === 'mezon:capp:host-msg')!;
-			return decodeCapResult(hostMsg.payload);
+			const hostMsg = worker.sent.slice(startIdx).find((m) => m.type === 'mezon:capp:host-msg')!;
+			return decodeCapResult(hostMsg.payload as Uint8Array);
 		};
 
-		const setRes = await sendKvCall(1, 2, { key: 'secret', value: 'user1-value' });
+		const setRes = await sendKvCall(worker1, 1, 2, { key: 'secret', value: 'user1-value' });
 		expect(setRes).toEqual({ reqId: 1, status: CapStatus.OK, payload: true });
 
-		const getUser1Res = await sendKvCall(2, 1, { key: 'secret' });
+		const getUser1Res = await sendKvCall(worker1, 2, 1, { key: 'secret' });
 		expect(getUser1Res).toEqual({ reqId: 2, status: CapStatus.OK, payload: 'user1-value' });
 
 		await act(async () => {
 			setMockUserId('user-2');
 		});
-		const getUser2Res = await sendKvCall(3, 1, { key: 'secret' });
+		const worker2 = await waitForWorker(worker1);
+		expect(worker1.terminated).toBe(true);
+		const getUser2Res = await sendKvCall(worker2, 3, 1, { key: 'secret' });
 		expect(getUser2Res).toEqual({ reqId: 3, status: CapStatus.OK, payload: null });
 
 		await act(async () => {
 			setMockUserId('');
 		});
-		const unauthRes = await sendKvCall(4, 1, { key: 'secret' });
+		const worker3 = await waitForWorker(worker2);
+		expect(worker2.terminated).toBe(true);
+		const unauthRes = await sendKvCall(worker3, 4, 1, { key: 'secret' });
 		expect(unauthRes.reqId).toBe(4);
 		expect(unauthRes.status).toBe(CapStatus.PERMISSION_DENIED);
 	});
@@ -532,9 +559,7 @@ describe('CappHostView', () => {
 		const appChannel = { app_id: 'app-2', channel_id: 'chan-2', app_url: 'https://cdn.mezon.ai/apps/compressed.mza' };
 		const okView = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/compressed.mza" />);
 
-		await waitFor(() => {
-			expect(okView.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-		});
+		await waitForWorker();
 		okView.unmount();
 
 		// Tampering compressed chunk triggers integrity error UI instead of crashing render
@@ -584,65 +609,35 @@ describe('CappHostView', () => {
 		}) as unknown as typeof fetch;
 
 		const appChannel = { app_id: 'app-net', channel_id: 'chan-net', app_url: 'https://cdn.mezon.ai/apps/net.mza' };
-		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/net.mza" />);
+		render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/net.mza" />);
 
-		await waitFor(() => {
-			expect(container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-		});
-		const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-		const sent: Array<{ type: string; payload: Uint8Array }> = [];
-		Object.defineProperty(iframe.contentWindow, 'postMessage', {
-			value: (msg: { type: string; payload: Uint8Array }) => {
-				sent.push(msg);
-			},
-			configurable: true
-		});
+		const worker = await waitForWorker();
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(1, CapId.NET, 1, {
-							url: 'https://api.example.com/ok',
-							init: { method: 'POST', headers: { Authorization: 'Bearer tok', Cookie: 'drop=1' }, body: '{}' }
-						})
-					}
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(1, CapId.NET, 1, {
+					url: 'https://api.example.com/ok',
+					init: { method: 'POST', headers: { Authorization: 'Bearer tok', Cookie: 'drop=1' }, body: '{}' }
 				})
-			);
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(2, CapId.NET, 1, { url: 'https://api.example.com/redir' })
-					}
-				})
-			);
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(3, CapId.NET, 1, { url: 'https://api.example.com/slow' })
-					}
-				})
-			);
+			});
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(2, CapId.NET, 1, { url: 'https://api.example.com/redir' })
+			});
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(3, CapId.NET, 1, { url: 'https://api.example.com/slow' })
+			});
 			await Promise.resolve();
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-cancel', payload: encodeCapCancel(3) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-cancel', payload: encodeCapCancel(3) });
 		});
 
 		await waitFor(() => {
-			expect(sent.filter(isCapMsgPayload).length).toBeGreaterThanOrEqual(3);
+			expect(worker.sent.filter(isCapMsgPayload).length).toBeGreaterThanOrEqual(3);
 			expect(abortSeen).toBe(true);
 		});
-		const results = sent.filter(isCapMsgPayload).map((m) => decodeHostControlMessage(m.payload));
+		const results = worker.sent.filter(isCapMsgPayload).map((m) => decodeHostControlMessage(m.payload));
 		expect(results.find((r) => r.reqId === 1)).toEqual({
 			type: ControlMsgType.CAP_RESULT,
 			reqId: 1,
@@ -692,17 +687,7 @@ describe('CappHostView', () => {
 			});
 
 			const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/vid.mza" />);
-			await waitFor(() => {
-				expect(container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-			});
-			const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-			const sent: Array<{ type: string; payload: Uint8Array }> = [];
-			Object.defineProperty(iframe.contentWindow, 'postMessage', {
-				value: (msg: { type: string; payload: Uint8Array }) => {
-					sent.push(msg);
-				},
-				configurable: true
-			});
+			const worker = await waitForWorker();
 
 			// Commit VIDEO_TILE node with TRACK_ID = expectedTrackId
 			const trackBytes = new TextEncoder().encode(expectedTrackId);
@@ -737,25 +722,13 @@ describe('CappHostView', () => {
 			commit.set(strTable, 59);
 
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: commit } })
-				);
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(41, CapId.MEDIA, 3, {}) }
-					})
-				);
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(42, CapId.MEDIA, 4, {}) }
-					})
-				);
+				worker.emit({ type: 'mezon:capp:commit', payload: commit });
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(41, CapId.MEDIA, 3, {}) });
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(42, CapId.MEDIA, 4, {}) });
 			});
 
 			await waitFor(() => {
-				const msgs = sent.filter(isCapMsgPayload).map((m) => decodeHostControlMessage(m.payload));
+				const msgs = worker.sent.filter(isCapMsgPayload).map((m) => decodeHostControlMessage(m.payload));
 				expect(msgs.some((m) => m.reqId === 42 && m.type === ControlMsgType.CAP_STREAM_CHUNK)).toBe(true);
 			});
 
@@ -770,7 +743,7 @@ describe('CappHostView', () => {
 				clearCappRemoteVideoState('chan-vid');
 			});
 			await waitFor(() => {
-				const chunks = sent
+				const chunks = worker.sent
 					.filter(isCapMsgPayload)
 					.map((m) => decodeHostControlMessage(m.payload))
 					.filter((m) => m.reqId === 42 && m.type === ControlMsgType.CAP_STREAM_CHUNK);
@@ -810,28 +783,15 @@ describe('CappHostView', () => {
 
 		const appChannel = { app_id: 'app-auth', channel_id: 'chan-auth', app_url: 'https://cdn.mezon.ai/apps/auth.mza' };
 		const first = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/auth.mza" />);
-		await waitFor(() => {
-			expect(first.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-		});
-		const iframe1 = first.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-		const sent1: Array<{ type: string; payload: Uint8Array }> = [];
-		Object.defineProperty(iframe1.contentWindow, 'postMessage', {
-			value: (msg: { type: string; payload: Uint8Array }) => sent1.push(msg),
-			configurable: true
-		});
+		const worker1 = await waitForWorker();
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(1, CapId.AUTH, 2, {}) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(1, CapId.AUTH, 2, {}) });
 		});
 		await waitFor(() => {
-			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 1)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 1)).toBe(true);
 		});
-		const res1 = decodeCapResult(sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 1)!.payload);
+		const res1 = decodeCapResult(worker1.sent.find((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 1)!.payload as Uint8Array);
 		expect(res1.status).toBe(CapStatus.OK);
 		expect((res1.payload as { queryId: string; user: { id: string; displayName: string } }).queryId).toBe('q-1');
 		expect((res1.payload as { user: { id: string; displayName: string } }).user).toEqual({
@@ -843,48 +803,33 @@ describe('CappHostView', () => {
 
 		// Subsequent call with forceRefresh=false hits the in-memory host cache without a second RPC.
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(2, CapId.AUTH, 2, { forceRefresh: false }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(2, CapId.AUTH, 2, { forceRefresh: false }) });
 		});
 		await waitFor(() => {
-			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 2)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 2)).toBe(true);
 		});
 		expect(hashCallCount).toBe(1);
 
 		// forceRefresh=true bypasses cache and re-fetches via GenerateHashChannelApps.
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(3, CapId.AUTH, 2, { forceRefresh: true }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(3, CapId.AUTH, 2, { forceRefresh: true }) });
 		});
 		await waitFor(() => {
-			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 3)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 3)).toBe(true);
 		});
-		const res3 = decodeCapResult(sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 3)!.payload);
+		const res3 = decodeCapResult(worker1.sent.find((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 3)!.payload as Uint8Array);
 		expect((res3.payload as { queryId: string }).queryId).toBe('q-2');
 		expect(hashCallCount).toBe(2);
 
 		// Immediate sequential forceRefresh=true within cooldown returns RATE_LIMITED without a second generateAppUserHash RPC.
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(31, CapId.AUTH, 2, { forceRefresh: true }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(31, CapId.AUTH, 2, { forceRefresh: true }) });
 		});
 		await waitFor(() => {
-			expect(sent1.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 31)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 31)).toBe(true);
 		});
 		const resRateLimited = decodeCapResult(
-			sent1.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 31)!.payload
+			worker1.sent.find((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 31)!.payload as Uint8Array
 		);
 		expect(resRateLimited.status).toBe(CapStatus.RATE_LIMITED);
 		expect(hashCallCount).toBe(2);
@@ -892,28 +837,15 @@ describe('CappHostView', () => {
 
 		// Empty auth_audiences rejects CapId.AUTH with PERMISSION_DENIED.
 		currentMza = mzaDenied;
-		const second = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/auth-denied.mza" />);
-		await waitFor(() => {
-			expect(second.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-		});
-		const iframe2 = second.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-		const sent2: Array<{ type: string; payload: Uint8Array }> = [];
-		Object.defineProperty(iframe2.contentWindow, 'postMessage', {
-			value: (msg: { type: string; payload: Uint8Array }) => sent2.push(msg),
-			configurable: true
-		});
+		render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/auth-denied.mza" />);
+		const worker2 = await waitForWorker(worker1);
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe2.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(4, CapId.AUTH, 2, {}) }
-				})
-			);
+			worker2.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(4, CapId.AUTH, 2, {}) });
 		});
 		await waitFor(() => {
-			expect(sent2.some((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 4)).toBe(true);
+			expect(worker2.sent.some((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 4)).toBe(true);
 		});
-		const res4 = decodeCapResult(sent2.find((m) => m.type === 'mezon:capp:host-msg' && decodeCapResult(m.payload).reqId === 4)!.payload);
+		const res4 = decodeCapResult(worker2.sent.find((m) => isCapMsgPayload(m) && decodeCapResult(m.payload).reqId === 4)!.payload as Uint8Array);
 		expect(res4.status).toBe(CapStatus.PERMISSION_DENIED);
 	});
 
@@ -973,15 +905,7 @@ describe('CappHostView', () => {
 
 		const appChannel = { app_id: 'chess-1', channel_id: 'chan-chess', app_url: 'https://cdn.mezon.ai/apps/chess.mza' };
 		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/chess.mza" />);
-		await waitFor(() => {
-			expect(container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]')).not.toBeNull();
-		});
-		const iframe = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement;
-		const sent: Array<{ type: string; payload: Uint8Array }> = [];
-		Object.defineProperty(iframe.contentWindow, 'postMessage', {
-			value: (msg: { type: string; payload: Uint8Array }) => sent.push(msg),
-			configurable: true
-		});
+		const worker = await waitForWorker();
 
 		const encodeChessCommit = (commitSeq: number, labelText: string) => {
 			const labelBytes = new TextEncoder().encode(labelText);
@@ -1032,22 +956,14 @@ describe('CappHostView', () => {
 		};
 
 		const findCapResult = (reqId: number) =>
-			sent.find(
-				(m) =>
-					m.type === 'mezon:capp:host-msg' &&
-					m.payload.byteLength >= 15 &&
-					m.payload[4] === ControlMsgType.CAP_RESULT &&
-					decodeCapResult(m.payload).reqId === reqId
+			worker.sent.find(
+				(m): m is { type: string; payload: Uint8Array } =>
+					isCapMsgPayload(m) && m.payload[4] === ControlMsgType.CAP_RESULT && decodeCapResult(m.payload).reqId === reqId
 			);
 
 		// 1. CapId.AUTH(2) returns host-session assertion; 2. CapId.NET exchanges it at /v1/auth/mezon; 3. Commit initial button
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(10, CapId.AUTH, 2, {}) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(10, CapId.AUTH, 2, {}) });
 		});
 		await waitFor(() => {
 			expect(findCapResult(10)).toBeDefined();
@@ -1056,24 +972,14 @@ describe('CappHostView', () => {
 		const webAppData = (authRes.payload as { webAppData: string }).webAppData;
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(11, CapId.NET, 1, {
-							url: 'https://chess.example.com/v1/auth/mezon',
-							init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ webAppData }) }
-						})
-					}
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(11, CapId.NET, 1, {
+					url: 'https://chess.example.com/v1/auth/mezon',
+					init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ webAppData }) }
 				})
-			);
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:commit', payload: encodeChessCommit(1, 'e4') }
-				})
-			);
+			});
+			worker.emit({ type: 'mezon:capp:commit', payload: encodeChessCommit(1, 'e4') });
 		});
 		await waitFor(() => {
 			expect(findCapResult(11)).toBeDefined();
@@ -1088,37 +994,29 @@ describe('CappHostView', () => {
 		await act(async () => {
 			moveBtn.click();
 		});
-		expect(sent.some((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT)).toBe(true);
+		expect(
+			worker.sent.some((m) => m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT)
+		).toBe(true);
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(12, CapId.NET, 1, {
-							url: 'https://chess.example.com/v1/games/chan-chess/move',
-							init: {
-								method: 'POST',
-								headers: { Authorization: 'Bearer sess-web-1', 'Content-Type': 'application/json' },
-								body: JSON.stringify({ from: 'e2', to: 'e4', expectedSeq: 1 })
-							}
-						})
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(12, CapId.NET, 1, {
+					url: 'https://chess.example.com/v1/games/chan-chess/move',
+					init: {
+						method: 'POST',
+						headers: { Authorization: 'Bearer sess-web-1', 'Content-Type': 'application/json' },
+						body: JSON.stringify({ from: 'e2', to: 'e4', expectedSeq: 1 })
 					}
 				})
-			);
+			});
 		});
 		await waitFor(() => {
 			expect(findCapResult(12)).toBeDefined();
 		});
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:commit', payload: encodeChessCommit(2, 'e4:wP') }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:commit', payload: encodeChessCommit(2, 'e4:wP') });
 		});
 		expect(moveBtn.textContent).toBe('e4:wP');
 		expect(chessSeq).toBe(2);
@@ -1150,45 +1048,31 @@ describe('CappHostView', () => {
 			<CappHostView appChannel={{ app_id: 'app-voice', channel_id: 'ch-chess' }} bundleUrl="https://cdn.mezon.ai/apps/chess.mza" />
 		);
 
-		const iframe = await waitFor(() => {
-			const el = container.querySelector('iframe');
-			expect(el).not.toBeNull();
-			return el as HTMLIFrameElement;
-		});
-
-		const sent: Array<{ type: string; payload: Uint8Array }> = [];
-		const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
-		Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+		const worker = await waitForWorker();
 		act(() => {
-			window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+			worker.emit({ type: 'mezon:capp:sandbox-ready' });
 		});
-		await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+		await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
 
 		// Subscribe to voice session stream (method 10)
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(50, CapId.MEDIA, 10, {}) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(50, CapId.MEDIA, 10, {}) });
 		});
-		const subRes = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 50)!.payload);
+		const subRes = decodeHostControlMessage(
+			worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 50)!.payload as Uint8Array
+		);
 		expect(subRes.status).toBe(CapStatus.OK);
 
 		// Join without gesture -> GESTURE_REQUIRED
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(51, CapId.MEDIA, 5, { roomKey: 'match-1', audio: true, video: false }, 0n)
-					}
-				})
-			);
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(51, CapId.MEDIA, 5, { roomKey: 'match-1', audio: true, video: false }, 0n)
+			});
 		});
-		const noGesture = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 51)!.payload);
+		const noGesture = decodeHostControlMessage(
+			worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 51)!.payload as Uint8Array
+		);
 		expect(noGesture.status).toBe(CapStatus.GESTURE_REQUIRED);
 
 		// Commit a clickable button to mint a real single-use gesture token via Shadow DOM click
@@ -1231,29 +1115,27 @@ describe('CappHostView', () => {
 		fixedBuf.set(lbl, strStart + 8);
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
-			);
+			worker.emit({ type: 'mezon:capp:commit', payload: fixedBuf });
 		});
 		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
 		const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
 		await act(async () => {
 			btn.click();
 		});
-		const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+		const uiEvt = worker.sent
+			.filter(
+				(m): m is { type: string; payload: Uint8Array } =>
+					m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+			)
+			.pop()!;
 		const gestureTok = new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
 
 		// Join with valid gesture -> prompts host consent dialog first (does not call generateMeetToken until approved)
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(52, CapId.MEDIA, 5, { roomKey: 'match-1', audio: true, video: false }, gestureTok)
-					}
-				})
-			);
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(52, CapId.MEDIA, 5, { roomKey: 'match-1', audio: true, video: false }, gestureTok)
+			});
 		});
 		const consentDialog = await waitFor(() => {
 			const dlg = container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement | null;
@@ -1270,10 +1152,12 @@ describe('CappHostView', () => {
 			allowBtn.click();
 		});
 		await waitFor(() => {
-			const res = sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52);
+			const res = worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52);
 			expect(res).toBeDefined();
 		});
-		const joinRes = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52)!.payload);
+		const joinRes = decodeHostControlMessage(
+			worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 52)!.payload as Uint8Array
+		);
 		expect(joinRes.status).toBe(CapStatus.OK);
 		expect(requestedRooms).toEqual(['capp:app-voice:match-1']);
 		expect(container.querySelector('[data-testid="capp-private-voice-bar"]')).not.toBeNull();
@@ -1289,18 +1173,18 @@ describe('CappHostView', () => {
 		await act(async () => {
 			btn.click();
 		});
-		const uiEvt2 = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+		const uiEvt2 = worker.sent
+			.filter(
+				(m): m is { type: string; payload: Uint8Array } =>
+					m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+			)
+			.pop()!;
 		const gestureTok2 = new DataView(uiEvt2.payload.buffer, uiEvt2.payload.byteOffset, uiEvt2.payload.byteLength).getBigUint64(19, true);
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(53, CapId.MEDIA, 5, { roomKey: 'match-2', audio: true, video: true }, gestureTok2)
-					}
-				})
-			);
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(53, CapId.MEDIA, 5, { roomKey: 'match-2', audio: true, video: true }, gestureTok2)
+			});
 		});
 		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 		const cancelBtn = container.querySelector('[data-testid="capp-private-voice-consent-cancel"]') as HTMLButtonElement;
@@ -1308,14 +1192,17 @@ describe('CappHostView', () => {
 			cancelBtn.click();
 		});
 		await waitFor(() => {
-			const res = sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 53);
+			const res = worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 53);
 			expect(res).toBeDefined();
 		});
-		const cancelRes = decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 53)!.payload);
+		const cancelRes = decodeHostControlMessage(
+			worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 53)!.payload as Uint8Array
+		);
 		expect(cancelRes.status).toBe(CapStatus.PERMISSION_DENIED);
 		expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
 		expect(requestedRooms).toEqual(['capp:app-voice:match-1']);
 		unmount();
+		expect(worker.terminated).toBe(true);
 	});
 
 	it('re-prompts per device when microphone or camera is turned on after a listen-only join', async () => {
@@ -1387,19 +1274,11 @@ describe('CappHostView', () => {
 			/>
 		);
 
-		const iframe = await waitFor(() => {
-			const el = container.querySelector('iframe');
-			expect(el).not.toBeNull();
-			return el as HTMLIFrameElement;
-		});
-
-		const sent: Array<{ type: string; payload: Uint8Array }> = [];
-		const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
-		Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+		const worker = await waitForWorker();
 		act(() => {
-			window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+			worker.emit({ type: 'mezon:capp:sandbox-ready' });
 		});
-		await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+		await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
 
 		// Commit a clickable button for real gesture tokens
 		const enc = new TextEncoder();
@@ -1440,9 +1319,7 @@ describe('CappHostView', () => {
 		fv.setUint32(strStart + 4, lbl.byteLength, true);
 		fixedBuf.set(lbl, strStart + 8);
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
-			);
+			worker.emit({ type: 'mezon:capp:commit', payload: fixedBuf });
 		});
 		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
 		const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
@@ -1450,28 +1327,30 @@ describe('CappHostView', () => {
 			await act(async () => {
 				btn.click();
 			});
-			const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+			const uiEvt = worker.sent
+				.filter(
+					(m): m is { type: string; payload: Uint8Array } =>
+						m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+				)
+				.pop()!;
 			return new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
 		};
 		const expectCapRes = async (reqId: number) => {
 			await waitFor(() => {
-				expect(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)).toBeDefined();
+				expect(worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)).toBeDefined();
 			});
-			return decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)!.payload);
+			return decodeHostControlMessage(
+				worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)!.payload as Uint8Array
+			);
 		};
 
 		// 1. Join listen-only -> Allow
 		const g1 = await nextGesture();
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: {
-						type: 'mezon:capp:cap-call',
-						payload: encodeCapCall(61, CapId.MEDIA, 5, { roomKey: 'listen-1', audio: false, video: false }, g1)
-					}
-				})
-			);
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(61, CapId.MEDIA, 5, { roomKey: 'listen-1', audio: false, video: false }, g1)
+			});
 		});
 		const joinDlg = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
 		expect(joinDlg.textContent).toContain('Listen only');
@@ -1484,12 +1363,7 @@ describe('CappHostView', () => {
 		// 2. First setMicrophoneEnabled(true) prompts again; Cancel declines without toggling mic
 		const g2 = await nextGesture();
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(62, CapId.MEDIA, 7, { enabled: true }, g2) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(62, CapId.MEDIA, 7, { enabled: true }, g2) });
 		});
 		const micDlg1 = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
 		expect(micDlg1.textContent).toContain('Enable Microphone?');
@@ -1502,12 +1376,7 @@ describe('CappHostView', () => {
 		// 3. Allow Microphone -> succeeds; later disable + re-enable succeeds without re-prompting
 		const g3 = await nextGesture();
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(63, CapId.MEDIA, 7, { enabled: true }, g3) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(63, CapId.MEDIA, 7, { enabled: true }, g3) });
 		});
 		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 		await act(async () => {
@@ -1517,22 +1386,12 @@ describe('CappHostView', () => {
 		expect(mockBridge.setMicrophoneEnabled).toHaveBeenCalledTimes(1);
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(64, CapId.MEDIA, 7, { enabled: false }, 0n) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(64, CapId.MEDIA, 7, { enabled: false }, 0n) });
 		});
 		expect((await expectCapRes(64)).status).toBe(CapStatus.OK);
 		const g4 = await nextGesture();
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(65, CapId.MEDIA, 7, { enabled: true }, g4) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(65, CapId.MEDIA, 7, { enabled: true }, g4) });
 		});
 		expect((await expectCapRes(65)).status).toBe(CapStatus.OK);
 		expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
@@ -1540,12 +1399,7 @@ describe('CappHostView', () => {
 		// 4. First setCameraEnabled(true) still prompts even though microphone was approved
 		const g5 = await nextGesture();
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(66, CapId.MEDIA, 8, { enabled: true }, g5) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(66, CapId.MEDIA, 8, { enabled: true }, g5) });
 		});
 		const camDlg = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
 		expect(camDlg.textContent).toContain('Enable Camera?');
@@ -1557,12 +1411,7 @@ describe('CappHostView', () => {
 
 		const g6 = await nextGesture();
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(67, CapId.MEDIA, 8, { enabled: true }, g6) }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(67, CapId.MEDIA, 8, { enabled: true }, g6) });
 		});
 		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 		await act(async () => {
@@ -1659,19 +1508,11 @@ describe('CappHostView', () => {
 			);
 			unmount = rendered.unmount;
 
-			const iframe = await waitFor(() => {
-				const el = modalRoot.querySelector('iframe');
-				expect(el).not.toBeNull();
-				return el as HTMLIFrameElement;
-			});
-
-			const sent: Array<{ type: string; payload: Uint8Array }> = [];
-			const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
-			Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+			const worker = await waitForWorker();
 			act(() => {
-				window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+				worker.emit({ type: 'mezon:capp:sandbox-ready' });
 			});
-			await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+			await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
 
 			// Commit a clickable button (node 20).
 			const enc = new TextEncoder();
@@ -1712,9 +1553,7 @@ describe('CappHostView', () => {
 			fv.setUint32(strStart + 4, lbl.byteLength, true);
 			fixedBuf.set(lbl, strStart + 8);
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
-				);
+				worker.emit({ type: 'mezon:capp:commit', payload: fixedBuf });
 			});
 
 			const shadowHost = modalRoot.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
@@ -1723,14 +1562,21 @@ describe('CappHostView', () => {
 				await act(async () => {
 					btn.click();
 				});
-				const uiEvt = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT).pop()!;
+				const uiEvt = worker.sent
+					.filter(
+						(m): m is { type: string; payload: Uint8Array } =>
+							m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+					)
+					.pop()!;
 				return new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
 			};
 			const expectCapRes = async (reqId: number) => {
 				await waitFor(() => {
-					expect(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)).toBeDefined();
+					expect(worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)).toBeDefined();
 				});
-				return decodeHostControlMessage(sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)!.payload);
+				return decodeHostControlMessage(
+					worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === reqId)!.payload as Uint8Array
+				);
 			};
 			const assertDialogOutsideScrollContainer = () => {
 				const scrollBox = modalRoot.querySelector('[data-testid="capp-scroll-container"]') as HTMLElement;
@@ -1752,15 +1598,10 @@ describe('CappHostView', () => {
 			// 1. Join consent dialog: Escape on document.body cancels only the consent prompt.
 			const g1 = await nextGesture();
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: {
-							type: 'mezon:capp:cap-call',
-							payload: encodeCapCall(71, CapId.MEDIA, 5, { roomKey: 'esc-room', audio: true, video: false }, g1)
-						}
-					})
-				);
+				worker.emit({
+					type: 'mezon:capp:cap-call',
+					payload: encodeCapCall(71, CapId.MEDIA, 5, { roomKey: 'esc-room', audio: true, video: false }, g1)
+				});
 			});
 			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 			assertDialogOutsideScrollContainer();
@@ -1777,15 +1618,10 @@ describe('CappHostView', () => {
 			// 2. Listen-only join -> Allow -> microphone consent dialog: AT_TARGET Escape on window cancels only the consent prompt.
 			const g2 = await nextGesture();
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: {
-							type: 'mezon:capp:cap-call',
-							payload: encodeCapCall(72, CapId.MEDIA, 5, { roomKey: 'esc-room', audio: false, video: false }, g2)
-						}
-					})
-				);
+				worker.emit({
+					type: 'mezon:capp:cap-call',
+					payload: encodeCapCall(72, CapId.MEDIA, 5, { roomKey: 'esc-room', audio: false, video: false }, g2)
+				});
 			});
 			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 			await act(async () => {
@@ -1795,12 +1631,7 @@ describe('CappHostView', () => {
 
 			const g3 = await nextGesture();
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(73, CapId.MEDIA, 7, { enabled: true }, g3) }
-					})
-				);
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(73, CapId.MEDIA, 7, { enabled: true }, g3) });
 			});
 			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 			assertDialogOutsideScrollContainer();
@@ -1842,20 +1673,13 @@ describe('CappHostView', () => {
 			mv.setUint16(mp + 12, 1, true);
 			modalCommit[mp + 14] = 1;
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: modalCommit } })
-				);
+				worker.emit({ type: 'mezon:capp:commit', payload: modalCommit });
 			});
 			expect(shadowHost.getAttribute('data-capp-overlay-open')).toBe('true');
 
 			const g4 = await nextGesture();
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(74, CapId.MEDIA, 7, { enabled: true }, g4) }
-					})
-				);
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(74, CapId.MEDIA, 7, { enabled: true }, g4) });
 			});
 			await waitFor(() => expect(modalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 
@@ -1970,19 +1794,11 @@ describe('CappHostView', () => {
 			);
 			unmount = rendered.unmount;
 
-			const iframe = await waitFor(() => {
-				const el = ancestorModalRoot.querySelector('iframe');
-				expect(el).not.toBeNull();
-				return el as HTMLIFrameElement;
-			});
-
-			const sent: Array<{ type: string; payload: Uint8Array }> = [];
-			const fakeWindow = { postMessage: (msg: { type: string; payload: Uint8Array }) => sent.push(msg) };
-			Object.defineProperty(iframe, 'contentWindow', { value: fakeWindow, configurable: true });
+			const worker = await waitForWorker();
 			act(() => {
-				window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+				worker.emit({ type: 'mezon:capp:sandbox-ready' });
 			});
-			await waitFor(() => expect(sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+			await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
 
 			// Commit a clickable button (node 20).
 			const enc = new TextEncoder();
@@ -2023,9 +1839,7 @@ describe('CappHostView', () => {
 			fv.setUint32(strStart + 4, lbl.byteLength, true);
 			fixedBuf.set(lbl, strStart + 8);
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: fixedBuf } })
-				);
+				worker.emit({ type: 'mezon:capp:commit', payload: fixedBuf });
 			});
 
 			const shadowHost = ancestorModalRoot.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement | null;
@@ -2037,12 +1851,15 @@ describe('CappHostView', () => {
 				await act(async () => {
 					btn?.click();
 				});
-				const uiEvents = sent.filter((m) => m.type === 'mezon:capp:host-msg' && m.payload[4] === ControlMsgType.UI_EVENT);
+				const uiEvents = worker.sent.filter(
+					(m): m is { type: string; payload: Uint8Array } =>
+						m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+				);
 				const uiEvt = uiEvents[uiEvents.length - 1];
 				return new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
 			};
 			const findCapRes = (reqId: number) =>
-				sent
+				worker.sent
 					.filter(isCapMsgPayload)
 					.map((m) => decodeHostControlMessage(m.payload))
 					.find((m) => m.reqId === reqId);
@@ -2060,15 +1877,10 @@ describe('CappHostView', () => {
 			// 1. Verify long 64-char room name wrapping classes and ancestor .mz-modal-root does not block Escape.
 			const g1 = await nextGesture();
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: {
-							type: 'mezon:capp:cap-call',
-							payload: encodeCapCall(81, CapId.MEDIA, 5, { roomKey: longRoomKey, audio: true, video: false }, g1)
-						}
-					})
-				);
+				worker.emit({
+					type: 'mezon:capp:cap-call',
+					payload: encodeCapCall(81, CapId.MEDIA, 5, { roomKey: longRoomKey, audio: true, video: false }, g1)
+				});
 			});
 			await waitFor(() => expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 			const dlg = ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement | null;
@@ -2139,23 +1951,16 @@ describe('CappHostView', () => {
 			mv.setUint16(mp + 12, 1, true);
 			modalCommit[mp + 14] = 1;
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:commit', payload: modalCommit } })
-				);
+				worker.emit({ type: 'mezon:capp:commit', payload: modalCommit });
 			});
 			expect(shadowHost?.getAttribute('data-capp-overlay-open')).toBe('true');
 
 			const g2 = await nextGesture();
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: {
-							type: 'mezon:capp:cap-call',
-							payload: encodeCapCall(82, CapId.MEDIA, 5, { roomKey: 'portal-room', audio: true, video: false }, g2)
-						}
-					})
-				);
+				worker.emit({
+					type: 'mezon:capp:cap-call',
+					payload: encodeCapCall(82, CapId.MEDIA, 5, { roomKey: 'portal-room', audio: true, video: false }, g2)
+				});
 			});
 			await waitFor(() => expect(ancestorModalRoot.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
 
@@ -2235,27 +2040,18 @@ describe('CappHostView', () => {
 				arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
 			})) as unknown as typeof fetch;
 
-			const { container, unmount } = render(
+			const { unmount } = render(
 				<CappHostView
 					appChannel={{ app_id: 'app-iso', channel_id: 'chan-iso', clan_id: 'clan-1' }}
 					bundleUrl="https://cdn.mezon.ai/apps/voice-only.mza"
 				/>
 			);
-			const iframe = await waitFor(() => {
-				const el = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-				expect(el).not.toBeNull();
-				return el!;
-			});
-			const sent: Array<{ type: string; payload: Uint8Array }> = [];
-			Object.defineProperty(iframe.contentWindow, 'postMessage', {
-				value: (msg: { type: string; payload: Uint8Array }) => sent.push(msg),
-				configurable: true
-			});
+			const worker = await waitForWorker();
 
 			await act(async () => {
-				window.dispatchEvent(new MessageEvent('message', { source: iframe.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+				worker.emit({ type: 'mezon:capp:sandbox-ready' });
 			});
-			const initMsg = sent.find((m) => m.type === 'mezon:capp:init') as unknown as {
+			const initMsg = worker.sent.find((m) => m.type === 'mezon:capp:init') as unknown as {
 				type: string;
 				payload: { supportedFeatures: string[] };
 			};
@@ -2263,22 +2059,12 @@ describe('CappHostView', () => {
 			expect(initMsg.payload.supportedFeatures).not.toContain('sfu_remote_video');
 
 			await act(async () => {
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(61, CapId.MEDIA, 3, {}) }
-					})
-				);
-				window.dispatchEvent(
-					new MessageEvent('message', {
-						source: iframe.contentWindow,
-						data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(62, CapId.MEDIA, 4, {}) }
-					})
-				);
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(61, CapId.MEDIA, 3, {}) });
+				worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(62, CapId.MEDIA, 4, {}) });
 			});
 
 			const findCapRes = (reqId: number) =>
-				sent
+				worker.sent
 					.filter(isCapMsgPayload)
 					.map((m) => decodeHostControlMessage(m.payload))
 					.find((m) => m.reqId === reqId);
@@ -2299,8 +2085,8 @@ describe('CappHostView', () => {
 		}
 	});
 
-	it('fails closed on non-MZA bundles or bad signatures, injects stage CSP without retained flash, and enforces channel reload & scoped IDs', async () => {
-		// Non-MZA HTML response must fail closed (never downgrade to legacy webview)
+	it('fails closed on non-MZA bundles or bad signatures without spawning a Worker, and restarts Worker on channel switch with scoped IDs', async () => {
+		// Non-MZA HTML response must fail closed (never downgrade to legacy webview or spawn Worker)
 		const htmlBytes = new TextEncoder().encode('<!doctype html><html><body>legacy</body></html>');
 		global.fetch = jest.fn(async () => ({
 			ok: true,
@@ -2314,6 +2100,7 @@ describe('CappHostView', () => {
 		await waitFor(() => {
 			expect(nonMzaView.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('missing MZA1 magic header');
 			expect(nonMzaView.container.querySelector('iframe')).toBeNull();
+			expect(MockSandboxWorker.instances).toHaveLength(0);
 		});
 		nonMzaView.unmount();
 
@@ -2332,10 +2119,11 @@ describe('CappHostView', () => {
 		await waitFor(() => {
 			expect(badSigView.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('signature verification failed');
 			expect(badSigView.container.querySelector('iframe')).toBeNull();
+			expect(MockSandboxWorker.instances).toHaveLength(0);
 		});
 		badSigView.unmount();
 
-		// WebView .mza bundles must fail closed and never mount an iframe
+		// WebView .mza bundles must fail closed and never spawn a Worker or iframe
 		const stageMza = makeTestMza(
 			'<html><head><title>Stage</title></head><body><h1>Stage Game</h1></body></html>',
 			0,
@@ -2354,10 +2142,11 @@ describe('CappHostView', () => {
 		await waitFor(() => {
 			expect(stageView.container.querySelector('[data-testid="capp-error"]')?.textContent).toMatch(/ui_mode/i);
 			expect(stageView.container.querySelector('iframe')).toBeNull();
+			expect(MockSandboxWorker.instances).toHaveLength(0);
 		});
 		stageView.unmount();
 
-		// Channel switch with same bundleUrl & userId must issue fresh mezon:capp:init with updated channelId & chat_card_post feature
+		// Channel switch with same bundleUrl & userId must terminate workerA and spawn workerB with updated channelId & chat_card_post feature
 		const mzaChat = makeTestMza('console.log("chat");', 0, { chat_card_post: true });
 		global.fetch = jest.fn(async () => ({
 			ok: true,
@@ -2368,35 +2157,38 @@ describe('CappHostView', () => {
 		const channelView = render(
 			<CappHostView appChannel={{ app_id: 'app-chat', channel_id: 'chan-one' }} bundleUrl="https://cdn.mezon.ai/apps/chat.mza" />
 		);
-		const iframeA = (await waitFor(() => {
-			const el = channelView.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		})) as HTMLIFrameElement;
-		const postA = jest.fn();
-		Object.defineProperty(iframeA.contentWindow, 'postMessage', { value: postA, configurable: true });
+		const workerA = await waitForWorker();
 		act(() => {
-			window.dispatchEvent(new MessageEvent('message', { source: iframeA.contentWindow, data: { type: 'mezon:capp:sandbox-ready' } }));
+			workerA.emit({ type: 'mezon:capp:sandbox-ready' });
 		});
-		expect(postA).toHaveBeenCalledWith(
+		expect(workerA.sent).toContainEqual(
 			expect.objectContaining({
 				type: 'mezon:capp:init',
 				payload: expect.objectContaining({
 					channelId: sha256Hex('ai.mezon.test-host:chan-one'),
 					supportedFeatures: ['surface2d', 'chat_card_post']
 				})
-			}),
-			'*'
+			})
 		);
 
 		channelView.rerender(
 			<CappHostView appChannel={{ app_id: 'app-chat', channel_id: 'chan-two' }} bundleUrl="https://cdn.mezon.ai/apps/chat.mza" />
 		);
-		await waitFor(() => {
-			const iframeB = channelView.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(iframeB).not.toBeNull();
-			expect(iframeB).not.toBe(iframeA);
+		const workerB = await waitForWorker(workerA);
+		expect(workerA.terminated).toBe(true);
+		expect(workerB).not.toBe(workerA);
+		act(() => {
+			workerB.emit({ type: 'mezon:capp:sandbox-ready' });
 		});
+		expect(workerB.sent).toContainEqual(
+			expect.objectContaining({
+				type: 'mezon:capp:init',
+				payload: expect.objectContaining({
+					channelId: sha256Hex('ai.mezon.test-host:chan-two'),
+					supportedFeatures: ['surface2d', 'chat_card_post']
+				})
+			})
+		);
 	});
 
 	it('hardens CapId.AUTH(1), expired auth_date, concurrent forceRefresh, CapId.NET duplicate reqId/cap-call cancel, CapId.KV listKeys/usageBytes, and scoped video isolation', async () => {
@@ -2449,111 +2241,72 @@ describe('CappHostView', () => {
 				bundleUrl="https://cdn.mezon.ai/apps/sec.mza"
 			/>
 		);
-		const iframe1 = await waitFor(() => {
-			const el = first.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-		const sent1: Array<{ type: string; payload: Uint8Array }> = [];
-		Object.defineProperty(iframe1.contentWindow, 'postMessage', {
-			value: (m: { type: string; payload: Uint8Array }) => sent1.push(m),
-			configurable: true
-		});
+		const worker1 = await waitForWorker();
 
 		// CapId.AUTH(1) without onGetAuthToken never returns raw web_app_data
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(1, CapId.AUTH, 1, { audience: 'https://app.example.com' }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(1, CapId.AUTH, 1, { audience: 'https://app.example.com' }) });
 			// Expired auth_date in CapId.AUTH(2) rejects cleanly
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(2, CapId.AUTH, 2, {}) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(2, CapId.AUTH, 2, {}) });
 		});
-		await waitFor(() => expect(sent1.filter(isCapMsgPayload).length).toBeGreaterThanOrEqual(2));
+		await waitFor(() => expect(worker1.sent.filter(isCapMsgPayload).length).toBeGreaterThanOrEqual(2));
 		expect(
-			decodeHostControlMessage(sent1.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 1)!.payload).status
+			decodeHostControlMessage(
+				worker1.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 1)!.payload as Uint8Array
+			).status
 		).toBe(CapStatus.HOST_ERROR);
 		expect(
-			decodeHostControlMessage(sent1.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 2)!.payload).status
+			decodeHostControlMessage(
+				worker1.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 2)!.payload as Uint8Array
+			).status
 		).toBe(CapStatus.HOST_ERROR);
 
 		// Concurrent forceRefresh=true deduplicates into single RPC
 		returnExpired = false;
 		authCalls = 0;
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(3, CapId.AUTH, 2, { forceRefresh: true }) }
-				})
-			);
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(4, CapId.AUTH, 2, { forceRefresh: true }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(3, CapId.AUTH, 2, { forceRefresh: true }) });
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(4, CapId.AUTH, 2, { forceRefresh: true }) });
 		});
 		await waitFor(() => {
-			expect(sent1.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 3)).toBe(true);
-			expect(sent1.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 4)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 3)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 4)).toBe(true);
 		});
 		expect(authCalls).toBe(1);
 
 		// CapId.KV listKeys (method 4) & usageBytes (method 5)
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(5, CapId.KV, 2, { key: 'a', value: '123' }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(5, CapId.KV, 2, { key: 'a', value: '123' }) });
 		});
-		await waitFor(() => expect(sent1.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 5)).toBe(true));
+		await waitFor(() => expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 5)).toBe(true));
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(6, CapId.KV, 4, { prefix: 'a' }) }
-				})
-			);
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(7, CapId.KV, 5, {}) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(6, CapId.KV, 4, { prefix: 'a' }) });
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(7, CapId.KV, 5, {}) });
 		});
 		await waitFor(() => {
-			expect(sent1.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 6)).toBe(true);
-			expect(sent1.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 7)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 6)).toBe(true);
+			expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 7)).toBe(true);
 		});
 		expect(
-			decodeHostControlMessage(sent1.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 6)!.payload).payload
+			decodeHostControlMessage(
+				worker1.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 6)!.payload as Uint8Array
+			).payload
 		).toEqual(['a']);
 		expect(
-			decodeHostControlMessage(sent1.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 7)!.payload).payload
+			decodeHostControlMessage(
+				worker1.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 7)!.payload as Uint8Array
+			).payload
 		).toBe(4);
 
 		// Remote video from clan-other is blocked from clan-1 CappHostView
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(8, CapId.MEDIA, 4, {}) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(8, CapId.MEDIA, 4, {}) });
 		});
-		await waitFor(() => expect(sent1.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 8)).toBe(true));
+		await waitFor(() => expect(worker1.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 8)).toBe(true));
 		expect(
-			decodeHostControlMessage(sent1.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 8)!.payload).payload
+			decodeHostControlMessage(
+				worker1.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 8)!.payload as Uint8Array
+			).payload
 		).toEqual({
 			subscribed: true,
 			snapshot: {
@@ -2564,66 +2317,41 @@ describe('CappHostView', () => {
 
 		// Duplicate in-flight CapId.NET reqId rejected cleanly & CAP_CANCEL inside cap-call cancels active request
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(9, CapId.NET, 1, { url: 'https://api.example.com/slow' }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(9, CapId.NET, 1, { url: 'https://api.example.com/slow' }) });
 			await Promise.resolve();
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(9, CapId.NET, 1, { url: 'https://api.example.com/slow2' }) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(9, CapId.NET, 1, { url: 'https://api.example.com/slow2' }) });
 			await Promise.resolve();
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe1.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCancel(9) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCancel(9) });
 		});
 		await waitFor(() =>
-			expect(sent1.filter((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 9).length).toBeGreaterThanOrEqual(2)
+			expect(worker1.sent.filter((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 9).length).toBeGreaterThanOrEqual(2)
 		);
-		const req9Results = sent1
+		const req9Results = worker1.sent
 			.filter((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 9)
-			.map((m) => decodeHostControlMessage(m.payload));
+			.map((m) => decodeHostControlMessage(m.payload as Uint8Array));
 		expect(req9Results.some((r) => r.status === CapStatus.INVALID_ARGS)).toBe(true);
 		expect(req9Results.some((r) => r.status === CapStatus.HOST_ERROR)).toBe(true);
 		pendingResolve?.({ status: 200, type: 'basic', headers: new Headers(), text: async () => '' } as unknown as Response);
 		first.unmount();
 
 		// CapId.AUTH(1) succeeds when onGetAuthToken delegate is supplied
-		const second = render(
+		render(
 			<CappHostView
 				appChannel={{ app_id: 'app-sec', channel_id: 'chan-sec', clan_id: 'clan-1' }}
 				bundleUrl="https://cdn.mezon.ai/apps/sec.mza"
 				onGetAuthToken={onGetAuthToken}
 			/>
 		);
-		const iframe2 = await waitFor(() => {
-			const el = second.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-		const sent2: Array<{ type: string; payload: Uint8Array }> = [];
-		Object.defineProperty(iframe2.contentWindow, 'postMessage', {
-			value: (m: { type: string; payload: Uint8Array }) => sent2.push(m),
-			configurable: true
-		});
+		const worker2 = await waitForWorker(worker1);
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe2.contentWindow,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(10, CapId.AUTH, 1, { audience: 'https://app.example.com' }) }
-				})
-			);
+			worker2.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(10, CapId.AUTH, 1, { audience: 'https://app.example.com' }) });
 		});
-		await waitFor(() => expect(sent2.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 10)).toBe(true));
-		expect(decodeHostControlMessage(sent2.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 10)!.payload)).toEqual({
+		await waitFor(() => expect(worker2.sent.some((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 10)).toBe(true));
+		expect(
+			decodeHostControlMessage(
+				worker2.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 10)!.payload as Uint8Array
+			)
+		).toEqual({
 			type: ControlMsgType.CAP_RESULT,
 			reqId: 10,
 			status: CapStatus.OK,
@@ -2632,131 +2360,75 @@ describe('CappHostView', () => {
 		expect(onGetAuthToken).toHaveBeenCalledWith('https://app.example.com');
 	});
 
-	it('terminates sandbox on second frame load, duplicate sandbox-ready, or non-opaque message origin', async () => {
-		const mza = makeTestMza('console.log("nav-guard");', 0, { chat_card_post: true });
+	it('terminates Worker sandbox on worker error, duplicate sandbox-ready, or Worker constructor failure', async () => {
+		const mza = makeTestMza('console.log("worker-guard");', 0, { chat_card_post: true });
 		global.fetch = jest.fn(async () => ({
 			ok: true,
 			status: 200,
 			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
 		})) as unknown as typeof fetch;
 
-		// Case 1: 1st load succeeds, 2nd load terminates app & ignores subsequent messages
-		const v1 = render(<CappHostView appChannel={{ app_id: 'app-nav-1', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav1.mza" />);
-		const iframe1 = await waitFor(() => {
-			const el = v1.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-		const sent1: Array<{ type: string; payload: Uint8Array }> = [];
-		const win1 = { postMessage: (m: { type: string; payload: Uint8Array }) => sent1.push(m) };
-		Object.defineProperty(iframe1, 'contentWindow', { value: win1, configurable: true });
+		// Case 1: Worker error event terminates worker, displays error UI, and ignores subsequent messages
+		const v1 = render(<CappHostView appChannel={{ app_id: 'app-err-1', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/err1.mza" />);
+		const worker1 = await waitForWorker();
 
 		await act(async () => {
-			window.dispatchEvent(new MessageEvent('message', { source: win1 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+			worker1.emit({ type: 'mezon:capp:sandbox-ready' });
 			await new Promise((r) => setTimeout(r, 20));
 		});
 		expect(v1.container.querySelector('[data-testid="capp-error"]')).toBeNull();
 
-		// Subsequent navigation triggers second frame load -> terminates app & disables bridge
 		await act(async () => {
-			fireEvent.load(iframe1);
+			worker1.emitError('Uncaught WebAssembly trap');
 		});
 		await waitFor(() => {
-			expect(v1.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('navigated unexpectedly');
+			expect(v1.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('Uncaught WebAssembly trap');
 		});
-		const sentBefore = sent1.length;
+		expect(worker1.terminated).toBe(true);
+		const sentBefore = worker1.sent.length;
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: win1 as unknown as Window,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(90, CapId.CHAT, 1, {}) }
-				})
-			);
+			worker1.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(90, CapId.CHAT, 1, {}) });
 		});
-		expect(sent1.length).toBe(sentBefore);
+		expect(worker1.sent.length).toBe(sentBefore);
 		v1.unmount();
 
-		// Case 2: duplicate sandbox-ready terminates sandbox
-		const v2 = render(<CappHostView appChannel={{ app_id: 'app-nav-2', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav2.mza" />);
-		const iframe2 = await waitFor(() => {
-			const el = v2.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-		const win2 = { postMessage: jest.fn() };
-		Object.defineProperty(iframe2, 'contentWindow', { value: win2, configurable: true });
+		// Case 2: pong sandbox-ready is ignored, but duplicate non-pong sandbox-ready terminates worker
+		const v2 = render(<CappHostView appChannel={{ app_id: 'app-err-2', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/err2.mza" />);
+		const worker2 = await waitForWorker(worker1);
 		await act(async () => {
-			window.dispatchEvent(new MessageEvent('message', { source: win2 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+			worker2.emit({ type: 'mezon:capp:sandbox-ready' });
 			await new Promise((r) => setTimeout(r, 20));
+			worker2.emit({ type: 'mezon:capp:sandbox-ready', payload: { ok: true, pong: true } });
 		});
 		expect(v2.container.querySelector('[data-testid="capp-error"]')).toBeNull();
+		expect(worker2.terminated).toBe(false);
 		await act(async () => {
-			window.dispatchEvent(new MessageEvent('message', { source: win2 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
+			worker2.emit({ type: 'mezon:capp:sandbox-ready', payload: { ok: true } });
 		});
 		await waitFor(() => {
 			expect(v2.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('reloaded unexpectedly');
 		});
+		expect(worker2.terminated).toBe(true);
+		const sent2Before = worker2.sent.length;
+		await act(async () => {
+			worker2.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(91, CapId.CHAT, 1, {}) });
+		});
+		expect(worker2.sent.length).toBe(sent2Before);
 		v2.unmount();
 
-		// Case 3: non-opaque origin from sandbox frame terminates app
-		const v3 = render(<CappHostView appChannel={{ app_id: 'app-nav-3', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav3.mza" />);
-		const iframe3 = await waitFor(() => {
-			const el = v3.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-		const win3 = { postMessage: jest.fn() };
-		Object.defineProperty(iframe3, 'contentWindow', { value: win3, configurable: true });
-		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					origin: 'https://evil.example',
-					source: win3 as unknown as Window,
-					data: { type: 'mezon:capp:sandbox-ready' }
-				})
-			);
-		});
+		// Case 3: Synchronous Worker constructor failure fails closed without falling back to an iframe
+		class ThrowingWorker {
+			constructor() {
+				throw new Error('Worker blocked');
+			}
+		}
+		Object.defineProperty(globalThis, 'Worker', { value: ThrowingWorker, configurable: true, writable: true });
+		const v3 = render(<CappHostView appChannel={{ app_id: 'app-err-3', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/err3.mza" />);
 		await waitFor(() => {
-			expect(v3.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('unexpected origin');
+			expect(v3.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('Worker blocked');
 		});
+		expect(v3.container.querySelector('iframe')).toBeNull();
 		v3.unmount();
-
-		// Case 4: inner frame navigation/reload reported by outer relay terminates app & disables bridge
-		const v4 = render(<CappHostView appChannel={{ app_id: 'app-nav-4', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/nav4.mza" />);
-		const iframe4 = await waitFor(() => {
-			const el = v4.container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
-		const sent4: Array<{ type: string; payload: Uint8Array }> = [];
-		const win4 = { postMessage: (m: { type: string; payload: Uint8Array }) => sent4.push(m) };
-		Object.defineProperty(iframe4, 'contentWindow', { value: win4, configurable: true });
-		await act(async () => {
-			window.dispatchEvent(new MessageEvent('message', { source: win4 as unknown as Window, data: { type: 'mezon:capp:sandbox-ready' } }));
-			await new Promise((r) => setTimeout(r, 20));
-		});
-		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: win4 as unknown as Window,
-					data: { type: 'mezon:capp:sandbox-navigated', payload: { reason: 'inner-reload' } }
-				})
-			);
-		});
-		await waitFor(() => {
-			expect(v4.container.querySelector('[data-testid="capp-error"]')?.textContent).toContain('navigated unexpectedly');
-		});
-		const sent4Before = sent4.length;
-		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: win4 as unknown as Window,
-					data: { type: 'mezon:capp:cap-call', payload: encodeCapCall(91, CapId.CHAT, 1, {}) }
-				})
-			);
-		});
-		expect(sent4.length).toBe(sent4Before);
-		v4.unmount();
 	});
 
 	it('syncOrder moves only out-of-place children, preserving input focus and DOM nodes when appending siblings', () => {
@@ -2903,11 +2575,7 @@ describe('CappHostView', () => {
 		const appChannel = { app_id: 'app-mount-err', channel_id: 'chan-mount-err', app_url: 'https://cdn.mezon.ai/apps/mount-err.mza' };
 		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/mount-err.mza" />);
 
-		const iframe = await waitFor(() => {
-			const el = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
-			expect(el).not.toBeNull();
-			return el!;
-		});
+		const worker = await waitForWorker();
 
 		const commitPkt = new Uint8Array(24 + 1 + 1 + 4 + 1 + 4 + 4);
 		const cv = new DataView(commitPkt.buffer);
@@ -2928,18 +2596,8 @@ describe('CappHostView', () => {
 		cv.setUint32(off, 0, true); // index = 0
 
 		await act(async () => {
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:commit', payload: commitPkt }
-				})
-			);
-			window.dispatchEvent(
-				new MessageEvent('message', {
-					source: iframe.contentWindow,
-					data: { type: 'mezon:capp:runtime-error', payload: { message: 'trap in capp_mount', mounted: false } }
-				})
-			);
+			worker.emit({ type: 'mezon:capp:commit', payload: commitPkt });
+			worker.emit({ type: 'mezon:capp:runtime-error', payload: { message: 'trap in capp_mount', mounted: false } });
 		});
 
 		await waitFor(() => {
@@ -3054,7 +2712,7 @@ describe('CappHostView', () => {
 		})) as unknown as typeof fetch;
 
 		const terminatedCalls: number[] = [];
-		const originalWorker = (globalThis as { Worker?: unknown }).Worker;
+		const prevWorker = (globalThis as { Worker?: unknown }).Worker;
 		class MockBrowserWorker {
 			onmessage: ((ev: { data: unknown }) => void) | null = null;
 			onerror: ((ev: { message: string }) => void) | null = null;
@@ -3106,8 +2764,8 @@ describe('CappHostView', () => {
 			expect(container.querySelector('iframe')).toBeNull();
 			expect(terminatedCalls.length).toBeGreaterThanOrEqual(1);
 		} finally {
-			if (originalWorker === undefined) delete (globalThis as { Worker?: unknown }).Worker;
-			else Object.defineProperty(globalThis, 'Worker', { value: originalWorker, configurable: true, writable: true });
+			if (prevWorker === undefined) delete (globalThis as { Worker?: unknown }).Worker;
+			else Object.defineProperty(globalThis, 'Worker', { value: prevWorker, configurable: true, writable: true });
 		}
 	});
 });

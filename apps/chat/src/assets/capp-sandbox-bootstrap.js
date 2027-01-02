@@ -1,4 +1,4 @@
-/* global globalThis, WorkerGlobalScope */
+/* global globalThis */
 (function () {
 	const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]; // "\0asm"
 	const WASM_PAGE_BYTES = 65_536;
@@ -18,36 +18,33 @@
 	const MIN_INTERVAL_MS = 50;
 	const MAX_PENDING_HOST_MSGS = 256;
 
-	const isWorker = typeof window === 'undefined' || (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope);
-	const selfPostMessage = isWorker && typeof globalThis.postMessage === 'function' ? globalThis.postMessage.bind(globalThis) : null;
-	const selfAddEventListener = isWorker && typeof globalThis.addEventListener === 'function' ? globalThis.addEventListener.bind(globalThis) : null;
+	const selfPostMessage = globalThis.postMessage.bind(globalThis);
+	const selfAddEventListener = globalThis.addEventListener.bind(globalThis);
 
-	if (isWorker) {
-		const blockedGlobals = [
-			'fetch',
-			'XMLHttpRequest',
-			'WebSocket',
-			'EventSource',
-			'WebTransport',
-			'indexedDB',
-			'caches',
-			'importScripts',
-			'BroadcastChannel',
-			'Worker',
-			'SharedWorker',
-			'navigator'
-		];
-		for (let i = 0; i < blockedGlobals.length; i++) {
-			const name = blockedGlobals[i];
-			try {
-				Object.defineProperty(globalThis, name, {
-					value: undefined,
-					writable: false,
-					configurable: false
-				});
-			} catch {
-				// Ignore globals that the runtime marks non-configurable.
-			}
+	const blockedGlobals = [
+		'fetch',
+		'XMLHttpRequest',
+		'WebSocket',
+		'EventSource',
+		'WebTransport',
+		'indexedDB',
+		'caches',
+		'importScripts',
+		'BroadcastChannel',
+		'Worker',
+		'SharedWorker',
+		'navigator'
+	];
+	for (let i = 0; i < blockedGlobals.length; i++) {
+		const name = blockedGlobals[i];
+		try {
+			Object.defineProperty(globalThis, name, {
+				value: undefined,
+				writable: false,
+				configurable: false
+			});
+		} catch {
+			// Ignore globals that the runtime marks non-configurable.
 		}
 	}
 
@@ -88,27 +85,15 @@
 	}
 
 	function post(type, payload, transferables) {
-		if (isWorker && selfPostMessage) {
-			if (transferables && transferables.length > 0) {
-				try {
-					selfPostMessage({ type, payload }, transferables);
-					return;
-				} catch {
-					// Fallback for environments/mocks that do not accept transfer lists.
-				}
-			}
-			selfPostMessage({ type, payload });
-			return;
-		}
 		if (transferables && transferables.length > 0) {
 			try {
-				window.parent.postMessage({ type, payload }, '*', transferables);
+				selfPostMessage({ type, payload }, transferables);
 				return;
 			} catch {
 				// Fallback for environments/mocks that do not accept transfer lists.
 			}
 		}
-		window.parent.postMessage({ type, payload }, '*');
+		selfPostMessage({ type, payload });
 	}
 
 	function postOwnedBytes(type, bytes) {
@@ -462,18 +447,16 @@
 		}
 	}
 
-	const hostAddEventListener = isWorker && selfAddEventListener ? selfAddEventListener : window.addEventListener.bind(window);
-
-	hostAddEventListener('error', (ev) => {
+	selfAddEventListener('error', (ev) => {
 		reportError(ev && ev.message ? { message: ev.message } : null, 'Script error');
 	});
 
-	hostAddEventListener('unhandledrejection', (ev) => {
+	selfAddEventListener('unhandledrejection', (ev) => {
 		reportError(ev && ev.reason, 'Unhandled rejection');
 	});
 
-	hostAddEventListener('message', (ev) => {
-		if ((!isWorker && ev.source !== window.parent) || !ev.data) return;
+	selfAddEventListener('message', (ev) => {
+		if (!ev || !ev.data) return;
 		if (ev.data.type === 'mezon:capp:ping') {
 			if (!initialized) {
 				post('mezon:capp:sandbox-ready', { ok: true, pong: true });

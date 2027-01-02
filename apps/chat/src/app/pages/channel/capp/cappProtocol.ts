@@ -24,11 +24,10 @@ export const MAX_WASM_QUEUE_DEPTH = 32;
 export const MAX_WASM_INPUT_BYTES = 1024 * 1024;
 
 export const RETAINED_SANDBOX_BOOTSTRAP_PATH = '/assets/capp-sandbox-bootstrap.js';
-export const RETAINED_SANDBOX_RELAY_PATH = '/assets/capp-sandbox-relay.js';
 
-function resolveRetainedSandboxAssetUrl(assetPath: string, origin?: string): string {
+export function resolveRetainedSandboxBootstrapUrl(origin?: string): string {
 	const basePrefix = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production' ? '/chat' : '';
-	const pathname = `${basePrefix}${assetPath}`;
+	const pathname = `${basePrefix}${RETAINED_SANDBOX_BOOTSTRAP_PATH}`;
 	const explicitOrigin = typeof origin === 'string' ? origin.trim() : '';
 	if (explicitOrigin && explicitOrigin !== 'null') {
 		return `${explicitOrigin.replace(/\/+$/, '')}${pathname}`;
@@ -44,7 +43,7 @@ function resolveRetainedSandboxAssetUrl(assetPath: string, origin?: string): str
 				const parsed = new URL(href);
 				if (parsed.protocol === 'file:') {
 					const dir = parsed.pathname.slice(0, parsed.pathname.lastIndexOf('/') + 1);
-					return `file://${dir}${assetPath.replace(/^\/+/, '')}`;
+					return `file://${dir}${RETAINED_SANDBOX_BOOTSTRAP_PATH.replace(/^\/+/, '')}`;
 				}
 				if (parsed.protocol !== 'about:' && parsed.protocol !== 'blob:' && parsed.protocol !== 'data:' && parsed.host) {
 					return `${parsed.protocol}//${parsed.host}${pathname}`;
@@ -56,96 +55,6 @@ function resolveRetainedSandboxAssetUrl(assetPath: string, origin?: string): str
 	}
 	return pathname;
 }
-
-export function resolveRetainedSandboxBootstrapUrl(origin?: string): string {
-	return resolveRetainedSandboxAssetUrl(RETAINED_SANDBOX_BOOTSTRAP_PATH, origin);
-}
-
-export function resolveRetainedSandboxRelayUrl(origin?: string): string {
-	return resolveRetainedSandboxAssetUrl(RETAINED_SANDBOX_RELAY_PATH, origin);
-}
-
-function sanitizeBootstrapScriptUrl(rawUrl: string): string {
-	const trimmed = rawUrl.trim();
-	if (!trimmed || /[\s;'"<>]/.test(trimmed)) return '';
-	if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-		return trimmed;
-	}
-	try {
-		const parsed = new URL(trimmed);
-		if (parsed.protocol === 'file:') {
-			return `file://${parsed.pathname}`;
-		}
-		if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-			return `${parsed.origin}${parsed.pathname}`;
-		}
-		if (typeof window !== 'undefined' && window.location?.protocol === parsed.protocol && parsed.host) {
-			return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
-		}
-		return '';
-	} catch {
-		return '';
-	}
-}
-
-function escapeHtmlAttr(value: string): string {
-	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-export function buildSandboxCsp(opts: { enableWasm?: boolean; bootstrapScriptUrl?: string } = {}): string {
-	const scriptParts = ["'self'"];
-	if (opts.enableWasm) scriptParts.push("'wasm-unsafe-eval'");
-	if (opts.bootstrapScriptUrl) {
-		const safeBootstrapUrl = sanitizeBootstrapScriptUrl(opts.bootstrapScriptUrl);
-		if (safeBootstrapUrl && !scriptParts.includes(safeBootstrapUrl)) scriptParts.push(safeBootstrapUrl);
-	}
-	const scriptSrc = scriptParts.join(' ');
-	return `default-src 'none'; script-src ${scriptSrc}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';`;
-}
-
-export function buildSandboxRelayCsp(opts: { enableWasm?: boolean; relayScriptUrl?: string; bootstrapScriptUrl?: string } = {}): string {
-	const scriptParts = ["'self'"];
-	if (opts.enableWasm) scriptParts.push("'wasm-unsafe-eval'");
-	for (const candidate of [opts.relayScriptUrl, opts.bootstrapScriptUrl]) {
-		if (!candidate) continue;
-		const safeUrl = sanitizeBootstrapScriptUrl(candidate);
-		if (safeUrl && !scriptParts.includes(safeUrl)) {
-			scriptParts.push(safeUrl);
-		}
-	}
-	return `default-src 'none'; script-src ${scriptParts.join(' ')}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';`;
-}
-
-export function buildRetainedSandboxSrcDoc(opts: { enableWasm?: boolean; bootstrapUrl?: string; relayUrl?: string } = {}): string {
-	const safeBootstrapUrl = (opts.bootstrapUrl ? sanitizeBootstrapScriptUrl(opts.bootstrapUrl) : '') || resolveRetainedSandboxBootstrapUrl();
-	const safeRelayUrl = (opts.relayUrl ? sanitizeBootstrapScriptUrl(opts.relayUrl) : '') || resolveRetainedSandboxRelayUrl();
-	const innerCsp = buildSandboxCsp({ enableWasm: opts.enableWasm, bootstrapScriptUrl: safeBootstrapUrl });
-	const innerSrcDoc = [
-		'<!doctype html><html><head>',
-		`<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(innerCsp)}">`,
-		'</head><body>',
-		`<script src="${escapeHtmlAttr(safeBootstrapUrl)}"></script>`,
-		'</body></html>'
-	].join('');
-	const outerCsp = buildSandboxRelayCsp({
-		enableWasm: opts.enableWasm,
-		relayScriptUrl: safeRelayUrl,
-		bootstrapScriptUrl: safeBootstrapUrl
-	});
-
-	return [
-		'<!doctype html><html><head>',
-		`<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(outerCsp)}">`,
-		'</head><body>',
-		`<iframe id="capp-sandbox-inner" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeHtmlAttr(innerSrcDoc)}"></iframe>`,
-		`<script src="${escapeHtmlAttr(safeRelayUrl)}"></script>`,
-		'</body></html>'
-	].join('');
-}
-
-export const SANDBOX_IFRAME_ATTRS = {
-	sandbox: 'allow-scripts'
-} as const;
 
 export class SandboxWatchdog {
 	private timer: ReturnType<typeof setInterval> | null = null;

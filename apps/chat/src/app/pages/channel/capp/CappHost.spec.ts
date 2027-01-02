@@ -33,7 +33,6 @@ import {
 	PROTOCOL_VERSION,
 	PathVerb,
 	PropId,
-	SANDBOX_IFRAME_ATTRS,
 	STANDARD_CAPP_LIMITS,
 	SandboxWatchdog,
 	Surface2dOp,
@@ -44,9 +43,6 @@ import {
 	VideoQuality,
 	ViewportClass,
 	VisibilityState,
-	buildRetainedSandboxSrcDoc,
-	buildSandboxCsp,
-	buildSandboxRelayCsp,
 	buildScopedRemoteVideoState,
 	canonicalizeBundlePath,
 	clearCappVersionCodeStoreForTests,
@@ -66,7 +62,6 @@ import {
 	resolveCappFetchUrl,
 	resolveCappWireLimits,
 	resolveRetainedSandboxBootstrapUrl,
-	resolveRetainedSandboxRelayUrl,
 	sha256Hex,
 	validateBundleFetchUrl,
 	validateManifest
@@ -417,15 +412,14 @@ function buildSignedTestMza(opts: {
 }
 
 describe('mezon-capp Web host protocol', () => {
-	it('classifies Capp bundle URLs and enforces strict sandbox iframe CSP', () => {
+	it('classifies Capp bundle URLs and resolves retained sandbox bootstrap URL', () => {
 		expect(isCappBundleUrl('https://cdn.mezon.ai/apps/standup.mza')).toBe(true);
 		expect(isCappBundleUrl('capp://apps.mezon.ai/standup')).toBe(true);
 		expect(isCappBundleUrl('https://app.mezon.ai/run?ui_mode=retained')).toBe(true);
 		expect(isCappBundleUrl('https://games.example.com/index.html')).toBe(false);
 		expect(resolveCappFetchUrl('capp://apps.mezon.ai/standup')).toBe('https://apps.mezon.ai/standup');
-		expect(buildSandboxCsp()).toContain("connect-src 'none'");
-		expect(buildSandboxCsp()).not.toContain('blob:');
-		expect(SANDBOX_IFRAME_ATTRS.sandbox).toBe('allow-scripts');
+		expect(resolveRetainedSandboxBootstrapUrl('https://mezon.ai')).toBe('https://mezon.ai/assets/capp-sandbox-bootstrap.js');
+		expect(resolveRetainedSandboxBootstrapUrl('null')).toBe('/assets/capp-sandbox-bootstrap.js');
 	});
 
 	it('skips unknown TLV props, enforces atomic cycle rollback, and guards host-owned IME input', () => {
@@ -694,7 +688,6 @@ describe('mezon-capp Web host protocol', () => {
 		expect(ctrlView.getUint32(0, true)).toBe(CONTROL_MAGIC);
 		expect(lastCtrl[4]).toBe(ControlMsgType.SURFACE_FRAME_TICK);
 
-		expect(buildSandboxCsp({ enableWasm: true })).toContain("'wasm-unsafe-eval'");
 		const wasmRunner = new CappWasmComputeRunner({ loadBytes: () => buildMinimalXorWasm() });
 		expect(wasmRunner.isLoaded).toBe(false);
 		const wasmOut = await wasmRunner.invoke('transform_xor', new Uint8Array([1, 2, 3]));
@@ -766,56 +759,11 @@ describe('mezon-capp Web host protocol', () => {
 		expect(confirmCalls).toBe(1);
 	});
 
-	it('builds retained sandbox srcDoc with outer frame-src none relay and executes Wasm entries inside bootstrap runtime', async () => {
-		const bootstrapUrl = 'https://mezon.ai/chat/assets/capp-sandbox-bootstrap.js';
-		const relayUrl = 'https://mezon.ai/chat/assets/capp-sandbox-relay.js';
-		const srcDoc = buildRetainedSandboxSrcDoc({
-			enableWasm: true,
-			bootstrapUrl,
-			relayUrl
-		});
-		const innerCsp = buildSandboxCsp({ enableWasm: true, bootstrapScriptUrl: bootstrapUrl });
-		expect(innerCsp).toContain("frame-src 'none'");
-		expect(innerCsp).toContain("connect-src 'none'");
-		expect(innerCsp).not.toContain('blob:');
-		const relayCsp = buildSandboxRelayCsp({ enableWasm: true, relayScriptUrl: relayUrl, bootstrapScriptUrl: bootstrapUrl });
-		expect(relayCsp).toContain("frame-src 'none'");
-		expect(relayCsp).not.toContain('blob:');
-		expect(relayCsp).toContain(relayUrl);
-		expect(relayCsp).toContain(bootstrapUrl);
-		expect(srcDoc).toContain('frame-src &#39;none&#39;');
-		expect(srcDoc).toContain('connect-src &#39;none&#39;');
-		expect(srcDoc).toContain('&#39;wasm-unsafe-eval&#39;');
-		expect(srcDoc).toContain(`<script src="${relayUrl}"></script>`);
-		expect(srcDoc).toContain('<iframe id="capp-sandbox-inner" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="');
-		expect(srcDoc).not.toContain('nonce-');
-		expect(srcDoc).not.toContain('__MEZON_CAPP__');
-
-		const innerSrcDocMatch = srcDoc.match(/srcdoc="([^"]+)"/);
-		expect(innerSrcDocMatch).not.toBeNull();
-		const innerSrcDoc = innerSrcDocMatch![1]!
-			.replace(/&quot;/g, '"')
-			.replace(/&lt;/g, '<')
-			.replace(/&gt;/g, '>')
-			.replace(/&amp;/g, '&');
-		expect(innerSrcDoc).toContain('frame-src &#39;none&#39;');
-		expect(innerSrcDoc).toContain('connect-src &#39;none&#39;');
-		expect(innerSrcDoc).toContain('&#39;wasm-unsafe-eval&#39;');
-		expect(innerSrcDoc).toContain(`<script src="${bootstrapUrl}"></script>`);
-
-		const srcDocNoWasm = buildRetainedSandboxSrcDoc({ enableWasm: false, bootstrapUrl, relayUrl });
-		expect(srcDocNoWasm).not.toContain("'wasm-unsafe-eval'");
-		expect(srcDocNoWasm).not.toContain('wasm-unsafe-eval');
-
+	it('locks ambient globals and executes Wasm entries inside the Worker bootstrap runtime', async () => {
 		const bootstrapSource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-bootstrap.js'), 'utf8');
 		const createSandboxHost = () => {
 			const parentMessages: Array<{ type: string; payload: unknown }> = [];
 			const sandboxListeners = new Map<string, Array<(ev: unknown) => void>>();
-			const parentWin = {
-				postMessage: (msg: { type: string; payload: unknown }) => {
-					parentMessages.push(msg);
-				}
-			};
 			const sandboxGlobal: Record<string, any> = {
 				Uint8Array,
 				ArrayBuffer,
@@ -834,25 +782,37 @@ describe('mezon-capp Web host protocol', () => {
 				clearTimeout,
 				setInterval,
 				clearInterval,
-				window: {
-					parent: parentWin,
-					addEventListener: (event: string, fn: (ev: unknown) => void) => {
-						const list = sandboxListeners.get(event) ?? [];
-						list.push(fn);
-						sandboxListeners.set(event, list);
-					}
+				fetch: () => {
+					throw new Error('should be blocked');
+				},
+				WebSocket: function FakeWs() {
+					return undefined;
+				},
+				indexedDB: { open: () => undefined },
+				importScripts: () => undefined,
+				postMessage: (msg: { type: string; payload: unknown }) => {
+					parentMessages.push(msg);
+				},
+				addEventListener: (event: string, fn: (ev: unknown) => void) => {
+					const list = sandboxListeners.get(event) ?? [];
+					list.push(fn);
+					sandboxListeners.set(event, list);
 				}
 			};
 			sandboxGlobal.globalThis = sandboxGlobal;
 			vm.runInNewContext(bootstrapSource, sandboxGlobal);
 			const dispatch = (data: unknown) => {
-				(sandboxListeners.get('message') ?? []).forEach((fn) => fn({ source: parentWin, data }));
+				(sandboxListeners.get('message') ?? []).forEach((fn) => fn({ data }));
 			};
-			return { parentMessages, dispatch };
+			return { parentMessages, dispatch, sandboxGlobal };
 		};
 
 		// Valid Wasm guest: mounts, emits commit, drains queued host-msg, fires timer, handles unmount
 		const host = createSandboxHost();
+		expect(host.sandboxGlobal.fetch).toBeUndefined();
+		expect(host.sandboxGlobal.WebSocket).toBeUndefined();
+		expect(host.sandboxGlobal.indexedDB).toBeUndefined();
+		expect(host.sandboxGlobal.importScripts).toBeUndefined();
 		expect(host.parentMessages).toEqual([{ type: 'mezon:capp:sandbox-ready', payload: { ok: true } }]);
 		host.dispatch({ type: 'mezon:capp:ping' });
 		expect(host.parentMessages).toHaveLength(2);
@@ -1099,78 +1059,6 @@ describe('mezon-capp Web host protocol', () => {
 		await new Promise((r) => setTimeout(r, 30));
 		expect(floodHost.parentMessages.filter((m) => m.type === 'mezon:capp:commit')).toHaveLength(128);
 		expect(floodHost.parentMessages.some((m) => m.type === 'mezon:capp:runtime-error')).toBe(true);
-
-		// Outer relay forwards allowlisted messages bidirectionally (including log) and kills inner sandbox on second load or post-init ready
-		const relaySource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-relay.js'), 'utf8');
-		const relayHostMessages: Array<{ type: string; payload: unknown }> = [];
-		const relayInnerMessages: Array<{ type: string; payload: unknown }> = [];
-		const relayListeners = new Map<string, Array<(ev: unknown) => void>>();
-		const innerListeners = new Map<string, Array<(ev: unknown) => void>>();
-		const relayParentWin = {
-			postMessage: (msg: { type: string; payload: unknown }) => {
-				relayHostMessages.push(msg);
-			}
-		};
-		const innerWin = {
-			postMessage: (msg: { type: string; payload: unknown }) => {
-				relayInnerMessages.push(msg);
-			}
-		};
-		let innerRemoved = false;
-		const innerEl = {
-			contentWindow: innerWin,
-			parentNode: {
-				removeChild: (node: unknown) => {
-					if (node === innerEl) innerRemoved = true;
-				}
-			},
-			addEventListener: (event: string, fn: (ev: unknown) => void) => {
-				const list = innerListeners.get(event) ?? [];
-				list.push(fn);
-				innerListeners.set(event, list);
-			}
-		};
-		const relayGlobal: Record<string, any> = {
-			Set,
-			document: {
-				getElementById: (id: string) => (id === 'capp-sandbox-inner' ? innerEl : null)
-			},
-			window: {
-				parent: relayParentWin,
-				addEventListener: (event: string, fn: (ev: unknown) => void) => {
-					const list = relayListeners.get(event) ?? [];
-					list.push(fn);
-					relayListeners.set(event, list);
-				}
-			}
-		};
-		vm.runInNewContext(relaySource, relayGlobal);
-		const relayMsgHandlers = relayListeners.get('message') ?? [];
-		const innerLoadHandlers = innerListeners.get('load') ?? [];
-
-		innerLoadHandlers.forEach((fn) => fn({}));
-		relayMsgHandlers.forEach((fn) => fn({ source: innerWin, origin: 'null', data: { type: 'mezon:capp:sandbox-ready', payload: { ok: true } } }));
-		expect(relayHostMessages).toEqual([{ type: 'mezon:capp:sandbox-ready', payload: { ok: true } }]);
-
-		// Host init and commit round-trip; unknown message type is dropped; non-opaque inner origin terminates relay
-		relayMsgHandlers.forEach((fn) => fn({ source: relayParentWin, data: { type: 'mezon:capp:init', payload: { appId: 'ai.mezon.test' } } }));
-		relayMsgHandlers.forEach((fn) => fn({ source: relayParentWin, data: { type: 'mezon:capp:unknown', payload: { nope: true } } }));
-		expect(relayInnerMessages.some((m) => m.type === 'mezon:capp:init')).toBe(true);
-		expect(relayInnerMessages.some((m) => m.type === 'mezon:capp:unknown')).toBe(false);
-
-		relayMsgHandlers.forEach((fn) => fn({ source: innerWin, origin: 'null', data: { type: 'mezon:capp:commit', payload: new Uint8Array([7]) } }));
-		relayMsgHandlers.forEach((fn) =>
-			fn({ source: innerWin, origin: 'null', data: { type: 'mezon:capp:log', payload: { level: 'info', message: 'hi' } } })
-		);
-		expect(relayHostMessages.some((m) => m.type === 'mezon:capp:commit')).toBe(true);
-		expect(relayHostMessages.some((m) => m.type === 'mezon:capp:log')).toBe(true);
-
-		innerLoadHandlers.forEach((fn) => fn({}));
-		expect(innerRemoved).toBe(true);
-		expect(relayHostMessages[relayHostMessages.length - 1]).toEqual({
-			type: 'mezon:capp:sandbox-navigated',
-			payload: { reason: 'inner-reload' }
-		});
 	});
 
 	it('eagerly reads, verifies Ed25519 signatures, decompresses zstd, and validates wasm inside loadAndValidateMzaBundle', async () => {
@@ -2071,16 +1959,8 @@ describe('mezon-capp Web host protocol', () => {
 		);
 	});
 
-	it('hardens sandbox CSP, SandboxWatchdog, bootstrap origin, bundle URLs, and auth_date TTL', async () => {
-		const csp = buildSandboxCsp({ enableWasm: true });
-		expect(csp).toContain("worker-src 'none'");
-		expect(csp).toContain("child-src 'none'");
-		expect(csp).toContain("object-src 'none'");
-		expect(csp).toContain("img-src 'none'; style-src 'none';");
-		expect(csp).toContain("'wasm-unsafe-eval'");
-
+	it('hardens SandboxWatchdog, bootstrap origin, bundle URLs, and auth_date TTL', async () => {
 		expect(resolveRetainedSandboxBootstrapUrl('null')).toBe('/assets/capp-sandbox-bootstrap.js');
-		expect(resolveRetainedSandboxRelayUrl('null')).toBe('/assets/capp-sandbox-relay.js');
 		expect(() => validateBundleFetchUrl('http://cdn.mezon.ai/app.mza')).toThrow(/https/);
 		expect(() => validateBundleFetchUrl('https://127.0.0.1/app.mza')).toThrow(/SSRF/);
 
