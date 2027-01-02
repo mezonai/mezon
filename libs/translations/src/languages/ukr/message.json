@@ -313,5 +313,11 @@
 			"annually": "Щороку",
 			"everyWeekday": "Щоробочого дня"
 		}
+	},
+	"bankTransfer": {
+		"bankName": "Банк {{name}}",
+		"unknownBank": "Банк ({{bin}})",
+		"scanToTransfer": "Відскануйте, щоб переказати гроші",
+		"close": "Закрити"
 	}
 }

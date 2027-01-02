@@ -313,5 +313,11 @@
 			"annually": "毎年",
 			"everyWeekday": "毎平日"
 		}
+	},
+	"bankTransfer": {
+		"bankName": "銀行 {{name}}",
+		"unknownBank": "銀行 ({{bin}})",
+		"scanToTransfer": "スキャンして送金",
+		"close": "閉じる"
 	}
 }

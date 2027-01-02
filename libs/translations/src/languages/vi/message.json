@@ -313,5 +313,11 @@
 			"annually": "Hàng năm",
 			"everyWeekday": "Mỗi ngày trong tuần"
 		}
+	},
+	"bankTransfer": {
+		"bankName": "Ngân hàng {{name}}",
+		"unknownBank": "Ngân hàng ({{bin}})",
+		"scanToTransfer": "Quét mã để chuyển khoản",
+		"close": "Đóng"
 	}
 }

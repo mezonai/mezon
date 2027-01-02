@@ -41,6 +41,7 @@ import { EmbedMessageWrap } from '../EmbedMessage/EmbedMessageWrap';
 import { MessageActionsPanel } from '../MessageActionsPanel';
 import ModalUserProfile from '../ModalUserProfile';
 import TokenTransactionMessage from '../TokenTransactionMsg/TokenTransactionMsg';
+import BankTransferCard from './BankTransferCard';
 import CalendarEventButton from './CalendarEventButton';
 import MessageAttachment from './MessageAttachment';
 import MessageAvatar from './MessageAvatar';
@@ -503,6 +504,9 @@ function MessageWithUser({
 								)}
 								{!isPreview && message?.code !== TypeMessage.Poll && Boolean(parsedMessageContent?.cal) && (
 									<CalendarEventButton message={message} isDM={isDM} />
+								)}
+								{!isPreview && !isSearchMessage && message?.code !== TypeMessage.Poll && Boolean(parsedMessageContent?.bk) && (
+									<BankTransferCard content={parsedMessageContent} text={originalText} />
 								)}
 							</>
 						)}

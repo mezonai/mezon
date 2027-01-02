@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="328" height="179" viewBox="0 0 328 179">
+  <defs>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="179">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.025"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#fade)">
+    <path d="M64 96 182 -22 300 96 182 214z"/>
+    <path d="M214 30 306 -62 398 30 306 122z"/>
+  </g>
+</svg>

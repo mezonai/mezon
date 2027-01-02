@@ -313,5 +313,11 @@
 			"annually": "Jaarlijks",
 			"everyWeekday": "Elke werkdag"
 		}
+	},
+	"bankTransfer": {
+		"bankName": "Bank {{name}}",
+		"unknownBank": "Bank ({{bin}})",
+		"scanToTransfer": "Scan om geld over te maken",
+		"close": "Sluiten"
 	}
 }

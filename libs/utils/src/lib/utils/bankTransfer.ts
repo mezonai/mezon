@@ -13,6 +13,8 @@ export interface VietnamBankEntry {
 }
 
 const NAPAS_GUID = 'A000000727';
+const CURRENCY_VND = '704';
+const COUNTRY_VN = 'VN';
 const MAX_ACCOUNT_LENGTH = 19;
 const MAX_AMOUNT_LENGTH = 13;
 const MAX_INSPECTABLE_UTF8_BYTES = 1200;
@@ -250,6 +252,10 @@ export const VIETNAM_BANKS: readonly VietnamBankEntry[] = [
 		aliases: ['ubank by vpbank', 'ubank']
 	}
 ];
+
+export function getVietnamBankByBin(bin: string): VietnamBankEntry | undefined {
+	return VIETNAM_BANKS.find((bank) => bank.bin === bin);
+}
 
 interface AliasEntry {
 	alias: string;
@@ -490,6 +496,17 @@ export function crc16Ccitt(input: string): string {
 		}
 	}
 	return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+function tlv(id: string, value: string): string {
+	return `${id}${String(value.length).padStart(2, '0')}${value}`;
+}
+
+export function generateVietQr({ bin, acc, svc }: Pick<IBankTransferOnMessage, 'bin' | 'acc' | 'svc'>): string {
+	const beneficiary = tlv('00', bin) + tlv('01', acc);
+	const merchant = tlv('00', NAPAS_GUID) + tlv('01', beneficiary) + tlv('02', svc ?? 'QRIBFTTA');
+	const body = `${tlv('00', '01')}${tlv('01', '11')}${tlv('38', merchant)}${tlv('53', CURRENCY_VND)}${tlv('58', COUNTRY_VN)}6304`;
+	return body + crc16Ccitt(body);
 }
 
 function parseTlv(input: string): Map<string, string> | undefined {
