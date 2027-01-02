@@ -2577,35 +2577,88 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'const MAX_WASM_BYTES_LIMIT = 4 * 1024 * 1024;',
 	`const MAX_WASM_PAGES = ${MAX_WASM_MEMORY_PAGES};`,
 	'const MAX_WASM_MEM_BYTES = MAX_WASM_PAGES * 65536;',
-	'function validateWasmMemorySection(bytes) {',
+	'const MAX_WASM_TABLES = 4;',
+	'const MAX_WASM_TABLE_ELEMENTS = 65536;',
+	'function encodeUleb32(n) {',
+	'  const out = []; let v = n >>> 0;',
+	'  do { let b = v & 0x7f; v >>>= 7; if (v !== 0) b |= 0x80; out.push(b); } while (v !== 0);',
+	'  return out;',
+	'}',
+	'function validateAndClampComputeWasm(bytes) {',
+	'  const chunks = [bytes.slice(0, 8)];',
+	'  const seen = new Uint8Array(13);',
+	'  let totalTableEntries = 0;',
 	'  let pos = 8;',
-	'  const readU32 = () => {',
+	'  const readU32 = (end) => {',
 	'    let res = 0, shift = 0;',
-	'    while (pos < bytes.byteLength) {',
+	'    while (pos < end) {',
 	'      const b = bytes[pos++];',
+	'      if (shift >= 35) throw new Error("Malformed Wasm LEB128");',
 	'      res |= (b & 0x7f) << shift;',
 	'      if ((b & 0x80) === 0) return res >>> 0;',
 	'      shift += 7;',
-	'      if (shift > 35) throw new Error("Malformed Wasm LEB128");',
 	'    }',
 	'    throw new Error("Truncated Wasm binary");',
 	'  };',
 	'  while (pos < bytes.byteLength) {',
+	'    const secStart = pos;',
 	'    const secId = bytes[pos++];',
-	'    const secLen = readU32();',
-	'    const secEnd = pos + secLen;',
+	'    const secLen = readU32(bytes.byteLength);',
+	'    const bodyStart = pos;',
+	'    const secEnd = bodyStart + secLen;',
 	'    if (secEnd > bytes.byteLength) throw new Error("Truncated Wasm section");',
-	'    if (secId === 5) {',
-	'      const count = readU32();',
+	'    if (secId >= 1 && secId <= 12) { if (seen[secId]) throw new Error("Duplicate Wasm section"); seen[secId] = 1; }',
+	'    if (secId === 8) throw new Error("Wasm start section (section 8) is forbidden");',
+	'    if (secId === 2) {',
+	'      const count = readU32(secEnd);',
+	'      if (count > 0) throw new Error("Ambient Wasm imports are forbidden in wasm_compute modules");',
+	'      chunks.push(bytes.subarray(secStart, secEnd));',
+	'    } else if (secId === 4) {',
+	'      const count = readU32(secEnd);',
+	'      if (count > MAX_WASM_TABLES) throw new Error("Wasm table count exceeds ceiling");',
+	'      const newBody = encodeUleb32(count);',
 	'      for (let i = 0; i < count; i++) {',
-	'        const flags = bytes[pos++];',
-	'        const initial = readU32();',
-	'        if (initial > MAX_WASM_PAGES) throw new Error("Wasm initial memory exceeds 16 MiB limit");',
-	'        if ((flags & 0x01) !== 0) { readU32(); }',
+	'        if (pos >= secEnd) throw new Error("Truncated Wasm table reftype");',
+	'        const rt = bytes[pos++];',
+	'        if (rt !== 0x70 && rt !== 0x6f) throw new Error("Unsupported Wasm table reftype");',
+	'        if (pos >= secEnd) throw new Error("Truncated Wasm table limits");',
+	'        const fl = bytes[pos++];',
+	'        if ((fl & ~0x01) !== 0) throw new Error("Unsupported Wasm table flags");',
+	'        const init = readU32(secEnd);',
+	'        let maxDecl = MAX_WASM_TABLE_ELEMENTS;',
+	'        if ((fl & 0x01) !== 0) { maxDecl = readU32(secEnd); if (maxDecl < init) throw new Error("Wasm table max < init"); }',
+	'        if (init > MAX_WASM_TABLE_ELEMENTS) throw new Error("Wasm table exceeds ceiling");',
+	'        totalTableEntries += init;',
+	'        if (totalTableEntries > MAX_WASM_TABLE_ELEMENTS) throw new Error("Cumulative Wasm table entries exceed ceiling");',
+	'        newBody.push(rt, 0x01, ...encodeUleb32(init), ...encodeUleb32(Math.min(maxDecl, MAX_WASM_TABLE_ELEMENTS)));',
 	'      }',
+	'      if (pos !== secEnd) throw new Error("Trailing bytes in Wasm table section");',
+	'      chunks.push(new Uint8Array([4, ...encodeUleb32(newBody.length), ...newBody]));',
+	'    } else if (secId === 5) {',
+	'      const count = readU32(secEnd);',
+	'      if (count > 1) throw new Error("Multiple Wasm memories are not supported");',
+	'      const newBody = encodeUleb32(count);',
+	'      for (let i = 0; i < count; i++) {',
+	'        if (pos >= secEnd) throw new Error("Truncated Wasm memory limits");',
+	'        const flags = bytes[pos++];',
+	'        if ((flags & ~0x01) !== 0) throw new Error("Unsupported Wasm memory flags");',
+	'        const initial = readU32(secEnd);',
+	'        let maxDecl = MAX_WASM_PAGES;',
+	'        if ((flags & 0x01) !== 0) { maxDecl = readU32(secEnd); if (maxDecl < initial) throw new Error("Wasm memory max < initial"); }',
+	'        if (initial > MAX_WASM_PAGES) throw new Error("Wasm initial memory exceeds 16 MiB limit");',
+	'        newBody.push(0x01, ...encodeUleb32(initial), ...encodeUleb32(Math.min(maxDecl, MAX_WASM_PAGES)));',
+	'      }',
+	'      if (pos !== secEnd) throw new Error("Trailing bytes in Wasm memory section");',
+	'      chunks.push(new Uint8Array([5, ...encodeUleb32(newBody.length), ...newBody]));',
+	'    } else {',
+	'      chunks.push(bytes.subarray(secStart, secEnd));',
 	'    }',
 	'    pos = secEnd;',
 	'  }',
+	'  let total = 0; for (const c of chunks) total += c.byteLength;',
+	'  const out = new Uint8Array(total); let off = 0;',
+	'  for (const c of chunks) { out.set(c, off); off += c.byteLength; }',
+	'  return out;',
 	'}',
 	'let exportsPromise = null;',
 	'self.onmessage = async (ev) => {',
@@ -2616,9 +2669,12 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'      if (!msg.wasmBytes) throw new Error("Missing Wasm module bytes");',
 	'      const wasmBytes = new Uint8Array(msg.wasmBytes);',
 	'      if (wasmBytes.byteLength > MAX_WASM_BYTES_LIMIT) throw new Error("Wasm module exceeds size limit");',
-	'      validateWasmMemorySection(wasmBytes);',
-	'      exportsPromise = WebAssembly.compile(wasmBytes)',
-	'        .then((mod) => WebAssembly.instantiate(mod, {}))',
+	'      const clamped = validateAndClampComputeWasm(wasmBytes);',
+	'      exportsPromise = WebAssembly.compile(clamped)',
+	'        .then((mod) => {',
+	'          if (WebAssembly.Module.imports(mod).length > 0) throw new Error("Ambient Wasm imports are forbidden");',
+	'          return WebAssembly.instantiate(mod, {});',
+	'        })',
 	'        .then((inst) => {',
 	'          const exp = inst.exports;',
 	'          if (!(exp.memory instanceof WebAssembly.Memory)) {',
@@ -2637,23 +2693,41 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 	'    const input = new Uint8Array(msg.input);',
 	'    const inLen = input.byteLength;',
 	'    const outCap = Math.min(msg.maxOutputBytes, Math.max(64 * 1024, inLen * 2));',
-	'    const inPtr = inLen > 0 ? exports.alloc(inLen) : 0;',
-	'    const outPtr = exports.alloc(outCap);',
+	'    let inPtr = 0; let inAllocated = false; let outPtr = 0; let outAllocated = false;',
 	'    try {',
+	'      if (inLen > 0) {',
+	'        inPtr = exports.alloc(inLen); inAllocated = true;',
+	'        if (!Number.isInteger(inPtr) || inPtr <= 0 || inPtr + inLen > exports.memory.buffer.byteLength) {',
+	'          throw new Error("Core Wasm alloc returned out-of-bounds inPtr=" + inPtr);',
+	'        }',
+	'      }',
+	'      outPtr = exports.alloc(outCap); outAllocated = true;',
+	'      const memLenBefore = exports.memory.buffer.byteLength;',
+	'      if (memLenBefore > MAX_WASM_MEM_BYTES) throw new Error("Core Wasm exceeded 16 MiB linear memory limit");',
+	'      if (!Number.isInteger(outPtr) || outPtr <= 0 || outPtr >= memLenBefore) {',
+	'        throw new Error("Core Wasm alloc returned out-of-bounds outPtr=" + outPtr);',
+	'      }',
+	'      const boundedOutCap = Math.min(outCap, memLenBefore - outPtr);',
+	'      if (inLen > 0 && inPtr < outPtr + boundedOutCap && outPtr < inPtr + inLen) {',
+	'        throw new Error("Core Wasm alloc returned overlapping input/output buffers");',
+	'      }',
 	'      if (inLen > 0) new Uint8Array(exports.memory.buffer, inPtr, inLen).set(input);',
-	'      const written = Number(fn(inPtr, inLen, outPtr, outCap));',
+	'      const written = Number(fn(inPtr, inLen, outPtr, boundedOutCap));',
 	'      if (exports.memory.buffer.byteLength > MAX_WASM_MEM_BYTES) {',
 	'        throw new Error("Core Wasm exceeded 16 MiB linear memory limit");',
 	'      }',
-	'      if (!Number.isInteger(written) || written < 0 || written > outCap) {',
+	'      if (!Number.isInteger(written) || written < 0 || written > boundedOutCap) {',
 	'        throw new Error("Core Wasm \'" + msg.fnName + "\' returned invalid byte count " + written);',
+	'      }',
+	'      if (outPtr + written > exports.memory.buffer.byteLength) {',
+	'        throw new Error("Core Wasm output range out of bounds after execution");',
 	'      }',
 	'      const out = new Uint8Array(new Uint8Array(exports.memory.buffer, outPtr, written));',
 	'      self.postMessage({ id: msg.id, ok: true, output: out.buffer }, [out.buffer]);',
 	'    } finally {',
 	'      if (typeof exports.dealloc === "function") {',
-	'        if (inLen > 0) exports.dealloc(inPtr, inLen);',
-	'        exports.dealloc(outPtr, outCap);',
+	'        if (inAllocated && inLen > 0) exports.dealloc(inPtr, inLen);',
+	'        if (outAllocated) exports.dealloc(outPtr, outCap);',
 	'      }',
 	'    }',
 	'  } catch (err) {',
@@ -2663,34 +2737,70 @@ export const WASM_COMPUTE_WORKER_SCRIPT = [
 ].join('\n');
 
 function validateWasmInitialMemory(bytes: Uint8Array): void {
+	const seen = new Uint8Array(13);
+	let totalTableEntries = 0;
 	let pos = 8;
-	const readU32 = (): number => {
+	const readU32 = (end: number): number => {
 		let res = 0;
 		let shift = 0;
-		while (pos < bytes.byteLength) {
+		while (pos < end) {
 			const b = bytes[pos++]!;
+			if (shift >= 35) throw new CappWasmComputeError('Malformed Wasm LEB128');
 			res |= (b & 0x7f) << shift;
 			if ((b & 0x80) === 0) return res >>> 0;
 			shift += 7;
-			if (shift > 35) throw new CappWasmComputeError('Malformed Wasm LEB128');
 		}
 		throw new CappWasmComputeError('Truncated Wasm binary');
 	};
 	while (pos < bytes.byteLength) {
 		const secId = bytes[pos++]!;
-		const secLen = readU32();
+		const secLen = readU32(bytes.byteLength);
 		const secEnd = pos + secLen;
 		if (secEnd > bytes.byteLength) throw new CappWasmComputeError('Truncated Wasm section');
-		if (secId === 5) {
-			const count = readU32();
+		if (secId >= 1 && secId <= 12) {
+			if (seen[secId]) throw new CappWasmComputeError(`Duplicate Wasm section ${secId}`);
+			seen[secId] = 1;
+		}
+		if (secId === 8) {
+			throw new CappWasmComputeError('Wasm start section (section 8) is forbidden');
+		}
+		if (secId === 2) {
+			const count = readU32(secEnd);
+			if (count > 0) throw new CappWasmComputeError('Ambient Wasm imports are forbidden in wasm_compute modules');
+		} else if (secId === 4) {
+			const count = readU32(secEnd);
+			if (count > 4) throw new CappWasmComputeError(`Wasm table count (${count}) exceeds limit`);
 			for (let i = 0; i < count; i++) {
+				if (pos >= secEnd) throw new CappWasmComputeError('Truncated Wasm table reftype');
+				const rt = bytes[pos++]!;
+				if (rt !== 0x70 && rt !== 0x6f) throw new CappWasmComputeError('Unsupported Wasm table reftype');
+				if (pos >= secEnd) throw new CappWasmComputeError('Truncated Wasm table limits');
+				const fl = bytes[pos++]!;
+				if ((fl & ~0x01) !== 0) throw new CappWasmComputeError('Unsupported Wasm table flags');
+				const init = readU32(secEnd);
+				if ((fl & 0x01) !== 0) {
+					const maxDecl = readU32(secEnd);
+					if (maxDecl < init) throw new CappWasmComputeError('Wasm table max < initial');
+					if (maxDecl > 65_536) throw new CappWasmComputeError('Wasm table max entries exceed ceiling');
+				}
+				if (init > 65_536) throw new CappWasmComputeError('Wasm table initial entries exceed ceiling');
+				totalTableEntries += init;
+				if (totalTableEntries > 65_536) throw new CappWasmComputeError('Cumulative Wasm table entries exceed ceiling');
+			}
+		} else if (secId === 5) {
+			const count = readU32(secEnd);
+			if (count > 1) throw new CappWasmComputeError('Multiple Wasm memories are not supported');
+			for (let i = 0; i < count; i++) {
+				if (pos >= secEnd) throw new CappWasmComputeError('Truncated Wasm memory limits');
 				const flags = bytes[pos++]!;
-				const initial = readU32();
+				if ((flags & ~0x01) !== 0) throw new CappWasmComputeError('Unsupported Wasm memory flags');
+				const initial = readU32(secEnd);
 				if (initial > MAX_WASM_MEMORY_PAGES) {
 					throw new CappWasmComputeError(`Wasm initial memory (${initial} pages) exceeds ${MAX_WASM_MEMORY_PAGES}-page limit`);
 				}
 				if ((flags & 0x01) !== 0) {
-					readU32();
+					const maxDecl = readU32(secEnd);
+					if (maxDecl < initial) throw new CappWasmComputeError('Wasm memory max < initial');
 				}
 			}
 		}

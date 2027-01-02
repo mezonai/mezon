@@ -144,8 +144,11 @@
 	}
 
 	function validateAndClampWasmBinary(bytes, maxPages) {
+		const MAX_TABLES = 4;
+		const MAX_TABLE_ELEMENTS = 65_536;
 		const chunks = [bytes.slice(0, 8)];
-		let seenMemory = false;
+		const seenSections = new Uint8Array(13);
+		let totalTableEntries = 0;
 		const state = { pos: 8 };
 		while (state.pos < bytes.byteLength) {
 			const secStart = state.pos;
@@ -156,14 +159,106 @@
 			}
 			const bodyStart = state.pos;
 			const secEnd = bodyStart + secLen;
+			if (secId >= 1 && secId <= 12) {
+				if (seenSections[secId]) {
+					throw new Error(`Duplicate Wasm section ${secId}`);
+				}
+				seenSections[secId] = 1;
+			}
 			if (secId === 8) {
 				throw new Error('Wasm start section (section 8) is forbidden; use capp_mount');
 			}
-			if (secId === 5) {
-				if (seenMemory) {
-					throw new Error('Duplicate Wasm memory section');
+			if (secId === 2) {
+				const impState = { pos: bodyStart };
+				const count = readUleb32(bytes, secEnd, impState);
+				for (let i = 0; i < count; i++) {
+					const modLen = readUleb32(bytes, secEnd, impState);
+					if (modLen > secEnd - impState.pos) {
+						throw new Error('Truncated Wasm import module name');
+					}
+					const modName = utf8Decoder.decode(bytes.subarray(impState.pos, impState.pos + modLen));
+					impState.pos += modLen;
+					const fieldLen = readUleb32(bytes, secEnd, impState);
+					if (fieldLen > secEnd - impState.pos) {
+						throw new Error('Truncated Wasm import field name');
+					}
+					impState.pos += fieldLen;
+					if (impState.pos >= secEnd) {
+						throw new Error('Truncated Wasm import kind');
+					}
+					const kind = bytes[impState.pos++];
+					if (modName !== 'mezon') {
+						throw new Error(`Forbidden Wasm import module '${modName}'`);
+					}
+					if (kind === 0) {
+						readUleb32(bytes, secEnd, impState);
+					} else if (kind === 1 || kind === 2) {
+						throw new Error('Imported Wasm tables/memories are forbidden');
+					} else if (kind === 3) {
+						if (secEnd - impState.pos < 2) {
+							throw new Error('Truncated Wasm global import');
+						}
+						impState.pos += 2;
+					} else if (kind === 4) {
+						if (impState.pos >= secEnd) {
+							throw new Error('Truncated Wasm tag import');
+						}
+						impState.pos += 1;
+						readUleb32(bytes, secEnd, impState);
+					} else {
+						throw new Error(`Unsupported Wasm import kind ${kind}`);
+					}
 				}
-				seenMemory = true;
+				if (impState.pos !== secEnd) {
+					throw new Error('Trailing bytes in Wasm import section');
+				}
+				chunks.push(bytes.subarray(secStart, secEnd));
+			} else if (secId === 4) {
+				const tblState = { pos: bodyStart };
+				const count = readUleb32(bytes, secEnd, tblState);
+				if (count > MAX_TABLES) {
+					throw new Error(`Wasm table count (${count}) exceeds ceiling (${MAX_TABLES})`);
+				}
+				const newBody = encodeUleb32(count);
+				for (let i = 0; i < count; i++) {
+					if (tblState.pos >= secEnd) {
+						throw new Error('Truncated Wasm table reftype');
+					}
+					const reftype = bytes[tblState.pos++];
+					if (reftype !== 0x70 && reftype !== 0x6f) {
+						throw new Error(`Unsupported Wasm table reftype 0x${reftype.toString(16)}`);
+					}
+					if (tblState.pos >= secEnd) {
+						throw new Error('Truncated Wasm table limits');
+					}
+					const flags = bytes[tblState.pos++];
+					if ((flags & ~0x01) !== 0) {
+						throw new Error('Unsupported Wasm table flags');
+					}
+					const initEntries = readUleb32(bytes, secEnd, tblState);
+					let maxDecl = MAX_TABLE_ELEMENTS;
+					if ((flags & 0x01) !== 0) {
+						maxDecl = readUleb32(bytes, secEnd, tblState);
+						if (maxDecl < initEntries) {
+							throw new Error('Wasm table max entries < initial entries');
+						}
+					}
+					if (initEntries > MAX_TABLE_ELEMENTS) {
+						throw new Error(`Wasm table initial entries (${initEntries}) exceeds ceiling (${MAX_TABLE_ELEMENTS})`);
+					}
+					totalTableEntries += initEntries;
+					if (totalTableEntries > MAX_TABLE_ELEMENTS) {
+						throw new Error('Cumulative Wasm table initial entries exceed ceiling');
+					}
+					const clampedMax = Math.min(maxDecl, MAX_TABLE_ELEMENTS);
+					newBody.push(reftype, 0x01, ...encodeUleb32(initEntries), ...encodeUleb32(clampedMax));
+				}
+				if (tblState.pos !== secEnd) {
+					throw new Error('Trailing bytes in Wasm table section');
+				}
+				const secLenEnc = encodeUleb32(newBody.length);
+				chunks.push(new Uint8Array([4, ...secLenEnc, ...newBody]));
+			} else if (secId === 5) {
 				const memState = { pos: bodyStart };
 				const count = readUleb32(bytes, secEnd, memState);
 				if (count > 1) {
@@ -337,8 +432,8 @@
 		if (disposed) return;
 
 		for (const imp of WebAssembly.Module.imports(mod)) {
-			if (imp.module !== 'mezon' || imp.kind === 'memory') {
-				throw new Error(`Forbidden Wasm import '${imp.module}.${imp.name}' (only module 'mezon' non-memory imports are allowed)`);
+			if (imp.module !== 'mezon' || imp.kind === 'memory' || imp.kind === 'table') {
+				throw new Error(`Forbidden Wasm import '${imp.module}.${imp.name}' (only module 'mezon' non-memory/non-table imports are allowed)`);
 			}
 		}
 

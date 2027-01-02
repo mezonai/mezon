@@ -93,12 +93,72 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 function isSafeDeepLinkTarget(target: string): boolean {
-	try {
-		const parsed = new URL(target);
-		return parsed.protocol === 'https:' || parsed.protocol === 'mezon:';
-	} catch {
-		return false;
+	if (!target || target.length > 2048) return false;
+	for (let i = 0; i < target.length; i++) {
+		const code = target.charCodeAt(i);
+		if (code <= 0x20 || code === 0x7f || code === 0x5c) return false;
 	}
+	const hasInstallRoute = (rawPath: string): boolean => {
+		const p = rawPath.replace(/^\/+/, '').toLowerCase();
+		const match = (r: string) => p === r || p.startsWith(`${r}/`) || p.startsWith(`${r}?`) || p.startsWith(`${r}#`);
+		return match('capp/install') || match('app/install');
+	};
+	if (target.startsWith('https://')) {
+		try {
+			const parsed = new URL(target);
+			if (parsed.protocol !== 'https:' || parsed.username || parsed.password || isBlockedIpLiteral(parsed.hostname)) {
+				return false;
+			}
+			return !hasInstallRoute(parsed.pathname);
+		} catch {
+			return false;
+		}
+	}
+	if (target.startsWith('mezon://') || target.startsWith('mezon.ai://')) {
+		const rest = target.startsWith('mezon://') ? target.slice('mezon://'.length) : target.slice('mezon.ai://'.length);
+		return Boolean(rest) && !rest.includes('@') && !hasInstallRoute(rest);
+	}
+	return false;
+}
+
+function extractOptionalSha256Pin(bundleUrl: string, appChannel: ApiChannelAppResponseExtend): { pin: string | null; invalid: boolean } {
+	const sha256Re = /^[0-9a-f]{64}$/i;
+	const tryUrl = (raw: string): { pin: string | null; invalid: boolean } | null => {
+		try {
+			const normalized = raw.replace(/^capp:\/\//i, 'https://');
+			const u = new URL(normalized);
+			if (u.searchParams.has('sha256')) {
+				const q = (u.searchParams.get('sha256') ?? '').trim();
+				return sha256Re.test(q) ? { pin: q.toLowerCase(), invalid: false } : { pin: null, invalid: true };
+			}
+			if (u.hash && u.hash.includes('sha256=')) {
+				const hp = new URLSearchParams(u.hash.slice(1));
+				const h = (hp.get('sha256') ?? '').trim();
+				return sha256Re.test(h) ? { pin: h.toLowerCase(), invalid: false } : { pin: null, invalid: true };
+			}
+		} catch {
+			return null;
+		}
+		return null;
+	};
+	const urlPin = tryUrl(bundleUrl);
+	if (urlPin) return urlPin;
+	const meta = appChannel as { bundle_sha256?: string; about?: string; about_me?: string };
+	if (typeof meta.bundle_sha256 === 'string' && meta.bundle_sha256.trim()) {
+		const p = meta.bundle_sha256.trim();
+		return sha256Re.test(p) ? { pin: p.toLowerCase(), invalid: false } : { pin: null, invalid: true };
+	}
+	const about = typeof meta.about === 'string' ? meta.about : typeof meta.about_me === 'string' ? meta.about_me : '';
+	const match = about.match(/\bsha256[:=]\s*([0-9a-f]{64})\b/i);
+	if (match?.[1]) return { pin: match[1].toLowerCase(), invalid: false };
+	return { pin: null, invalid: false };
+}
+
+async function computeSha256Hex(bytes: Uint8Array): Promise<string> {
+	const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
+	return Array.from(new Uint8Array(digest))
+		.map((b) => b.toString(16).padStart(2, '0'))
+		.join('');
 }
 
 async function readBoundedResponseBytes(resp: Response, maxBytes: number): Promise<Uint8Array> {
@@ -149,7 +209,7 @@ async function readBoundedResponseBytes(resp: Response, maxBytes: number): Promi
 
 interface PendingVoiceConsentRequest {
 	reqId: number;
-	kind: 'join' | 'microphone' | 'camera';
+	kind: 'join' | 'microphone' | 'camera' | 'screen';
 	appName: string;
 	roomKey: string;
 	audio: boolean;
@@ -226,7 +286,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const [pendingVoiceConsent, setPendingVoiceConsent] = useState<PendingVoiceConsentRequest | null>(null);
 		const pendingVoiceConsentRef = useRef<PendingVoiceConsentRequest | null>(null);
 		pendingVoiceConsentRef.current = pendingVoiceConsent;
-		const grantedVoiceDevicesRef = useRef<{ mic: boolean; camera: boolean }>({ mic: false, camera: false });
+		const grantedVoiceDevicesRef = useRef<{ mic: boolean; camera: boolean; screen: boolean }>({ mic: false, camera: false, screen: false });
 		const appNameRef = useRef(appChannel.app_name);
 		appNameRef.current = appChannel.app_name;
 
@@ -270,13 +330,21 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				setLoadedBundle(null);
 				try {
 					const fetchUrl = validateBundleFetchUrl(bundleUrl);
+					const { pin: expectedSha256, invalid: invalidPin } = extractOptionalSha256Pin(bundleUrl, appChannel);
+					if (invalidPin) {
+						throw new Error('Malformed sha256 pin for Capp bundle');
+					}
 					const resp = await fetch(fetchUrl, { signal: controller.signal, credentials: 'omit' });
 					if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 					if (resp.url) {
 						try {
+							const origUrl = new URL(fetchUrl);
 							const finalUrl = new URL(resp.url);
 							if (finalUrl.protocol !== 'https:' || isBlockedIpLiteral(finalUrl.hostname)) {
 								throw new Error('Blocked Capp bundle redirect target');
+							}
+							if (finalUrl.origin !== origUrl.origin && !expectedSha256) {
+								throw new Error('Blocked cross-origin Capp bundle redirect without sha256 pin');
 							}
 						} catch (err) {
 							if (err instanceof Error && err.message.includes('Blocked')) throw err;
@@ -287,6 +355,12 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 
 					if (!hasMzaMagic(bytes)) {
 						throw new Error('Invalid Capp bundle: missing MZA1 magic header');
+					}
+					if (expectedSha256) {
+						const actualSha256 = await computeSha256Hex(bytes);
+						if (actualSha256 !== expectedSha256) {
+							throw new Error('Capp bundle sha256 pin mismatch');
+						}
 					}
 					const validated = await loadAndValidateMzaBundle(bytes, trustConfig);
 					if (cancelled) return;
@@ -379,7 +453,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					}))
 				: null;
 			voiceControllerRef.current = voiceController;
-			grantedVoiceDevicesRef.current = { mic: false, camera: false };
+			grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };
 
 			let remoteVideoSnapshot: RemoteVideoTracksSnapshot = { callActive: false, tracks: [] };
 			let remoteVideoTracksById = new Map<string, MediaStreamTrack>();
@@ -960,6 +1034,23 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 							if (call.methodId === 1) {
 								result = bundle.manifest.capabilities.chat_card_post;
 							} else if (call.methodId === 4) {
+								if (!renderer.gestures.consume(call.gestureToken)) {
+									throw Object.assign(new Error('Valid user_gesture_token required'), {
+										code: CapStatus.GESTURE_REQUIRED,
+										isCappCapError: true
+									});
+								}
+								const now = Date.now();
+								while (chatTimestamps.length > 0 && now - chatTimestamps[0]! > CHAT_RATE_WINDOW_MS) {
+									chatTimestamps.shift();
+								}
+								if (chatTimestamps.length >= CHAT_RATE_MAX_CALLS) {
+									throw Object.assign(new Error('Chat rate limit exceeded'), {
+										code: CapStatus.RATE_LIMITED,
+										isCappCapError: true
+									});
+								}
+								chatTimestamps.push(now);
 								const target = typeof call.payload.target === 'string' ? call.payload.target.trim() : '';
 								if (!target || !isSafeDeepLinkTarget(target)) {
 									throw Object.assign(new Error('Valid https:// or mezon:// deep link target required'), {
@@ -1130,16 +1221,16 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 											isCappCapError: true
 										});
 									}
-									grantedVoiceDevicesRef.current = { mic: false, camera: false };
+									grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };
 									await voiceController.join({ roomKey, audio, video });
-									grantedVoiceDevicesRef.current = { mic: audio, camera: video };
+									grantedVoiceDevicesRef.current = { mic: audio, camera: video, screen: false };
 									pushVoiceSessionUpdate();
 									result = voiceSessionSnapshot;
 								} else if (call.methodId === 6) {
 									if (pendingVoiceConsentRef.current) {
 										pendingVoiceConsentRef.current.resolve(false);
 									}
-									grantedVoiceDevicesRef.current = { mic: false, camera: false };
+									grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };
 									await voiceController.leave();
 									pushVoiceSessionUpdate();
 									result = voiceSessionSnapshot;
@@ -1214,6 +1305,29 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 										}
 										await voiceController.setCameraEnabled(enabled);
 									} else {
+										if (enabled && !grantedVoiceDevicesRef.current.screen) {
+											const approved = await requestVoiceConsent({
+												reqId: call.reqId,
+												kind: 'screen',
+												appName: displayAppName,
+												roomKey: voiceController.getSnapshot().roomKey ?? '',
+												audio: false,
+												video: true
+											});
+											if (disposed || !approved) {
+												throw Object.assign(new Error('User declined screen share access'), {
+													code: CapStatus.PERMISSION_DENIED,
+													isCappCapError: true
+												});
+											}
+											if (voiceController.getSnapshot().state !== 'connected') {
+												throw Object.assign(new Error('Must join private voice room first'), {
+													code: CapStatus.INVALID_ARGS,
+													isCappCapError: true
+												});
+											}
+											grantedVoiceDevicesRef.current.screen = true;
+										}
 										await voiceController.setScreenShareEnabled(enabled);
 									}
 									pushVoiceSessionUpdate();
@@ -1492,7 +1606,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 									? t('cappPrivateVoice.consent.micTitle')
 									: pendingVoiceConsent.kind === 'camera'
 										? t('cappPrivateVoice.consent.cameraTitle')
-										: t('cappPrivateVoice.consent.joinTitle')}
+										: pendingVoiceConsent.kind === 'screen'
+											? `Allow screen sharing?`
+											: t('cappPrivateVoice.consent.joinTitle')}
 							</h3>
 							<p className="mt-2 text-xs text-theme-primary break-words">
 								{pendingVoiceConsent.kind === 'microphone'
@@ -1513,18 +1629,20 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 											: t('cappPrivateVoice.consent.cameraDescriptionNoRoom', {
 													appName: pendingVoiceConsent.appName
 												})
-										: t('cappPrivateVoice.consent.joinDescription', {
-												appName: pendingVoiceConsent.appName,
-												roomKey: pendingVoiceConsent.roomKey,
-												access:
-													pendingVoiceConsent.audio && pendingVoiceConsent.video
-														? t('cappPrivateVoice.consent.accessMicAndCamera')
-														: pendingVoiceConsent.audio
-															? t('cappPrivateVoice.consent.accessMic')
-															: pendingVoiceConsent.video
-																? t('cappPrivateVoice.consent.accessCamera')
-																: t('cappPrivateVoice.consent.accessListenOnly')
-											})}
+										: pendingVoiceConsent.kind === 'screen'
+											? `Allow ${pendingVoiceConsent.appName} to share your screen in room "${pendingVoiceConsent.roomKey}"?`
+											: t('cappPrivateVoice.consent.joinDescription', {
+													appName: pendingVoiceConsent.appName,
+													roomKey: pendingVoiceConsent.roomKey,
+													access:
+														pendingVoiceConsent.audio && pendingVoiceConsent.video
+															? t('cappPrivateVoice.consent.accessMicAndCamera')
+															: pendingVoiceConsent.audio
+																? t('cappPrivateVoice.consent.accessMic')
+																: pendingVoiceConsent.video
+																	? t('cappPrivateVoice.consent.accessCamera')
+																	: t('cappPrivateVoice.consent.accessListenOnly')
+												})}
 							</p>
 							<div className="mt-4 flex justify-end gap-2">
 								<button
@@ -1545,7 +1663,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 										? t('cappPrivateVoice.consent.allowMic')
 										: pendingVoiceConsent.kind === 'camera'
 											? t('cappPrivateVoice.consent.allowCamera')
-											: t('cappPrivateVoice.consent.allowJoin')}
+											: pendingVoiceConsent.kind === 'screen'
+												? 'Allow screen share'
+												: t('cappPrivateVoice.consent.allowJoin')}
 								</button>
 							</div>
 						</div>
