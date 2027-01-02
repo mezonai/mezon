@@ -373,6 +373,7 @@ const HELD_AT_BANK_REGEX = /^ tai $/;
 const SOURCE_WORDS = '(?:tu|bang|from)(?: (?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))*';
 const SOURCE_BANK_BEFORE_REGEX = new RegExp(`\\b${SOURCE_WORDS} +$`);
 const SOURCE_ACCOUNT_BEFORE_REGEX = new RegExp(`\\b${SOURCE_WORDS}(?: +| *:\\s*)$`);
+const SOURCE_LOOKALIKE_REGEX = /(^|[^\p{L}\p{N}_])t[úư](?![\p{L}\p{N}_]| v[àa](?![\p{L}\p{N}_]))/giu;
 const DESTINATION_AFTER_REGEX = /^ *(?:sang|qua|den|toi|vao)\b/;
 const HOLDER_LABELS = 'chu tk|chu tai khoan|chu the|ctk|ho ten|ho va ten|ten|nguoi nhan|nguoi huong|nguoi thu huong|thu huong';
 const CLEAR_ACCOUNT_END_REGEX = new RegExp(`^[^\\S\\n]*(?:$|[\\n\\d]|(?:${HOLDER_LABELS})\\b|[.,;:!?)\\]}"'*_…](?!\\d)|[-–—(|] ?[a-z])`);
@@ -997,7 +998,7 @@ function isUnlabeledAccount(folded: string, account: AccountCandidate, bankMatch
 function isSourceAccount(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[], hasOtherNumbers: boolean): boolean {
 	return bankMatches.some(
 		(bank) =>
-			isLinkedToAccount(folded, bank, account) &&
+			isAdjacentTo(folded, bank, account) &&
 			SOURCE_ACCOUNT_BEFORE_REGEX.test(folded.slice(0, Math.min(bank.start, account.start))) &&
 			(hasOtherNumbers || DESTINATION_AFTER_REGEX.test(folded.slice(Math.max(bank.end, account.end))))
 	);
@@ -1007,6 +1008,7 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 	const candidates: AccountCandidate[] = [];
 	const unlabeled: AccountCandidate[] = [];
 	const longNumbers: AccountCandidate[] = [];
+	const unnamedNumbers: AccountCandidate[] = [];
 
 	ACCOUNT_CANDIDATE_REGEX.lastIndex = 0;
 	let match: RegExpExecArray | null;
@@ -1022,8 +1024,11 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 		if (isExplicitlyLabeledPhone(folded, start)) continue;
 
 		const account = { normalizedAccount: digits, start, end };
-		if (digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH && !digits.endsWith('000') && !isNamedAsOtherNumber(folded, start, end)) {
-			longNumbers.push(account);
+		const isLong = digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH;
+		const isRound = digits.endsWith('000');
+		if ((isLong || !isRound) && !isNamedAsOtherNumber(folded, start, end)) {
+			unnamedNumbers.push(account);
+			if (isLong && !isRound) longNumbers.push(account);
 		}
 		if (endsWithSeparateNumber(folded, end, rawSlice, bankMatches)) continue;
 		if (isNapasCardNumber(digits) || isLabeledAccount(folded, start, digits, bankMatches)) candidates.push(account);
@@ -1043,7 +1048,7 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 		candidates.push({ normalizedAccount: rawValue, start, end });
 	}
 
-	const numbers = [...candidates, ...unlabeled, ...longNumbers];
+	const numbers = [...candidates, ...unnamedNumbers];
 	const hasOtherNumbers = new Set(numbers.map((number) => number.normalizedAccount)).size > 1;
 	if (numbers.some((number) => isSourceAccount(folded, number, bankMatches, hasOtherNumbers))) return { accounts: [], longNumbers: [] };
 	if (candidates.length) return { accounts: candidates, longNumbers };
@@ -1124,7 +1129,8 @@ export function detectBankTransferInText(text?: string | null, options?: BankTra
 	const masked = maskExcludedSpans(text, options);
 	if (!hasSixDigitsOrAccountLabel(masked)) return undefined;
 
-	const folded = foldVietnameseDiacritics(clarifyCurrencyWords(masked)).toLowerCase();
+	const clarified = clarifyCurrencyWords(masked).replace(SOURCE_LOOKALIKE_REGEX, '$1xx');
+	const folded = foldVietnameseDiacritics(clarified).toLowerCase();
 	const bankMatches = findBankMatches(folded);
 	if (!bankMatches.length) return undefined;
 
