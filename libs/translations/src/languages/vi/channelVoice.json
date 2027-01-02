@@ -1,346 +1,346 @@
 {
-  "moreOptions": "Thêm tùy chọn",
-  "soundboard": "Bảng âm thanh",
-  "reactions": "Biểu cảm",
-  "fullScreen": "Toàn màn hình",
-  "exitFullScreen": "Thoát toàn màn hình",
-  "noiseSuppressionStatus": {
-    "applyingCompact": "Đang áp dụng lọc…",
-    "applied": "Đã bật lọc tiếng ồn",
-    "preparing": "Đang áp dụng bộ lọc tiếng ồn…",
-    "audioBlocked": "Âm thanh chưa được truyền trong lúc áp dụng bộ lọc.",
-    "keepMuted": "Âm thanh đang tạm chặn. Bấm để giữ mic ở trạng thái tắt."
-  },
-  "joinChannelVoiceBS": {
-    "channelVoice": "Phòng thoại",
-    "joinVoice": "Tham gia thoại"
-  },
-  "chat": "Trò chuyện",
-  "membersWillBeNotified": "{{participantsCount}} thành viên sẽ được thông báo",
-  "noDisplay": "Không hiển thị kênh thoại",
-  "videoConnected": "Đã kết nối Video",
-  "voiceConnected": "Đã kết nối Thoại",
-  "turnOffMicrophone": "Tắt microphone",
-  "turnOnMicrophone": "Bật microphone",
-  "turnOffCamera": "Tắt camera",
-  "turnOnCamera": "Bật camera",
-  "stopScreenShare": "Dừng chia sẻ màn hình",
-  "shareYourScreen": "Chia sẻ màn hình",
-  "screenShareCaptureFailed": "Trình duyệt không thể ghi lại màn hình đã chọn. Hãy thử chia sẻ một cửa sổ hoặc tab.",
-  "disconnect": "Ngắt kết nối",
-  "enableAudio": "Nhấn để bật âm thanh",
-  "weakNetwork": "Mạng yếu",
-  "connecting": "Đang kết nối…",
-  "reconnecting": "Đang kết nối lại…",
-  "raiseHand": "Giơ tay",
-  "lowerHand": "Hạ tay",
-  "addAgent": "Thêm AI agent",
-  "removeAgent": "Gỡ AI agent",
-  "networkWarning": {
-    "title": "Kết nối mạng của bạn không ổn định",
-    "body": "Hãy kiểm tra lại đường truyền mạng của bạn."
-  },
-  "muteModal": {
-    "title": "Tắt tiếng thành viên",
-    "content": "Bạn có chắc muốn tắt tiếng \"{{userName}}\"?",
-    "mute": "Tắt tiếng"
-  },
-  "kickModal": {
-    "title": "Xóa khỏi kênh thoại",
-    "content": "Bạn có chắc muốn xóa \"{{userName}}\" khỏi kênh thoại?",
-    "kick": "Xóa"
-  },
-  "reconnectModal": {
-    "title": "Không thể kết nối phòng thoại",
-    "description": "Kết nối thoại đã bị gián đoạn. Vui lòng kiểm tra kết nối mạng và thử tham gia lại.",
-    "weakNetworkTitle": "Kết nối mạng yếu",
-    "weakNetworkDescription": "Mạng của bạn không ổn định nên kết nối thoại đã bị ngắt. Vui lòng kiểm tra kết nối mạng rồi tham gia lại.",
-    "rejoin": "Tham gia lại",
-    "joining": "Đang tham gia…",
-    "exit": "Thoát"
-  },
-  "disconnectModal": {
-    "title": "Mất kết nối thoại",
-    "content": {
-      "removed": "Bạn đã bị xóa khỏi kênh thoại",
-      "duplicate": "Bạn đã bị ngắt kết nối do tham gia ở nơi khác",
-      "default": "Bạn đã bị ngắt kết nối khỏi kênh thoại",
-      "deleted": "Kênh thoại đã bị xóa"
-    },
-    "confirm": "Xác nhận"
-  },
-  "mediaPermission": {
-    "allow": "Cho phép",
-    "notNow": "Để sau",
-    "close": "Đóng",
-    "needed": {
-      "microphone": "Cần quyền truy cập micrô",
-      "camera": "Cần quyền truy cập camera"
-    },
-    "requestTitle": {
-      "microphone": "Cho phép Mezon sử dụng micrô",
-      "camera": "Cho phép Mezon sử dụng camera"
-    },
-    "requestBody": {
-      "microphone": "Người khác sẽ không nghe thấy bạn cho đến khi Mezon được dùng micrô.",
-      "camera": "Người khác sẽ không thấy bạn cho đến khi Mezon được dùng camera."
-    },
-    "requestHint": "Chọn Cho phép khi trình duyệt hỏi.",
-    "blockedTitle": {
-      "microphone": "Mezon bị chặn sử dụng micrô của bạn",
-      "camera": "Mezon bị chặn sử dụng camera của bạn"
-    },
-    "systemBlockedTitle": {
-      "microphone": "Trình duyệt bị chặn sử dụng micrô của bạn",
-      "camera": "Trình duyệt bị chặn sử dụng camera của bạn"
-    },
-    "unavailable": {
-      "microphone": "Không bật được micrô. Hãy kiểm tra micrô đã được kết nối và không bị ứng dụng khác sử dụng.",
-      "camera": "Không bật được camera. Hãy kiểm tra camera đã được kết nối và không bị ứng dụng khác sử dụng."
-    },
-    "steps": {
-      "chromium": {
-        "open": "Nhấp vào biểu tượng thông tin trang <icon/> trong thanh địa chỉ của trình duyệt",
-        "enable": {
-          "microphone": "Bật micrô",
-          "camera": "Bật camera"
-        }
-      },
-      "firefox": {
-        "open": {
-          "microphone": "Nhấp vào biểu tượng micrô bị chặn trong thanh địa chỉ của trình duyệt",
-          "camera": "Nhấp vào biểu tượng camera bị chặn trong thanh địa chỉ của trình duyệt"
-        },
-        "enable": {
-          "microphone": "Gỡ chặn micrô, rồi bật lại micrô",
-          "camera": "Gỡ chặn camera, rồi bật lại camera"
-        }
-      },
-      "safari": {
-        "open": "Trên thanh menu, chọn Safari → Cài đặt cho trang web này",
-        "enable": {
-          "microphone": "Đặt Micrô thành Cho phép",
-          "camera": "Đặt Camera thành Cho phép"
-        }
-      },
-      "mac": {
-        "open": {
-          "microphone": "Mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô",
-          "camera": "Mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Camera"
-        },
-        "enable": {
-          "microphone": "Bật trình duyệt của bạn, rồi mở lại trình duyệt nếu được yêu cầu",
-          "camera": "Bật trình duyệt của bạn, rồi mở lại trình duyệt nếu được yêu cầu"
-        }
-      },
-      "windows": {
-        "open": {
-          "microphone": "Mở Cài đặt → Quyền riêng tư & bảo mật → Micrô",
-          "camera": "Mở Cài đặt → Quyền riêng tư & bảo mật → Camera"
-        },
-        "enable": {
-          "microphone": "Bật “Quyền truy cập micrô” và “Cho phép ứng dụng trên máy tính truy cập micrô”",
-          "camera": "Bật “Quyền truy cập camera” và “Cho phép ứng dụng trên máy tính truy cập camera”"
-        }
-      },
-      "other": {
-        "open": {
-          "microphone": "Mở cài đặt quyền riêng tư của thiết bị",
-          "camera": "Mở cài đặt quyền riêng tư của thiết bị"
-        },
-        "enable": {
-          "microphone": "Cho phép trình duyệt sử dụng micrô",
-          "camera": "Cho phép trình duyệt sử dụng camera"
-        }
-      }
-    }
-  },
-  "device": {
-    "inputDevice": "Thiết bị đầu vào",
-    "outputDevice": "Thiết bị đầu ra",
-    "camera": "Camera",
-    "systemDefault": "Mặc định hệ thống",
-    "audioSettings": "Cài đặt âm thanh",
-    "noDevices": "Không tìm thấy thiết bị",
-    "noInputDevices": "Không tìm thấy thiết bị đầu vào",
-    "noOutputDevices": "Không tìm thấy thiết bị đầu ra"
-  },
-  "toast": {
-    "connectionConnected": "Kết nối thành công",
-    "connectionDisconnected": "Kết nối bị gián đoạn",
-    "microphonePermissionRequired": "Cần quyền microphone",
-    "recipientDidNotAnswer": "Người nhận không trả lời cuộc gọi.",
-    "aloneTimeoutDisconnected": "Bạn đã bị ngắt khỏi kênh thoại vì ở một mình quá lâu.",
-    "duplicateSessionDisconnected": "Bạn đã tham gia kênh thoại trên thiết bị khác nên phiên này bị ngắt kết nối.",
-    "disconnectedRejoin": "Bạn đã bị ngắt khỏi kênh thoại.",
-    "weakNetworkDisconnected": "Bạn đã bị ngắt khỏi kênh thoại do mạng yếu.",
-    "cameraLimitReached": "Kênh thoại đã đạt giới hạn số người bật camera. Hãy thử lại khi có người tắt camera.",
-    "screenShareLimitReached": "Kênh thoại đã đạt giới hạn số người chia sẻ màn hình. Hãy thử lại khi có người dừng chia sẻ.",
-    "cameraUpdateFailed": "Không bật/tắt được camera. Vui lòng thử lại.",
-    "screenShareUpdateFailed": "Không bật/tắt được chia sẻ màn hình. Vui lòng thử lại."
-  },
-  "usernameScreen": "Màn hình của {{username}}",
-  "recording": {
-    "start": "Ghi cuộc gọi",
-    "stop": "Dừng ghi",
-    "pause": "Tạm dừng ghi",
-    "resume": "Tiếp tục ghi",
-    "paused": "Đã tạm dừng ghi",
-    "badge": "REC",
-    "by": "{{name}} đang ghi cuộc gọi",
-    "byMany": "{{name}} và {{count}} người khác đang ghi cuộc gọi",
-    "memoryLimitWarning": "Trình duyệt này không ghi thẳng xuống đĩa được nên bản ghi phải giữ trong bộ nhớ và sẽ tự dừng sau {{minutes}} phút.",
-    "frozenWarning": "Hình bị đứng trong lúc tab bị ẩn. Hãy giữ tab này hiển thị khi đang ghi.",
-    "savedToDisk": "Đã lưu bản ghi vào {{fileName}} ({{size}})",
-    "downloaded": "Đã tải bản ghi về: {{fileName}} ({{size}})",
-    "failed": "Ghi thất bại: {{reason}}"
-  },
-  "pushToTalk": {
-    "title": "Nhấn để nói",
-    "holdSpace": "Giữ phím Space để nói",
-    "holdingSpace": "Đang nói — thả Space để tắt mic",
-    "hintBody": "Bạn đang tham gia để nghe. Giữ phím Space để mở mic khi nói, thả ra để tắt lại."
-  },
-  "agentHint": {
-    "title": "Bật KOMU Agent",
-    "body": "Bấm vào biểu tượng KOMU Agent để thêm AI agent vào cuộc gọi này."
-  },
-  "dmCall": {
-    "you": "Bạn",
-    "enlarge": "Phóng to {{name}}",
-    "restoreLayout": "Quay lại chế độ xem cạnh nhau"
-  },
-  "screenDraw": {
-    "annotateScreen": "Vẽ lên màn hình đang chia sẻ",
-    "stopAnnotating": "Dừng vẽ lên màn hình",
-    "selectAndMove": "Chọn và di chuyển",
-    "pen": "Bút",
-    "text": "Chữ",
-    "eraser": "Tẩy",
-    "undo": "Hoàn tác",
-    "redo": "Làm lại",
-    "clear": "Xoá tất cả nét vẽ",
-    "textPlaceholder": "Nhập ghi chú, Esc hoặc {{shortcut}} để xong",
-    "commit": "Đặt chữ (Esc, {{shortcut}})",
-    "cancel": "Huỷ"
-  },
-  "breakout": {
-    "title": "Phòng chia nhóm",
-    "roomCount": "Số phòng",
-    "ruleAutomatic": "Chia tự động",
-    "ruleManual": "Chia thủ công",
-    "ruleSelfSelect": "Để người tham gia tự chọn phòng",
-    "noParticipants": "Chưa có ai khác trong cuộc gọi. Cần có người khác vào trước rồi mới chia vào phòng được.",
-    "assign": "Chọn người",
-    "notStarted": "Phòng chia nhóm - Chưa bắt đầu",
-    "createHeader": "Tạo {{count}} phòng chia nhóm",
-    "recreate": "Tạo lại",
-    "addRoom": "Thêm phòng",
-    "openAllRooms": "Mở tất cả phòng",
-    "delete": "Xóa",
-    "deleteConfirm": "Xóa {{name}}?",
-    "moveTo": "Chuyển tới",
-    "exchange": "Đổi chỗ",
-    "yes": "Có",
-    "no": "Không",
-    "allAssigned": "Tất cả người tham gia đã được phân vào phòng.",
-    "create": "Tạo",
-    "room": "Phòng {{number}}",
-    "openRooms": "Đang mở {{count}} phòng chia nhóm.",
-    "close": "Đóng các phòng chia nhóm",
-    "returnToMain": "Về phòng chính",
-    "opened": "Đã mở các phòng chia nhóm",
-    "closed": "Đã đóng các phòng chia nhóm",
-    "failed": "Không thể cập nhật phòng chia nhóm",
-    "notEnoughRooms": "Không đủ kênh voice trống cho số phòng này. Mỗi phòng cần một kênh voice công khai không có ai — hãy tạo thêm kênh voice hoặc giảm số phòng.",
-    "notEnoughIdleChannels": "Hiện chỉ có {{count}} kênh voice công khai đang trống, mỗi phòng cần một kênh. Hãy tạo thêm kênh voice hoặc giảm số phòng.",
-    "noIdleChannels": "Clan chưa có kênh voice công khai nào đang trống để làm phòng. Hãy tạo thêm kênh voice công khai rồi thử lại.",
-    "inviteAssigned": "Chủ phòng đã xếp bạn vào một phòng chia nhóm.",
-    "inviteChoose": "Chủ phòng đã mở các phòng chia nhóm. Chọn một phòng để vào.",
-    "inviteReturn": "Chủ phòng đã đóng các phòng chia nhóm. Quay về phòng chính?",
-    "join": "Vào phòng",
-    "later": "Để sau"
-  },
-  "comment": {
-    "button": "Bình luận",
-    "placeholder": "Viết bình luận…",
-    "hide": "Ẩn bình luận nổi",
-    "show": "Hiện bình luận nổi"
-  },
-  "pip": {
-    "title": "Hình trong hình",
-    "settings": "Cài đặt",
-    "closeSettings": "Đóng cài đặt",
-    "presenter": "{{name}} đang trình chiếu",
-    "pin": "Ghim {{name}}",
-    "showMembers": "Hiện thành viên",
-    "hideMembers": "Ẩn thành viên",
-    "captureWarning": "Cửa sổ này có thể bị lộ trong phần chia sẻ màn hình của bạn.",
-    "notice": {
-      "title": "Cuộc gọi của bạn đang ở cửa sổ khác",
-      "description": "Chế độ hình trong hình giúp bạn vẫn ở trong cuộc gọi khi làm việc khác",
-      "bringBack": "Đưa cuộc gọi về đây"
-    },
-    "autoOpen": {
-      "title": "Chế độ hình trong hình tự động",
-      "description": "Chọn thời điểm bạn muốn tự động hiển thị chế độ hình trong hình.",
-      "never": "Không bao giờ tự động hiển thị",
-      "always": "Luôn tự động hiển thị"
-    }
-  },
-  "callEffects": {
-    "title": "Giơ tay & biểu cảm",
-    "description": "Các cài đặt này chỉ áp dụng trên thiết bị này. Người khác vẫn thấy và nghe đầy đủ.",
-    "showRaisedHands": {
-      "title": "Hiện giơ tay",
-      "description": "Hiện những người đang giơ tay."
-    },
-    "raiseHandSound": {
-      "title": "Âm thanh giơ tay",
-      "description": "Phát âm thanh khi có người giơ tay."
-    },
-    "showEmojiReactions": {
-      "title": "Hiện biểu cảm emoji",
-      "description": "Hiện emoji bay lên trong cuộc gọi."
-    },
-    "reactionSound": {
-      "title": "Hiệu ứng âm thanh",
-      "description": "Phát âm thanh được gửi từ bảng âm thanh."
-    }
-  },
-  "cappPrivateVoice": {
-    "title": "Phòng thoại riêng Capp",
-    "inRoom": "({{count}} trong phòng)",
-    "camOn": "· Camera bật",
-    "screenOn": "· Chia sẻ màn hình",
-    "mute": "Tắt tiếng",
-    "unmute": "Bật tiếng",
-    "muteAriaLabel": "Tắt/bật micro thoại riêng",
-    "leave": "Rời phòng",
-    "leaveAriaLabel": "Rời phòng thoại riêng",
-    "toggleMicFailed": "Không thể chuyển trạng thái micro riêng",
-    "leaveFailed": "Không thể rời phòng thoại riêng",
-    "consent": {
-      "joinTitle": "Tham gia phòng thoại riêng?",
-      "micTitle": "Bật micro?",
-      "cameraTitle": "Bật camera?",
-      "screenTitle": "Cho phép chia sẻ màn hình?",
-      "joinDescription": "{{appName}} yêu cầu quyền tham gia phòng riêng {{roomKey}} ({{access}}).",
-      "micDescription": "{{appName}} yêu cầu quyền bật micro của bạn trong phòng riêng {{roomKey}}.",
-      "micDescriptionNoRoom": "{{appName}} yêu cầu quyền bật micro của bạn.",
-      "cameraDescription": "{{appName}} yêu cầu quyền bật camera của bạn trong phòng riêng {{roomKey}}.",
-      "cameraDescriptionNoRoom": "{{appName}} yêu cầu quyền bật camera của bạn.",
-      "screenDescription": "{{appName}} yêu cầu quyền chia sẻ màn hình của bạn trong phòng riêng {{roomKey}}.",
-      "screenDescriptionNoRoom": "{{appName}} yêu cầu quyền chia sẻ màn hình của bạn.",
-      "accessMicAndCamera": "Micro & Camera",
-      "accessMic": "Micro",
-      "accessCamera": "Camera",
-      "accessListenOnly": "Chỉ nghe",
-      "cancel": "Hủy",
-      "allowJoin": "Cho phép & Tham gia",
-      "allowMic": "Cho phép micro",
-      "allowCamera": "Cho phép camera",
-      "allowScreen": "Cho phép chia sẻ màn hình"
-    }
-  }
+	"moreOptions": "Thêm tùy chọn",
+	"soundboard": "Bảng âm thanh",
+	"reactions": "Biểu cảm",
+	"fullScreen": "Toàn màn hình",
+	"exitFullScreen": "Thoát toàn màn hình",
+	"noiseSuppressionStatus": {
+		"applyingCompact": "Đang áp dụng lọc…",
+		"applied": "Đã bật lọc tiếng ồn",
+		"preparing": "Đang áp dụng bộ lọc tiếng ồn…",
+		"audioBlocked": "Âm thanh chưa được truyền trong lúc áp dụng bộ lọc.",
+		"keepMuted": "Âm thanh đang tạm chặn. Bấm để giữ mic ở trạng thái tắt."
+	},
+	"joinChannelVoiceBS": {
+		"channelVoice": "Phòng thoại",
+		"joinVoice": "Tham gia thoại"
+	},
+	"chat": "Trò chuyện",
+	"membersWillBeNotified": "{{participantsCount}} thành viên sẽ được thông báo",
+	"noDisplay": "Không hiển thị kênh thoại",
+	"videoConnected": "Đã kết nối Video",
+	"voiceConnected": "Đã kết nối Thoại",
+	"turnOffMicrophone": "Tắt microphone",
+	"turnOnMicrophone": "Bật microphone",
+	"turnOffCamera": "Tắt camera",
+	"turnOnCamera": "Bật camera",
+	"stopScreenShare": "Dừng chia sẻ màn hình",
+	"shareYourScreen": "Chia sẻ màn hình",
+	"screenShareCaptureFailed": "Trình duyệt không thể ghi lại màn hình đã chọn. Hãy thử chia sẻ một cửa sổ hoặc tab.",
+	"disconnect": "Ngắt kết nối",
+	"enableAudio": "Nhấn để bật âm thanh",
+	"weakNetwork": "Mạng yếu",
+	"connecting": "Đang kết nối…",
+	"reconnecting": "Đang kết nối lại…",
+	"raiseHand": "Giơ tay",
+	"lowerHand": "Hạ tay",
+	"addAgent": "Thêm AI agent",
+	"removeAgent": "Gỡ AI agent",
+	"networkWarning": {
+		"title": "Kết nối mạng của bạn không ổn định",
+		"body": "Hãy kiểm tra lại đường truyền mạng của bạn."
+	},
+	"muteModal": {
+		"title": "Tắt tiếng thành viên",
+		"content": "Bạn có chắc muốn tắt tiếng \"{{userName}}\"?",
+		"mute": "Tắt tiếng"
+	},
+	"kickModal": {
+		"title": "Xóa khỏi kênh thoại",
+		"content": "Bạn có chắc muốn xóa \"{{userName}}\" khỏi kênh thoại?",
+		"kick": "Xóa"
+	},
+	"reconnectModal": {
+		"title": "Không thể kết nối phòng thoại",
+		"description": "Kết nối thoại đã bị gián đoạn. Vui lòng kiểm tra kết nối mạng và thử tham gia lại.",
+		"weakNetworkTitle": "Kết nối mạng yếu",
+		"weakNetworkDescription": "Mạng của bạn không ổn định nên kết nối thoại đã bị ngắt. Vui lòng kiểm tra kết nối mạng rồi tham gia lại.",
+		"rejoin": "Tham gia lại",
+		"joining": "Đang tham gia…",
+		"exit": "Thoát"
+	},
+	"disconnectModal": {
+		"title": "Mất kết nối thoại",
+		"content": {
+			"removed": "Bạn đã bị xóa khỏi kênh thoại",
+			"duplicate": "Bạn đã bị ngắt kết nối do tham gia ở nơi khác",
+			"default": "Bạn đã bị ngắt kết nối khỏi kênh thoại",
+			"deleted": "Kênh thoại đã bị xóa"
+		},
+		"confirm": "Xác nhận"
+	},
+	"mediaPermission": {
+		"allow": "Cho phép",
+		"notNow": "Để sau",
+		"close": "Đóng",
+		"needed": {
+			"microphone": "Cần quyền truy cập micrô",
+			"camera": "Cần quyền truy cập camera"
+		},
+		"requestTitle": {
+			"microphone": "Cho phép Mezon sử dụng micrô",
+			"camera": "Cho phép Mezon sử dụng camera"
+		},
+		"requestBody": {
+			"microphone": "Người khác sẽ không nghe thấy bạn cho đến khi Mezon được dùng micrô.",
+			"camera": "Người khác sẽ không thấy bạn cho đến khi Mezon được dùng camera."
+		},
+		"requestHint": "Chọn Cho phép khi trình duyệt hỏi.",
+		"blockedTitle": {
+			"microphone": "Mezon bị chặn sử dụng micrô của bạn",
+			"camera": "Mezon bị chặn sử dụng camera của bạn"
+		},
+		"systemBlockedTitle": {
+			"microphone": "Trình duyệt bị chặn sử dụng micrô của bạn",
+			"camera": "Trình duyệt bị chặn sử dụng camera của bạn"
+		},
+		"unavailable": {
+			"microphone": "Không bật được micrô. Hãy kiểm tra micrô đã được kết nối và không bị ứng dụng khác sử dụng.",
+			"camera": "Không bật được camera. Hãy kiểm tra camera đã được kết nối và không bị ứng dụng khác sử dụng."
+		},
+		"steps": {
+			"chromium": {
+				"open": "Nhấp vào biểu tượng thông tin trang <icon/> trong thanh địa chỉ của trình duyệt",
+				"enable": {
+					"microphone": "Bật micrô",
+					"camera": "Bật camera"
+				}
+			},
+			"firefox": {
+				"open": {
+					"microphone": "Nhấp vào biểu tượng micrô bị chặn trong thanh địa chỉ của trình duyệt",
+					"camera": "Nhấp vào biểu tượng camera bị chặn trong thanh địa chỉ của trình duyệt"
+				},
+				"enable": {
+					"microphone": "Gỡ chặn micrô, rồi bật lại micrô",
+					"camera": "Gỡ chặn camera, rồi bật lại camera"
+				}
+			},
+			"safari": {
+				"open": "Trên thanh menu, chọn Safari → Cài đặt cho trang web này",
+				"enable": {
+					"microphone": "Đặt Micrô thành Cho phép",
+					"camera": "Đặt Camera thành Cho phép"
+				}
+			},
+			"mac": {
+				"open": {
+					"microphone": "Mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Micrô",
+					"camera": "Mở Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Camera"
+				},
+				"enable": {
+					"microphone": "Bật trình duyệt của bạn, rồi mở lại trình duyệt nếu được yêu cầu",
+					"camera": "Bật trình duyệt của bạn, rồi mở lại trình duyệt nếu được yêu cầu"
+				}
+			},
+			"windows": {
+				"open": {
+					"microphone": "Mở Cài đặt → Quyền riêng tư & bảo mật → Micrô",
+					"camera": "Mở Cài đặt → Quyền riêng tư & bảo mật → Camera"
+				},
+				"enable": {
+					"microphone": "Bật “Quyền truy cập micrô” và “Cho phép ứng dụng trên máy tính truy cập micrô”",
+					"camera": "Bật “Quyền truy cập camera” và “Cho phép ứng dụng trên máy tính truy cập camera”"
+				}
+			},
+			"other": {
+				"open": {
+					"microphone": "Mở cài đặt quyền riêng tư của thiết bị",
+					"camera": "Mở cài đặt quyền riêng tư của thiết bị"
+				},
+				"enable": {
+					"microphone": "Cho phép trình duyệt sử dụng micrô",
+					"camera": "Cho phép trình duyệt sử dụng camera"
+				}
+			}
+		}
+	},
+	"device": {
+		"inputDevice": "Thiết bị đầu vào",
+		"outputDevice": "Thiết bị đầu ra",
+		"camera": "Camera",
+		"systemDefault": "Mặc định hệ thống",
+		"audioSettings": "Cài đặt âm thanh",
+		"noDevices": "Không tìm thấy thiết bị",
+		"noInputDevices": "Không tìm thấy thiết bị đầu vào",
+		"noOutputDevices": "Không tìm thấy thiết bị đầu ra"
+	},
+	"toast": {
+		"connectionConnected": "Kết nối thành công",
+		"connectionDisconnected": "Kết nối bị gián đoạn",
+		"microphonePermissionRequired": "Cần quyền microphone",
+		"recipientDidNotAnswer": "Người nhận không trả lời cuộc gọi.",
+		"aloneTimeoutDisconnected": "Bạn đã bị ngắt khỏi kênh thoại vì ở một mình quá lâu.",
+		"duplicateSessionDisconnected": "Bạn đã tham gia kênh thoại trên thiết bị khác nên phiên này bị ngắt kết nối.",
+		"disconnectedRejoin": "Bạn đã bị ngắt khỏi kênh thoại.",
+		"weakNetworkDisconnected": "Bạn đã bị ngắt khỏi kênh thoại do mạng yếu.",
+		"cameraLimitReached": "Kênh thoại đã đạt giới hạn số người bật camera. Hãy thử lại khi có người tắt camera.",
+		"screenShareLimitReached": "Kênh thoại đã đạt giới hạn số người chia sẻ màn hình. Hãy thử lại khi có người dừng chia sẻ.",
+		"cameraUpdateFailed": "Không bật/tắt được camera. Vui lòng thử lại.",
+		"screenShareUpdateFailed": "Không bật/tắt được chia sẻ màn hình. Vui lòng thử lại."
+	},
+	"usernameScreen": "Màn hình của {{username}}",
+	"recording": {
+		"start": "Ghi cuộc gọi",
+		"stop": "Dừng ghi",
+		"pause": "Tạm dừng ghi",
+		"resume": "Tiếp tục ghi",
+		"paused": "Đã tạm dừng ghi",
+		"badge": "REC",
+		"by": "{{name}} đang ghi cuộc gọi",
+		"byMany": "{{name}} và {{count}} người khác đang ghi cuộc gọi",
+		"memoryLimitWarning": "Trình duyệt này không ghi thẳng xuống đĩa được nên bản ghi phải giữ trong bộ nhớ và sẽ tự dừng sau {{minutes}} phút.",
+		"frozenWarning": "Hình bị đứng trong lúc tab bị ẩn. Hãy giữ tab này hiển thị khi đang ghi.",
+		"savedToDisk": "Đã lưu bản ghi vào {{fileName}} ({{size}})",
+		"downloaded": "Đã tải bản ghi về: {{fileName}} ({{size}})",
+		"failed": "Ghi thất bại: {{reason}}"
+	},
+	"pushToTalk": {
+		"title": "Nhấn để nói",
+		"holdSpace": "Giữ phím Space để nói",
+		"holdingSpace": "Đang nói — thả Space để tắt mic",
+		"hintBody": "Bạn đang tham gia để nghe. Giữ phím Space để mở mic khi nói, thả ra để tắt lại."
+	},
+	"agentHint": {
+		"title": "Bật KOMU Agent",
+		"body": "Bấm vào biểu tượng KOMU Agent để thêm AI agent vào cuộc gọi này."
+	},
+	"dmCall": {
+		"you": "Bạn",
+		"enlarge": "Phóng to {{name}}",
+		"restoreLayout": "Quay lại chế độ xem cạnh nhau"
+	},
+	"screenDraw": {
+		"annotateScreen": "Vẽ lên màn hình đang chia sẻ",
+		"stopAnnotating": "Dừng vẽ lên màn hình",
+		"selectAndMove": "Chọn và di chuyển",
+		"pen": "Bút",
+		"text": "Chữ",
+		"eraser": "Tẩy",
+		"undo": "Hoàn tác",
+		"redo": "Làm lại",
+		"clear": "Xoá tất cả nét vẽ",
+		"textPlaceholder": "Nhập ghi chú, Esc hoặc {{shortcut}} để xong",
+		"commit": "Đặt chữ (Esc, {{shortcut}})",
+		"cancel": "Huỷ"
+	},
+	"breakout": {
+		"title": "Phòng chia nhóm",
+		"roomCount": "Số phòng",
+		"ruleAutomatic": "Chia tự động",
+		"ruleManual": "Chia thủ công",
+		"ruleSelfSelect": "Để người tham gia tự chọn phòng",
+		"noParticipants": "Chưa có ai khác trong cuộc gọi. Cần có người khác vào trước rồi mới chia vào phòng được.",
+		"assign": "Chọn người",
+		"notStarted": "Phòng chia nhóm - Chưa bắt đầu",
+		"createHeader": "Tạo {{count}} phòng chia nhóm",
+		"recreate": "Tạo lại",
+		"addRoom": "Thêm phòng",
+		"openAllRooms": "Mở tất cả phòng",
+		"delete": "Xóa",
+		"deleteConfirm": "Xóa {{name}}?",
+		"moveTo": "Chuyển tới",
+		"exchange": "Đổi chỗ",
+		"yes": "Có",
+		"no": "Không",
+		"allAssigned": "Tất cả người tham gia đã được phân vào phòng.",
+		"create": "Tạo",
+		"room": "Phòng {{number}}",
+		"openRooms": "Đang mở {{count}} phòng chia nhóm.",
+		"close": "Đóng các phòng chia nhóm",
+		"returnToMain": "Về phòng chính",
+		"opened": "Đã mở các phòng chia nhóm",
+		"closed": "Đã đóng các phòng chia nhóm",
+		"failed": "Không thể cập nhật phòng chia nhóm",
+		"notEnoughRooms": "Không đủ kênh voice trống cho số phòng này. Mỗi phòng cần một kênh voice công khai không có ai — hãy tạo thêm kênh voice hoặc giảm số phòng.",
+		"notEnoughIdleChannels": "Hiện chỉ có {{count}} kênh voice công khai đang trống, mỗi phòng cần một kênh. Hãy tạo thêm kênh voice hoặc giảm số phòng.",
+		"noIdleChannels": "Clan chưa có kênh voice công khai nào đang trống để làm phòng. Hãy tạo thêm kênh voice công khai rồi thử lại.",
+		"inviteAssigned": "Chủ phòng đã xếp bạn vào một phòng chia nhóm.",
+		"inviteChoose": "Chủ phòng đã mở các phòng chia nhóm. Chọn một phòng để vào.",
+		"inviteReturn": "Chủ phòng đã đóng các phòng chia nhóm. Quay về phòng chính?",
+		"join": "Vào phòng",
+		"later": "Để sau"
+	},
+	"comment": {
+		"button": "Bình luận",
+		"placeholder": "Viết bình luận…",
+		"hide": "Ẩn bình luận nổi",
+		"show": "Hiện bình luận nổi"
+	},
+	"pip": {
+		"title": "Hình trong hình",
+		"settings": "Cài đặt",
+		"closeSettings": "Đóng cài đặt",
+		"presenter": "{{name}} đang trình chiếu",
+		"pin": "Ghim {{name}}",
+		"showMembers": "Hiện thành viên",
+		"hideMembers": "Ẩn thành viên",
+		"captureWarning": "Cửa sổ này có thể bị lộ trong phần chia sẻ màn hình của bạn.",
+		"notice": {
+			"title": "Cuộc gọi của bạn đang ở cửa sổ khác",
+			"description": "Chế độ hình trong hình giúp bạn vẫn ở trong cuộc gọi khi làm việc khác",
+			"bringBack": "Đưa cuộc gọi về đây"
+		},
+		"autoOpen": {
+			"title": "Chế độ hình trong hình tự động",
+			"description": "Chọn thời điểm bạn muốn tự động hiển thị chế độ hình trong hình.",
+			"never": "Không bao giờ tự động hiển thị",
+			"always": "Luôn tự động hiển thị"
+		}
+	},
+	"callEffects": {
+		"title": "Giơ tay & biểu cảm",
+		"description": "Các cài đặt này chỉ áp dụng trên thiết bị này. Người khác vẫn thấy và nghe đầy đủ.",
+		"showRaisedHands": {
+			"title": "Hiện giơ tay",
+			"description": "Hiện những người đang giơ tay."
+		},
+		"raiseHandSound": {
+			"title": "Âm thanh giơ tay",
+			"description": "Phát âm thanh khi có người giơ tay."
+		},
+		"showEmojiReactions": {
+			"title": "Hiện biểu cảm emoji",
+			"description": "Hiện emoji bay lên trong cuộc gọi."
+		},
+		"reactionSound": {
+			"title": "Hiệu ứng âm thanh",
+			"description": "Phát âm thanh được gửi từ bảng âm thanh."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Phòng thoại riêng Capp",
+		"inRoom": "({{count}} trong phòng)",
+		"camOn": "· Camera bật",
+		"screenOn": "· Chia sẻ màn hình",
+		"mute": "Tắt tiếng",
+		"unmute": "Bật tiếng",
+		"muteAriaLabel": "Tắt/bật micro thoại riêng",
+		"leave": "Rời phòng",
+		"leaveAriaLabel": "Rời phòng thoại riêng",
+		"toggleMicFailed": "Không thể chuyển trạng thái micro riêng",
+		"leaveFailed": "Không thể rời phòng thoại riêng",
+		"consent": {
+			"joinTitle": "Tham gia phòng thoại riêng?",
+			"micTitle": "Bật micro?",
+			"cameraTitle": "Bật camera?",
+			"screenTitle": "Cho phép chia sẻ màn hình?",
+			"joinDescription": "{{appName}} yêu cầu quyền tham gia phòng riêng {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} yêu cầu quyền bật micro của bạn trong phòng riêng {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} yêu cầu quyền bật micro của bạn.",
+			"cameraDescription": "{{appName}} yêu cầu quyền bật camera của bạn trong phòng riêng {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} yêu cầu quyền bật camera của bạn.",
+			"screenDescription": "{{appName}} yêu cầu quyền chia sẻ màn hình của bạn trong phòng riêng {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} yêu cầu quyền chia sẻ màn hình của bạn.",
+			"accessMicAndCamera": "Micro & Camera",
+			"accessMic": "Micro",
+			"accessCamera": "Camera",
+			"accessListenOnly": "Chỉ nghe",
+			"cancel": "Hủy",
+			"allowJoin": "Cho phép & Tham gia",
+			"allowMic": "Cho phép micro",
+			"allowCamera": "Cho phép camera",
+			"allowScreen": "Cho phép chia sẻ màn hình"
+		}
+	}
 }

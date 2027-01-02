@@ -1,345 +1,345 @@
 {
-  "moreOptions": "Mais opções",
-  "soundboard": "Painel de sons",
-  "reactions": "Reações",
-  "fullScreen": "Tela cheia",
-  "exitFullScreen": "Sair da tela cheia",
-  "joinChannelVoiceBS": {
-    "channelVoice": "Canal de voz",
-    "joinVoice": "Entrar na chamada de voz"
-  },
-  "chat": "Chat",
-  "membersWillBeNotified": "{{participantsCount}} membros serão notificados",
-  "noDisplay": "Não exibir canal de voz",
-  "videoConnected": "Vídeo conectado",
-  "voiceConnected": "Voz conectada",
-  "turnOffMicrophone": "Desativar microfone",
-  "turnOnMicrophone": "Ativar microfone",
-  "turnOffCamera": "Desativar câmera",
-  "turnOnCamera": "Ativar câmera",
-  "stopScreenShare": "Parar de compartilhar tela",
-  "shareYourScreen": "Compartilhar tela",
-  "disconnect": "Desconectar",
-  "muteModal": {
-    "title": "Silenciar membro",
-    "content": "Tem certeza de que deseja silenciar \"{{userName}}\"?",
-    "mute": "Silenciar"
-  },
-  "kickModal": {
-    "title": "Remover do canal de voz",
-    "content": "Tem certeza de que deseja remover \"{{userName}}\" do canal de voz?",
-    "kick": "Remover"
-  },
-  "disconnectModal": {
-    "title": "Desconexão de voz",
-    "content": {
-      "removed": "Você foi removido do canal de voz",
-      "duplicate": "Você foi desconectado porque entrou em outro lugar",
-      "default": "Você foi desconectado do canal de voz",
-      "deleted": "O canal de voz foi excluído"
-    },
-    "confirm": "Confirmar"
-  },
-  "mediaPermission": {
-    "allow": "Permitir",
-    "notNow": "Agora não",
-    "close": "Fechar",
-    "needed": {
-      "microphone": "É necessário acesso ao microfone",
-      "camera": "É necessário acesso à câmera"
-    },
-    "requestTitle": {
-      "microphone": "Permitir que o Mezon use seu microfone",
-      "camera": "Permitir que o Mezon use sua câmera"
-    },
-    "requestBody": {
-      "microphone": "Outras pessoas não podem ouvir você até que o Mezon possa usar seu microfone.",
-      "camera": "Outras pessoas não podem ver você até que o Mezon possa usar sua câmera."
-    },
-    "requestHint": "Escolha Permitir quando o navegador perguntar.",
-    "blockedTitle": {
-      "microphone": "O Mezon está impedido de usar seu microfone",
-      "camera": "O Mezon está impedido de usar sua câmera"
-    },
-    "systemBlockedTitle": {
-      "microphone": "Seu navegador está impedido de usar o microfone",
-      "camera": "Seu navegador está impedido de usar a câmera"
-    },
-    "unavailable": {
-      "microphone": "Não foi possível iniciar o microfone. Verifique se está conectado e se não está sendo usado por outro app.",
-      "camera": "Não foi possível iniciar a câmera. Verifique se está conectada e se não está sendo usada por outro app."
-    },
-    "steps": {
-      "chromium": {
-        "open": "Clique no ícone de informações da página <icon/> na barra de endereço do navegador",
-        "enable": {
-          "microphone": "Ativar microfone",
-          "camera": "Ativar câmera"
-        }
-      },
-      "firefox": {
-        "open": {
-          "microphone": "Clique no ícone de microfone bloqueado na barra de endereço do navegador",
-          "camera": "Clique no ícone de câmera bloqueada na barra de endereço do navegador"
-        },
-        "enable": {
-          "microphone": "Remova o bloqueio do microfone e ative-o novamente",
-          "camera": "Remova o bloqueio da câmera e ative-a novamente"
-        }
-      },
-      "safari": {
-        "open": "Na barra de menus, escolha Safari → Definições para este site",
-        "enable": {
-          "microphone": "Defina Microfone como Permitir",
-          "camera": "Defina Câmera como Permitir"
-        }
-      },
-      "mac": {
-        "open": {
-          "microphone": "Abra Definições do Sistema → Privacidade e segurança → Microfone",
-          "camera": "Abra Definições do Sistema → Privacidade e segurança → Câmera"
-        },
-        "enable": {
-          "microphone": "Ative seu navegador e abra-o novamente se solicitado",
-          "camera": "Ative seu navegador e abra-o novamente se solicitado"
-        }
-      },
-      "windows": {
-        "open": {
-          "microphone": "Abra Configurações → Privacidade e segurança → Microfone",
-          "camera": "Abra Configurações → Privacidade e segurança → Câmera"
-        },
-        "enable": {
-          "microphone": "Ative “Acesso ao microfone” e “Permitir que os aplicativos de área de trabalho acessem seu microfone”",
-          "camera": "Ative “Acesso à câmera” e “Permitir que os aplicativos de área de trabalho acessem sua câmera”"
-        }
-      },
-      "other": {
-        "open": {
-          "microphone": "Abra as configurações de privacidade do seu dispositivo",
-          "camera": "Abra as configurações de privacidade do seu dispositivo"
-        },
-        "enable": {
-          "microphone": "Permita que o navegador use o microfone",
-          "camera": "Permita que o navegador use a câmera"
-        }
-      }
-    }
-  },
-  "device": {
-    "inputDevice": "Microfone",
-    "outputDevice": "Áudio",
-    "camera": "Câmera",
-    "systemDefault": "Padrão do sistema",
-    "audioSettings": "Definições de áudio",
-    "noDevices": "Não foram encontrados dispositivos",
-    "noInputDevices": "Não foram encontrados dispositivos de entrada",
-    "noOutputDevices": "Não foram encontrados dispositivos de saída"
-  },
-  "toast": {
-    "connectionConnected": "Conexão estabelecida com sucesso",
-    "connectionDisconnected": "Conexão interrompida",
-    "microphonePermissionRequired": "Permissão de microfone necessária",
-    "recipientDidNotAnswer": "O destinatário não atendeu a chamada.",
-    "aloneTimeoutDisconnected": "Você foi desconectado do canal de voz porque ficou sozinho nele por muito tempo.",
-    "duplicateSessionDisconnected": "Você entrou no canal de voz em outro dispositivo, então esta sessão foi desconectada.",
-    "disconnectedRejoin": "Você foi desconectado do canal de voz.",
-    "weakNetworkDisconnected": "Você foi desconectado do canal de voz porque sua rede está fraca.",
-    "cameraLimitReached": "Este canal de voz atingiu o limite de câmeras. Tente novamente quando alguém desativar a câmera.",
-    "screenShareLimitReached": "Este canal de voz atingiu o limite de compartilhamentos de tela. Tente novamente quando alguém parar de compartilhar.",
-    "cameraUpdateFailed": "Não foi possível ativar ou desativar a câmera. Tente novamente.",
-    "screenShareUpdateFailed": "Não foi possível iniciar ou parar o compartilhamento de tela. Tente novamente."
-  },
-  "usernameScreen": "Tela de {{username}}",
-  "recording": {
-    "start": "Gravar chamada",
-    "stop": "Parar gravação",
-    "pause": "Pausar gravação",
-    "resume": "Retomar gravação",
-    "paused": "Gravação pausada",
-    "badge": "REC",
-    "by": "{{name}} está a gravar a chamada",
-    "byMany": "{{name}} e mais {{count}} estão a gravar a chamada",
-    "memoryLimitWarning": "Este navegador não consegue gravar diretamente no disco, por isso a gravação fica na memória e para automaticamente após {{minutes}} minutos.",
-    "frozenWarning": "O vídeo congelou enquanto a aba estava oculta. Mantenha esta aba visível durante a gravação.",
-    "savedToDisk": "Gravação salva em {{fileName}} ({{size}})",
-    "downloaded": "Gravação baixada: {{fileName}} ({{size}})",
-    "failed": "Falha na gravação: {{reason}}"
-  },
-  "agentHint": {
-    "title": "Ative o KOMU Agent",
-    "body": "Clique no ícone do KOMU Agent para adicionar o agente de IA a esta chamada."
-  },
-  "noiseSuppressionStatus": {
-    "applyingCompact": "Aplicando filtro de ruído…",
-    "applied": "Filtro de ruído aplicado",
-    "preparing": "Aplicando supressão de ruído…",
-    "audioBlocked": "Seu áudio não está sendo enviado enquanto o filtro é aplicado.",
-    "keepMuted": "O áudio está pausado. Clique para manter o microfone silenciado."
-  },
-  "weakNetwork": "Rede fraca",
-  "connecting": "A ligar…",
-  "reconnecting": "A reconectar…",
-  "raiseHand": "Levantar a mão",
-  "lowerHand": "Baixar a mão",
-  "addAgent": "Adicionar agente de IA",
-  "removeAgent": "Remover agente de IA",
-  "networkWarning": {
-    "title": "Sua conexão de internet está instável",
-    "body": "Verifique sua conexão de rede."
-  },
-  "reconnectModal": {
-    "title": "Não foi possível conectar ao canal de voz",
-    "description": "A conexão de voz não pôde ser restaurada. Verifique sua conexão e tente entrar novamente.",
-    "weakNetworkTitle": "Conexão de rede fraca",
-    "weakNetworkDescription": "Sua rede está instável, então a conexão de voz foi perdida. Verifique sua conexão e entre novamente.",
-    "rejoin": "Entrar novamente",
-    "joining": "Entrando…",
-    "exit": "Sair"
-  },
-  "pushToTalk": {
-    "holdSpace": "Segure Espaço para falar",
-    "holdingSpace": "Falando — solte Espaço para silenciar",
-    "hintBody": "Você entrou para ouvir. Segure Espaço para abrir seu microfone enquanto fala, solte para silenciar novamente.",
-    "title": "Premir para falar"
-  },
-  "screenDraw": {
-    "annotateScreen": "Desenhar na sua tela compartilhada",
-    "stopAnnotating": "Parar de desenhar na sua tela",
-    "selectAndMove": "Selecionar e mover",
-    "pen": "Caneta",
-    "text": "Texto",
-    "eraser": "Borracha",
-    "undo": "Desfazer",
-    "redo": "Refazer",
-    "clear": "Apagar todos os desenhos",
-    "textPlaceholder": "Digite uma nota, Esc ou {{shortcut}} para concluir",
-    "commit": "Posicionar (Esc, {{shortcut}})",
-    "cancel": "Cancelar"
-  },
-  "breakout": {
-    "title": "Salas simultâneas",
-    "roomCount": "Número de salas",
-    "ruleAutomatic": "Atribuir automaticamente",
-    "ruleManual": "Atribuir manualmente",
-    "ruleSelfSelect": "Deixar os participantes escolherem",
-    "noParticipants": "Ainda não há mais ninguém na chamada. Outros participantes precisam entrar antes de poder atribuí-los.",
-    "assign": "Atribuir",
-    "notStarted": "Salas simultâneas - Não iniciadas",
-    "createHeader": "Criar {{count}} salas simultâneas",
-    "recreate": "Recriar",
-    "addRoom": "Adicionar sala",
-    "openAllRooms": "Abrir todas as salas",
-    "delete": "Excluir",
-    "deleteConfirm": "Excluir {{name}}?",
-    "moveTo": "Mover para",
-    "exchange": "Trocar",
-    "yes": "Sim",
-    "no": "Não",
-    "allAssigned": "Todos os participantes foram atribuídos.",
-    "create": "Criar",
-    "room": "Sala {{number}}",
-    "openRooms": "{{count}} salas simultâneas estão abertas.",
-    "close": "Fechar salas simultâneas",
-    "returnToMain": "Voltar à sala principal",
-    "opened": "Salas simultâneas abertas",
-    "closed": "Salas simultâneas fechadas",
-    "failed": "Não foi possível atualizar as salas simultâneas",
-    "notEnoughRooms": "Não há canais de voz vazios suficientes para tantas salas. Cada sala precisa de um canal de voz público sem ninguém — crie mais canais de voz ou use menos salas.",
-    "notEnoughIdleChannels": "Canais de voz públicos vazios disponíveis: {{count}}. Cada sala precisa de um — crie mais canais de voz ou use menos salas.",
-    "noIdleChannels": "Não há canais de voz públicos vazios para usar como salas. Crie um canal de voz público neste clã e tente novamente.",
-    "inviteAssigned": "O anfitrião colocou você em uma sala simultânea.",
-    "inviteChoose": "O anfitrião abriu salas simultâneas. Escolha uma para entrar.",
-    "inviteReturn": "O anfitrião fechou as salas simultâneas. Voltar à sala principal?",
-    "join": "Entrar",
-    "later": "Agora não"
-  },
-  "screenShareCaptureFailed": "O teu navegador não conseguiu capturar o ecrã selecionado. Experimenta partilhar uma janela ou um separador.",
-  "dmCall": {
-    "you": "Tu",
-    "enlarge": "Ampliar {{name}}",
-    "restoreLayout": "Voltar à vista lado a lado"
-  },
-  "comment": {
-    "button": "Comentar",
-    "placeholder": "Escreve um comentário…",
-    "hide": "Ocultar comentários flutuantes",
-    "show": "Mostrar comentários flutuantes"
-  },
-  "pip": {
-    "title": "Picture-in-Picture",
-    "settings": "Configurações",
-    "closeSettings": "Fechar configurações",
-    "presenter": "{{name}} está apresentando",
-    "pin": "Fixar {{name}}",
-    "showMembers": "Mostrar participantes",
-    "hideMembers": "Ocultar participantes",
-    "captureWarning": "Esta janela pode aparecer no seu compartilhamento de tela.",
-    "notice": {
-      "title": "Sua chamada está em outra janela",
-      "description": "O picture-in-picture permite que você continue na chamada enquanto faz outras coisas",
-      "bringBack": "Trazer a chamada de volta para cá"
-    },
-    "autoOpen": {
-      "title": "Pop-out automático da reunião",
-      "description": "Escolha quando a janela flutuante da chamada abre automaticamente.",
-      "never": "Nunca",
-      "always": "Sempre mostrar automaticamente"
-    }
-  },
-  "callEffects": {
-    "title": "Mãos e reações",
-    "description": "Estas configurações valem apenas neste dispositivo. Os outros participantes continuam vendo e ouvindo tudo.",
-    "showRaisedHands": {
-      "title": "Mostrar mãos levantadas",
-      "description": "Mostrar os participantes que levantam a mão."
-    },
-    "raiseHandSound": {
-      "title": "Som de mão levantada",
-      "description": "Tocar um som quando alguém levanta a mão."
-    },
-    "showEmojiReactions": {
-      "title": "Mostrar reações de emoji",
-      "description": "Mostrar reações de emoji sobre a chamada."
-    },
-    "reactionSound": {
-      "title": "Efeitos sonoros de reação",
-      "description": "Tocar sons enviados pelo painel de sons."
-    }
-  },
-  "cappPrivateVoice": {
-    "title": "Voz privada Capp",
-    "inRoom": "({{count}} na sala)",
-    "camOn": "· Câmera ligada",
-    "screenOn": "· Tela ligada",
-    "mute": "Silenciar",
-    "unmute": "Ativar som",
-    "muteAriaLabel": "Silenciar microfone privado",
-    "leave": "Sair",
-    "leaveAriaLabel": "Sair da voz privada",
-    "toggleMicFailed": "Não foi possível alternar o microfone privado",
-    "leaveFailed": "Não foi possível sair da sala de voz privada",
-    "consent": {
-      "joinTitle": "Entrar na sala de voz privada?",
-      "micTitle": "Ativar microfone?",
-      "cameraTitle": "Ativar câmera?",
-      "screenTitle": "Permitir compartilhamento de tela?",
-      "joinDescription": "{{appName}} solicita acesso para entrar na sala privada {{roomKey}} ({{access}}).",
-      "micDescription": "{{appName}} solicita acesso para ligar seu microfone na sala privada {{roomKey}}.",
-      "micDescriptionNoRoom": "{{appName}} solicita acesso para ligar seu microfone.",
-      "cameraDescription": "{{appName}} solicita acesso para ligar sua câmera na sala privada {{roomKey}}.",
-      "cameraDescriptionNoRoom": "{{appName}} solicita acesso para ligar sua câmera.",
-      "screenDescription": "{{appName}} solicita acesso para compartilhar sua tela na sala privada {{roomKey}}.",
-      "screenDescriptionNoRoom": "{{appName}} solicita acesso para compartilhar sua tela.",
-      "accessMicAndCamera": "Microfone e Câmera",
-      "accessMic": "Microfone",
-      "accessCamera": "Câmera",
-      "accessListenOnly": "Somente ouvir",
-      "cancel": "Cancelar",
-      "allowJoin": "Permitir e Entrar",
-      "allowMic": "Permitir microfone",
-      "allowCamera": "Permitir câmera",
-      "allowScreen": "Permitir compartilhamento de tela"
-    }
-  }
+	"moreOptions": "Mais opções",
+	"soundboard": "Painel de sons",
+	"reactions": "Reações",
+	"fullScreen": "Tela cheia",
+	"exitFullScreen": "Sair da tela cheia",
+	"joinChannelVoiceBS": {
+		"channelVoice": "Canal de voz",
+		"joinVoice": "Entrar na chamada de voz"
+	},
+	"chat": "Chat",
+	"membersWillBeNotified": "{{participantsCount}} membros serão notificados",
+	"noDisplay": "Não exibir canal de voz",
+	"videoConnected": "Vídeo conectado",
+	"voiceConnected": "Voz conectada",
+	"turnOffMicrophone": "Desativar microfone",
+	"turnOnMicrophone": "Ativar microfone",
+	"turnOffCamera": "Desativar câmera",
+	"turnOnCamera": "Ativar câmera",
+	"stopScreenShare": "Parar de compartilhar tela",
+	"shareYourScreen": "Compartilhar tela",
+	"disconnect": "Desconectar",
+	"muteModal": {
+		"title": "Silenciar membro",
+		"content": "Tem certeza de que deseja silenciar \"{{userName}}\"?",
+		"mute": "Silenciar"
+	},
+	"kickModal": {
+		"title": "Remover do canal de voz",
+		"content": "Tem certeza de que deseja remover \"{{userName}}\" do canal de voz?",
+		"kick": "Remover"
+	},
+	"disconnectModal": {
+		"title": "Desconexão de voz",
+		"content": {
+			"removed": "Você foi removido do canal de voz",
+			"duplicate": "Você foi desconectado porque entrou em outro lugar",
+			"default": "Você foi desconectado do canal de voz",
+			"deleted": "O canal de voz foi excluído"
+		},
+		"confirm": "Confirmar"
+	},
+	"mediaPermission": {
+		"allow": "Permitir",
+		"notNow": "Agora não",
+		"close": "Fechar",
+		"needed": {
+			"microphone": "É necessário acesso ao microfone",
+			"camera": "É necessário acesso à câmera"
+		},
+		"requestTitle": {
+			"microphone": "Permitir que o Mezon use seu microfone",
+			"camera": "Permitir que o Mezon use sua câmera"
+		},
+		"requestBody": {
+			"microphone": "Outras pessoas não podem ouvir você até que o Mezon possa usar seu microfone.",
+			"camera": "Outras pessoas não podem ver você até que o Mezon possa usar sua câmera."
+		},
+		"requestHint": "Escolha Permitir quando o navegador perguntar.",
+		"blockedTitle": {
+			"microphone": "O Mezon está impedido de usar seu microfone",
+			"camera": "O Mezon está impedido de usar sua câmera"
+		},
+		"systemBlockedTitle": {
+			"microphone": "Seu navegador está impedido de usar o microfone",
+			"camera": "Seu navegador está impedido de usar a câmera"
+		},
+		"unavailable": {
+			"microphone": "Não foi possível iniciar o microfone. Verifique se está conectado e se não está sendo usado por outro app.",
+			"camera": "Não foi possível iniciar a câmera. Verifique se está conectada e se não está sendo usada por outro app."
+		},
+		"steps": {
+			"chromium": {
+				"open": "Clique no ícone de informações da página <icon/> na barra de endereço do navegador",
+				"enable": {
+					"microphone": "Ativar microfone",
+					"camera": "Ativar câmera"
+				}
+			},
+			"firefox": {
+				"open": {
+					"microphone": "Clique no ícone de microfone bloqueado na barra de endereço do navegador",
+					"camera": "Clique no ícone de câmera bloqueada na barra de endereço do navegador"
+				},
+				"enable": {
+					"microphone": "Remova o bloqueio do microfone e ative-o novamente",
+					"camera": "Remova o bloqueio da câmera e ative-a novamente"
+				}
+			},
+			"safari": {
+				"open": "Na barra de menus, escolha Safari → Definições para este site",
+				"enable": {
+					"microphone": "Defina Microfone como Permitir",
+					"camera": "Defina Câmera como Permitir"
+				}
+			},
+			"mac": {
+				"open": {
+					"microphone": "Abra Definições do Sistema → Privacidade e segurança → Microfone",
+					"camera": "Abra Definições do Sistema → Privacidade e segurança → Câmera"
+				},
+				"enable": {
+					"microphone": "Ative seu navegador e abra-o novamente se solicitado",
+					"camera": "Ative seu navegador e abra-o novamente se solicitado"
+				}
+			},
+			"windows": {
+				"open": {
+					"microphone": "Abra Configurações → Privacidade e segurança → Microfone",
+					"camera": "Abra Configurações → Privacidade e segurança → Câmera"
+				},
+				"enable": {
+					"microphone": "Ative “Acesso ao microfone” e “Permitir que os aplicativos de área de trabalho acessem seu microfone”",
+					"camera": "Ative “Acesso à câmera” e “Permitir que os aplicativos de área de trabalho acessem sua câmera”"
+				}
+			},
+			"other": {
+				"open": {
+					"microphone": "Abra as configurações de privacidade do seu dispositivo",
+					"camera": "Abra as configurações de privacidade do seu dispositivo"
+				},
+				"enable": {
+					"microphone": "Permita que o navegador use o microfone",
+					"camera": "Permita que o navegador use a câmera"
+				}
+			}
+		}
+	},
+	"device": {
+		"inputDevice": "Microfone",
+		"outputDevice": "Áudio",
+		"camera": "Câmera",
+		"systemDefault": "Padrão do sistema",
+		"audioSettings": "Definições de áudio",
+		"noDevices": "Não foram encontrados dispositivos",
+		"noInputDevices": "Não foram encontrados dispositivos de entrada",
+		"noOutputDevices": "Não foram encontrados dispositivos de saída"
+	},
+	"toast": {
+		"connectionConnected": "Conexão estabelecida com sucesso",
+		"connectionDisconnected": "Conexão interrompida",
+		"microphonePermissionRequired": "Permissão de microfone necessária",
+		"recipientDidNotAnswer": "O destinatário não atendeu a chamada.",
+		"aloneTimeoutDisconnected": "Você foi desconectado do canal de voz porque ficou sozinho nele por muito tempo.",
+		"duplicateSessionDisconnected": "Você entrou no canal de voz em outro dispositivo, então esta sessão foi desconectada.",
+		"disconnectedRejoin": "Você foi desconectado do canal de voz.",
+		"weakNetworkDisconnected": "Você foi desconectado do canal de voz porque sua rede está fraca.",
+		"cameraLimitReached": "Este canal de voz atingiu o limite de câmeras. Tente novamente quando alguém desativar a câmera.",
+		"screenShareLimitReached": "Este canal de voz atingiu o limite de compartilhamentos de tela. Tente novamente quando alguém parar de compartilhar.",
+		"cameraUpdateFailed": "Não foi possível ativar ou desativar a câmera. Tente novamente.",
+		"screenShareUpdateFailed": "Não foi possível iniciar ou parar o compartilhamento de tela. Tente novamente."
+	},
+	"usernameScreen": "Tela de {{username}}",
+	"recording": {
+		"start": "Gravar chamada",
+		"stop": "Parar gravação",
+		"pause": "Pausar gravação",
+		"resume": "Retomar gravação",
+		"paused": "Gravação pausada",
+		"badge": "REC",
+		"by": "{{name}} está a gravar a chamada",
+		"byMany": "{{name}} e mais {{count}} estão a gravar a chamada",
+		"memoryLimitWarning": "Este navegador não consegue gravar diretamente no disco, por isso a gravação fica na memória e para automaticamente após {{minutes}} minutos.",
+		"frozenWarning": "O vídeo congelou enquanto a aba estava oculta. Mantenha esta aba visível durante a gravação.",
+		"savedToDisk": "Gravação salva em {{fileName}} ({{size}})",
+		"downloaded": "Gravação baixada: {{fileName}} ({{size}})",
+		"failed": "Falha na gravação: {{reason}}"
+	},
+	"agentHint": {
+		"title": "Ative o KOMU Agent",
+		"body": "Clique no ícone do KOMU Agent para adicionar o agente de IA a esta chamada."
+	},
+	"noiseSuppressionStatus": {
+		"applyingCompact": "Aplicando filtro de ruído…",
+		"applied": "Filtro de ruído aplicado",
+		"preparing": "Aplicando supressão de ruído…",
+		"audioBlocked": "Seu áudio não está sendo enviado enquanto o filtro é aplicado.",
+		"keepMuted": "O áudio está pausado. Clique para manter o microfone silenciado."
+	},
+	"weakNetwork": "Rede fraca",
+	"connecting": "A ligar…",
+	"reconnecting": "A reconectar…",
+	"raiseHand": "Levantar a mão",
+	"lowerHand": "Baixar a mão",
+	"addAgent": "Adicionar agente de IA",
+	"removeAgent": "Remover agente de IA",
+	"networkWarning": {
+		"title": "Sua conexão de internet está instável",
+		"body": "Verifique sua conexão de rede."
+	},
+	"reconnectModal": {
+		"title": "Não foi possível conectar ao canal de voz",
+		"description": "A conexão de voz não pôde ser restaurada. Verifique sua conexão e tente entrar novamente.",
+		"weakNetworkTitle": "Conexão de rede fraca",
+		"weakNetworkDescription": "Sua rede está instável, então a conexão de voz foi perdida. Verifique sua conexão e entre novamente.",
+		"rejoin": "Entrar novamente",
+		"joining": "Entrando…",
+		"exit": "Sair"
+	},
+	"pushToTalk": {
+		"holdSpace": "Segure Espaço para falar",
+		"holdingSpace": "Falando — solte Espaço para silenciar",
+		"hintBody": "Você entrou para ouvir. Segure Espaço para abrir seu microfone enquanto fala, solte para silenciar novamente.",
+		"title": "Premir para falar"
+	},
+	"screenDraw": {
+		"annotateScreen": "Desenhar na sua tela compartilhada",
+		"stopAnnotating": "Parar de desenhar na sua tela",
+		"selectAndMove": "Selecionar e mover",
+		"pen": "Caneta",
+		"text": "Texto",
+		"eraser": "Borracha",
+		"undo": "Desfazer",
+		"redo": "Refazer",
+		"clear": "Apagar todos os desenhos",
+		"textPlaceholder": "Digite uma nota, Esc ou {{shortcut}} para concluir",
+		"commit": "Posicionar (Esc, {{shortcut}})",
+		"cancel": "Cancelar"
+	},
+	"breakout": {
+		"title": "Salas simultâneas",
+		"roomCount": "Número de salas",
+		"ruleAutomatic": "Atribuir automaticamente",
+		"ruleManual": "Atribuir manualmente",
+		"ruleSelfSelect": "Deixar os participantes escolherem",
+		"noParticipants": "Ainda não há mais ninguém na chamada. Outros participantes precisam entrar antes de poder atribuí-los.",
+		"assign": "Atribuir",
+		"notStarted": "Salas simultâneas - Não iniciadas",
+		"createHeader": "Criar {{count}} salas simultâneas",
+		"recreate": "Recriar",
+		"addRoom": "Adicionar sala",
+		"openAllRooms": "Abrir todas as salas",
+		"delete": "Excluir",
+		"deleteConfirm": "Excluir {{name}}?",
+		"moveTo": "Mover para",
+		"exchange": "Trocar",
+		"yes": "Sim",
+		"no": "Não",
+		"allAssigned": "Todos os participantes foram atribuídos.",
+		"create": "Criar",
+		"room": "Sala {{number}}",
+		"openRooms": "{{count}} salas simultâneas estão abertas.",
+		"close": "Fechar salas simultâneas",
+		"returnToMain": "Voltar à sala principal",
+		"opened": "Salas simultâneas abertas",
+		"closed": "Salas simultâneas fechadas",
+		"failed": "Não foi possível atualizar as salas simultâneas",
+		"notEnoughRooms": "Não há canais de voz vazios suficientes para tantas salas. Cada sala precisa de um canal de voz público sem ninguém — crie mais canais de voz ou use menos salas.",
+		"notEnoughIdleChannels": "Canais de voz públicos vazios disponíveis: {{count}}. Cada sala precisa de um — crie mais canais de voz ou use menos salas.",
+		"noIdleChannels": "Não há canais de voz públicos vazios para usar como salas. Crie um canal de voz público neste clã e tente novamente.",
+		"inviteAssigned": "O anfitrião colocou você em uma sala simultânea.",
+		"inviteChoose": "O anfitrião abriu salas simultâneas. Escolha uma para entrar.",
+		"inviteReturn": "O anfitrião fechou as salas simultâneas. Voltar à sala principal?",
+		"join": "Entrar",
+		"later": "Agora não"
+	},
+	"screenShareCaptureFailed": "O teu navegador não conseguiu capturar o ecrã selecionado. Experimenta partilhar uma janela ou um separador.",
+	"dmCall": {
+		"you": "Tu",
+		"enlarge": "Ampliar {{name}}",
+		"restoreLayout": "Voltar à vista lado a lado"
+	},
+	"comment": {
+		"button": "Comentar",
+		"placeholder": "Escreve um comentário…",
+		"hide": "Ocultar comentários flutuantes",
+		"show": "Mostrar comentários flutuantes"
+	},
+	"pip": {
+		"title": "Picture-in-Picture",
+		"settings": "Configurações",
+		"closeSettings": "Fechar configurações",
+		"presenter": "{{name}} está apresentando",
+		"pin": "Fixar {{name}}",
+		"showMembers": "Mostrar participantes",
+		"hideMembers": "Ocultar participantes",
+		"captureWarning": "Esta janela pode aparecer no seu compartilhamento de tela.",
+		"notice": {
+			"title": "Sua chamada está em outra janela",
+			"description": "O picture-in-picture permite que você continue na chamada enquanto faz outras coisas",
+			"bringBack": "Trazer a chamada de volta para cá"
+		},
+		"autoOpen": {
+			"title": "Pop-out automático da reunião",
+			"description": "Escolha quando a janela flutuante da chamada abre automaticamente.",
+			"never": "Nunca",
+			"always": "Sempre mostrar automaticamente"
+		}
+	},
+	"callEffects": {
+		"title": "Mãos e reações",
+		"description": "Estas configurações valem apenas neste dispositivo. Os outros participantes continuam vendo e ouvindo tudo.",
+		"showRaisedHands": {
+			"title": "Mostrar mãos levantadas",
+			"description": "Mostrar os participantes que levantam a mão."
+		},
+		"raiseHandSound": {
+			"title": "Som de mão levantada",
+			"description": "Tocar um som quando alguém levanta a mão."
+		},
+		"showEmojiReactions": {
+			"title": "Mostrar reações de emoji",
+			"description": "Mostrar reações de emoji sobre a chamada."
+		},
+		"reactionSound": {
+			"title": "Efeitos sonoros de reação",
+			"description": "Tocar sons enviados pelo painel de sons."
+		}
+	},
+	"cappPrivateVoice": {
+		"title": "Voz privada Capp",
+		"inRoom": "({{count}} na sala)",
+		"camOn": "· Câmera ligada",
+		"screenOn": "· Tela ligada",
+		"mute": "Silenciar",
+		"unmute": "Ativar som",
+		"muteAriaLabel": "Silenciar microfone privado",
+		"leave": "Sair",
+		"leaveAriaLabel": "Sair da voz privada",
+		"toggleMicFailed": "Não foi possível alternar o microfone privado",
+		"leaveFailed": "Não foi possível sair da sala de voz privada",
+		"consent": {
+			"joinTitle": "Entrar na sala de voz privada?",
+			"micTitle": "Ativar microfone?",
+			"cameraTitle": "Ativar câmera?",
+			"screenTitle": "Permitir compartilhamento de tela?",
+			"joinDescription": "{{appName}} solicita acesso para entrar na sala privada {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} solicita acesso para ligar seu microfone na sala privada {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} solicita acesso para ligar seu microfone.",
+			"cameraDescription": "{{appName}} solicita acesso para ligar sua câmera na sala privada {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} solicita acesso para ligar sua câmera.",
+			"screenDescription": "{{appName}} solicita acesso para compartilhar sua tela na sala privada {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} solicita acesso para compartilhar sua tela.",
+			"accessMicAndCamera": "Microfone e Câmera",
+			"accessMic": "Microfone",
+			"accessCamera": "Câmera",
+			"accessListenOnly": "Somente ouvir",
+			"cancel": "Cancelar",
+			"allowJoin": "Permitir e Entrar",
+			"allowMic": "Permitir microfone",
+			"allowCamera": "Permitir câmera",
+			"allowScreen": "Permitir compartilhamento de tela"
+		}
+	}
 }
