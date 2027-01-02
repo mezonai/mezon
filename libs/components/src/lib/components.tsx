@@ -50,6 +50,7 @@ export { default as UnreadMessageBreak } from './components/Message/UnreadMessag
 export * from './components/MessageBox';
 export { MessageBox } from './components/MessageBox';
 export { default as AttachmentLoading } from './components/MessageBox/AttachmentLoading';
+export { default as AttachmentOptionsMenu } from './components/MessageBox/AttachmentOptionsMenu';
 export { default as AttachmentPreviewThumbnail } from './components/MessageBox/AttachmentPreviewThumbnail';
 export { default as PreviewOgp } from './components/MessageBox/PreviewOgp';
 export { MentionReactInput } from './components/MessageBox/ReactionMentionInput';

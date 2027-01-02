@@ -1,4 +1,4 @@
-import type { IMessage, PreSendAttachment } from '@mezon/utils';
+import type { IMessage, PreSendAttachment, PreSendMediaAttachment } from '@mezon/utils';
 import { AttachmentTypeUpload, MAX_FILE_ATTACHMENTS, revokePreSendAttachmentUrls } from '@mezon/utils';
 import type { EntityState, PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createEntityAdapter, createSelector, createSlice } from '@reduxjs/toolkit';
@@ -151,7 +151,9 @@ export const referencesSlice = createSlice({
 					files.length > 0 &&
 					(state.attachmentAfterUpload[channelId]?.files?.length || 0) + files?.length <= MAX_FILE_ATTACHMENTS
 				) {
-					state.attachmentAfterUpload[channelId].files = [...state.attachmentAfterUpload[channelId].files, ...files];
+					const current: PreSendMediaAttachment[] = state.attachmentAfterUpload[channelId].files;
+					const added = current.some((file) => file._highQuality) ? files.map((file) => ({ ...file, _highQuality: true })) : files;
+					state.attachmentAfterUpload[channelId].files = [...current, ...added];
 				}
 			}
 
@@ -183,6 +185,13 @@ export const referencesSlice = createSlice({
 					}
 				}
 			}
+		},
+
+		setAttachmentsHighQuality(state, action: PayloadAction<{ channelId: string; highQuality: boolean }>) {
+			const { channelId, highQuality } = action.payload;
+			state.attachmentAfterUpload[channelId]?.files.forEach((file: PreSendMediaAttachment) => {
+				file._highQuality = highQuality;
+			});
 		},
 
 		removeAttachmentByFileName(state, action: PayloadAction<{ channelId: string; fileName: string }>) {

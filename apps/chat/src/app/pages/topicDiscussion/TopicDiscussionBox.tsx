@@ -1,4 +1,12 @@
-import { AttachmentPreviewThumbnail, FileSelectionButton, MentionReactInput, PreviewOgp, ReplyMessageBox, UserMentionList } from '@mezon/components';
+import {
+	AttachmentOptionsMenu,
+	AttachmentPreviewThumbnail,
+	FileSelectionButton,
+	MentionReactInput,
+	PreviewOgp,
+	ReplyMessageBox,
+	UserMentionList
+} from '@mezon/components';
 import { useChatSending, useDragAndDrop, usePermissionChecker, useReference, useSeenMessagePool } from '@mezon/core';
 import {
 	fetchMessages,
@@ -353,6 +361,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 												</Fragment>
 											);
 										})}
+										<AttachmentOptionsMenu attachments={attachmentFilteredByChannelId?.files} channelId={currentInputChannelId} />
 									</div>
 								</div>
 							)}

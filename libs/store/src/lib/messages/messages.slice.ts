@@ -42,6 +42,7 @@ import {
 	isTikTokLink,
 	isYouTubeLink,
 	mergePresignFinishContent,
+	resizeMediaAttachments,
 	revokePreSendAttachmentUrls,
 	savePendingUpload,
 	scanImageQr,
@@ -2225,6 +2226,11 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			// instead of leaving an acknowledged message pointing at a missing file.
 			const postsFirst = !anonymous && !topicId && mode !== ChannelStreamMode.STREAM_MODE_THREAD;
 			if (attachments?.length) {
+				const resizedAttachments = await resizeMediaAttachments(attachments);
+				if (resizedAttachments !== attachments) {
+					attachments = resizedAttachments;
+					fakeMess = { ...fakeMess, create_time_seconds: Date.now() / 1000 };
+				}
 				const mezon = await ensureSession(getMezonCtx(thunkAPI));
 				const client = mezon.clientRef.current;
 				const session = mezon.sessionRef.current;
@@ -2361,7 +2367,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					content,
 					mentions,
 					attachments: toPublicMessageAttachments(attachments),
-					createTimeSeconds: clientSendTime / 1000,
+					createTimeSeconds: fakeMess.create_time_seconds ?? clientSendTime / 1000,
 					aliveAt: Date.now()
 				};
 				void savePendingUpload(

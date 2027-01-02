@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import { ETypeLinkMedia } from '../types';
 import { readAudioDuration } from './audio';
+import { canChooseImageQuality, canChooseVideoQuality } from './mediaResize';
 import { isTranscodedVideoContainer } from './videoSource';
 
 export const VIDEO_PROCESS_CONCURRENCY = 2;
@@ -136,7 +137,14 @@ export function revokePreSendAttachmentUrls(attachment: ApiMessageAttachment, ke
 /** Strip in-memory pre-send fields before persisting on a message entity. */
 export function toPublicMessageAttachments(attachments: ApiMessageAttachment[]): ApiMessageAttachment[] {
 	return attachments.map((attachment) => {
-		const { _sourceFile: _sf, _thumbnailBlob: _tb, _previewBlob: _pb, ...publicAttachment } = attachment as PreSendMediaAttachment;
+		const {
+			_sourceFile: _sf,
+			_thumbnailBlob: _tb,
+			_previewBlob: _pb,
+			_canChooseQuality: _cq,
+			_highQuality: _hq,
+			...publicAttachment
+		} = attachment as PreSendMediaAttachment;
 		return publicAttachment;
 	});
 }
@@ -178,7 +186,8 @@ async function processVideoFile<T>(file: File): Promise<T> {
 	};
 
 	try {
-		const capture = await captureVideoPosterFromUrl(objectUrl);
+		const [capture, canChooseQuality] = await Promise.all([captureVideoPosterFromUrl(objectUrl), canChooseVideoQuality(file)]);
+		metadata._canChooseQuality = canChooseQuality;
 		if (capture.width && capture.height) {
 			metadata.width = capture.width;
 			metadata.height = capture.height;
@@ -261,6 +270,7 @@ function processImageFile<T>(file: File): Promise<T> {
 					width: img.width,
 					height: img.height,
 					_sourceFile: file,
+					_canChooseQuality: await canChooseImageQuality(file, img).catch(() => false),
 					_previewBlob: ANIMATED_IMAGE_TYPES.has(file.type) ? undefined : await downscaledPreviewBlob(img, file.type)
 				} as T;
 

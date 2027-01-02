@@ -74,6 +74,7 @@ export * from './inlineMarkdownStyles';
 export * from './location';
 export * from './markdownBlocks';
 export * from './mediaDimensions';
+export * from './mediaResize';
 export * from './mergeRefs';
 export * from './oauthState';
 export * from './parseHtmlAsFormattedText';
