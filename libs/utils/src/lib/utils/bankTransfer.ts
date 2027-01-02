@@ -363,6 +363,7 @@ const NUMBER_BEFORE_REGEX = /\d(?:,|[ .-]+)$/;
 const WORD_BEFORE_REGEX = /[a-z] *$/;
 const DESTINATION_WORD_BEFORE_REGEX = /\b(?:vao|toi|den|sang|qua) *$/;
 const YEAR_GROUP_REGEX = /^20[0-3]\d[ .-]/;
+const YEAR_DATE_REGEX = /^20[0-3]\d(?:[ .-]\d{1,2}){1,2}$/;
 const KNOWN_FOUR_GROUP_ACCOUNT_REGEX = /^(?:0\d{3}(?:[ .-]\d{4}){2}[ .-]\d|19\d{2}(?:[ .-]\d{4}){2}[ .-]\d{2})$/;
 const MAX_GROUPED_ACCOUNT_LENGTH = 15;
 const DAY_OR_HOUR_UNIT_REGEX = /^ (?:(?:thang|thg) ?\d|gio\b)/;
@@ -1027,9 +1028,11 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 		const isLong = digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH;
 		const isRound = digits.endsWith('000');
 		const isUnnamed = (isLong || !isRound) && !isNamedAsOtherNumber(folded, start, end);
-		if (isUnnamed && (isLong || !YEAR_GROUP_REGEX.test(rawSlice))) unnamedNumbers.push(account);
+		const isBeforeSeparateNumber = endsWithSeparateNumber(folded, end, rawSlice, bankMatches);
+		const isYear = YEAR_DATE_REGEX.test(rawSlice) || (isBeforeSeparateNumber && YEAR_GROUP_REGEX.test(rawSlice));
+		if (isUnnamed && (isLong || !isYear)) unnamedNumbers.push(account);
 		if (isUnnamed && isLong && !isRound) longNumbers.push(account);
-		if (endsWithSeparateNumber(folded, end, rawSlice, bankMatches)) continue;
+		if (isBeforeSeparateNumber) continue;
 		if (isNapasCardNumber(digits) || isLabeledAccount(folded, start, digits, bankMatches)) candidates.push(account);
 		else if (isUnlabeledAccount(folded, account, bankMatches)) unlabeled.push(account);
 	}
