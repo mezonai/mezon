@@ -296,61 +296,59 @@ const ModalInvite = (props: ModalParam) => {
 						inviteOgp={isInviteExternalCalling ? null : (activeInvite?.previewData ?? null)}
 						inviteQrBlob={sendInviteAsQr ? getInviteQrBlob : undefined}
 					/>
-					{!sendInviteAsQr && (
-						<div className="relative w-full">
-							<p className="pt-4 pb-1 text-[12px] mb-12px cursor-default uppercase font-semibold text-theme-primary-active">
-								{t('modal.sendLinkText', { type: isInviteExternalCalling ? t('modal.privateRoom') : t('modal.clanInvite') })}
-								{!isInviteExternalCalling && (
-									<button
-										type="button"
-										disabled={!urlInvite}
-										className="ml-3 uppercase text-blue-600 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
-										onClick={() => setModalQR(true)}
-									>
-										{t('buttons.copyQR')}
-									</button>
-								)}
-							</p>
-							<div className="relative">
-								<input
-									type="text"
-									className="w-full h-11 border-theme-primary text-theme-primary-active bg-theme-input rounded-lg px-[16px] py-[13px] text-[14px] outline-none pr-[120px] md:pr-[140px] "
-									value={displayUrl}
-									readOnly
-									data-e2e={generateE2eId('clan_page.modal.invite_people.url_invite')}
-								/>
+					<div className="relative w-full">
+						<p className="pt-4 pb-1 text-[12px] mb-12px cursor-default uppercase font-semibold text-theme-primary-active">
+							{t('modal.sendLinkText', { type: isInviteExternalCalling ? t('modal.privateRoom') : t('modal.clanInvite') })}
+							{!isInviteExternalCalling && (
 								<button
 									type="button"
-									disabled={!displayUrl}
-									className={`absolute right-0 top-0 h-11 font-semibold text-sm px-4 md:px-8 py-1.5
+									disabled={!urlInvite}
+									className="ml-3 uppercase text-blue-600 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+									onClick={() => setModalQR(true)}
+								>
+									{t('buttons.copyQR')}
+								</button>
+							)}
+						</p>
+						<div className="relative">
+							<input
+								type="text"
+								className="w-full h-11 border-theme-primary text-theme-primary-active bg-theme-input rounded-lg px-[16px] py-[13px] text-[14px] outline-none pr-[120px] md:pr-[140px] "
+								value={displayUrl}
+								readOnly
+								data-e2e={generateE2eId('clan_page.modal.invite_people.url_invite')}
+							/>
+							<button
+								type="button"
+								disabled={!displayUrl}
+								className={`absolute right-0 top-0 h-11 font-semibold text-sm px-4 md:px-8 py-1.5
 								shadow outline-none focus:outline-none ease-linear transition-all duration-150
 								text-[14px] md:text-[16px] leading-6 rounded-lg whitespace-nowrap text-center min-w-[90px] md:min-w-[120px] disabled:opacity-50 disabled:cursor-not-allowed ${isCopied ? '!bg-green-600 text-white' : 'btn-primary btn-primary-hover'}`}
-									onClick={async () => {
-										if (!displayUrl) return;
-										const copied = await handleCopyToClipboard(displayUrl);
-										if (copied) {
-											setIsCopied(true);
-											if (copiedTimeoutRef.current) {
-												clearTimeout(copiedTimeoutRef.current);
-											}
-											copiedTimeoutRef.current = setTimeout(() => setIsCopied(false), 1500);
+								onClick={async () => {
+									if (!displayUrl) return;
+									const copied = await handleCopyToClipboard(displayUrl);
+									if (copied) {
+										setIsCopied(true);
+										if (copiedTimeoutRef.current) {
+											clearTimeout(copiedTimeoutRef.current);
 										}
-										setShowClanListMenuContext?.();
-									}}
-								>
-									{isCopied ? t('buttons.copied') : t('buttons.copy')}
-								</button>
-							</div>
-							{!isInviteExternalCalling && inviteError && (
-								<p role="alert" className="pt-2 text-xs text-red-500">
-									{inviteError}
-								</p>
-							)}
-							{isPrivateChannelInvite && !inviteError && formattedExpiryTime && (
-								<p className="pt-2 text-xs text-theme-secondary">{t('modal.expiresAt', { time: formattedExpiryTime })}</p>
-							)}
+										copiedTimeoutRef.current = setTimeout(() => setIsCopied(false), 1500);
+									}
+									setShowClanListMenuContext?.();
+								}}
+							>
+								{isCopied ? t('buttons.copied') : t('buttons.copy')}
+							</button>
 						</div>
-					)}
+						{!isInviteExternalCalling && inviteError && (
+							<p role="alert" className="pt-2 text-xs text-red-500">
+								{inviteError}
+							</p>
+						)}
+						{isPrivateChannelInvite && !inviteError && formattedExpiryTime && (
+							<p className="pt-2 text-xs text-theme-secondary">{t('modal.expiresAt', { time: formattedExpiryTime })}</p>
+						)}
+					</div>
 				</div>
 			</div>
 		</ModalLayout>

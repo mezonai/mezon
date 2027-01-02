@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
 import MeetPage from './index';
 
@@ -29,6 +29,8 @@ const mockCreateMeeting = jest.fn(() => ({ type: 'meet/createExternalMezonMeet' 
 const mockDottedQr = jest.fn((_props: Record<string, unknown>) => null);
 const mockBuildDottedQrDataUrl = jest.fn((value: string, _options?: unknown) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(value)}`);
 const mockCopyImageToClipboard = jest.fn<(url: string) => Promise<boolean>>();
+const mockClipboardWriteText = jest.fn<(text: string) => Promise<void>>();
+const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 const mockToastSuccess = jest.fn();
 const mockToastError = jest.fn();
 const mockOpenInviteModal = jest.fn();
@@ -166,11 +168,24 @@ describe('MeetPage', () => {
 		mockDottedQr.mockClear();
 		mockBuildDottedQrDataUrl.mockClear();
 		mockCopyImageToClipboard.mockReset();
+		mockClipboardWriteText.mockReset();
+		Object.defineProperty(globalThis, 'navigator', {
+			configurable: true,
+			value: { clipboard: { writeText: mockClipboardWriteText } }
+		});
 		mockToastSuccess.mockClear();
 		mockToastError.mockClear();
 		mockOpenInviteModal.mockClear();
 		mockModalFactory = null;
 		mockUnwrapImpl = async () => 'https://mezon.ai/meeting/new-room';
+	});
+
+	afterEach(() => {
+		if (originalNavigatorDescriptor) {
+			Object.defineProperty(globalThis, 'navigator', originalNavigatorDescriptor);
+		} else {
+			Reflect.deleteProperty(globalThis, 'navigator');
+		}
 	});
 
 	it('sends a logged-out user to login with the meet page as the return target', async () => {
@@ -190,18 +205,16 @@ describe('MeetPage', () => {
 		renderer.unmount();
 	});
 
-	it('creates the meeting without navigating when a session exists and preloads profile before friends and DMs', async () => {
+	it('creates the meeting without navigating or preloading contacts when a session exists', async () => {
 		mockIsLogin = true;
 		mockSession = { token: 'jwt' };
 		const renderer = await renderPage();
 
 		expect(mockCreateMeeting).toHaveBeenCalledTimes(1);
 		expect(mockNavigate).not.toHaveBeenCalled();
-		expect(mockGetUserProfile).toHaveBeenCalledTimes(1);
-		expect(mockFetchListFriends).toHaveBeenCalledWith({});
-		expect(mockFetchDirectMessage).toHaveBeenCalledWith({});
-		expect(mockGetUserProfile.mock.invocationCallOrder[0]).toBeLessThan(mockFetchListFriends.mock.invocationCallOrder[0]);
-		expect(mockGetUserProfile.mock.invocationCallOrder[0]).toBeLessThan(mockFetchDirectMessage.mock.invocationCallOrder[0]);
+		expect(mockGetUserProfile).not.toHaveBeenCalled();
+		expect(mockFetchListFriends).not.toHaveBeenCalled();
+		expect(mockFetchDirectMessage).not.toHaveBeenCalled();
 		renderer.unmount();
 	});
 
@@ -278,7 +291,7 @@ describe('MeetPage', () => {
 	const findButton = (renderer: TestRenderer, label: string) =>
 		renderer.root.findAllByType('button').find((button) => getText(button).includes(label));
 
-	it('renders QR code, Join Meeting, Invite, and Copy QR without Copy Link after creating a meeting', async () => {
+	it('renders QR code, Join Meeting, Invite, Copy Link, and Copy QR after creating a meeting', async () => {
 		mockIsLogin = true;
 		mockSession = { token: 'jwt' };
 		mockUnwrapImpl = async () => 'https://s.mezon.ai/Room1';
@@ -288,8 +301,35 @@ describe('MeetPage', () => {
 		expect(mockDottedQr).toHaveBeenCalledWith(expect.objectContaining({ value: 'https://mzlk.me/Room1', size: 512, level: 'M', margin: 4 }));
 		expect(findButton(renderer, 'externalMeet.joinMeeting')).toBeTruthy();
 		expect(findButton(renderer, 'externalMeet.invite')).toBeTruthy();
+		expect(findButton(renderer, 'externalMeet.copyLink')).toBeTruthy();
 		expect(findButton(renderer, 'invitation:buttons.copyQR')).toBeTruthy();
-		expect(findButton(renderer, 'externalMeet.copyLink')).toBeUndefined();
+		renderer.unmount();
+	});
+
+	it('copies the meeting link and shows success or error toasts', async () => {
+		mockIsLogin = true;
+		mockSession = { token: 'jwt' };
+		mockUnwrapImpl = async () => 'https://s.mezon.ai/Room1';
+		const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+		const renderer = await renderPage();
+		const copyLinkButton = findButton(renderer, 'externalMeet.copyLink');
+		expect(copyLinkButton).toBeTruthy();
+		if (!copyLinkButton) throw new Error('Expected Copy Link button');
+
+		mockClipboardWriteText.mockResolvedValueOnce(undefined);
+		await act(async () => {
+			await (copyLinkButton.props.onClick as () => Promise<void>)();
+		});
+		expect(mockClipboardWriteText).toHaveBeenCalledWith('https://s.mezon.ai/Room1');
+		expect(mockToastSuccess).toHaveBeenCalledWith('externalMeet.toastSuccess');
+
+		mockClipboardWriteText.mockRejectedValueOnce(new Error('denied'));
+		await act(async () => {
+			await (copyLinkButton.props.onClick as () => Promise<void>)();
+		});
+		expect(mockToastError).toHaveBeenCalledWith('externalMeet.toastFail');
+		consoleErrorSpy.mockRestore();
 		renderer.unmount();
 	});
 
@@ -319,7 +359,7 @@ describe('MeetPage', () => {
 		renderer.unmount();
 	});
 
-	it('opens ModalInvite in QR-invite mode when Invite is clicked', async () => {
+	it('opens ModalInvite in QR-invite mode and lazy-loads profile, friends, and DMs once when Invite is clicked', async () => {
 		mockIsLogin = true;
 		mockSession = { token: 'jwt' };
 		mockUnwrapImpl = async () => 'https://s.mezon.ai/Room1';
@@ -328,6 +368,10 @@ describe('MeetPage', () => {
 		const inviteButton = findButton(renderer, 'externalMeet.invite');
 		expect(inviteButton).toBeTruthy();
 		if (!inviteButton) throw new Error('Expected Invite button');
+
+		expect(mockGetUserProfile).not.toHaveBeenCalled();
+		expect(mockFetchListFriends).not.toHaveBeenCalled();
+		expect(mockFetchDirectMessage).not.toHaveBeenCalled();
 
 		await act(async () => {
 			(inviteButton.props.onClick as () => void)();
@@ -342,6 +386,19 @@ describe('MeetPage', () => {
 			privateRoomLink: 'https://s.mezon.ai/Room1',
 			sendInviteAsQr: true
 		});
+		expect(mockGetUserProfile).toHaveBeenCalledTimes(1);
+		expect(mockFetchListFriends).toHaveBeenCalledWith({});
+		expect(mockFetchDirectMessage).toHaveBeenCalledWith({});
+		expect(mockGetUserProfile.mock.invocationCallOrder[0]).toBeLessThan(mockFetchListFriends.mock.invocationCallOrder[0]);
+		expect(mockGetUserProfile.mock.invocationCallOrder[0]).toBeLessThan(mockFetchDirectMessage.mock.invocationCallOrder[0]);
+
+		await act(async () => {
+			(inviteButton.props.onClick as () => void)();
+		});
+		expect(mockOpenInviteModal).toHaveBeenCalledTimes(2);
+		expect(mockGetUserProfile).toHaveBeenCalledTimes(1);
+		expect(mockFetchListFriends).toHaveBeenCalledTimes(1);
+		expect(mockFetchDirectMessage).toHaveBeenCalledTimes(1);
 		renderer.unmount();
 	});
 });

@@ -136,6 +136,9 @@
 		"title": "会議",
 		"creatingMeeting": "会議が正常に作成されました!",
 		"invite": "招待",
-		"joinMeeting": "会議に参加"
+		"joinMeeting": "会議に参加",
+		"copyLink": "リンクをコピー",
+		"toastSuccess": "リンクがコピーされました!",
+		"toastFail": "コピーに失敗しました。"
 	}
 }

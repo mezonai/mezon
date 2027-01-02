@@ -33,6 +33,7 @@ export default function MeetPage() {
 	const { pathname, search, hash } = useLocation();
 	const isLogin = useSelector(selectIsLogin);
 	const mountedRef = useRef(false);
+	const inviteContactsLoadedRef = useRef(false);
 
 	const createMeeting = useCallback(async () => {
 		const loginRedirectPath = buildLoginPath(`${pathname}${search}${hash}`);
@@ -127,12 +128,6 @@ export default function MeetPage() {
 
 			if (result) {
 				setExternalLink(result);
-				void (async () => {
-					await Promise.resolve(dispatch(accountActions.getUserProfile())).catch(() => undefined);
-					if (!mountedRef.current) return;
-					void Promise.resolve(dispatch(friendsActions.fetchListFriends({}))).catch(() => undefined);
-					void Promise.resolve(dispatch(directActions.fetchDirectMessage({}))).catch(() => undefined);
-				})();
 			} else {
 				setError('Failed to create meeting. Please try again.');
 			}
@@ -168,6 +163,17 @@ export default function MeetPage() {
 		window.location.href = externalLink;
 	}, [externalLink]);
 
+	const handleCopyLink = useCallback(async () => {
+		if (!externalLink) return;
+		try {
+			await navigator.clipboard.writeText(externalLink);
+			toast.success(t('externalMeet.toastSuccess'));
+		} catch (err) {
+			toast.error(t('externalMeet.toastFail'));
+			console.error('Copy error:', err);
+		}
+	}, [externalLink, t]);
+
 	const handleCopyQr = useCallback(async () => {
 		if (!externalLink) return;
 		const qrDataUrl = buildDottedQrDataUrl(toQrUrl(externalLink), {
@@ -197,10 +203,18 @@ export default function MeetPage() {
 	);
 
 	const handleInvite = useCallback(() => {
-		if (externalLink) {
-			openInviteModal();
+		if (!externalLink) return;
+		openInviteModal();
+		if (!inviteContactsLoadedRef.current) {
+			inviteContactsLoadedRef.current = true;
+			void (async () => {
+				await Promise.resolve(dispatch(accountActions.getUserProfile())).catch(() => undefined);
+				if (!mountedRef.current) return;
+				void Promise.resolve(dispatch(friendsActions.fetchListFriends({}))).catch(() => undefined);
+				void Promise.resolve(dispatch(directActions.fetchDirectMessage({}))).catch(() => undefined);
+			})();
 		}
-	}, [externalLink, openInviteModal]);
+	}, [dispatch, externalLink, openInviteModal]);
 
 	return (
 		<div
@@ -238,7 +252,7 @@ export default function MeetPage() {
 							/>
 						</div>
 
-						<div className="flex gap-2 w-full flex-col sm:flex-row justify-center">
+						<div className="flex flex-wrap gap-2 w-full flex-col sm:flex-row justify-center">
 							<button
 								onClick={handleJoin}
 								className="flex-1 px-4 py-3 btn-primary btn-primary-hover text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
@@ -252,6 +266,13 @@ export default function MeetPage() {
 							>
 								<MezonIcon icon={MzIcons16.mzEvent} />
 								<span>{t('externalMeet.invite')}</span>
+							</button>
+							<button
+								onClick={handleCopyLink}
+								className="px-4 py-3 bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
+							>
+								<MezonIcon icon={MzIcons16.mzLink} />
+								<span>{t('externalMeet.copyLink')}</span>
 							</button>
 							<button
 								onClick={handleCopyQr}

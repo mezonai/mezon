@@ -208,12 +208,14 @@ describe('Profile and clan QR sharing', () => {
 		expect(svg).not.toContain('aria-label');
 	});
 
-	it('omits link box, converts short link to mzlk.me, caches resolved QR blob, and evicts null for retry in sendInviteAsQr mode', async () => {
+	it('keeps Copy Link box, converts short link to mzlk.me, caches resolved QR blob, and evicts null for retry in sendInviteAsQr mode', async () => {
 		const qrBlob = new Blob(['qr-png'], { type: 'image/png' });
 		render(<ModalInvite open onClose={jest.fn()} isInviteExternalCalling privateRoomLink="https://s.mezon.ai/Room1" sendInviteAsQr />);
 
-		expect(screen.queryByRole('textbox')).toBeNull();
-		expect(screen.queryByRole('button', { name: 'buttons.copy' })).toBeNull();
+		expect(screen.getByDisplayValue('https://s.mezon.ai/Room1')).toBeTruthy();
+		fireEvent.click(screen.getByRole('button', { name: 'buttons.copy' }));
+		await screen.findByText('buttons.copied');
+		expect(mockWriteText).toHaveBeenCalledWith('https://s.mezon.ai/Room1');
 		expect(mockCreateInvite).not.toHaveBeenCalled();
 
 		const getQrBlob = mockListMemberInviteProps?.inviteQrBlob;

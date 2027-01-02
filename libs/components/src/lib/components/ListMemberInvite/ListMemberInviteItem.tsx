@@ -39,7 +39,7 @@ const ListMemberInviteItem = (props: ItemPorp) => {
 			if (!blob) {
 				throw new Error('Failed to generate QR image');
 			}
-			await sendInviteQrMessage(blob, channelId, channelMode);
+			await sendInviteQrMessage(blob, channelId, channelMode, url);
 			return;
 		}
 		await sendInviteMessage(url, channelId, channelMode, undefined, inviteOgp);

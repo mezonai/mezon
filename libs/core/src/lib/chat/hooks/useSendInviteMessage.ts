@@ -20,25 +20,30 @@ export type SendInviteOgpPreview = {
 	is_community?: boolean;
 };
 
+const buildInviteTextMarkdown = (url: string) => {
+	if (!url) return [];
+	const { links, markdowns } = processText(url);
+	const linkInMk: { type: EBacktickType; e?: number; s?: number }[] = [];
+
+	links.forEach((link) => {
+		const item = {
+			type: EBacktickType.LINK,
+			e: link?.e,
+			s: link?.s
+		};
+		linkInMk.push(item);
+	});
+
+	return [...markdowns, ...linkInMk];
+};
+
 export function useSendInviteMessage() {
 	const { clientRef, sessionRef } = useMezon();
 	const client = clientRef.current;
 
 	const sendInviteMessage = React.useCallback(
 		async (url: string, channel_id: string, channelMode: number, code?: number, explicitOgpData?: SendInviteOgpPreview | null) => {
-			const { links, markdowns } = processText(url);
-			const linkInMk: { type: EBacktickType; e?: number; s?: number }[] = [];
-
-			links.forEach((link) => {
-				const item = {
-					type: EBacktickType.LINK,
-					e: link?.e,
-					s: link?.s
-				};
-				linkInMk.push(item);
-			});
-
-			const mk = [...markdowns, ...linkInMk];
+			const mk = buildInviteTextMarkdown(url);
 			const store = getStore();
 			// An explicit invite card can use a canonical URL while its message contains a short link.
 			let ogpData = explicitOgpData;
@@ -104,7 +109,7 @@ export function useSendInviteMessage() {
 	);
 
 	const sendInviteQrMessage = React.useCallback(
-		async (qrBlob: Blob, channel_id: string, channelMode: number, qrSize = QR_INVITE_DEFAULT_SIZE, code?: number) => {
+		async (qrBlob: Blob, channel_id: string, channelMode: number, url = '', qrSize = QR_INVITE_DEFAULT_SIZE, code?: number) => {
 			const session = sessionRef.current;
 			const client = clientRef.current;
 			if (!client || !session || !channel_id) {
@@ -122,7 +127,9 @@ export function useSendInviteMessage() {
 				height: qrSize
 			});
 			const attachment = await handleUploadFile(client, session, file.name, file, undefined, channel_id);
-			const content: IMessageSendPayload = withImageQrFlag({ t: '' });
+			const mk = buildInviteTextMarkdown(url);
+			const baseContent: IMessageSendPayload = mk.length > 0 ? { t: url, mk } : { t: url };
+			const content: IMessageSendPayload = withImageQrFlag(baseContent);
 
 			await client.sendChannelMessage(
 				session,

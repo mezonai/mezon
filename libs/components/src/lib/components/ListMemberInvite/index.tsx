@@ -5,13 +5,14 @@ import { selectAllDirectMessages, selectAllFriends, selectAllMembersInClan, sele
 import { generateE2eId, type UsersClanEntity } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { ChangeEvent } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useThrottledCallback } from 'use-debounce';
 import { rankByMatch, searchNeedle, serverRowsFor } from '../ChannelSetting/Component/PermissionsChannel/permissionMemberList';
 import { useRemoteClanMembers } from '../ChannelSetting/Component/useRemoteClanMembers';
 import ListMemberInviteItem from './ListMemberInviteItem';
+import type { ProcessedUser } from './dataHelper';
 import { processUserData } from './dataHelper';
 export type ModalParam = {
 	url: string;
@@ -117,11 +118,28 @@ const ListMemberInvite = (props: ModalParam) => {
 	const membersClan = useSelector(selectAllMembersInClan);
 	const friends = useSelector(selectAllFriends);
 
+	const externalOrderRef = useRef<{ url: string; order: Map<string, number> }>({ url: props.url, order: new Map() });
 	const dataUserToInvite = useMemo(() => {
+		if (externalOrderRef.current.url !== props.url) {
+			externalOrderRef.current = { url: props.url, order: new Map() };
+		}
+		const orderMap = externalOrderRef.current.order;
 		const userData = processUserData(membersClan as UsersClanEntity[], dmGroupChatList as DirectEntity[], friends as FriendsEntity[], userId);
 		const blockedUserIds = new Set(blockedUsers?.map((user) => user.id).filter(Boolean));
-		return userData.filter((user) => user?.id && user.id !== userId && !blockedUserIds.has(user.id));
-	}, [membersClan, dmGroupChatList, friends, blockedUsers, userId]);
+		const seenIds = new Set<string>();
+		const filtered: ProcessedUser[] = [];
+		for (const user of userData) {
+			const id = user?.id;
+			if (!id || id === userId || blockedUserIds.has(id) || seenIds.has(id)) continue;
+			seenIds.add(id);
+			if (!orderMap.has(id)) {
+				orderMap.set(id, orderMap.size);
+			}
+			filtered.push(user);
+		}
+		filtered.sort((a, b) => (orderMap.get(a.id as string) ?? 0) - (orderMap.get(b.id as string) ?? 0));
+		return filtered;
+	}, [props.url, membersClan, dmGroupChatList, friends, blockedUsers, userId]);
 	const filteredDataToInvite = useMemo(() => {
 		if (!searchTerm) {
 			return dataUserToInvite;
@@ -150,16 +168,16 @@ const ListMemberInvite = (props: ModalParam) => {
 				{isInviteExternalCalling ? (
 					<div className="flex flex-col gap-3">
 						{filteredDataToInvite?.length > 0 ? (
-							filteredDataToInvite.map((user, index) => (
+							filteredDataToInvite.map((user) => (
 								<ListMemberInviteItem
 									dmGroup={undefined}
 									user={user as UsersClanEntity}
-									key={`${index}${user.id}`}
+									key={user.id}
 									url={props.url}
 									inviteOgp={props.inviteOgp}
 									inviteQrBlob={props.inviteQrBlob}
 									onSend={handleSend}
-									isSent={!!sendIds[user.id as string]}
+									isSent={Boolean((user.id && sendIds[user.id]) || (user.dmId && sendIds[user.dmId]))}
 									isExternalCalling={true}
 									usersInviteExternal={user}
 								/>
@@ -184,7 +202,7 @@ const ListMemberInvite = (props: ModalParam) => {
 					</div>
 				) : null}
 			</div>
-			{!props.inviteQrBlob && <hr className="border-t-theme-primary rounded-t " />}
+			<hr className="border-t-theme-primary rounded-t " />
 		</>
 	);
 };

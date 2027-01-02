@@ -136,6 +136,9 @@
 		"title": "Möte",
 		"creatingMeeting": "Möte skapat framgångsrikt!",
 		"invite": "Bjud in",
-		"joinMeeting": "Gå med i Möte"
+		"joinMeeting": "Gå med i Möte",
+		"copyLink": "Kopiera Länk",
+		"toastSuccess": "Länk kopierad!",
+		"toastFail": "Kopiering misslyckades."
 	}
 }
