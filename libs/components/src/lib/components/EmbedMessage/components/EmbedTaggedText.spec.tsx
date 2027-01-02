@@ -34,7 +34,7 @@ const mockState = {
 			channel_private: 0
 		}
 	} as Record<string, Record<string, unknown>>,
-	channelDetails: {} as Record<string, Record<string, unknown>>,
+	channelDetails: {} as Record<string, Record<string, unknown> | null>,
 	members: {
 		'clan-1': {
 			'201': { clan_nick: 'Nick', user: { id: '201', display_name: 'Display201', username: 'user201' } },
@@ -434,9 +434,15 @@ describe('EmbedTaggedText', () => {
 		{ text: '<#999|secrets>', fetchSuccess: false, shown: 'secrets', icon: 'mzChannel' },
 		{ text: '<#999|secrets>', fetchSuccess: true, shown: 'message:noAccess', icon: 'mzLock' },
 		{ text: '<#101|old name>', fetchSuccess: false, shown: 'general', icon: 'mzChannel' },
-		{ text: '<#101|old name>', fetchSuccess: true, shown: 'general', icon: 'mzChannel' }
+		{ text: '<#101|old name>', fetchSuccess: true, shown: 'general', icon: 'mzChannel' },
+		{ text: '<#888|old name>', fetchSuccess: false, shown: 'Real thread', icon: 'mzThread' },
+		{ text: '<#889|secrets>', fetchSuccess: false, shown: 'message:noAccess', icon: 'mzLock' }
 	])('shows the sent name of a channel only while the channels are loading (%o)', ({ text, fetchSuccess, shown, icon }) => {
 		mockState.fetchSuccess = fetchSuccess;
+		mockState.channelDetails = {
+			'888': { id: '888', channel_label: 'Real thread', clan_id: 'clan-1', parent_id: '101', type: 7 },
+			'889': null
+		};
 		const renderer = render(<EmbedTaggedText text={text} />);
 		expect(collectText(renderer.toJSON())).toBe(shown);
 		expect(
@@ -444,6 +450,7 @@ describe('EmbedTaggedText', () => {
 		).toEqual([icon]);
 		expect(mockDispatch).not.toHaveBeenCalled();
 		renderer.unmount();
+		mockState.channelDetails = {};
 	});
 
 	it('leaves a tag without an end as text and keeps the tag after it', () => {

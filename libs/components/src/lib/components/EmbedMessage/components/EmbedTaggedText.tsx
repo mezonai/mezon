@@ -1,5 +1,12 @@
 import { selectShownUser } from '@mezon/core';
-import { selectCurrentClanId, selectCurrentDmType, selectDmGroupCurrentId, selectMemberByIdAndClanId, useAppSelector } from '@mezon/store';
+import {
+	selectChannelDetailById,
+	selectCurrentClanId,
+	selectCurrentDmType,
+	selectDmGroupCurrentId,
+	selectMemberByIdAndClanId,
+	useAppSelector
+} from '@mezon/store';
 import { getNameForPrioritize, isRealClanId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { ReactNode } from 'react';
@@ -68,6 +75,21 @@ function EmbedUserTag({
 	);
 }
 
+function EmbedChannelTag({ channelId, sentName, clanId }: { channelId: string; sentName: string; clanId?: string }) {
+	const isLookedUp = useAppSelector((state) => selectChannelDetailById(state, channelId) !== undefined);
+
+	return (
+		<ChannelHashtag
+			channelHashtagId={channelId}
+			channelLabel={isLookedUp ? undefined : sentName}
+			channelType={ChannelType.CHANNEL_TYPE_CHANNEL}
+			clanId={clanId}
+			isTokenClickAble={true}
+			isJumMessageEnabled={false}
+		/>
+	);
+}
+
 function EmbedTaggedContent({ tokens, hasUserTags }: { tokens: EmbedTagToken[]; hasUserTags: boolean }) {
 	const currentClanId = useAppSelector(selectCurrentClanId);
 	const clanId = isRealClanId(currentClanId) ? currentClanId : undefined;
@@ -86,17 +108,7 @@ function EmbedTaggedContent({ tokens, hasUserTags }: { tokens: EmbedTagToken[]; 
 					return token.value;
 				}
 				if (token.type === 'channel') {
-					return (
-						<ChannelHashtag
-							key={`ch-${index}-${token.id}`}
-							channelHashtagId={token.id}
-							channelLabel={token.name}
-							channelType={ChannelType.CHANNEL_TYPE_CHANNEL}
-							clanId={clanId}
-							isTokenClickAble={true}
-							isJumMessageEnabled={false}
-						/>
-					);
+					return <EmbedChannelTag key={`ch-${index}-${token.id}`} channelId={token.id} sentName={token.name} clanId={clanId} />;
 				}
 				return (
 					<EmbedUserTag
