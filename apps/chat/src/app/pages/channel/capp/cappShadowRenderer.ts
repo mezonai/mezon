@@ -659,7 +659,9 @@ export class CappShadowRenderer {
 
 	private isUnsafeImageAsset(assetPath: string, bytes: Uint8Array): boolean {
 		const low = assetPath.toLowerCase();
-		const allowedExt = low.endsWith('.png') || low.endsWith('.jpg') || low.endsWith('.jpeg') || low.endsWith('.webp') || low.endsWith('.gif');
+		const isSvg = low.endsWith('.svg');
+		const allowedExt =
+			isSvg || low.endsWith('.png') || low.endsWith('.jpg') || low.endsWith('.jpeg') || low.endsWith('.webp') || low.endsWith('.gif');
 		if (!allowedExt) return true;
 		let i = 0;
 		if (bytes.byteLength >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
@@ -669,6 +671,9 @@ export class CappShadowRenderer {
 			i++;
 		}
 		const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(i, Math.min(bytes.byteLength, i + 64))).toLowerCase();
+		if (isSvg) {
+			return head.startsWith('<html') || /^<!doctype\s+html\b/.test(head);
+		}
 		return head.startsWith('<svg') || head.startsWith('<?xml') || head.startsWith('<!doctype') || head.startsWith('<html');
 	}
 
@@ -692,8 +697,9 @@ export class CappShadowRenderer {
 						return;
 					}
 					const low = assetPath.toLowerCase();
-					const mime =
-						low.endsWith('.jpg') || low.endsWith('.jpeg')
+					const mime = low.endsWith('.svg')
+						? 'image/svg+xml'
+						: low.endsWith('.jpg') || low.endsWith('.jpeg')
 							? 'image/jpeg'
 							: low.endsWith('.webp')
 								? 'image/webp'

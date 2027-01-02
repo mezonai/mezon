@@ -2768,4 +2768,321 @@ describe('CappHostView', () => {
 			else Object.defineProperty(globalThis, 'Worker', { value: prevWorker, configurable: true, writable: true });
 		}
 	});
+
+	it('allows SVG image assets with image/svg+xml MIME type while blocking disguised HTML/SVG payloads', () => {
+		const container = document.createElement('div');
+		document.body.appendChild(container);
+		const createdBlobs: Blob[] = [];
+		const origCreateObjectURL = URL.createObjectURL;
+		const origRevokeObjectURL = URL.revokeObjectURL;
+		URL.createObjectURL = jest.fn((blob: Blob | MediaSource) => {
+			createdBlobs.push(blob as Blob);
+			return `blob:test-${createdBlobs.length}`;
+		});
+		URL.revokeObjectURL = jest.fn();
+
+		try {
+			const enc = new TextEncoder();
+			const files = new Map<string, Uint8Array>([
+				['assets/icon.svg', enc.encode('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"></svg>')],
+				['assets/evil.svg', enc.encode('<!doctype html><html><body>hi</body></html>')],
+				['assets/fake.png', enc.encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')]
+			]);
+			const renderer = new CappShadowRenderer(container, {
+				sendControlMessage: () => undefined,
+				bundle: {
+					hasFile: (p: string) => files.has(p),
+					readFile: (p: string) => files.get(p)!
+				} as never
+			});
+
+			const makeImgCommit = (seq: number, nodeId: number, src: string) => {
+				const srcBytes = enc.encode(src);
+				const strStart = 24 + 17 + 18;
+				const out = new Uint8Array(strStart + 8 + srcBytes.byteLength);
+				const dv = new DataView(out.buffer);
+				dv.setUint32(0, COMMIT_MAGIC, true);
+				dv.setUint16(4, PROTOCOL_VERSION, true);
+				dv.setUint16(6, 1, true);
+				dv.setUint32(8, seq, true);
+				dv.setUint32(12, seq - 1, true);
+				dv.setUint32(16, strStart, true);
+				dv.setUint32(20, 2, true);
+				let p = 24;
+				out[p] = Opcode.CREATE_NODE;
+				dv.setUint16(p + 1, 14, true);
+				dv.setUint32(p + 3, nodeId, true);
+				dv.setUint16(p + 7, 9, true); // NodeKind.IMAGE
+				dv.setUint32(p + 9, 0, true);
+				dv.setUint32(p + 13, seq - 1, true);
+				p += 17;
+				out[p] = Opcode.PATCH_PROPS;
+				dv.setUint16(p + 1, 15, true);
+				dv.setUint32(p + 3, nodeId, true);
+				dv.setUint16(p + 7, 1, true);
+				dv.setUint16(p + 9, 35, true); // PropId.SRC
+				out[p + 11] = TypeTag.STRING_REF;
+				dv.setUint16(p + 12, 4, true);
+				dv.setUint32(p + 14, 0, true);
+				dv.setUint32(strStart, 1, true);
+				dv.setUint32(strStart + 4, srcBytes.byteLength, true);
+				out.set(srcBytes, strStart + 8);
+				return out;
+			};
+
+			renderer.applyCommit(makeImgCommit(1, 1, 'asset://assets/icon.svg'));
+			const okImg = renderer.getElement(1) as HTMLImageElement;
+			expect(okImg.src).toBe('blob:test-1');
+			expect(okImg.dataset.blockedSrc).toBeUndefined();
+			expect(createdBlobs[0]?.type).toBe('image/svg+xml');
+
+			renderer.applyCommit(makeImgCommit(2, 2, 'asset://assets/evil.svg'));
+			const badSvg = renderer.getElement(2) as HTMLImageElement;
+			expect(badSvg.dataset.blockedSrc).toBe('asset://assets/evil.svg');
+			expect(badSvg.getAttribute('src')).toBeNull();
+
+			renderer.applyCommit(makeImgCommit(3, 3, 'asset://assets/fake.png'));
+			const badPng = renderer.getElement(3) as HTMLImageElement;
+			expect(badPng.dataset.blockedSrc).toBe('asset://assets/fake.png');
+			expect(badPng.getAttribute('src')).toBeNull();
+
+			renderer.destroy();
+		} finally {
+			URL.createObjectURL = origCreateObjectURL;
+			URL.revokeObjectURL = origRevokeObjectURL;
+			container.remove();
+		}
+	});
+
+	it('returns HOST_ERROR when openDeepLink has no handler and invokes handler when provided', async () => {
+		const mza = makeTestMza('console.log("deep-link");', 0, {});
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		const runWithHandler = async (onOpenDeepLink?: (target: string) => Promise<void> | void) => {
+			const prevLatest = MockSandboxWorker.latest();
+			const { container, unmount } = render(
+				<CappHostView
+					appChannel={{ app_id: 'app-dl', channel_id: 'ch-dl' }}
+					bundleUrl="https://cdn.mezon.ai/apps/dl.mza"
+					onOpenDeepLink={onOpenDeepLink}
+				/>
+			);
+			const worker = await waitForWorker(prevLatest);
+			act(() => {
+				worker.emit({ type: 'mezon:capp:sandbox-ready' });
+			});
+			await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+			const enc = new TextEncoder();
+			const lbl = enc.encode('Open');
+			const strStart = 24 + 17 + 13 + 18;
+			const buf = new Uint8Array(strStart + 8 + lbl.byteLength);
+			const dv = new DataView(buf.buffer);
+			dv.setUint32(0, COMMIT_MAGIC, true);
+			dv.setUint16(4, PROTOCOL_VERSION, true);
+			dv.setUint16(6, 1, true);
+			dv.setUint32(8, 1, true);
+			dv.setUint32(12, 0, true);
+			dv.setUint32(16, strStart, true);
+			dv.setUint32(20, 3, true);
+			let p = 24;
+			buf[p] = Opcode.CREATE_NODE;
+			dv.setUint16(p + 1, 14, true);
+			dv.setUint32(p + 3, 21, true);
+			dv.setUint16(p + 7, 11, true);
+			dv.setUint32(p + 9, 0, true);
+			dv.setUint32(p + 13, 0, true);
+			p += 17;
+			buf[p] = 0x07;
+			dv.setUint16(p + 1, 10, true);
+			dv.setUint32(p + 3, 21, true);
+			dv.setUint16(p + 7, 1, true);
+			dv.setUint32(p + 9, 1, true);
+			p += 13;
+			buf[p] = Opcode.PATCH_PROPS;
+			dv.setUint16(p + 1, 15, true);
+			dv.setUint32(p + 3, 21, true);
+			dv.setUint16(p + 7, 1, true);
+			dv.setUint16(p + 9, 30, true);
+			buf[p + 11] = TypeTag.STRING_REF;
+			dv.setUint16(p + 12, 4, true);
+			dv.setUint32(p + 14, 0, true);
+			dv.setUint32(strStart, 1, true);
+			dv.setUint32(strStart + 4, lbl.byteLength, true);
+			buf.set(lbl, strStart + 8);
+			await act(async () => {
+				worker.emit({ type: 'mezon:capp:commit', payload: buf });
+			});
+			const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div') as HTMLElement;
+			const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+			await act(async () => {
+				btn.click();
+			});
+			const uiEvt = worker.sent
+				.filter(
+					(m): m is { type: string; payload: Uint8Array } =>
+						m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+				)
+				.pop()!;
+			const gesture = new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+
+			await act(async () => {
+				worker.emit({
+					type: 'mezon:capp:cap-call',
+					payload: encodeCapCall(77, CapId.CHAT, 4, { target: 'https://example.com/hello' }, gesture)
+				});
+			});
+			await waitFor(() => {
+				expect(worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 77)).toBeDefined();
+			});
+			const res = decodeHostControlMessage(
+				worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 77)!.payload as Uint8Array
+			);
+			unmount();
+			return res;
+		};
+
+		const missingRes = await runWithHandler(undefined);
+		expect(missingRes.status).toBe(CapStatus.HOST_ERROR);
+
+		const openMock = jest.fn();
+		const okRes = await runWithHandler(openMock);
+		expect(okRes.status).toBe(CapStatus.OK);
+		expect(openMock).toHaveBeenCalledWith('https://example.com/hello');
+	});
+
+	it('localizes screen-sharing consent text and resolves pending consent when room disconnects', async () => {
+		const mza = makeTestMza('console.log("screen-consent");', 0, { sfu_voice_room: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		let snap = {
+			state: 'connected' as 'disconnected' | 'connecting' | 'connected',
+			roomKey: 'screen-room',
+			participants: [{ participantScopedId: 'p-1', displayName: 'Alice', micEnabled: false, cameraEnabled: false, screenEnabled: false }],
+			localMicEnabled: false,
+			localCameraEnabled: false,
+			localScreenEnabled: false
+		};
+		const listeners = new Set<() => void>();
+		const notify = () => listeners.forEach((fn) => fn());
+		const mockBridge = {
+			join: jest.fn(async () => ({ ...snap })),
+			leave: jest.fn(async () => ({ ...snap })),
+			setMicrophoneEnabled: jest.fn(async () => ({ ...snap })),
+			setCameraEnabled: jest.fn(async () => ({ ...snap })),
+			setScreenShareEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localScreenEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			getSnapshot: () => ({ ...snap }),
+			getRemoteVideoState: () => ({ callActive: false, roomId: null, entries: [] }),
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => listeners.delete(listener);
+			},
+			dispose: jest.fn()
+		};
+
+		const prevLatest = MockSandboxWorker.latest();
+		const { container, unmount } = render(
+			<CappHostView
+				appChannel={{ app_id: 'app-scr', app_name: 'ScreenApp', channel_id: 'ch-scr' }}
+				bundleUrl="https://cdn.mezon.ai/apps/scr.mza"
+				voiceBridge={mockBridge}
+			/>
+		);
+		const worker = await waitForWorker(prevLatest);
+		act(() => {
+			worker.emit({ type: 'mezon:capp:sandbox-ready' });
+		});
+		await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+		const enc = new TextEncoder();
+		const lbl = enc.encode('Share');
+		const strStart = 24 + 17 + 13 + 18;
+		const fixedBuf = new Uint8Array(strStart + 8 + lbl.byteLength);
+		const fv = new DataView(fixedBuf.buffer);
+		fv.setUint32(0, COMMIT_MAGIC, true);
+		fv.setUint16(4, PROTOCOL_VERSION, true);
+		fv.setUint16(6, 1, true);
+		fv.setUint32(8, 1, true);
+		fv.setUint32(12, 0, true);
+		fv.setUint32(16, strStart, true);
+		fv.setUint32(20, 3, true);
+		let fp = 24;
+		fixedBuf[fp] = Opcode.CREATE_NODE;
+		fv.setUint16(fp + 1, 14, true);
+		fv.setUint32(fp + 3, 22, true);
+		fv.setUint16(fp + 7, 11, true);
+		fv.setUint32(fp + 9, 0, true);
+		fv.setUint32(fp + 13, 0, true);
+		fp += 17;
+		fixedBuf[fp] = 0x07;
+		fv.setUint16(fp + 1, 10, true);
+		fv.setUint32(fp + 3, 22, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint32(fp + 9, 1, true);
+		fp += 13;
+		fixedBuf[fp] = Opcode.PATCH_PROPS;
+		fv.setUint16(fp + 1, 15, true);
+		fv.setUint32(fp + 3, 22, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint16(fp + 9, 30, true);
+		fixedBuf[fp + 11] = TypeTag.STRING_REF;
+		fv.setUint16(fp + 12, 4, true);
+		fv.setUint32(fp + 14, 0, true);
+		fv.setUint32(strStart, 1, true);
+		fv.setUint32(strStart + 4, lbl.byteLength, true);
+		fixedBuf.set(lbl, strStart + 8);
+		await act(async () => {
+			worker.emit({ type: 'mezon:capp:commit', payload: fixedBuf });
+		});
+		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div:last-child') as HTMLElement;
+		const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+		await act(async () => {
+			btn.click();
+		});
+		const uiEvt = worker.sent
+			.filter(
+				(m): m is { type: string; payload: Uint8Array } =>
+					m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+			)
+			.pop()!;
+		const gesture = new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+
+		await act(async () => {
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(88, CapId.MEDIA, 9, { enabled: true }, gesture) });
+		});
+		const dlg = await waitFor(() => container.querySelector('[data-testid="capp-private-voice-consent-dialog"]') as HTMLElement);
+		const enConsent = (mockEnChannelVoice.cappPrivateVoice as { consent: Record<string, string> }).consent;
+		expect(dlg.textContent).toContain(enConsent.screenTitle);
+		expect(dlg.textContent).toContain(enConsent.allowScreen);
+		expect(dlg.textContent).toContain('screen-room');
+
+		// Room disconnects while screen consent dialog is open -> dialog closes and call rejects with PERMISSION_DENIED
+		await act(async () => {
+			snap = { ...snap, state: 'disconnected', participants: [], localScreenEnabled: false };
+			notify();
+		});
+		await waitFor(() => {
+			expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).toBeNull();
+			expect(worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 88)).toBeDefined();
+		});
+		const res = decodeHostControlMessage(
+			worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 88)!.payload as Uint8Array
+		);
+		expect(res.status).toBe(CapStatus.PERMISSION_DENIED);
+		expect(mockBridge.setScreenShareEnabled).not.toHaveBeenCalled();
+
+		unmount();
+	});
 });

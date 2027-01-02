@@ -2,7 +2,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
-import { ChannelApps, buildAppUrl, isCappChannelApp } from './ChannelApp';
+import { ChannelApps, buildAppUrl, isCappChannelApp, openCappDeepLink } from './ChannelApp';
 
 const mockCappHostView = jest.fn((_props: Record<string, unknown>) => null);
 
@@ -135,7 +135,7 @@ describe('isCappChannelApp', () => {
 		expect(isCappChannelApp(undefined)).toBe(false);
 	});
 
-	it('lazy-loads CappHostView without a fallbackWebView delegate for Capp bundles', async () => {
+	it('lazy-loads CappHostView without a fallbackWebView delegate and passes onOpenDeepLink', async () => {
 		mockCappHostView.mockClear();
 		await act(async () => {
 			render(
@@ -154,5 +154,35 @@ describe('isCappChannelApp', () => {
 		const passedProps = mockCappHostView.mock.calls[0]?.[0] ?? {};
 		expect(passedProps).not.toHaveProperty('fallbackWebView');
 		expect(passedProps.bundleUrl).toBe('https://cdn.mezon.ai/apps/standup.mza');
+		expect(passedProps.onOpenDeepLink).toBe(openCappDeepLink);
+	});
+});
+
+describe('openCappDeepLink', () => {
+	it('opens external https links in a new tab and dispatches mezon:navigate for internal routes', () => {
+		const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+		const navEvents: string[] = [];
+		const listener = (event: Event) => {
+			navEvents.push((event as CustomEvent<{ url: string }>).detail.url);
+		};
+		window.addEventListener('mezon:navigate', listener);
+		try {
+			openCappDeepLink('https://example.com/docs');
+			expect(openSpy).toHaveBeenCalledWith('https://example.com/docs', '_blank', 'noopener,noreferrer');
+
+			openCappDeepLink(`${window.location.origin.replace(/^http:/, 'https:')}/chat/clans/1/channels/2`);
+			openCappDeepLink('mezon://channel/11/22');
+			openCappDeepLink('mezon.ai://chat/clans/1/channels/2?messageId=9');
+
+			if (window.location.origin.startsWith('https://')) {
+				expect(navEvents).toEqual(['/chat/clans/1/channels/2', '/chat/clans/11/channels/22', '/chat/clans/1/channels/2?messageId=9']);
+			} else {
+				expect(navEvents).toEqual(['/chat/clans/11/channels/22', '/chat/clans/1/channels/2?messageId=9']);
+				expect(openSpy).toHaveBeenCalledTimes(2);
+			}
+		} finally {
+			window.removeEventListener('mezon:navigate', listener);
+			openSpy.mockRestore();
+		}
 	});
 });

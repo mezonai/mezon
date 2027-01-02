@@ -1,341 +1,345 @@
 {
-	"moreOptions": "その他のオプション",
-	"soundboard": "サウンドボード",
-	"reactions": "リアクション",
-	"fullScreen": "全画面表示",
-	"exitFullScreen": "全画面表示を終了",
-	"joinChannelVoiceBS": {
-		"channelVoice": "ボイスルーム",
-		"joinVoice": "ボイスに参加"
-	},
-	"chat": "チャット",
-	"membersWillBeNotified": "{{participantsCount}} メンバーが通知されます",
-	"noDisplay": "ボイスチャンネルを表示しない",
-	"videoConnected": "ビデオ接続済み",
-	"voiceConnected": "ボイス接続済み",
-	"turnOffMicrophone": "マイクをオフ",
-	"turnOnMicrophone": "マイクをオン",
-	"turnOffCamera": "カメラをオフ",
-	"turnOnCamera": "カメラをオン",
-	"stopScreenShare": "スクリーン共有を停止",
-	"shareYourScreen": "スクリーンを共有",
-	"disconnect": "切断",
-	"muteModal": {
-		"title": "メンバーをミュート",
-		"content": "本当に\"{{userName}}\"をミュートしますか？",
-		"mute": "ミュート"
-	},
-	"kickModal": {
-		"title": "ボイスチャンネルから削除",
-		"content": "本当に\"{{userName}}\"をボイスチャンネルから削除しますか？",
-		"kick": "削除"
-	},
-	"disconnectModal": {
-		"title": "ボイス切断",
-		"content": {
-			"removed": "ボイスチャンネルから削除されました",
-			"duplicate": "他の場所で参加したため切断されました",
-			"default": "ボイスチャンネルから切断されました",
-			"deleted": "ボイスチャンネルが削除されました"
-		},
-		"confirm": "確認"
-	},
-	"mediaPermission": {
-		"allow": "許可",
-		"notNow": "今はしない",
-		"close": "閉じる",
-		"needed": {
-			"microphone": "マイクへのアクセスが必要です",
-			"camera": "カメラへのアクセスが必要です"
-		},
-		"requestTitle": {
-			"microphone": "Mezonにマイクの使用を許可",
-			"camera": "Mezonにカメラの使用を許可"
-		},
-		"requestBody": {
-			"microphone": "Mezonがマイクを使用できるまで、相手にはあなたの声が聞こえません。",
-			"camera": "Mezonがカメラを使用できるまで、相手にはあなたの姿が見えません。"
-		},
-		"requestHint": "ブラウザで確認画面が表示されたら「許可」を選択してください。",
-		"blockedTitle": {
-			"microphone": "Mezonはマイクの使用をブロックされています",
-			"camera": "Mezonはカメラの使用をブロックされています"
-		},
-		"systemBlockedTitle": {
-			"microphone": "ブラウザがマイクの使用をブロックされています",
-			"camera": "ブラウザがカメラの使用をブロックされています"
-		},
-		"unavailable": {
-			"microphone": "マイクを起動できませんでした。マイクが接続されているか、他のアプリで使用されていないか確認してください。",
-			"camera": "カメラを起動できませんでした。カメラが接続されているか、他のアプリで使用されていないか確認してください。"
-		},
-		"steps": {
-			"chromium": {
-				"open": "ブラウザのアドレスバーにあるページ情報アイコン <icon/> をクリックしてください",
-				"enable": {
-					"microphone": "マイクをオンにする",
-					"camera": "カメラをオンにする"
-				}
-			},
-			"firefox": {
-				"open": {
-					"microphone": "ブラウザのアドレスバーにあるブロックされたマイクのアイコンをクリックしてください",
-					"camera": "ブラウザのアドレスバーにあるブロックされたカメラのアイコンをクリックしてください"
-				},
-				"enable": {
-					"microphone": "マイクのブロックを解除してから、マイクを再度オンにしてください",
-					"camera": "カメラのブロックを解除してから、カメラを再度オンにしてください"
-				}
-			},
-			"safari": {
-				"open": "メニューバーで Safari → このWebサイトの設定 を選択してください",
-				"enable": {
-					"microphone": "マイクを「許可」に設定してください",
-					"camera": "カメラを「許可」に設定してください"
-				}
-			},
-			"mac": {
-				"open": {
-					"microphone": "システム設定 → プライバシーとセキュリティ → マイク を開いてください",
-					"camera": "システム設定 → プライバシーとセキュリティ → カメラ を開いてください"
-				},
-				"enable": {
-					"microphone": "ブラウザをオンにし、必要に応じて再度開いてください",
-					"camera": "ブラウザをオンにし、必要に応じて再度開いてください"
-				}
-			},
-			"windows": {
-				"open": {
-					"microphone": "設定 → プライバシーとセキュリティ → マイク を開いてください",
-					"camera": "設定 → プライバシーとセキュリティ → カメラ を開いてください"
-				},
-				"enable": {
-					"microphone": "「マイクのアクセス」と「デスクトップアプリにマイクへのアクセスを許可する」をオンにしてください",
-					"camera": "「カメラのアクセス」と「デスクトップアプリにカメラへのアクセスを許可する」をオンにしてください"
-				}
-			},
-			"other": {
-				"open": {
-					"microphone": "デバイスのプライバシー設定を開いてください",
-					"camera": "デバイスのプライバシー設定を開いてください"
-				},
-				"enable": {
-					"microphone": "ブラウザにマイクの使用を許可してください",
-					"camera": "ブラウザにカメラの使用を許可してください"
-				}
-			}
-		}
-	},
-	"device": {
-		"inputDevice": "マイク",
-		"outputDevice": "オーディオ",
-		"camera": "カメラ",
-		"systemDefault": "システムの既定",
-		"audioSettings": "音声設定",
-		"noDevices": "デバイスが見つかりません",
-		"noInputDevices": "入力デバイスが見つかりません",
-		"noOutputDevices": "出力デバイスが見つかりません"
-	},
-	"toast": {
-		"connectionConnected": "接続に成功しました",
-		"connectionDisconnected": "接続が切断されました",
-		"microphonePermissionRequired": "マイク権限が必要です",
-		"recipientDidNotAnswer": "相手が通話に応答しませんでした。",
-		"aloneTimeoutDisconnected": "長時間ひとりだったため、ボイスチャンネルから切断されました。",
-		"duplicateSessionDisconnected": "別のデバイスでボイスチャンネルに参加したため、このセッションは切断されました。",
-		"disconnectedRejoin": "ボイスチャンネルから切断されました。",
-		"weakNetworkDisconnected": "ネットワークが弱いため、音声チャンネルから切断されました。",
-		"cameraLimitReached": "このボイスチャンネルはカメラの上限に達しています。誰かがカメラをオフにしてから、もう一度お試しください。",
-		"screenShareLimitReached": "このボイスチャンネルはスクリーン共有の上限に達しています。誰かが共有を停止してから、もう一度お試しください。",
-		"cameraUpdateFailed": "カメラのオン/オフを切り替えられませんでした。もう一度お試しください。",
-		"screenShareUpdateFailed": "スクリーン共有を開始または停止できませんでした。もう一度お試しください。"
-	},
-	"usernameScreen": "{{username}}のスクリーン",
-	"recording": {
-		"start": "通話を録画",
-		"stop": "録画を停止",
-		"pause": "録画を一時停止",
-		"resume": "録画を再開",
-		"paused": "録画を一時停止中",
-		"badge": "REC",
-		"by": "{{name}} が通話を録画しています",
-		"byMany": "{{name}} ほか {{count}} 人が通話を録画しています",
-		"memoryLimitWarning": "このブラウザはディスクに直接書き込めないため、録画はメモリ上に保持され、{{minutes}} 分後に自動的に停止します。",
-		"frozenWarning": "タブが非表示の間、映像が停止しました。録画中はこのタブを表示したままにしてください。",
-		"savedToDisk": "録画を {{fileName}} に保存しました（{{size}}）",
-		"downloaded": "録画をダウンロードしました: {{fileName}}（{{size}}）",
-		"failed": "録画に失敗しました: {{reason}}"
-	},
-	"agentHint": {
-		"title": "KOMU Agent をオンにする",
-		"body": "KOMU Agent のアイコンをクリックすると、この通話に AI エージェントを追加できます。"
-	},
-	"noiseSuppressionStatus": {
-		"applyingCompact": "ノイズフィルターを適用中…",
-		"applied": "ノイズフィルターを適用しました",
-		"preparing": "ノイズ抑制を適用中…",
-		"audioBlocked": "フィルター適用中は音声が送信されません。",
-		"keepMuted": "音声は一時停止しています。クリックするとマイクをミュートのままにします。"
-	},
-	"weakNetwork": "ネットワークが不安定",
-	"connecting": "接続中…",
-	"reconnecting": "再接続中…",
-	"raiseHand": "手を挙げる",
-	"lowerHand": "手を下ろす",
-	"addAgent": "AIエージェントを追加",
-	"removeAgent": "AIエージェントを削除",
-	"networkWarning": {
-		"title": "インターネット接続が不安定です",
-		"body": "ネットワーク接続を確認してください。"
-	},
-	"reconnectModal": {
-		"title": "音声に接続できません",
-		"description": "音声接続を復元できませんでした。接続を確認して、もう一度参加してください。",
-		"weakNetworkTitle": "ネットワーク接続が不安定",
-		"weakNetworkDescription": "ネットワークが不安定なため、音声接続が切断されました。接続を確認して再参加してください。",
-		"rejoin": "再参加",
-		"joining": "参加中…",
-		"exit": "退出"
-	},
-	"pushToTalk": {
-		"holdSpace": "スペースキーを押し続けて話す",
-		"holdingSpace": "話しています — スペースキーを離すとミュート",
-		"hintBody": "あなたは聴くために参加しました。話す間はスペースキーを押し続けてマイクを開き、離すと再びミュートになります。",
-		"title": "プッシュ・トゥ・トーク"
-	},
-	"screenDraw": {
-		"annotateScreen": "共有中の画面に描画",
-		"stopAnnotating": "画面への描画を停止",
-		"selectAndMove": "選択して移動",
-		"pen": "ペン",
-		"text": "テキスト",
-		"eraser": "消しゴム",
-		"undo": "元に戻す",
-		"redo": "やり直す",
-		"clear": "すべての描画を消去",
-		"textPlaceholder": "メモを入力し、Escまたは{{shortcut}}で完了",
-		"commit": "配置 (Esc, {{shortcut}})",
-		"cancel": "キャンセル"
-	},
-	"breakout": {
-		"title": "ブレイクアウトルーム",
-		"roomCount": "ルーム数",
-		"ruleAutomatic": "自動で割り当てる",
-		"ruleManual": "手動で割り当てる",
-		"ruleSelfSelect": "参加者にルームを選ばせる",
-		"noParticipants": "まだ通話に他の参加者はいません。ルームに割り当てるには他の参加者が参加する必要があります。",
-		"assign": "割り当て",
-		"notStarted": "ブレイクアウトルーム - 未開始",
-		"createHeader": "ブレイクアウトルームを {{count}} 個作成",
-		"recreate": "作り直す",
-		"addRoom": "ルームを追加",
-		"openAllRooms": "すべてのルームを開く",
-		"delete": "削除",
-		"deleteConfirm": "{{name}} を削除しますか？",
-		"moveTo": "移動先",
-		"exchange": "入れ替え",
-		"yes": "はい",
-		"no": "いいえ",
-		"allAssigned": "すべての参加者が割り当て済みです。",
-		"create": "作成",
-		"room": "ルーム {{number}}",
-		"openRooms": "{{count}} 個のブレイクアウトルームが開いています。",
-		"close": "ブレイクアウトルームを閉じる",
-		"returnToMain": "メインルームに戻る",
-		"opened": "ブレイクアウトルームを開きました",
-		"closed": "ブレイクアウトルームを閉じました",
-		"failed": "ブレイクアウトルームを更新できませんでした",
-		"notEnoughRooms": "この数のルームに使える空きボイスチャンネルが足りません。各ルームには誰もいない公開ボイスチャンネルが1つ必要です。ボイスチャンネルを追加するか、ルーム数を減らしてください。",
-		"notEnoughIdleChannels": "使用できる空きの公開ボイスチャンネル: {{count}}。各ルームに1つ必要です。ボイスチャンネルを追加するか、ルーム数を減らしてください。",
-		"noIdleChannels": "ルームとして使える空きの公開ボイスチャンネルがありません。このクランに公開ボイスチャンネルを作成してから、もう一度お試しください。",
-		"inviteAssigned": "ホストがあなたをブレイクアウトルームに割り当てました。",
-		"inviteChoose": "ホストがブレイクアウトルームを開きました。参加するルームを選んでください。",
-		"inviteReturn": "ホストがブレイクアウトルームを閉じました。メインルームに戻りますか？",
-		"join": "参加",
-		"later": "後で"
-	},
-	"screenShareCaptureFailed": "選択した画面をキャプチャできませんでした。代わりにウィンドウまたはタブを共有してください。",
-	"dmCall": {
-		"you": "あなた",
-		"enlarge": "{{name}} を拡大",
-		"restoreLayout": "横並び表示に戻る"
-	},
-	"comment": {
-		"button": "コメント",
-		"placeholder": "コメントを入力…",
-		"hide": "フローティングコメントを非表示",
-		"show": "フローティングコメントを表示"
-	},
-	"pip": {
-		"title": "ピクチャー・イン・ピクチャー",
-		"settings": "設定",
-		"closeSettings": "設定を閉じる",
-		"presenter": "{{name}} が発表しています",
-		"pin": "{{name}} を固定",
-		"showMembers": "参加者を表示",
-		"hideMembers": "参加者を非表示",
-		"captureWarning": "このポップアウトが画面共有に映り込む場合があります。",
-		"notice": {
-			"title": "通話は別のウィンドウにあります",
-			"description": "ピクチャー・イン・ピクチャーなら、他の作業をしながら通話を続けられます",
-			"bringBack": "通話をここに戻す"
-		},
-		"autoOpen": {
-			"title": "ミーティングの自動ポップアウト",
-			"description": "通話のフローティングウィンドウを自動で開くタイミングを選択します。",
-			"never": "しない",
-			"always": "常に自動で表示する"
-		}
-	},
-	"callEffects": {
-		"title": "挙手とリアクション",
-		"description": "この設定はこのデバイスにのみ適用されます。他の参加者には引き続きすべて表示され、聞こえます。",
-		"showRaisedHands": {
-			"title": "挙手を表示",
-			"description": "手を挙げた参加者を表示します。"
-		},
-		"raiseHandSound": {
-			"title": "挙手の音",
-			"description": "誰かが手を挙げたときに音を鳴らします。"
-		},
-		"showEmojiReactions": {
-			"title": "絵文字リアクションを表示",
-			"description": "通話の上に絵文字リアクションを表示します。"
-		},
-		"reactionSound": {
-			"title": "リアクションの効果音",
-			"description": "サウンドボードから送られた音を再生します。"
-		}
-	},
-	"cappPrivateVoice": {
-		"title": "プライベートCapp音声",
-		"inRoom": "({{count}}人が参加中)",
-		"camOn": "· カメラオン",
-		"screenOn": "· 画面共有オン",
-		"mute": "ミュート",
-		"unmute": "ミュート解除",
-		"muteAriaLabel": "プライベート音声のミュート",
-		"leave": "退出",
-		"leaveAriaLabel": "プライベート音声から退出",
-		"toggleMicFailed": "プライベートマイクを切り替えられません",
-		"leaveFailed": "プライベート音声から退出できません",
-		"consent": {
-			"joinTitle": "プライベート音声ルームに参加しますか？",
-			"micTitle": "マイクを有効にしますか？",
-			"cameraTitle": "カメラを有効にしますか？",
-			"joinDescription": "{{appName}}がプライベートルーム{{roomKey}}への参加アクセスを求めています（{{access}}）。",
-			"micDescription": "{{appName}}がプライベートルーム{{roomKey}}でマイクをオンにするアクセスを求めています。",
-			"micDescriptionNoRoom": "{{appName}}がマイクをオンにするアクセスを求めています。",
-			"cameraDescription": "{{appName}}がプライベートルーム{{roomKey}}でカメラをオンにするアクセスを求めています。",
-			"cameraDescriptionNoRoom": "{{appName}}がカメラをオンにするアクセスを求めています。",
-			"accessMicAndCamera": "マイクとカメラ",
-			"accessMic": "マイク",
-			"accessCamera": "カメラ",
-			"accessListenOnly": "聴くのみ",
-			"cancel": "キャンセル",
-			"allowJoin": "許可して参加",
-			"allowMic": "マイクを許可",
-			"allowCamera": "カメラを許可"
-		}
-	}
+  "moreOptions": "その他のオプション",
+  "soundboard": "サウンドボード",
+  "reactions": "リアクション",
+  "fullScreen": "全画面表示",
+  "exitFullScreen": "全画面表示を終了",
+  "joinChannelVoiceBS": {
+    "channelVoice": "ボイスルーム",
+    "joinVoice": "ボイスに参加"
+  },
+  "chat": "チャット",
+  "membersWillBeNotified": "{{participantsCount}} メンバーが通知されます",
+  "noDisplay": "ボイスチャンネルを表示しない",
+  "videoConnected": "ビデオ接続済み",
+  "voiceConnected": "ボイス接続済み",
+  "turnOffMicrophone": "マイクをオフ",
+  "turnOnMicrophone": "マイクをオン",
+  "turnOffCamera": "カメラをオフ",
+  "turnOnCamera": "カメラをオン",
+  "stopScreenShare": "スクリーン共有を停止",
+  "shareYourScreen": "スクリーンを共有",
+  "disconnect": "切断",
+  "muteModal": {
+    "title": "メンバーをミュート",
+    "content": "本当に\"{{userName}}\"をミュートしますか？",
+    "mute": "ミュート"
+  },
+  "kickModal": {
+    "title": "ボイスチャンネルから削除",
+    "content": "本当に\"{{userName}}\"をボイスチャンネルから削除しますか？",
+    "kick": "削除"
+  },
+  "disconnectModal": {
+    "title": "ボイス切断",
+    "content": {
+      "removed": "ボイスチャンネルから削除されました",
+      "duplicate": "他の場所で参加したため切断されました",
+      "default": "ボイスチャンネルから切断されました",
+      "deleted": "ボイスチャンネルが削除されました"
+    },
+    "confirm": "確認"
+  },
+  "mediaPermission": {
+    "allow": "許可",
+    "notNow": "今はしない",
+    "close": "閉じる",
+    "needed": {
+      "microphone": "マイクへのアクセスが必要です",
+      "camera": "カメラへのアクセスが必要です"
+    },
+    "requestTitle": {
+      "microphone": "Mezonにマイクの使用を許可",
+      "camera": "Mezonにカメラの使用を許可"
+    },
+    "requestBody": {
+      "microphone": "Mezonがマイクを使用できるまで、相手にはあなたの声が聞こえません。",
+      "camera": "Mezonがカメラを使用できるまで、相手にはあなたの姿が見えません。"
+    },
+    "requestHint": "ブラウザで確認画面が表示されたら「許可」を選択してください。",
+    "blockedTitle": {
+      "microphone": "Mezonはマイクの使用をブロックされています",
+      "camera": "Mezonはカメラの使用をブロックされています"
+    },
+    "systemBlockedTitle": {
+      "microphone": "ブラウザがマイクの使用をブロックされています",
+      "camera": "ブラウザがカメラの使用をブロックされています"
+    },
+    "unavailable": {
+      "microphone": "マイクを起動できませんでした。マイクが接続されているか、他のアプリで使用されていないか確認してください。",
+      "camera": "カメラを起動できませんでした。カメラが接続されているか、他のアプリで使用されていないか確認してください。"
+    },
+    "steps": {
+      "chromium": {
+        "open": "ブラウザのアドレスバーにあるページ情報アイコン <icon/> をクリックしてください",
+        "enable": {
+          "microphone": "マイクをオンにする",
+          "camera": "カメラをオンにする"
+        }
+      },
+      "firefox": {
+        "open": {
+          "microphone": "ブラウザのアドレスバーにあるブロックされたマイクのアイコンをクリックしてください",
+          "camera": "ブラウザのアドレスバーにあるブロックされたカメラのアイコンをクリックしてください"
+        },
+        "enable": {
+          "microphone": "マイクのブロックを解除してから、マイクを再度オンにしてください",
+          "camera": "カメラのブロックを解除してから、カメラを再度オンにしてください"
+        }
+      },
+      "safari": {
+        "open": "メニューバーで Safari → このWebサイトの設定 を選択してください",
+        "enable": {
+          "microphone": "マイクを「許可」に設定してください",
+          "camera": "カメラを「許可」に設定してください"
+        }
+      },
+      "mac": {
+        "open": {
+          "microphone": "システム設定 → プライバシーとセキュリティ → マイク を開いてください",
+          "camera": "システム設定 → プライバシーとセキュリティ → カメラ を開いてください"
+        },
+        "enable": {
+          "microphone": "ブラウザをオンにし、必要に応じて再度開いてください",
+          "camera": "ブラウザをオンにし、必要に応じて再度開いてください"
+        }
+      },
+      "windows": {
+        "open": {
+          "microphone": "設定 → プライバシーとセキュリティ → マイク を開いてください",
+          "camera": "設定 → プライバシーとセキュリティ → カメラ を開いてください"
+        },
+        "enable": {
+          "microphone": "「マイクのアクセス」と「デスクトップアプリにマイクへのアクセスを許可する」をオンにしてください",
+          "camera": "「カメラのアクセス」と「デスクトップアプリにカメラへのアクセスを許可する」をオンにしてください"
+        }
+      },
+      "other": {
+        "open": {
+          "microphone": "デバイスのプライバシー設定を開いてください",
+          "camera": "デバイスのプライバシー設定を開いてください"
+        },
+        "enable": {
+          "microphone": "ブラウザにマイクの使用を許可してください",
+          "camera": "ブラウザにカメラの使用を許可してください"
+        }
+      }
+    }
+  },
+  "device": {
+    "inputDevice": "マイク",
+    "outputDevice": "オーディオ",
+    "camera": "カメラ",
+    "systemDefault": "システムの既定",
+    "audioSettings": "音声設定",
+    "noDevices": "デバイスが見つかりません",
+    "noInputDevices": "入力デバイスが見つかりません",
+    "noOutputDevices": "出力デバイスが見つかりません"
+  },
+  "toast": {
+    "connectionConnected": "接続に成功しました",
+    "connectionDisconnected": "接続が切断されました",
+    "microphonePermissionRequired": "マイク権限が必要です",
+    "recipientDidNotAnswer": "相手が通話に応答しませんでした。",
+    "aloneTimeoutDisconnected": "長時間ひとりだったため、ボイスチャンネルから切断されました。",
+    "duplicateSessionDisconnected": "別のデバイスでボイスチャンネルに参加したため、このセッションは切断されました。",
+    "disconnectedRejoin": "ボイスチャンネルから切断されました。",
+    "weakNetworkDisconnected": "ネットワークが弱いため、音声チャンネルから切断されました。",
+    "cameraLimitReached": "このボイスチャンネルはカメラの上限に達しています。誰かがカメラをオフにしてから、もう一度お試しください。",
+    "screenShareLimitReached": "このボイスチャンネルはスクリーン共有の上限に達しています。誰かが共有を停止してから、もう一度お試しください。",
+    "cameraUpdateFailed": "カメラのオン/オフを切り替えられませんでした。もう一度お試しください。",
+    "screenShareUpdateFailed": "スクリーン共有を開始または停止できませんでした。もう一度お試しください。"
+  },
+  "usernameScreen": "{{username}}のスクリーン",
+  "recording": {
+    "start": "通話を録画",
+    "stop": "録画を停止",
+    "pause": "録画を一時停止",
+    "resume": "録画を再開",
+    "paused": "録画を一時停止中",
+    "badge": "REC",
+    "by": "{{name}} が通話を録画しています",
+    "byMany": "{{name}} ほか {{count}} 人が通話を録画しています",
+    "memoryLimitWarning": "このブラウザはディスクに直接書き込めないため、録画はメモリ上に保持され、{{minutes}} 分後に自動的に停止します。",
+    "frozenWarning": "タブが非表示の間、映像が停止しました。録画中はこのタブを表示したままにしてください。",
+    "savedToDisk": "録画を {{fileName}} に保存しました（{{size}}）",
+    "downloaded": "録画をダウンロードしました: {{fileName}}（{{size}}）",
+    "failed": "録画に失敗しました: {{reason}}"
+  },
+  "agentHint": {
+    "title": "KOMU Agent をオンにする",
+    "body": "KOMU Agent のアイコンをクリックすると、この通話に AI エージェントを追加できます。"
+  },
+  "noiseSuppressionStatus": {
+    "applyingCompact": "ノイズフィルターを適用中…",
+    "applied": "ノイズフィルターを適用しました",
+    "preparing": "ノイズ抑制を適用中…",
+    "audioBlocked": "フィルター適用中は音声が送信されません。",
+    "keepMuted": "音声は一時停止しています。クリックするとマイクをミュートのままにします。"
+  },
+  "weakNetwork": "ネットワークが不安定",
+  "connecting": "接続中…",
+  "reconnecting": "再接続中…",
+  "raiseHand": "手を挙げる",
+  "lowerHand": "手を下ろす",
+  "addAgent": "AIエージェントを追加",
+  "removeAgent": "AIエージェントを削除",
+  "networkWarning": {
+    "title": "インターネット接続が不安定です",
+    "body": "ネットワーク接続を確認してください。"
+  },
+  "reconnectModal": {
+    "title": "音声に接続できません",
+    "description": "音声接続を復元できませんでした。接続を確認して、もう一度参加してください。",
+    "weakNetworkTitle": "ネットワーク接続が不安定",
+    "weakNetworkDescription": "ネットワークが不安定なため、音声接続が切断されました。接続を確認して再参加してください。",
+    "rejoin": "再参加",
+    "joining": "参加中…",
+    "exit": "退出"
+  },
+  "pushToTalk": {
+    "holdSpace": "スペースキーを押し続けて話す",
+    "holdingSpace": "話しています — スペースキーを離すとミュート",
+    "hintBody": "あなたは聴くために参加しました。話す間はスペースキーを押し続けてマイクを開き、離すと再びミュートになります。",
+    "title": "プッシュ・トゥ・トーク"
+  },
+  "screenDraw": {
+    "annotateScreen": "共有中の画面に描画",
+    "stopAnnotating": "画面への描画を停止",
+    "selectAndMove": "選択して移動",
+    "pen": "ペン",
+    "text": "テキスト",
+    "eraser": "消しゴム",
+    "undo": "元に戻す",
+    "redo": "やり直す",
+    "clear": "すべての描画を消去",
+    "textPlaceholder": "メモを入力し、Escまたは{{shortcut}}で完了",
+    "commit": "配置 (Esc, {{shortcut}})",
+    "cancel": "キャンセル"
+  },
+  "breakout": {
+    "title": "ブレイクアウトルーム",
+    "roomCount": "ルーム数",
+    "ruleAutomatic": "自動で割り当てる",
+    "ruleManual": "手動で割り当てる",
+    "ruleSelfSelect": "参加者にルームを選ばせる",
+    "noParticipants": "まだ通話に他の参加者はいません。ルームに割り当てるには他の参加者が参加する必要があります。",
+    "assign": "割り当て",
+    "notStarted": "ブレイクアウトルーム - 未開始",
+    "createHeader": "ブレイクアウトルームを {{count}} 個作成",
+    "recreate": "作り直す",
+    "addRoom": "ルームを追加",
+    "openAllRooms": "すべてのルームを開く",
+    "delete": "削除",
+    "deleteConfirm": "{{name}} を削除しますか？",
+    "moveTo": "移動先",
+    "exchange": "入れ替え",
+    "yes": "はい",
+    "no": "いいえ",
+    "allAssigned": "すべての参加者が割り当て済みです。",
+    "create": "作成",
+    "room": "ルーム {{number}}",
+    "openRooms": "{{count}} 個のブレイクアウトルームが開いています。",
+    "close": "ブレイクアウトルームを閉じる",
+    "returnToMain": "メインルームに戻る",
+    "opened": "ブレイクアウトルームを開きました",
+    "closed": "ブレイクアウトルームを閉じました",
+    "failed": "ブレイクアウトルームを更新できませんでした",
+    "notEnoughRooms": "この数のルームに使える空きボイスチャンネルが足りません。各ルームには誰もいない公開ボイスチャンネルが1つ必要です。ボイスチャンネルを追加するか、ルーム数を減らしてください。",
+    "notEnoughIdleChannels": "使用できる空きの公開ボイスチャンネル: {{count}}。各ルームに1つ必要です。ボイスチャンネルを追加するか、ルーム数を減らしてください。",
+    "noIdleChannels": "ルームとして使える空きの公開ボイスチャンネルがありません。このクランに公開ボイスチャンネルを作成してから、もう一度お試しください。",
+    "inviteAssigned": "ホストがあなたをブレイクアウトルームに割り当てました。",
+    "inviteChoose": "ホストがブレイクアウトルームを開きました。参加するルームを選んでください。",
+    "inviteReturn": "ホストがブレイクアウトルームを閉じました。メインルームに戻りますか？",
+    "join": "参加",
+    "later": "後で"
+  },
+  "screenShareCaptureFailed": "選択した画面をキャプチャできませんでした。代わりにウィンドウまたはタブを共有してください。",
+  "dmCall": {
+    "you": "あなた",
+    "enlarge": "{{name}} を拡大",
+    "restoreLayout": "横並び表示に戻る"
+  },
+  "comment": {
+    "button": "コメント",
+    "placeholder": "コメントを入力…",
+    "hide": "フローティングコメントを非表示",
+    "show": "フローティングコメントを表示"
+  },
+  "pip": {
+    "title": "ピクチャー・イン・ピクチャー",
+    "settings": "設定",
+    "closeSettings": "設定を閉じる",
+    "presenter": "{{name}} が発表しています",
+    "pin": "{{name}} を固定",
+    "showMembers": "参加者を表示",
+    "hideMembers": "参加者を非表示",
+    "captureWarning": "このポップアウトが画面共有に映り込む場合があります。",
+    "notice": {
+      "title": "通話は別のウィンドウにあります",
+      "description": "ピクチャー・イン・ピクチャーなら、他の作業をしながら通話を続けられます",
+      "bringBack": "通話をここに戻す"
+    },
+    "autoOpen": {
+      "title": "ミーティングの自動ポップアウト",
+      "description": "通話のフローティングウィンドウを自動で開くタイミングを選択します。",
+      "never": "しない",
+      "always": "常に自動で表示する"
+    }
+  },
+  "callEffects": {
+    "title": "挙手とリアクション",
+    "description": "この設定はこのデバイスにのみ適用されます。他の参加者には引き続きすべて表示され、聞こえます。",
+    "showRaisedHands": {
+      "title": "挙手を表示",
+      "description": "手を挙げた参加者を表示します。"
+    },
+    "raiseHandSound": {
+      "title": "挙手の音",
+      "description": "誰かが手を挙げたときに音を鳴らします。"
+    },
+    "showEmojiReactions": {
+      "title": "絵文字リアクションを表示",
+      "description": "通話の上に絵文字リアクションを表示します。"
+    },
+    "reactionSound": {
+      "title": "リアクションの効果音",
+      "description": "サウンドボードから送られた音を再生します。"
+    }
+  },
+  "cappPrivateVoice": {
+    "title": "プライベートCapp音声",
+    "inRoom": "({{count}}人が参加中)",
+    "camOn": "· カメラオン",
+    "screenOn": "· 画面共有オン",
+    "mute": "ミュート",
+    "unmute": "ミュート解除",
+    "muteAriaLabel": "プライベート音声のミュート",
+    "leave": "退出",
+    "leaveAriaLabel": "プライベート音声から退出",
+    "toggleMicFailed": "プライベートマイクを切り替えられません",
+    "leaveFailed": "プライベート音声から退出できません",
+    "consent": {
+      "joinTitle": "プライベート音声ルームに参加しますか？",
+      "micTitle": "マイクを有効にしますか？",
+      "cameraTitle": "カメラを有効にしますか？",
+      "screenTitle": "画面共有を許可しますか？",
+      "joinDescription": "{{appName}}がプライベートルーム{{roomKey}}への参加アクセスを求めています（{{access}}）。",
+      "micDescription": "{{appName}}がプライベートルーム{{roomKey}}でマイクをオンにするアクセスを求めています。",
+      "micDescriptionNoRoom": "{{appName}}がマイクをオンにするアクセスを求めています。",
+      "cameraDescription": "{{appName}}がプライベートルーム{{roomKey}}でカメラをオンにするアクセスを求めています。",
+      "cameraDescriptionNoRoom": "{{appName}}がカメラをオンにするアクセスを求めています。",
+      "screenDescription": "{{appName}}がプライベートルーム{{roomKey}}で画面を共有するアクセスを求めています。",
+      "screenDescriptionNoRoom": "{{appName}}が画面を共有するアクセスを求めています。",
+      "accessMicAndCamera": "マイクとカメラ",
+      "accessMic": "マイク",
+      "accessCamera": "カメラ",
+      "accessListenOnly": "聴くのみ",
+      "cancel": "キャンセル",
+      "allowJoin": "許可して参加",
+      "allowMic": "マイクを許可",
+      "allowCamera": "カメラを許可",
+      "allowScreen": "画面共有を許可"
+    }
+  }
 }

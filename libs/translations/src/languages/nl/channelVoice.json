@@ -1,341 +1,345 @@
 {
-	"moreOptions": "Meer opties",
-	"soundboard": "Soundboard",
-	"reactions": "Reacties",
-	"fullScreen": "Volledig scherm",
-	"exitFullScreen": "Volledig scherm afsluiten",
-	"joinChannelVoiceBS": {
-		"channelVoice": "Stemkamer",
-		"joinVoice": "Bij stem betreden"
-	},
-	"chat": "Chat",
-	"membersWillBeNotified": "{{participantsCount}} leden worden op de hoogte gebracht",
-	"noDisplay": "Stemkanaal niet weergeven",
-	"videoConnected": "Video verbonden",
-	"voiceConnected": "Stem verbonden",
-	"turnOffMicrophone": "Microfoon uitschakelen",
-	"turnOnMicrophone": "Microfoon inschakelen",
-	"turnOffCamera": "Camera uitschakelen",
-	"turnOnCamera": "Camera inschakelen",
-	"stopScreenShare": "Scherm delen stoppen",
-	"shareYourScreen": "Scherm delen",
-	"disconnect": "Loskoppelen",
-	"muteModal": {
-		"title": "Lid dempen",
-		"content": "Weet je zeker dat je \"{{userName}}\" wilt dempen?",
-		"mute": "Dempen"
-	},
-	"kickModal": {
-		"title": "Uit stemkanaal verwijderen",
-		"content": "Weet je zeker dat je \"{{userName}}\" uit het stemkanaal wilt verwijderen?",
-		"kick": "Verwijderen"
-	},
-	"disconnectModal": {
-		"title": "Stem verbinding verbroken",
-		"content": {
-			"removed": "Je bent uit het stemkanaal verwijderd",
-			"duplicate": "Je bent verbroken omdat je elders bent bijgetreden",
-			"default": "Je bent verbroken uit het stemkanaal",
-			"deleted": "Stemkanaal is verwijderd"
-		},
-		"confirm": "Bevestigen"
-	},
-	"mediaPermission": {
-		"allow": "Toestaan",
-		"notNow": "Niet nu",
-		"close": "Sluiten",
-		"needed": {
-			"microphone": "Microfoontoegang vereist",
-			"camera": "Cameratoegang vereist"
-		},
-		"requestTitle": {
-			"microphone": "Mezon toestaan je microfoon te gebruiken",
-			"camera": "Mezon toestaan je camera te gebruiken"
-		},
-		"requestBody": {
-			"microphone": "Anderen kunnen je niet horen totdat Mezon je microfoon mag gebruiken.",
-			"camera": "Anderen kunnen je niet zien totdat Mezon je camera mag gebruiken."
-		},
-		"requestHint": "Kies Toestaan wanneer je browser dit vraagt.",
-		"blockedTitle": {
-			"microphone": "Mezon mag je microfoon niet gebruiken",
-			"camera": "Mezon mag je camera niet gebruiken"
-		},
-		"systemBlockedTitle": {
-			"microphone": "Je browser mag je microfoon niet gebruiken",
-			"camera": "Je browser mag je camera niet gebruiken"
-		},
-		"unavailable": {
-			"microphone": "Kan de microfoon niet starten. Controleer of deze is aangesloten en niet door een andere app wordt gebruikt.",
-			"camera": "Kan de camera niet starten. Controleer of deze is aangesloten en niet door een andere app wordt gebruikt."
-		},
-		"steps": {
-			"chromium": {
-				"open": "Klik op het pagina-informatiepictogram <icon/> in de adresbalk van je browser",
-				"enable": {
-					"microphone": "Microfoon inschakelen",
-					"camera": "Camera inschakelen"
-				}
-			},
-			"firefox": {
-				"open": {
-					"microphone": "Klik op het geblokkeerde microfoonpictogram in de adresbalk van je browser",
-					"camera": "Klik op het geblokkeerde camerapictogram in de adresbalk van je browser"
-				},
-				"enable": {
-					"microphone": "Hef de blokkering van de microfoon op en zet deze daarna weer aan",
-					"camera": "Hef de blokkering van de camera op en zet deze daarna weer aan"
-				}
-			},
-			"safari": {
-				"open": "Kies in de menubalk Safari → Instellingen voor deze website",
-				"enable": {
-					"microphone": "Zet Microfoon op Toestaan",
-					"camera": "Zet Camera op Toestaan"
-				}
-			},
-			"mac": {
-				"open": {
-					"microphone": "Open Systeeminstellingen → Privacy en beveiliging → Microfoon",
-					"camera": "Open Systeeminstellingen → Privacy en beveiliging → Camera"
-				},
-				"enable": {
-					"microphone": "Zet je browser aan en open deze opnieuw indien gevraagd",
-					"camera": "Zet je browser aan en open deze opnieuw indien gevraagd"
-				}
-			},
-			"windows": {
-				"open": {
-					"microphone": "Open Instellingen → Privacy en beveiliging → Microfoon",
-					"camera": "Open Instellingen → Privacy en beveiliging → Camera"
-				},
-				"enable": {
-					"microphone": "Zet “Microfoontoegang” en “Bureaubladapps toegang geven tot je microfoon” aan",
-					"camera": "Zet “Cameratoegang” en “Bureaubladapps toegang geven tot je camera” aan"
-				}
-			},
-			"other": {
-				"open": {
-					"microphone": "Open de privacy-instellingen van je apparaat",
-					"camera": "Open de privacy-instellingen van je apparaat"
-				},
-				"enable": {
-					"microphone": "Sta je browser toe de microfoon te gebruiken",
-					"camera": "Sta je browser toe de camera te gebruiken"
-				}
-			}
-		}
-	},
-	"device": {
-		"inputDevice": "Microfoon",
-		"outputDevice": "Audio",
-		"camera": "Camera",
-		"systemDefault": "Systeemstandaard",
-		"audioSettings": "Audio-instellingen",
-		"noDevices": "Geen apparaten gevonden",
-		"noInputDevices": "Geen invoerapparaten gevonden",
-		"noOutputDevices": "Geen uitvoerapparaten gevonden"
-	},
-	"toast": {
-		"connectionConnected": "Succesvol verbonden",
-		"connectionDisconnected": "Verbinding verbroken",
-		"microphonePermissionRequired": "Microfoonrecht is vereist",
-		"recipientDidNotAnswer": "Ontvanger heeft het gesprek niet beantwoord.",
-		"aloneTimeoutDisconnected": "Je verbinding met het stemkanaal is verbroken omdat je er te lang alleen in was.",
-		"duplicateSessionDisconnected": "Je bent op een ander apparaat lid geworden van het spraakkanaal. Deze sessie is daarom verbroken.",
-		"disconnectedRejoin": "Je verbinding met het spraakkanaal is verbroken.",
-		"weakNetworkDisconnected": "Je bent losgekoppeld van het spraakkanaal omdat je netwerk zwak is.",
-		"cameraLimitReached": "Dit spraakkanaal heeft het maximale aantal camera's bereikt. Probeer het opnieuw wanneer iemand de camera uitschakelt.",
-		"screenShareLimitReached": "Dit spraakkanaal heeft het maximale aantal schermdelingen bereikt. Probeer het opnieuw wanneer iemand stopt met delen.",
-		"cameraUpdateFailed": "Je camera kon niet worden in- of uitgeschakeld. Probeer het opnieuw.",
-		"screenShareUpdateFailed": "Scherm delen kon niet worden gestart of gestopt. Probeer het opnieuw."
-	},
-	"usernameScreen": "Scherm van {{username}}",
-	"recording": {
-		"start": "Gesprek opnemen",
-		"stop": "Opname stoppen",
-		"pause": "Opname pauzeren",
-		"resume": "Opname hervatten",
-		"paused": "Opname gepauzeerd",
-		"badge": "REC",
-		"by": "{{name}} neemt het gesprek op",
-		"byMany": "{{name}} en {{count}} anderen nemen het gesprek op",
-		"memoryLimitWarning": "Deze browser kan niet rechtstreeks naar schijf schrijven, dus de opname staat in het geheugen en stopt automatisch na {{minutes}} minuten.",
-		"frozenWarning": "De video bevroor terwijl het tabblad verborgen was. Houd dit tabblad zichtbaar tijdens het opnemen.",
-		"savedToDisk": "Opname opgeslagen als {{fileName}} ({{size}})",
-		"downloaded": "Opname gedownload: {{fileName}} ({{size}})",
-		"failed": "Opname mislukt: {{reason}}"
-	},
-	"agentHint": {
-		"title": "KOMU Agent inschakelen",
-		"body": "Klik op het KOMU Agent-pictogram om de AI-agent aan dit gesprek toe te voegen."
-	},
-	"noiseSuppressionStatus": {
-		"applyingCompact": "Ruisfilter wordt toegepast…",
-		"applied": "Ruisfilter toegepast",
-		"preparing": "Ruisonderdrukking wordt toegepast…",
-		"audioBlocked": "Je audio wordt niet verzonden terwijl het filter wordt toegepast.",
-		"keepMuted": "Audio is gepauzeerd. Klik om je microfoon gedempt te houden."
-	},
-	"weakNetwork": "Zwak netwerk",
-	"connecting": "Verbinden…",
-	"reconnecting": "Opnieuw verbinden…",
-	"raiseHand": "Hand opsteken",
-	"lowerHand": "Hand omlaag",
-	"addAgent": "AI-agent toevoegen",
-	"removeAgent": "AI-agent verwijderen",
-	"networkWarning": {
-		"title": "Je internetverbinding is onstabiel",
-		"body": "Controleer je netwerkverbinding."
-	},
-	"reconnectModal": {
-		"title": "Kan geen verbinding maken met spraak",
-		"description": "De spraakverbinding kon niet worden hersteld. Controleer je verbinding en probeer opnieuw deel te nemen.",
-		"weakNetworkTitle": "Zwakke netwerkverbinding",
-		"weakNetworkDescription": "Je netwerk is onstabiel, waardoor de spraakverbinding is verbroken. Controleer je verbinding en neem opnieuw deel.",
-		"rejoin": "Opnieuw deelnemen",
-		"joining": "Deelnemen…",
-		"exit": "Afsluiten"
-	},
-	"pushToTalk": {
-		"holdSpace": "Houd Spatie ingedrukt om te praten",
-		"holdingSpace": "Je praat — laat Spatie los om te dempen",
-		"hintBody": "Je bent lid geworden om te luisteren. Houd Spatie ingedrukt om je microfoon te openen terwijl je praat, laat los om weer te dempen.",
-		"title": "Push-to-talk"
-	},
-	"screenDraw": {
-		"annotateScreen": "Tekenen op je gedeelde scherm",
-		"stopAnnotating": "Stoppen met tekenen op je scherm",
-		"selectAndMove": "Selecteren en verplaatsen",
-		"pen": "Pen",
-		"text": "Tekst",
-		"eraser": "Gum",
-		"undo": "Ongedaan maken",
-		"redo": "Opnieuw",
-		"clear": "Alle tekeningen wissen",
-		"textPlaceholder": "Typ een notitie, Esc of {{shortcut}} om te voltooien",
-		"commit": "Plaatsen (Esc, {{shortcut}})",
-		"cancel": "Annuleren"
-	},
-	"breakout": {
-		"title": "Subgroepen",
-		"roomCount": "Aantal ruimtes",
-		"ruleAutomatic": "Automatisch toewijzen",
-		"ruleManual": "Handmatig toewijzen",
-		"ruleSelfSelect": "Deelnemers zelf laten kiezen",
-		"noParticipants": "Er is nog niemand anders in het gesprek. Andere deelnemers moeten eerst deelnemen voordat je ze kunt toewijzen.",
-		"assign": "Toewijzen",
-		"notStarted": "Subgroepen - Niet gestart",
-		"createHeader": "{{count}} subgroepen maken",
-		"recreate": "Opnieuw maken",
-		"addRoom": "Ruimte toevoegen",
-		"openAllRooms": "Alle ruimtes openen",
-		"delete": "Verwijderen",
-		"deleteConfirm": "{{name}} verwijderen?",
-		"moveTo": "Verplaatsen naar",
-		"exchange": "Wisselen",
-		"yes": "Ja",
-		"no": "Nee",
-		"allAssigned": "Alle deelnemers zijn toegewezen.",
-		"create": "Maken",
-		"room": "Ruimte {{number}}",
-		"openRooms": "Er zijn {{count}} subgroepen open.",
-		"close": "Subgroepen sluiten",
-		"returnToMain": "Terug naar de hoofdruimte",
-		"opened": "Subgroepen geopend",
-		"closed": "Subgroepen gesloten",
-		"failed": "Kan subgroepen niet bijwerken",
-		"notEnoughRooms": "Niet genoeg lege spraakkanalen voor zoveel ruimtes. Elke ruimte heeft een openbaar spraakkanaal nodig waar niemand in zit — maak meer spraakkanalen of gebruik minder ruimtes.",
-		"notEnoughIdleChannels": "Beschikbare lege openbare spraakkanalen: {{count}}. Elke ruimte heeft er één nodig — maak meer spraakkanalen of gebruik minder ruimtes.",
-		"noIdleChannels": "Er zijn geen lege openbare spraakkanalen om als ruimtes te gebruiken. Maak een openbaar spraakkanaal in deze clan en probeer het opnieuw.",
-		"inviteAssigned": "De host heeft je aan een subgroep toegewezen.",
-		"inviteChoose": "De host heeft subgroepen geopend. Kies er een.",
-		"inviteReturn": "De host heeft de subgroepen gesloten. Terug naar de hoofdruimte?",
-		"join": "Deelnemen",
-		"later": "Niet nu"
-	},
-	"screenShareCaptureFailed": "Je browser kon het geselecteerde scherm niet vastleggen. Deel in plaats daarvan een venster of tabblad.",
-	"dmCall": {
-		"you": "Jij",
-		"enlarge": "{{name}} vergroten",
-		"restoreLayout": "Terug naar de weergave naast elkaar"
-	},
-	"comment": {
-		"button": "Reageren",
-		"placeholder": "Schrijf een reactie…",
-		"hide": "Zwevende reacties verbergen",
-		"show": "Zwevende reacties weergeven"
-	},
-	"pip": {
-		"title": "Beeld-in-beeld",
-		"settings": "Instellingen",
-		"closeSettings": "Instellingen sluiten",
-		"presenter": "{{name}} presenteert",
-		"pin": "{{name}} vastzetten",
-		"showMembers": "Deelnemers tonen",
-		"hideMembers": "Deelnemers verbergen",
-		"captureWarning": "Dit pop-outvenster kan zichtbaar zijn in je schermdeling.",
-		"notice": {
-			"title": "Je gesprek staat in een ander venster",
-			"description": "Met beeld-in-beeld blijf je in het gesprek terwijl je andere dingen doet",
-			"bringBack": "Gesprek hierheen terughalen"
-		},
-		"autoOpen": {
-			"title": "Automatisch pop-outvenster voor vergadering",
-			"description": "Kies wanneer het zwevende gespreksvenster automatisch opent.",
-			"never": "Nooit",
-			"always": "Altijd automatisch tonen"
-		}
-	},
-	"callEffects": {
-		"title": "Handen en reacties",
-		"description": "Deze instellingen gelden alleen op dit apparaat. Andere deelnemers zien en horen nog steeds alles.",
-		"showRaisedHands": {
-			"title": "Opgestoken handen tonen",
-			"description": "Deelnemers tonen die hun hand opsteken."
-		},
-		"raiseHandSound": {
-			"title": "Geluid bij hand opsteken",
-			"description": "Een geluid afspelen wanneer iemand zijn hand opsteekt."
-		},
-		"showEmojiReactions": {
-			"title": "Emoji-reacties tonen",
-			"description": "Emoji-reacties boven het gesprek tonen."
-		},
-		"reactionSound": {
-			"title": "Reactiegeluiden",
-			"description": "Geluiden van het soundboard afspelen."
-		}
-	},
-	"cappPrivateVoice": {
-		"title": "Privé Capp-spraak",
-		"inRoom": "({{count}} in kamer)",
-		"camOn": "· Camera aan",
-		"screenOn": "· Scherm aan",
-		"mute": "Dempen",
-		"unmute": "Dempen opheffen",
-		"muteAriaLabel": "Privémicrofoon schakelen",
-		"leave": "Verlaten",
-		"leaveAriaLabel": "Privéspraak verlaten",
-		"toggleMicFailed": "Kan privémicrofoon niet schakelen",
-		"leaveFailed": "Kan privéspraak niet verlaten",
-		"consent": {
-			"joinTitle": "Deelnemen aan privé-spraakkamer?",
-			"micTitle": "Microfoon inschakelen?",
-			"cameraTitle": "Camera inschakelen?",
-			"joinDescription": "{{appName}} vraagt toegang om deel te nemen aan privékamer {{roomKey}} ({{access}}).",
-			"micDescription": "{{appName}} vraagt toegang om je microfoon in te schakelen in privékamer {{roomKey}}.",
-			"micDescriptionNoRoom": "{{appName}} vraagt toegang om je microfoon in te schakelen.",
-			"cameraDescription": "{{appName}} vraagt toegang om je camera in te schakelen in privékamer {{roomKey}}.",
-			"cameraDescriptionNoRoom": "{{appName}} vraagt toegang om je camera in te schakelen.",
-			"accessMicAndCamera": "Microfoon en camera",
-			"accessMic": "Microfoon",
-			"accessCamera": "Camera",
-			"accessListenOnly": "Alleen luisteren",
-			"cancel": "Annuleren",
-			"allowJoin": "Toestaan en deelnemen",
-			"allowMic": "Microfoon toestaan",
-			"allowCamera": "Camera toestaan"
-		}
-	}
+  "moreOptions": "Meer opties",
+  "soundboard": "Soundboard",
+  "reactions": "Reacties",
+  "fullScreen": "Volledig scherm",
+  "exitFullScreen": "Volledig scherm afsluiten",
+  "joinChannelVoiceBS": {
+    "channelVoice": "Stemkamer",
+    "joinVoice": "Bij stem betreden"
+  },
+  "chat": "Chat",
+  "membersWillBeNotified": "{{participantsCount}} leden worden op de hoogte gebracht",
+  "noDisplay": "Stemkanaal niet weergeven",
+  "videoConnected": "Video verbonden",
+  "voiceConnected": "Stem verbonden",
+  "turnOffMicrophone": "Microfoon uitschakelen",
+  "turnOnMicrophone": "Microfoon inschakelen",
+  "turnOffCamera": "Camera uitschakelen",
+  "turnOnCamera": "Camera inschakelen",
+  "stopScreenShare": "Scherm delen stoppen",
+  "shareYourScreen": "Scherm delen",
+  "disconnect": "Loskoppelen",
+  "muteModal": {
+    "title": "Lid dempen",
+    "content": "Weet je zeker dat je \"{{userName}}\" wilt dempen?",
+    "mute": "Dempen"
+  },
+  "kickModal": {
+    "title": "Uit stemkanaal verwijderen",
+    "content": "Weet je zeker dat je \"{{userName}}\" uit het stemkanaal wilt verwijderen?",
+    "kick": "Verwijderen"
+  },
+  "disconnectModal": {
+    "title": "Stem verbinding verbroken",
+    "content": {
+      "removed": "Je bent uit het stemkanaal verwijderd",
+      "duplicate": "Je bent verbroken omdat je elders bent bijgetreden",
+      "default": "Je bent verbroken uit het stemkanaal",
+      "deleted": "Stemkanaal is verwijderd"
+    },
+    "confirm": "Bevestigen"
+  },
+  "mediaPermission": {
+    "allow": "Toestaan",
+    "notNow": "Niet nu",
+    "close": "Sluiten",
+    "needed": {
+      "microphone": "Microfoontoegang vereist",
+      "camera": "Cameratoegang vereist"
+    },
+    "requestTitle": {
+      "microphone": "Mezon toestaan je microfoon te gebruiken",
+      "camera": "Mezon toestaan je camera te gebruiken"
+    },
+    "requestBody": {
+      "microphone": "Anderen kunnen je niet horen totdat Mezon je microfoon mag gebruiken.",
+      "camera": "Anderen kunnen je niet zien totdat Mezon je camera mag gebruiken."
+    },
+    "requestHint": "Kies Toestaan wanneer je browser dit vraagt.",
+    "blockedTitle": {
+      "microphone": "Mezon mag je microfoon niet gebruiken",
+      "camera": "Mezon mag je camera niet gebruiken"
+    },
+    "systemBlockedTitle": {
+      "microphone": "Je browser mag je microfoon niet gebruiken",
+      "camera": "Je browser mag je camera niet gebruiken"
+    },
+    "unavailable": {
+      "microphone": "Kan de microfoon niet starten. Controleer of deze is aangesloten en niet door een andere app wordt gebruikt.",
+      "camera": "Kan de camera niet starten. Controleer of deze is aangesloten en niet door een andere app wordt gebruikt."
+    },
+    "steps": {
+      "chromium": {
+        "open": "Klik op het pagina-informatiepictogram <icon/> in de adresbalk van je browser",
+        "enable": {
+          "microphone": "Microfoon inschakelen",
+          "camera": "Camera inschakelen"
+        }
+      },
+      "firefox": {
+        "open": {
+          "microphone": "Klik op het geblokkeerde microfoonpictogram in de adresbalk van je browser",
+          "camera": "Klik op het geblokkeerde camerapictogram in de adresbalk van je browser"
+        },
+        "enable": {
+          "microphone": "Hef de blokkering van de microfoon op en zet deze daarna weer aan",
+          "camera": "Hef de blokkering van de camera op en zet deze daarna weer aan"
+        }
+      },
+      "safari": {
+        "open": "Kies in de menubalk Safari → Instellingen voor deze website",
+        "enable": {
+          "microphone": "Zet Microfoon op Toestaan",
+          "camera": "Zet Camera op Toestaan"
+        }
+      },
+      "mac": {
+        "open": {
+          "microphone": "Open Systeeminstellingen → Privacy en beveiliging → Microfoon",
+          "camera": "Open Systeeminstellingen → Privacy en beveiliging → Camera"
+        },
+        "enable": {
+          "microphone": "Zet je browser aan en open deze opnieuw indien gevraagd",
+          "camera": "Zet je browser aan en open deze opnieuw indien gevraagd"
+        }
+      },
+      "windows": {
+        "open": {
+          "microphone": "Open Instellingen → Privacy en beveiliging → Microfoon",
+          "camera": "Open Instellingen → Privacy en beveiliging → Camera"
+        },
+        "enable": {
+          "microphone": "Zet “Microfoontoegang” en “Bureaubladapps toegang geven tot je microfoon” aan",
+          "camera": "Zet “Cameratoegang” en “Bureaubladapps toegang geven tot je camera” aan"
+        }
+      },
+      "other": {
+        "open": {
+          "microphone": "Open de privacy-instellingen van je apparaat",
+          "camera": "Open de privacy-instellingen van je apparaat"
+        },
+        "enable": {
+          "microphone": "Sta je browser toe de microfoon te gebruiken",
+          "camera": "Sta je browser toe de camera te gebruiken"
+        }
+      }
+    }
+  },
+  "device": {
+    "inputDevice": "Microfoon",
+    "outputDevice": "Audio",
+    "camera": "Camera",
+    "systemDefault": "Systeemstandaard",
+    "audioSettings": "Audio-instellingen",
+    "noDevices": "Geen apparaten gevonden",
+    "noInputDevices": "Geen invoerapparaten gevonden",
+    "noOutputDevices": "Geen uitvoerapparaten gevonden"
+  },
+  "toast": {
+    "connectionConnected": "Succesvol verbonden",
+    "connectionDisconnected": "Verbinding verbroken",
+    "microphonePermissionRequired": "Microfoonrecht is vereist",
+    "recipientDidNotAnswer": "Ontvanger heeft het gesprek niet beantwoord.",
+    "aloneTimeoutDisconnected": "Je verbinding met het stemkanaal is verbroken omdat je er te lang alleen in was.",
+    "duplicateSessionDisconnected": "Je bent op een ander apparaat lid geworden van het spraakkanaal. Deze sessie is daarom verbroken.",
+    "disconnectedRejoin": "Je verbinding met het spraakkanaal is verbroken.",
+    "weakNetworkDisconnected": "Je bent losgekoppeld van het spraakkanaal omdat je netwerk zwak is.",
+    "cameraLimitReached": "Dit spraakkanaal heeft het maximale aantal camera's bereikt. Probeer het opnieuw wanneer iemand de camera uitschakelt.",
+    "screenShareLimitReached": "Dit spraakkanaal heeft het maximale aantal schermdelingen bereikt. Probeer het opnieuw wanneer iemand stopt met delen.",
+    "cameraUpdateFailed": "Je camera kon niet worden in- of uitgeschakeld. Probeer het opnieuw.",
+    "screenShareUpdateFailed": "Scherm delen kon niet worden gestart of gestopt. Probeer het opnieuw."
+  },
+  "usernameScreen": "Scherm van {{username}}",
+  "recording": {
+    "start": "Gesprek opnemen",
+    "stop": "Opname stoppen",
+    "pause": "Opname pauzeren",
+    "resume": "Opname hervatten",
+    "paused": "Opname gepauzeerd",
+    "badge": "REC",
+    "by": "{{name}} neemt het gesprek op",
+    "byMany": "{{name}} en {{count}} anderen nemen het gesprek op",
+    "memoryLimitWarning": "Deze browser kan niet rechtstreeks naar schijf schrijven, dus de opname staat in het geheugen en stopt automatisch na {{minutes}} minuten.",
+    "frozenWarning": "De video bevroor terwijl het tabblad verborgen was. Houd dit tabblad zichtbaar tijdens het opnemen.",
+    "savedToDisk": "Opname opgeslagen als {{fileName}} ({{size}})",
+    "downloaded": "Opname gedownload: {{fileName}} ({{size}})",
+    "failed": "Opname mislukt: {{reason}}"
+  },
+  "agentHint": {
+    "title": "KOMU Agent inschakelen",
+    "body": "Klik op het KOMU Agent-pictogram om de AI-agent aan dit gesprek toe te voegen."
+  },
+  "noiseSuppressionStatus": {
+    "applyingCompact": "Ruisfilter wordt toegepast…",
+    "applied": "Ruisfilter toegepast",
+    "preparing": "Ruisonderdrukking wordt toegepast…",
+    "audioBlocked": "Je audio wordt niet verzonden terwijl het filter wordt toegepast.",
+    "keepMuted": "Audio is gepauzeerd. Klik om je microfoon gedempt te houden."
+  },
+  "weakNetwork": "Zwak netwerk",
+  "connecting": "Verbinden…",
+  "reconnecting": "Opnieuw verbinden…",
+  "raiseHand": "Hand opsteken",
+  "lowerHand": "Hand omlaag",
+  "addAgent": "AI-agent toevoegen",
+  "removeAgent": "AI-agent verwijderen",
+  "networkWarning": {
+    "title": "Je internetverbinding is onstabiel",
+    "body": "Controleer je netwerkverbinding."
+  },
+  "reconnectModal": {
+    "title": "Kan geen verbinding maken met spraak",
+    "description": "De spraakverbinding kon niet worden hersteld. Controleer je verbinding en probeer opnieuw deel te nemen.",
+    "weakNetworkTitle": "Zwakke netwerkverbinding",
+    "weakNetworkDescription": "Je netwerk is onstabiel, waardoor de spraakverbinding is verbroken. Controleer je verbinding en neem opnieuw deel.",
+    "rejoin": "Opnieuw deelnemen",
+    "joining": "Deelnemen…",
+    "exit": "Afsluiten"
+  },
+  "pushToTalk": {
+    "holdSpace": "Houd Spatie ingedrukt om te praten",
+    "holdingSpace": "Je praat — laat Spatie los om te dempen",
+    "hintBody": "Je bent lid geworden om te luisteren. Houd Spatie ingedrukt om je microfoon te openen terwijl je praat, laat los om weer te dempen.",
+    "title": "Push-to-talk"
+  },
+  "screenDraw": {
+    "annotateScreen": "Tekenen op je gedeelde scherm",
+    "stopAnnotating": "Stoppen met tekenen op je scherm",
+    "selectAndMove": "Selecteren en verplaatsen",
+    "pen": "Pen",
+    "text": "Tekst",
+    "eraser": "Gum",
+    "undo": "Ongedaan maken",
+    "redo": "Opnieuw",
+    "clear": "Alle tekeningen wissen",
+    "textPlaceholder": "Typ een notitie, Esc of {{shortcut}} om te voltooien",
+    "commit": "Plaatsen (Esc, {{shortcut}})",
+    "cancel": "Annuleren"
+  },
+  "breakout": {
+    "title": "Subgroepen",
+    "roomCount": "Aantal ruimtes",
+    "ruleAutomatic": "Automatisch toewijzen",
+    "ruleManual": "Handmatig toewijzen",
+    "ruleSelfSelect": "Deelnemers zelf laten kiezen",
+    "noParticipants": "Er is nog niemand anders in het gesprek. Andere deelnemers moeten eerst deelnemen voordat je ze kunt toewijzen.",
+    "assign": "Toewijzen",
+    "notStarted": "Subgroepen - Niet gestart",
+    "createHeader": "{{count}} subgroepen maken",
+    "recreate": "Opnieuw maken",
+    "addRoom": "Ruimte toevoegen",
+    "openAllRooms": "Alle ruimtes openen",
+    "delete": "Verwijderen",
+    "deleteConfirm": "{{name}} verwijderen?",
+    "moveTo": "Verplaatsen naar",
+    "exchange": "Wisselen",
+    "yes": "Ja",
+    "no": "Nee",
+    "allAssigned": "Alle deelnemers zijn toegewezen.",
+    "create": "Maken",
+    "room": "Ruimte {{number}}",
+    "openRooms": "Er zijn {{count}} subgroepen open.",
+    "close": "Subgroepen sluiten",
+    "returnToMain": "Terug naar de hoofdruimte",
+    "opened": "Subgroepen geopend",
+    "closed": "Subgroepen gesloten",
+    "failed": "Kan subgroepen niet bijwerken",
+    "notEnoughRooms": "Niet genoeg lege spraakkanalen voor zoveel ruimtes. Elke ruimte heeft een openbaar spraakkanaal nodig waar niemand in zit — maak meer spraakkanalen of gebruik minder ruimtes.",
+    "notEnoughIdleChannels": "Beschikbare lege openbare spraakkanalen: {{count}}. Elke ruimte heeft er één nodig — maak meer spraakkanalen of gebruik minder ruimtes.",
+    "noIdleChannels": "Er zijn geen lege openbare spraakkanalen om als ruimtes te gebruiken. Maak een openbaar spraakkanaal in deze clan en probeer het opnieuw.",
+    "inviteAssigned": "De host heeft je aan een subgroep toegewezen.",
+    "inviteChoose": "De host heeft subgroepen geopend. Kies er een.",
+    "inviteReturn": "De host heeft de subgroepen gesloten. Terug naar de hoofdruimte?",
+    "join": "Deelnemen",
+    "later": "Niet nu"
+  },
+  "screenShareCaptureFailed": "Je browser kon het geselecteerde scherm niet vastleggen. Deel in plaats daarvan een venster of tabblad.",
+  "dmCall": {
+    "you": "Jij",
+    "enlarge": "{{name}} vergroten",
+    "restoreLayout": "Terug naar de weergave naast elkaar"
+  },
+  "comment": {
+    "button": "Reageren",
+    "placeholder": "Schrijf een reactie…",
+    "hide": "Zwevende reacties verbergen",
+    "show": "Zwevende reacties weergeven"
+  },
+  "pip": {
+    "title": "Beeld-in-beeld",
+    "settings": "Instellingen",
+    "closeSettings": "Instellingen sluiten",
+    "presenter": "{{name}} presenteert",
+    "pin": "{{name}} vastzetten",
+    "showMembers": "Deelnemers tonen",
+    "hideMembers": "Deelnemers verbergen",
+    "captureWarning": "Dit pop-outvenster kan zichtbaar zijn in je schermdeling.",
+    "notice": {
+      "title": "Je gesprek staat in een ander venster",
+      "description": "Met beeld-in-beeld blijf je in het gesprek terwijl je andere dingen doet",
+      "bringBack": "Gesprek hierheen terughalen"
+    },
+    "autoOpen": {
+      "title": "Automatisch pop-outvenster voor vergadering",
+      "description": "Kies wanneer het zwevende gespreksvenster automatisch opent.",
+      "never": "Nooit",
+      "always": "Altijd automatisch tonen"
+    }
+  },
+  "callEffects": {
+    "title": "Handen en reacties",
+    "description": "Deze instellingen gelden alleen op dit apparaat. Andere deelnemers zien en horen nog steeds alles.",
+    "showRaisedHands": {
+      "title": "Opgestoken handen tonen",
+      "description": "Deelnemers tonen die hun hand opsteken."
+    },
+    "raiseHandSound": {
+      "title": "Geluid bij hand opsteken",
+      "description": "Een geluid afspelen wanneer iemand zijn hand opsteekt."
+    },
+    "showEmojiReactions": {
+      "title": "Emoji-reacties tonen",
+      "description": "Emoji-reacties boven het gesprek tonen."
+    },
+    "reactionSound": {
+      "title": "Reactiegeluiden",
+      "description": "Geluiden van het soundboard afspelen."
+    }
+  },
+  "cappPrivateVoice": {
+    "title": "Privé Capp-spraak",
+    "inRoom": "({{count}} in kamer)",
+    "camOn": "· Camera aan",
+    "screenOn": "· Scherm aan",
+    "mute": "Dempen",
+    "unmute": "Dempen opheffen",
+    "muteAriaLabel": "Privémicrofoon schakelen",
+    "leave": "Verlaten",
+    "leaveAriaLabel": "Privéspraak verlaten",
+    "toggleMicFailed": "Kan privémicrofoon niet schakelen",
+    "leaveFailed": "Kan privéspraak niet verlaten",
+    "consent": {
+      "joinTitle": "Deelnemen aan privé-spraakkamer?",
+      "micTitle": "Microfoon inschakelen?",
+      "cameraTitle": "Camera inschakelen?",
+      "screenTitle": "Scherm delen toestaan?",
+      "joinDescription": "{{appName}} vraagt toegang om deel te nemen aan privékamer {{roomKey}} ({{access}}).",
+      "micDescription": "{{appName}} vraagt toegang om je microfoon in te schakelen in privékamer {{roomKey}}.",
+      "micDescriptionNoRoom": "{{appName}} vraagt toegang om je microfoon in te schakelen.",
+      "cameraDescription": "{{appName}} vraagt toegang om je camera in te schakelen in privékamer {{roomKey}}.",
+      "cameraDescriptionNoRoom": "{{appName}} vraagt toegang om je camera in te schakelen.",
+      "screenDescription": "{{appName}} vraagt toegang om je scherm te delen in privékamer {{roomKey}}.",
+      "screenDescriptionNoRoom": "{{appName}} vraagt toegang om je scherm te delen.",
+      "accessMicAndCamera": "Microfoon en camera",
+      "accessMic": "Microfoon",
+      "accessCamera": "Camera",
+      "accessListenOnly": "Alleen luisteren",
+      "cancel": "Annuleren",
+      "allowJoin": "Toestaan en deelnemen",
+      "allowMic": "Microfoon toestaan",
+      "allowCamera": "Camera toestaan",
+      "allowScreen": "Scherm delen toestaan"
+    }
+  }
 }

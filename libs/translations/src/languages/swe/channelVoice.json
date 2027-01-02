@@ -1,341 +1,345 @@
 {
-	"moreOptions": "Fler alternativ",
-	"soundboard": "Ljudtavla",
-	"reactions": "Reaktioner",
-	"fullScreen": "Helskärm",
-	"exitFullScreen": "Avsluta helskärm",
-	"joinChannelVoiceBS": {
-		"channelVoice": "Röstrum",
-		"joinVoice": "Gå med i röst"
-	},
-	"chat": "Chatt",
-	"membersWillBeNotified": "{{participantsCount}} medlemmar kommer att meddelas",
-	"noDisplay": "Ingen röstkanal visning",
-	"videoConnected": "Video ansluten",
-	"voiceConnected": "Röst ansluten",
-	"turnOffMicrophone": "Stäng av mikrofon",
-	"turnOnMicrophone": "Slå på mikrofon",
-	"turnOffCamera": "Stäng av kamera",
-	"turnOnCamera": "Slå på kamera",
-	"stopScreenShare": "Stäng skärmdelning",
-	"shareYourScreen": "Dela din skärm",
-	"disconnect": "Koppla ifrån",
-	"muteModal": {
-		"title": "Tysta medlem",
-		"content": "Är du säker på att du vill tysta \"{{userName}}\"?",
-		"mute": "Tysta"
-	},
-	"kickModal": {
-		"title": "Ta bort från röstkanal",
-		"content": "Är du säker på att du vill ta bort \"{{userName}}\" från röstkanal?",
-		"kick": "Ta bort"
-	},
-	"disconnectModal": {
-		"title": "Röstkoppling upphör",
-		"content": {
-			"removed": "Du har tagits bort från röstkanal",
-			"duplicate": "Du har kopplats ifrån genom att delta någon annanstans",
-			"default": "Du har kopplats ifrån röstkanal",
-			"deleted": "Röstkanal har tagits bort"
-		},
-		"confirm": "Bekräfta"
-	},
-	"mediaPermission": {
-		"allow": "Tillåt",
-		"notNow": "Inte nu",
-		"close": "Stäng",
-		"needed": {
-			"microphone": "Mikrofonåtkomst krävs",
-			"camera": "Kameraåtkomst krävs"
-		},
-		"requestTitle": {
-			"microphone": "Tillåt att Mezon använder din mikrofon",
-			"camera": "Tillåt att Mezon använder din kamera"
-		},
-		"requestBody": {
-			"microphone": "Andra kan inte höra dig förrän Mezon får använda din mikrofon.",
-			"camera": "Andra kan inte se dig förrän Mezon får använda din kamera."
-		},
-		"requestHint": "Välj Tillåt när webbläsaren frågar.",
-		"blockedTitle": {
-			"microphone": "Mezon är blockerad från att använda din mikrofon",
-			"camera": "Mezon är blockerad från att använda din kamera"
-		},
-		"systemBlockedTitle": {
-			"microphone": "Din webbläsare är blockerad från att använda mikrofonen",
-			"camera": "Din webbläsare är blockerad från att använda kameran"
-		},
-		"unavailable": {
-			"microphone": "Det gick inte att starta mikrofonen. Kontrollera att den är ansluten och inte används av en annan app.",
-			"camera": "Det gick inte att starta kameran. Kontrollera att den är ansluten och inte används av en annan app."
-		},
-		"steps": {
-			"chromium": {
-				"open": "Klicka på sidinformationsikonen <icon/> i webbläsarens adressfält",
-				"enable": {
-					"microphone": "Slå på mikrofon",
-					"camera": "Slå på kamera"
-				}
-			},
-			"firefox": {
-				"open": {
-					"microphone": "Klicka på den blockerade mikrofonikonen i webbläsarens adressfält",
-					"camera": "Klicka på den blockerade kameraikonen i webbläsarens adressfält"
-				},
-				"enable": {
-					"microphone": "Ta bort blockeringen av mikrofonen och slå på den igen",
-					"camera": "Ta bort blockeringen av kameran och slå på den igen"
-				}
-			},
-			"safari": {
-				"open": "Välj Safari → Inställningar för den här webbplatsen i menyraden",
-				"enable": {
-					"microphone": "Ställ in Mikrofon på Tillåt",
-					"camera": "Ställ in Kamera på Tillåt"
-				}
-			},
-			"mac": {
-				"open": {
-					"microphone": "Öppna Systeminställningar → Sekretess och säkerhet → Mikrofon",
-					"camera": "Öppna Systeminställningar → Sekretess och säkerhet → Kamera"
-				},
-				"enable": {
-					"microphone": "Slå på din webbläsare och öppna den igen om du blir tillfrågad",
-					"camera": "Slå på din webbläsare och öppna den igen om du blir tillfrågad"
-				}
-			},
-			"windows": {
-				"open": {
-					"microphone": "Öppna Inställningar → Sekretess och säkerhet → Mikrofon",
-					"camera": "Öppna Inställningar → Sekretess och säkerhet → Kamera"
-				},
-				"enable": {
-					"microphone": "Slå på ”Mikrofonåtkomst” och ”Låt skrivbordsappar få åtkomst till din mikrofon”",
-					"camera": "Slå på ”Kameraåtkomst” och ”Låt skrivbordsappar få åtkomst till din kamera”"
-				}
-			},
-			"other": {
-				"open": {
-					"microphone": "Öppna enhetens sekretessinställningar",
-					"camera": "Öppna enhetens sekretessinställningar"
-				},
-				"enable": {
-					"microphone": "Tillåt att webbläsaren använder mikrofonen",
-					"camera": "Tillåt att webbläsaren använder kameran"
-				}
-			}
-		}
-	},
-	"device": {
-		"inputDevice": "Mikrofon",
-		"outputDevice": "Ljud",
-		"camera": "Kamera",
-		"systemDefault": "Systemstandard",
-		"audioSettings": "Ljudinställningar",
-		"noDevices": "Inga enheter hittades",
-		"noInputDevices": "Inga inmatningsenheter hittades",
-		"noOutputDevices": "Inga utmatningsenheter hittades"
-	},
-	"toast": {
-		"connectionConnected": "Ansluten framgångsrikt",
-		"connectionDisconnected": "Anslutning bruten",
-		"microphonePermissionRequired": "Mikrofon behörighet krävs",
-		"recipientDidNotAnswer": "Mottagaren svarade inte på samtal.",
-		"aloneTimeoutDisconnected": "Du kopplades från röstkanalen eftersom du var ensam i den för länge.",
-		"duplicateSessionDisconnected": "Du gick med i röstkanalen på en annan enhet, så den här sessionen kopplades från.",
-		"disconnectedRejoin": "Du kopplades från röstkanalen.",
-		"weakNetworkDisconnected": "Du kopplades från röstkanalen eftersom ditt nätverk är svagt.",
-		"cameraLimitReached": "Den här röstkanalen har nått gränsen för kameror. Försök igen när någon stänger av sin kamera.",
-		"screenShareLimitReached": "Den här röstkanalen har nått gränsen för skärmdelning. Försök igen när någon slutar dela.",
-		"cameraUpdateFailed": "Det gick inte att slå på eller av kameran. Försök igen.",
-		"screenShareUpdateFailed": "Det gick inte att starta eller stoppa skärmdelningen. Försök igen."
-	},
-	"usernameScreen": "{{username}}s skärm",
-	"recording": {
-		"start": "Spela in samtal",
-		"stop": "Stoppa inspelning",
-		"pause": "Pausa inspelning",
-		"resume": "Återuppta inspelning",
-		"paused": "Inspelningen är pausad",
-		"badge": "REC",
-		"by": "{{name}} spelar in samtalet",
-		"byMany": "{{name}} och {{count}} till spelar in samtalet",
-		"memoryLimitWarning": "Den här webbläsaren kan inte skriva direkt till disk, så inspelningen hålls i minnet och stoppas automatiskt efter {{minutes}} minuter.",
-		"frozenWarning": "Videon frös medan fliken var dold. Håll den här fliken synlig under inspelningen.",
-		"savedToDisk": "Inspelningen sparades i {{fileName}} ({{size}})",
-		"downloaded": "Inspelningen laddades ner: {{fileName}} ({{size}})",
-		"failed": "Inspelningen misslyckades: {{reason}}"
-	},
-	"agentHint": {
-		"title": "Slå på KOMU Agent",
-		"body": "Klicka på KOMU Agent-ikonen för att lägga till AI-agenten i det här samtalet."
-	},
-	"noiseSuppressionStatus": {
-		"applyingCompact": "Tillämpar brusfilter…",
-		"applied": "Brusfilter tillämpat",
-		"preparing": "Tillämpar brusreducering…",
-		"audioBlocked": "Ditt ljud skickas inte medan filtret tillämpas.",
-		"keepMuted": "Ljudet är pausat. Klicka för att hålla mikrofonen avstängd."
-	},
-	"weakNetwork": "Svagt nätverk",
-	"connecting": "Ansluter…",
-	"reconnecting": "Återansluter…",
-	"raiseHand": "Räck upp handen",
-	"lowerHand": "Sänk handen",
-	"addAgent": "Lägg till AI-agent",
-	"removeAgent": "Ta bort AI-agent",
-	"networkWarning": {
-		"title": "Din internetanslutning är instabil",
-		"body": "Kontrollera din nätverksanslutning."
-	},
-	"reconnectModal": {
-		"title": "Kan inte ansluta till röst",
-		"description": "Röstanslutningen kunde inte återställas. Kontrollera anslutningen och försök gå med igen.",
-		"weakNetworkTitle": "Svag nätverksanslutning",
-		"weakNetworkDescription": "Ditt nätverk är instabilt, så röstanslutningen förlorades. Kontrollera anslutningen och gå med igen.",
-		"rejoin": "Gå med igen",
-		"joining": "Går med…",
-		"exit": "Avsluta"
-	},
-	"pushToTalk": {
-		"holdSpace": "Håll ned Mellanslag för att prata",
-		"holdingSpace": "Du pratar — släpp Mellanslag för att stänga av",
-		"hintBody": "Du gick med för att lyssna. Håll ned Mellanslag för att öppna mikrofonen medan du pratar, släpp för att stänga av igen.",
-		"title": "Tryck för att prata"
-	},
-	"screenDraw": {
-		"annotateScreen": "Rita på din delade skärm",
-		"stopAnnotating": "Sluta rita på din skärm",
-		"selectAndMove": "Markera och flytta",
-		"pen": "Penna",
-		"text": "Text",
-		"eraser": "Suddgummi",
-		"undo": "Ångra",
-		"redo": "Gör om",
-		"clear": "Rensa alla teckningar",
-		"textPlaceholder": "Skriv en anteckning, Esc eller {{shortcut}} för att slutföra",
-		"commit": "Placera (Esc, {{shortcut}})",
-		"cancel": "Avbryt"
-	},
-	"breakout": {
-		"title": "Grupprum",
-		"roomCount": "Antal rum",
-		"ruleAutomatic": "Tilldela automatiskt",
-		"ruleManual": "Tilldela manuellt",
-		"ruleSelfSelect": "Låt deltagarna välja rum",
-		"noParticipants": "Ingen annan är med i samtalet än. Andra deltagare måste ansluta innan du kan tilldela dem rum.",
-		"assign": "Tilldela",
-		"notStarted": "Grupprum - Inte startade",
-		"createHeader": "Skapa {{count}} grupprum",
-		"recreate": "Skapa om",
-		"addRoom": "Lägg till rum",
-		"openAllRooms": "Öppna alla rum",
-		"delete": "Ta bort",
-		"deleteConfirm": "Ta bort {{name}}?",
-		"moveTo": "Flytta till",
-		"exchange": "Byt",
-		"yes": "Ja",
-		"no": "Nej",
-		"allAssigned": "Alla deltagare har tilldelats.",
-		"create": "Skapa",
-		"room": "Rum {{number}}",
-		"openRooms": "{{count}} grupprum är öppna.",
-		"close": "Stäng grupprum",
-		"returnToMain": "Tillbaka till huvudrummet",
-		"opened": "Grupprum öppnade",
-		"closed": "Grupprum stängda",
-		"failed": "Det gick inte att uppdatera grupprummen",
-		"notEnoughRooms": "Inte tillräckligt många tomma röstkanaler för så många rum. Varje rum behöver en offentlig röstkanal där ingen är — skapa fler röstkanaler eller använd färre rum.",
-		"notEnoughIdleChannels": "Tillgängliga tomma offentliga röstkanaler: {{count}}. Varje rum behöver en — skapa fler röstkanaler eller använd färre rum.",
-		"noIdleChannels": "Det finns inga tomma offentliga röstkanaler att använda som rum. Skapa en offentlig röstkanal i den här klanen och försök igen.",
-		"inviteAssigned": "Värden har placerat dig i ett grupprum.",
-		"inviteChoose": "Värden har öppnat grupprum. Välj ett att gå med i.",
-		"inviteReturn": "Värden har stängt grupprummen. Tillbaka till huvudrummet?",
-		"join": "Gå med",
-		"later": "Inte nu"
-	},
-	"screenShareCaptureFailed": "Din webbläsare kunde inte fånga den valda skärmen. Försök dela ett fönster eller en flik i stället.",
-	"dmCall": {
-		"you": "Du",
-		"enlarge": "Förstora {{name}}",
-		"restoreLayout": "Tillbaka till vy sida vid sida"
-	},
-	"comment": {
-		"button": "Kommentera",
-		"placeholder": "Skriv en kommentar…",
-		"hide": "Dölj flytande kommentarer",
-		"show": "Visa flytande kommentarer"
-	},
-	"pip": {
-		"title": "Bild-i-bild",
-		"settings": "Inställningar",
-		"closeSettings": "Stäng inställningar",
-		"presenter": "{{name}} presenterar",
-		"pin": "Fäst {{name}}",
-		"showMembers": "Visa deltagare",
-		"hideMembers": "Dölj deltagare",
-		"captureWarning": "Detta fönster kan visas i din skärmdelning.",
-		"notice": {
-			"title": "Ditt samtal finns i ett annat fönster",
-			"description": "Med bild-i-bild kan du stanna kvar i samtalet medan du gör annat",
-			"bringBack": "Hämta tillbaka samtalet hit"
-		},
-		"autoOpen": {
-			"title": "Automatiskt pop-out-fönster för möte",
-			"description": "Välj när det flytande samtalsfönstret öppnas automatiskt.",
-			"never": "Aldrig",
-			"always": "Visa alltid automatiskt"
-		}
-	},
-	"callEffects": {
-		"title": "Händer och reaktioner",
-		"description": "Inställningarna gäller bara på den här enheten. Andra deltagare ser och hör fortfarande allt.",
-		"showRaisedHands": {
-			"title": "Visa uppräckta händer",
-			"description": "Visa deltagare som räcker upp handen."
-		},
-		"raiseHandSound": {
-			"title": "Ljud för handuppräckning",
-			"description": "Spela upp ett ljud när någon räcker upp handen."
-		},
-		"showEmojiReactions": {
-			"title": "Visa emoji-reaktioner",
-			"description": "Visa emoji-reaktioner över samtalet."
-		},
-		"reactionSound": {
-			"title": "Ljudeffekter för reaktioner",
-			"description": "Spela upp ljud som skickas från ljudpanelen."
-		}
-	},
-	"cappPrivateVoice": {
-		"title": "Privat Capp-röst",
-		"inRoom": "({{count}} i rummet)",
-		"camOn": "· Kamera på",
-		"screenOn": "· Skärm på",
-		"mute": "Tysta",
-		"unmute": "Slå på ljud",
-		"muteAriaLabel": "Växla privat mikrofon",
-		"leave": "Lämna",
-		"leaveAriaLabel": "Lämna privat röstsamtal",
-		"toggleMicFailed": "Kunde inte växla privat mikrofon",
-		"leaveFailed": "Kunde inte lämna privat röstsamtal",
-		"consent": {
-			"joinTitle": "Gå med i privat röstrum?",
-			"micTitle": "Aktivera mikrofon?",
-			"cameraTitle": "Aktivera kamera?",
-			"joinDescription": "{{appName}} begär åtkomst för att gå med i det privata rummet {{roomKey}} ({{access}}).",
-			"micDescription": "{{appName}} begär åtkomst för att slå på din mikrofon i det privata rummet {{roomKey}}.",
-			"micDescriptionNoRoom": "{{appName}} begär åtkomst för att slå på din mikrofon.",
-			"cameraDescription": "{{appName}} begär åtkomst för att slå på din kamera i det privata rummet {{roomKey}}.",
-			"cameraDescriptionNoRoom": "{{appName}} begär åtkomst för att slå på din kamera.",
-			"accessMicAndCamera": "Mikrofon och kamera",
-			"accessMic": "Mikrofon",
-			"accessCamera": "Kamera",
-			"accessListenOnly": "Endast lyssna",
-			"cancel": "Avbryt",
-			"allowJoin": "Tillåt & Gå med",
-			"allowMic": "Tillåt mikrofon",
-			"allowCamera": "Tillåt kamera"
-		}
-	}
+  "moreOptions": "Fler alternativ",
+  "soundboard": "Ljudtavla",
+  "reactions": "Reaktioner",
+  "fullScreen": "Helskärm",
+  "exitFullScreen": "Avsluta helskärm",
+  "joinChannelVoiceBS": {
+    "channelVoice": "Röstrum",
+    "joinVoice": "Gå med i röst"
+  },
+  "chat": "Chatt",
+  "membersWillBeNotified": "{{participantsCount}} medlemmar kommer att meddelas",
+  "noDisplay": "Ingen röstkanal visning",
+  "videoConnected": "Video ansluten",
+  "voiceConnected": "Röst ansluten",
+  "turnOffMicrophone": "Stäng av mikrofon",
+  "turnOnMicrophone": "Slå på mikrofon",
+  "turnOffCamera": "Stäng av kamera",
+  "turnOnCamera": "Slå på kamera",
+  "stopScreenShare": "Stäng skärmdelning",
+  "shareYourScreen": "Dela din skärm",
+  "disconnect": "Koppla ifrån",
+  "muteModal": {
+    "title": "Tysta medlem",
+    "content": "Är du säker på att du vill tysta \"{{userName}}\"?",
+    "mute": "Tysta"
+  },
+  "kickModal": {
+    "title": "Ta bort från röstkanal",
+    "content": "Är du säker på att du vill ta bort \"{{userName}}\" från röstkanal?",
+    "kick": "Ta bort"
+  },
+  "disconnectModal": {
+    "title": "Röstkoppling upphör",
+    "content": {
+      "removed": "Du har tagits bort från röstkanal",
+      "duplicate": "Du har kopplats ifrån genom att delta någon annanstans",
+      "default": "Du har kopplats ifrån röstkanal",
+      "deleted": "Röstkanal har tagits bort"
+    },
+    "confirm": "Bekräfta"
+  },
+  "mediaPermission": {
+    "allow": "Tillåt",
+    "notNow": "Inte nu",
+    "close": "Stäng",
+    "needed": {
+      "microphone": "Mikrofonåtkomst krävs",
+      "camera": "Kameraåtkomst krävs"
+    },
+    "requestTitle": {
+      "microphone": "Tillåt att Mezon använder din mikrofon",
+      "camera": "Tillåt att Mezon använder din kamera"
+    },
+    "requestBody": {
+      "microphone": "Andra kan inte höra dig förrän Mezon får använda din mikrofon.",
+      "camera": "Andra kan inte se dig förrän Mezon får använda din kamera."
+    },
+    "requestHint": "Välj Tillåt när webbläsaren frågar.",
+    "blockedTitle": {
+      "microphone": "Mezon är blockerad från att använda din mikrofon",
+      "camera": "Mezon är blockerad från att använda din kamera"
+    },
+    "systemBlockedTitle": {
+      "microphone": "Din webbläsare är blockerad från att använda mikrofonen",
+      "camera": "Din webbläsare är blockerad från att använda kameran"
+    },
+    "unavailable": {
+      "microphone": "Det gick inte att starta mikrofonen. Kontrollera att den är ansluten och inte används av en annan app.",
+      "camera": "Det gick inte att starta kameran. Kontrollera att den är ansluten och inte används av en annan app."
+    },
+    "steps": {
+      "chromium": {
+        "open": "Klicka på sidinformationsikonen <icon/> i webbläsarens adressfält",
+        "enable": {
+          "microphone": "Slå på mikrofon",
+          "camera": "Slå på kamera"
+        }
+      },
+      "firefox": {
+        "open": {
+          "microphone": "Klicka på den blockerade mikrofonikonen i webbläsarens adressfält",
+          "camera": "Klicka på den blockerade kameraikonen i webbläsarens adressfält"
+        },
+        "enable": {
+          "microphone": "Ta bort blockeringen av mikrofonen och slå på den igen",
+          "camera": "Ta bort blockeringen av kameran och slå på den igen"
+        }
+      },
+      "safari": {
+        "open": "Välj Safari → Inställningar för den här webbplatsen i menyraden",
+        "enable": {
+          "microphone": "Ställ in Mikrofon på Tillåt",
+          "camera": "Ställ in Kamera på Tillåt"
+        }
+      },
+      "mac": {
+        "open": {
+          "microphone": "Öppna Systeminställningar → Sekretess och säkerhet → Mikrofon",
+          "camera": "Öppna Systeminställningar → Sekretess och säkerhet → Kamera"
+        },
+        "enable": {
+          "microphone": "Slå på din webbläsare och öppna den igen om du blir tillfrågad",
+          "camera": "Slå på din webbläsare och öppna den igen om du blir tillfrågad"
+        }
+      },
+      "windows": {
+        "open": {
+          "microphone": "Öppna Inställningar → Sekretess och säkerhet → Mikrofon",
+          "camera": "Öppna Inställningar → Sekretess och säkerhet → Kamera"
+        },
+        "enable": {
+          "microphone": "Slå på ”Mikrofonåtkomst” och ”Låt skrivbordsappar få åtkomst till din mikrofon”",
+          "camera": "Slå på ”Kameraåtkomst” och ”Låt skrivbordsappar få åtkomst till din kamera”"
+        }
+      },
+      "other": {
+        "open": {
+          "microphone": "Öppna enhetens sekretessinställningar",
+          "camera": "Öppna enhetens sekretessinställningar"
+        },
+        "enable": {
+          "microphone": "Tillåt att webbläsaren använder mikrofonen",
+          "camera": "Tillåt att webbläsaren använder kameran"
+        }
+      }
+    }
+  },
+  "device": {
+    "inputDevice": "Mikrofon",
+    "outputDevice": "Ljud",
+    "camera": "Kamera",
+    "systemDefault": "Systemstandard",
+    "audioSettings": "Ljudinställningar",
+    "noDevices": "Inga enheter hittades",
+    "noInputDevices": "Inga inmatningsenheter hittades",
+    "noOutputDevices": "Inga utmatningsenheter hittades"
+  },
+  "toast": {
+    "connectionConnected": "Ansluten framgångsrikt",
+    "connectionDisconnected": "Anslutning bruten",
+    "microphonePermissionRequired": "Mikrofon behörighet krävs",
+    "recipientDidNotAnswer": "Mottagaren svarade inte på samtal.",
+    "aloneTimeoutDisconnected": "Du kopplades från röstkanalen eftersom du var ensam i den för länge.",
+    "duplicateSessionDisconnected": "Du gick med i röstkanalen på en annan enhet, så den här sessionen kopplades från.",
+    "disconnectedRejoin": "Du kopplades från röstkanalen.",
+    "weakNetworkDisconnected": "Du kopplades från röstkanalen eftersom ditt nätverk är svagt.",
+    "cameraLimitReached": "Den här röstkanalen har nått gränsen för kameror. Försök igen när någon stänger av sin kamera.",
+    "screenShareLimitReached": "Den här röstkanalen har nått gränsen för skärmdelning. Försök igen när någon slutar dela.",
+    "cameraUpdateFailed": "Det gick inte att slå på eller av kameran. Försök igen.",
+    "screenShareUpdateFailed": "Det gick inte att starta eller stoppa skärmdelningen. Försök igen."
+  },
+  "usernameScreen": "{{username}}s skärm",
+  "recording": {
+    "start": "Spela in samtal",
+    "stop": "Stoppa inspelning",
+    "pause": "Pausa inspelning",
+    "resume": "Återuppta inspelning",
+    "paused": "Inspelningen är pausad",
+    "badge": "REC",
+    "by": "{{name}} spelar in samtalet",
+    "byMany": "{{name}} och {{count}} till spelar in samtalet",
+    "memoryLimitWarning": "Den här webbläsaren kan inte skriva direkt till disk, så inspelningen hålls i minnet och stoppas automatiskt efter {{minutes}} minuter.",
+    "frozenWarning": "Videon frös medan fliken var dold. Håll den här fliken synlig under inspelningen.",
+    "savedToDisk": "Inspelningen sparades i {{fileName}} ({{size}})",
+    "downloaded": "Inspelningen laddades ner: {{fileName}} ({{size}})",
+    "failed": "Inspelningen misslyckades: {{reason}}"
+  },
+  "agentHint": {
+    "title": "Slå på KOMU Agent",
+    "body": "Klicka på KOMU Agent-ikonen för att lägga till AI-agenten i det här samtalet."
+  },
+  "noiseSuppressionStatus": {
+    "applyingCompact": "Tillämpar brusfilter…",
+    "applied": "Brusfilter tillämpat",
+    "preparing": "Tillämpar brusreducering…",
+    "audioBlocked": "Ditt ljud skickas inte medan filtret tillämpas.",
+    "keepMuted": "Ljudet är pausat. Klicka för att hålla mikrofonen avstängd."
+  },
+  "weakNetwork": "Svagt nätverk",
+  "connecting": "Ansluter…",
+  "reconnecting": "Återansluter…",
+  "raiseHand": "Räck upp handen",
+  "lowerHand": "Sänk handen",
+  "addAgent": "Lägg till AI-agent",
+  "removeAgent": "Ta bort AI-agent",
+  "networkWarning": {
+    "title": "Din internetanslutning är instabil",
+    "body": "Kontrollera din nätverksanslutning."
+  },
+  "reconnectModal": {
+    "title": "Kan inte ansluta till röst",
+    "description": "Röstanslutningen kunde inte återställas. Kontrollera anslutningen och försök gå med igen.",
+    "weakNetworkTitle": "Svag nätverksanslutning",
+    "weakNetworkDescription": "Ditt nätverk är instabilt, så röstanslutningen förlorades. Kontrollera anslutningen och gå med igen.",
+    "rejoin": "Gå med igen",
+    "joining": "Går med…",
+    "exit": "Avsluta"
+  },
+  "pushToTalk": {
+    "holdSpace": "Håll ned Mellanslag för att prata",
+    "holdingSpace": "Du pratar — släpp Mellanslag för att stänga av",
+    "hintBody": "Du gick med för att lyssna. Håll ned Mellanslag för att öppna mikrofonen medan du pratar, släpp för att stänga av igen.",
+    "title": "Tryck för att prata"
+  },
+  "screenDraw": {
+    "annotateScreen": "Rita på din delade skärm",
+    "stopAnnotating": "Sluta rita på din skärm",
+    "selectAndMove": "Markera och flytta",
+    "pen": "Penna",
+    "text": "Text",
+    "eraser": "Suddgummi",
+    "undo": "Ångra",
+    "redo": "Gör om",
+    "clear": "Rensa alla teckningar",
+    "textPlaceholder": "Skriv en anteckning, Esc eller {{shortcut}} för att slutföra",
+    "commit": "Placera (Esc, {{shortcut}})",
+    "cancel": "Avbryt"
+  },
+  "breakout": {
+    "title": "Grupprum",
+    "roomCount": "Antal rum",
+    "ruleAutomatic": "Tilldela automatiskt",
+    "ruleManual": "Tilldela manuellt",
+    "ruleSelfSelect": "Låt deltagarna välja rum",
+    "noParticipants": "Ingen annan är med i samtalet än. Andra deltagare måste ansluta innan du kan tilldela dem rum.",
+    "assign": "Tilldela",
+    "notStarted": "Grupprum - Inte startade",
+    "createHeader": "Skapa {{count}} grupprum",
+    "recreate": "Skapa om",
+    "addRoom": "Lägg till rum",
+    "openAllRooms": "Öppna alla rum",
+    "delete": "Ta bort",
+    "deleteConfirm": "Ta bort {{name}}?",
+    "moveTo": "Flytta till",
+    "exchange": "Byt",
+    "yes": "Ja",
+    "no": "Nej",
+    "allAssigned": "Alla deltagare har tilldelats.",
+    "create": "Skapa",
+    "room": "Rum {{number}}",
+    "openRooms": "{{count}} grupprum är öppna.",
+    "close": "Stäng grupprum",
+    "returnToMain": "Tillbaka till huvudrummet",
+    "opened": "Grupprum öppnade",
+    "closed": "Grupprum stängda",
+    "failed": "Det gick inte att uppdatera grupprummen",
+    "notEnoughRooms": "Inte tillräckligt många tomma röstkanaler för så många rum. Varje rum behöver en offentlig röstkanal där ingen är — skapa fler röstkanaler eller använd färre rum.",
+    "notEnoughIdleChannels": "Tillgängliga tomma offentliga röstkanaler: {{count}}. Varje rum behöver en — skapa fler röstkanaler eller använd färre rum.",
+    "noIdleChannels": "Det finns inga tomma offentliga röstkanaler att använda som rum. Skapa en offentlig röstkanal i den här klanen och försök igen.",
+    "inviteAssigned": "Värden har placerat dig i ett grupprum.",
+    "inviteChoose": "Värden har öppnat grupprum. Välj ett att gå med i.",
+    "inviteReturn": "Värden har stängt grupprummen. Tillbaka till huvudrummet?",
+    "join": "Gå med",
+    "later": "Inte nu"
+  },
+  "screenShareCaptureFailed": "Din webbläsare kunde inte fånga den valda skärmen. Försök dela ett fönster eller en flik i stället.",
+  "dmCall": {
+    "you": "Du",
+    "enlarge": "Förstora {{name}}",
+    "restoreLayout": "Tillbaka till vy sida vid sida"
+  },
+  "comment": {
+    "button": "Kommentera",
+    "placeholder": "Skriv en kommentar…",
+    "hide": "Dölj flytande kommentarer",
+    "show": "Visa flytande kommentarer"
+  },
+  "pip": {
+    "title": "Bild-i-bild",
+    "settings": "Inställningar",
+    "closeSettings": "Stäng inställningar",
+    "presenter": "{{name}} presenterar",
+    "pin": "Fäst {{name}}",
+    "showMembers": "Visa deltagare",
+    "hideMembers": "Dölj deltagare",
+    "captureWarning": "Detta fönster kan visas i din skärmdelning.",
+    "notice": {
+      "title": "Ditt samtal finns i ett annat fönster",
+      "description": "Med bild-i-bild kan du stanna kvar i samtalet medan du gör annat",
+      "bringBack": "Hämta tillbaka samtalet hit"
+    },
+    "autoOpen": {
+      "title": "Automatiskt pop-out-fönster för möte",
+      "description": "Välj när det flytande samtalsfönstret öppnas automatiskt.",
+      "never": "Aldrig",
+      "always": "Visa alltid automatiskt"
+    }
+  },
+  "callEffects": {
+    "title": "Händer och reaktioner",
+    "description": "Inställningarna gäller bara på den här enheten. Andra deltagare ser och hör fortfarande allt.",
+    "showRaisedHands": {
+      "title": "Visa uppräckta händer",
+      "description": "Visa deltagare som räcker upp handen."
+    },
+    "raiseHandSound": {
+      "title": "Ljud för handuppräckning",
+      "description": "Spela upp ett ljud när någon räcker upp handen."
+    },
+    "showEmojiReactions": {
+      "title": "Visa emoji-reaktioner",
+      "description": "Visa emoji-reaktioner över samtalet."
+    },
+    "reactionSound": {
+      "title": "Ljudeffekter för reaktioner",
+      "description": "Spela upp ljud som skickas från ljudpanelen."
+    }
+  },
+  "cappPrivateVoice": {
+    "title": "Privat Capp-röst",
+    "inRoom": "({{count}} i rummet)",
+    "camOn": "· Kamera på",
+    "screenOn": "· Skärm på",
+    "mute": "Tysta",
+    "unmute": "Slå på ljud",
+    "muteAriaLabel": "Växla privat mikrofon",
+    "leave": "Lämna",
+    "leaveAriaLabel": "Lämna privat röstsamtal",
+    "toggleMicFailed": "Kunde inte växla privat mikrofon",
+    "leaveFailed": "Kunde inte lämna privat röstsamtal",
+    "consent": {
+      "joinTitle": "Gå med i privat röstrum?",
+      "micTitle": "Aktivera mikrofon?",
+      "cameraTitle": "Aktivera kamera?",
+      "screenTitle": "Tillåt skärmdelning?",
+      "joinDescription": "{{appName}} begär åtkomst för att gå med i det privata rummet {{roomKey}} ({{access}}).",
+      "micDescription": "{{appName}} begär åtkomst för att slå på din mikrofon i det privata rummet {{roomKey}}.",
+      "micDescriptionNoRoom": "{{appName}} begär åtkomst för att slå på din mikrofon.",
+      "cameraDescription": "{{appName}} begär åtkomst för att slå på din kamera i det privata rummet {{roomKey}}.",
+      "cameraDescriptionNoRoom": "{{appName}} begär åtkomst för att slå på din kamera.",
+      "screenDescription": "{{appName}} begär åtkomst för att dela din skärm i det privata rummet {{roomKey}}.",
+      "screenDescriptionNoRoom": "{{appName}} begär åtkomst för att dela din skärm.",
+      "accessMicAndCamera": "Mikrofon och kamera",
+      "accessMic": "Mikrofon",
+      "accessCamera": "Kamera",
+      "accessListenOnly": "Endast lyssna",
+      "cancel": "Avbryt",
+      "allowJoin": "Tillåt & Gå med",
+      "allowMic": "Tillåt mikrofon",
+      "allowCamera": "Tillåt kamera",
+      "allowScreen": "Tillåt skärmdelning"
+    }
+  }
 }

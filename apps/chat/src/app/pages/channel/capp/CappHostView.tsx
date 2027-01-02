@@ -704,7 +704,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				if (disposed || !voiceController) return;
 				const nextSnap = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
 				if (nextSnap.state === 'disconnected') {
-					grantedVoiceDevicesRef.current = { mic: false, camera: false };
+					if (pendingVoiceConsentRef.current) {
+						pendingVoiceConsentRef.current.resolve(false);
+					}
+					grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };
 				}
 				setPrivateVoiceState(cloneVoiceSessionSnapshot(nextSnap));
 				if (!areVoiceSessionSnapshotsEqual(voiceSessionSnapshot, nextSnap)) {
@@ -815,7 +818,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				if (pendingVoiceConsentRef.current) {
 					pendingVoiceConsentRef.current.resolve(false);
 				}
-				grantedVoiceDevicesRef.current = { mic: false, camera: false };
+				grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };
 				voiceControllerRef.current = null;
 				setPrivateVoiceState(cloneVoiceSessionSnapshot(EMPTY_VOICE_SESSION_SNAPSHOT));
 				voiceController?.dispose();
@@ -1058,7 +1061,13 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 										isCappCapError: true
 									});
 								}
-								await onOpenDeepLinkRef.current?.(target);
+								if (!onOpenDeepLinkRef.current) {
+									throw Object.assign(new Error('Host deep-link handler unavailable'), {
+										code: CapStatus.HOST_ERROR,
+										isCappCapError: true
+									});
+								}
+								await onOpenDeepLinkRef.current(target);
 								result = { ok: true, target };
 							} else if (call.methodId === 2 || call.methodId === 3) {
 								if (!bundle.manifest.capabilities.chat_card_post) {
@@ -1524,7 +1533,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			if (pendingVoiceConsentRef.current) {
 				pendingVoiceConsentRef.current.resolve(false);
 			}
-			grantedVoiceDevicesRef.current = { mic: false, camera: false };
+			grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };
 			try {
 				await voiceControllerRef.current.leave();
 			} catch (err) {
@@ -1607,7 +1616,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 									: pendingVoiceConsent.kind === 'camera'
 										? t('cappPrivateVoice.consent.cameraTitle')
 										: pendingVoiceConsent.kind === 'screen'
-											? `Allow screen sharing?`
+											? t('cappPrivateVoice.consent.screenTitle')
 											: t('cappPrivateVoice.consent.joinTitle')}
 							</h3>
 							<p className="mt-2 text-xs text-theme-primary break-words">
@@ -1630,7 +1639,14 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 													appName: pendingVoiceConsent.appName
 												})
 										: pendingVoiceConsent.kind === 'screen'
-											? `Allow ${pendingVoiceConsent.appName} to share your screen in room "${pendingVoiceConsent.roomKey}"?`
+											? pendingVoiceConsent.roomKey
+												? t('cappPrivateVoice.consent.screenDescription', {
+														appName: pendingVoiceConsent.appName,
+														roomKey: pendingVoiceConsent.roomKey
+													})
+												: t('cappPrivateVoice.consent.screenDescriptionNoRoom', {
+														appName: pendingVoiceConsent.appName
+													})
 											: t('cappPrivateVoice.consent.joinDescription', {
 													appName: pendingVoiceConsent.appName,
 													roomKey: pendingVoiceConsent.roomKey,
@@ -1664,7 +1680,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 										: pendingVoiceConsent.kind === 'camera'
 											? t('cappPrivateVoice.consent.allowCamera')
 											: pendingVoiceConsent.kind === 'screen'
-												? 'Allow screen share'
+												? t('cappPrivateVoice.consent.allowScreen')
 												: t('cappPrivateVoice.consent.allowJoin')}
 								</button>
 							</div>
