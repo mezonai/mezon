@@ -1,6 +1,7 @@
 import type { ApiMessageAttachment, ApiSession, Client } from 'mezon-js';
 import type { PreSendMediaAttachment } from '../types';
 import {
+	EAGER_UPLOAD_CONCURRENCY,
 	cancelChannelEagerPreUploads,
 	cancelEagerPreUpload,
 	clearEagerPreUploadsForTest,
@@ -54,6 +55,7 @@ describe('eagerUpload', () => {
 			channelId: '1001',
 			attachments: [makeAttachment('d1') as unknown as ApiMessageAttachment]
 		});
+		await Promise.resolve();
 
 		const entry = consumeEagerPreUpload('d1', '1001');
 		expect(entry).toBeDefined();
@@ -82,6 +84,7 @@ describe('eagerUpload', () => {
 			channelId: '1001',
 			attachments: [makeAttachment('d-dedup') as unknown as ApiMessageAttachment]
 		});
+		await Promise.resolve();
 
 		const entry = consumeEagerPreUpload('d-dedup', '1001');
 		await expect(entry?.uploadPromise).resolves.toBe(true);
@@ -120,5 +123,80 @@ describe('eagerUpload', () => {
 
 		expect(consumeEagerPreUpload('d3', 'wrong-channel')).toBeUndefined();
 		expect(consumeEagerPreUpload('d4', '1002', false)).toBeUndefined();
+	});
+
+	it('queues eager uploads through EAGER_UPLOAD_CONCURRENCY, drops unstarted entries on consume, and replays/forwards progress', async () => {
+		let active = 0;
+		let maxActive = 0;
+		const finishPuts: Array<() => void> = [];
+		const progressCallbacks = new Map<string, (key: string, fraction: number) => void>();
+
+		jest.spyOn(presignUpload, 'generatePathAttachments').mockImplementation(async (_c, _s, atts) => {
+			const id = (atts[0] as PreSendMediaAttachment)._draftUploadId!;
+			active += 1;
+			maxActive = Math.max(maxActive, active);
+			return [
+				{
+					filename: `${id}.mp4`,
+					filetype: 'video',
+					size: 100,
+					url: `https://cdn.example/${id}.mp4`,
+					uploadName: `ch/${id}.mp4`,
+					uploadPath: `https://minio.example/ch/${id}.mp4`
+				}
+			];
+		});
+		jest.spyOn(presignUpload, 'putAttachmentFile').mockImplementation(
+			async (att, _file, _url, onProgress) =>
+				new Promise<boolean>((resolve) => {
+					const key = att.uploadName!.split('/').pop()!.split('.')[0];
+					if (onProgress) progressCallbacks.set(key, onProgress);
+					finishPuts.push(() => {
+						active -= 1;
+						resolve(true);
+					});
+				})
+		);
+
+		startEagerPreUploads({
+			client,
+			session,
+			channelId: '1001',
+			attachments: ['q1', 'q2', 'q3', 'q4', 'q5'].map(makeAttachment) as unknown as ApiMessageAttachment[]
+		});
+
+		await new Promise(setImmediate);
+		expect(maxActive).toBe(EAGER_UPLOAD_CONCURRENCY);
+		expect(active).toBe(EAGER_UPLOAD_CONCURRENCY);
+
+		// Progress emitted before subscribing is replayed, and live updates are forwarded.
+		const received: Array<[string, number]> = [];
+		const q1 = consumeEagerPreUpload('q1', '1001');
+		expect(q1).toBeDefined();
+		progressCallbacks.get('q1')?.('q1', 0.25);
+		const unsub = q1!.subscribeProgress((k, f) => received.push([k, f]));
+		expect(received).toEqual([['q1', 0.25]]);
+		progressCallbacks.get('q1')?.('q1', 0.75);
+		expect(received).toEqual([
+			['q1', 0.25],
+			['q1', 0.75]
+		]);
+		unsub();
+		progressCallbacks.get('q1')?.('q1', 0.9);
+		expect(received).toHaveLength(2);
+
+		// Unstarted queued item is cancelled and returned as undefined so send does not block behind earlier files.
+		expect(consumeEagerPreUpload('q5', '1001')).toBeUndefined();
+		cancelEagerPreUpload('q4');
+
+		// Completing active items drains only q3 (not cancelled q4/q5).
+		while (finishPuts.length > 0) {
+			finishPuts.shift()?.();
+			await new Promise(setImmediate);
+		}
+		expect(maxActive).toBe(EAGER_UPLOAD_CONCURRENCY);
+		expect(progressCallbacks.has('q3')).toBe(true);
+		expect(progressCallbacks.has('q4')).toBe(false);
+		expect(progressCallbacks.has('q5')).toBe(false);
 	});
 });

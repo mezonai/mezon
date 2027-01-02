@@ -258,9 +258,46 @@ function downscaledPreviewBlob(img: HTMLImageElement, type: string): Promise<Blo
 	});
 }
 
-const IMAGE_COMPRESS_MAX_EDGE = 2560;
+export const IMAGE_COMPRESS_MAX_WIDTH = 2560;
 const IMAGE_COMPRESS_QUALITY = 0.85;
 const IMAGE_COMPRESS_MIN_BYTES = 256 * 1024;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+export async function isAnimatedPng(file: Blob): Promise<boolean> {
+	if (!file || file.size < 33) return false;
+	try {
+		const initialSize = Math.min(file.size, 65536);
+		const initialSlice = file.slice(0, initialSize);
+		const initialBuf =
+			typeof initialSlice.arrayBuffer === 'function' ? await initialSlice.arrayBuffer() : await new Response(initialSlice).arrayBuffer();
+		const initialBytes = new Uint8Array(initialBuf);
+		if (initialBytes.length < 8) return false;
+		for (let i = 0; i < PNG_SIGNATURE.length; i++) {
+			if (initialBytes[i] !== PNG_SIGNATURE[i]) return false;
+		}
+		let offset = 8;
+		for (let chunk = 0; chunk < 64 && offset + 8 <= file.size; chunk++) {
+			let header: DataView;
+			if (offset + 8 <= initialBytes.byteLength) {
+				header = new DataView(initialBuf, offset, 8);
+			} else {
+				const slice = file.slice(offset, offset + 8);
+				const sliceBuf = typeof slice.arrayBuffer === 'function' ? await slice.arrayBuffer() : await new Response(slice).arrayBuffer();
+				if (sliceBuf.byteLength < 8) return false;
+				header = new DataView(sliceBuf);
+			}
+			const length = header.getUint32(0, false);
+			const type = String.fromCharCode(header.getUint8(4), header.getUint8(5), header.getUint8(6), header.getUint8(7));
+			if (offset + 12 + length > file.size) return false;
+			if (type === 'acTL') return true;
+			if (type === 'IDAT' || type === 'IEND') return false;
+			offset += 12 + length;
+		}
+		return false;
+	} catch {
+		return false;
+	}
+}
 
 function replaceFileExtension(filename: string, mimeType: string): string {
 	const ext = mimeType === 'image/webp' ? '.webp' : mimeType === 'image/jpeg' ? '.jpg' : '.png';
@@ -282,13 +319,15 @@ export async function compressImageForUpload(img: HTMLImageElement, file: File):
 	if (ANIMATED_IMAGE_TYPES.has(file.type) || file.type === 'image/svg+xml' || !file.type.startsWith('image/')) {
 		return undefined;
 	}
-	const longest = Math.max(img.width, img.height);
-	if (!longest) return undefined;
-	if (file.size < IMAGE_COMPRESS_MIN_BYTES && longest <= IMAGE_COMPRESS_MAX_EDGE) {
+	if (await isAnimatedPng(file)) {
+		return undefined;
+	}
+	if (!img.width || !img.height) return undefined;
+	if (file.size < IMAGE_COMPRESS_MIN_BYTES && img.width <= IMAGE_COMPRESS_MAX_WIDTH) {
 		return undefined;
 	}
 	try {
-		const scale = Math.min(1, IMAGE_COMPRESS_MAX_EDGE / longest);
+		const scale = Math.min(1, IMAGE_COMPRESS_MAX_WIDTH / img.width);
 		const width = Math.max(1, Math.round(img.width * scale));
 		const height = Math.max(1, Math.round(img.height * scale));
 		const canvas = document.createElement('canvas');
@@ -327,7 +366,7 @@ function processImageFile<T>(file: File): Promise<T> {
 			}
 			const img = new Image();
 			img.onload = async () => {
-				const isAnimated = ANIMATED_IMAGE_TYPES.has(file.type);
+				const isAnimated = ANIMATED_IMAGE_TYPES.has(file.type) || (await isAnimatedPng(file));
 				const [previewBlob, compressed] = await Promise.all([
 					isAnimated ? Promise.resolve(undefined) : downscaledPreviewBlob(img, file.type),
 					isAnimated ? Promise.resolve(undefined) : compressImageForUpload(img, file)

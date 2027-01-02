@@ -1,4 +1,7 @@
+import { Foreman } from './foreman';
+
 export const CONTENT_HASH_MAX_BYTES = 64 * 1024 * 1024;
+const hashForeman = new Foreman(1);
 
 export async function computeFileSha256Hex(file: Blob): Promise<string | undefined> {
 	if (!file || file.size <= 0 || file.size > CONTENT_HASH_MAX_BYTES) {
@@ -8,6 +11,7 @@ export async function computeFileSha256Hex(file: Blob): Promise<string | undefin
 	if (!subtle || typeof subtle.digest !== 'function') {
 		return undefined;
 	}
+	await hashForeman.requestWorker();
 	try {
 		const buffer = await file.arrayBuffer();
 		const digest = await subtle.digest('SHA-256', buffer);
@@ -19,5 +23,7 @@ export async function computeFileSha256Hex(file: Blob): Promise<string | undefin
 		return hex;
 	} catch {
 		return undefined;
+	} finally {
+		hashForeman.releaseWorker();
 	}
 }

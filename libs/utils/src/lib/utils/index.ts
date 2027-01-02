@@ -769,8 +769,10 @@ export async function getWebUploadedAttachments(payload: {
 	onProgress?: (key: string, fraction: number) => void;
 	finishMultipart?: FinishMultipartFn;
 	signal?: AbortSignal;
+	skipKeys?: ReadonlySet<string>;
+	onAttachmentUploaded?: (key: string) => void;
 }) {
-	const { attachments, onProgress, finishMultipart, signal } = payload;
+	const { attachments, onProgress, finishMultipart, signal, skipKeys, onAttachmentUploaded } = payload;
 	if (!attachments || attachments?.length === 0) {
 		return [];
 	}
@@ -784,8 +786,10 @@ export async function getWebUploadedAttachments(payload: {
 		return [];
 	}
 	const uploadPromises = nonDirectAttachments.map(async (attachment) => {
-		if (attachment.deduped) {
-			return getPresignUploadKey(attachment.uploadName);
+		const id = getPresignUploadKey(attachment.uploadName);
+		if (attachment.deduped || (id && skipKeys?.has(id))) {
+			if (id) onAttachmentUploaded?.(id);
+			return id;
 		}
 		await fileUploadForeman.requestWorker();
 		let working = true;
@@ -852,7 +856,7 @@ export async function getWebUploadedAttachments(payload: {
 			// exists. It used to be uploaded here instead, after the message had
 			// already published the url, with the result discarded.
 			release();
-			const id = getPresignUploadKey(attachment.uploadName);
+			if (id) onAttachmentUploaded?.(id);
 			return id;
 		} catch (error) {
 			release();
@@ -861,13 +865,23 @@ export async function getWebUploadedAttachments(payload: {
 		}
 	});
 
-	try {
-		const uploadedAttachments = await Promise.all(uploadPromises);
-		return uploadedAttachments;
-	} catch (error) {
-		console.error('Failed to upload attachments:', error);
-		throw error;
+	const settled = await Promise.allSettled(uploadPromises);
+	const uploadedAttachments: string[] = [];
+	let firstError: unknown;
+	let hasError = false;
+	for (const outcome of settled) {
+		if (outcome.status === 'fulfilled') {
+			if (outcome.value) uploadedAttachments.push(outcome.value);
+		} else if (!hasError) {
+			hasError = true;
+			firstError = outcome.reason;
+		}
 	}
+	if (hasError) {
+		console.error('Failed to upload attachments:', firstError);
+		throw firstError;
+	}
+	return uploadedAttachments;
 }
 
 export const blankReferenceObj: ApiMessageRef = {

@@ -1,6 +1,13 @@
-import { isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import { isFileIngestStored, uploadFileToPath, uploadMultipart, uploadToFileIngest } from '@mezon/transport';
 import type { ApiSession, Client } from 'mezon-js';
-import { generatePathAttachments, getPresignIngestKeys, getStoredIngestKeys, putAttachmentFile } from './presignUpload';
+import {
+	clearFinishedPresignKeysForTest,
+	generatePathAttachments,
+	getPresignIngestKeys,
+	getStoredIngestKeys,
+	isPresignKeyUploaded,
+	putAttachmentFile
+} from './presignUpload';
 
 jest.mock(
 	'@mezon/transport',
@@ -8,6 +15,7 @@ jest.mock(
 		...jest.requireActual('../../../../transport/src/lib/ingest'),
 		getCdnFileUrl: jest.requireActual('../../../../transport/src/lib/minio').getCdnFileUrl,
 		uploadFileToPath: jest.fn(async () => new Response(null, { status: 200 })),
+		uploadMultipart: jest.fn(async () => [{ part_number: 1, e_tag: 'etag' }]),
 		uploadToFileIngest: jest.fn(async () => undefined),
 		isFileIngestStored: jest.fn(async () => false)
 	}),
@@ -193,6 +201,10 @@ describe('getStoredIngestKeys', () => {
 describe('putAttachmentFile', () => {
 	const file = new Blob([new Uint8Array(4)]);
 
+	beforeEach(() => {
+		clearFinishedPresignKeysForTest();
+	});
+
 	it('sends a video prepared for the ingest through it, reporting its progress under its key and when it is sent', async () => {
 		const attachment = prepared('clip.mp4', 'video', 4, true);
 		const onProgress = jest.fn();
@@ -233,6 +245,37 @@ describe('putAttachmentFile', () => {
 		const video = prepared('clip.mp4', 'video', 4, true);
 		jest.mocked(uploadToFileIngest).mockRejectedValueOnce(new Error('The file ingest answered 409'));
 		await expect(putAttachmentFile(video, file, video.uploadPath)).rejects.toThrow('409');
+	});
+
+	it('remembers completed multipart keys and skips re-uploading parts on retry', async () => {
+		clearFinishedPresignKeysForTest();
+		jest.mocked(uploadMultipart).mockClear();
+		const finishMultipart = jest.fn(async () => undefined);
+		const multipartAttachment = {
+			...prepared('archive.zip', 'application/zip', 10 * MiB),
+			uploadPath: undefined,
+			multipart: {
+				uploadId: 'up-1',
+				urls: ['https://storage.example/part/1'],
+				partSize: 10 * MiB,
+				filename: '0000000000031031/1846031000000002001_archive.zip',
+				mimeType: 'application/zip'
+			}
+		};
+
+		await expect(putAttachmentFile(multipartAttachment, file, '', undefined, undefined, finishMultipart)).resolves.toBe(true);
+		expect(uploadMultipart).toHaveBeenCalledTimes(1);
+		expect(finishMultipart).toHaveBeenCalledTimes(1);
+		expect(isPresignKeyUploaded('1846031000000002001_archive')).toBe(true);
+
+		const onProgress = jest.fn();
+		const onSent = jest.fn();
+		await expect(putAttachmentFile(multipartAttachment, file, '', onProgress, onSent, finishMultipart)).resolves.toBe(true);
+		expect(uploadMultipart).toHaveBeenCalledTimes(1);
+		expect(finishMultipart).toHaveBeenCalledTimes(1);
+		expect(onProgress).toHaveBeenCalledWith('1846031000000002001_archive', 1);
+		expect(onSent).toHaveBeenCalledTimes(1);
+		clearFinishedPresignKeysForTest();
 	});
 });
 

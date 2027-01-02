@@ -60,6 +60,27 @@ export async function getStoredIngestKeys(attachments: PreparedAttachment[] = []
 	return keys.flat();
 }
 
+const FINISHED_PRESIGN_KEYS_CAP = 4096;
+const finishedPresignKeys = new Set<string>();
+
+export function markPresignKeyUploaded(key?: string): void {
+	if (!key) return;
+	if (finishedPresignKeys.has(key)) return;
+	if (finishedPresignKeys.size >= FINISHED_PRESIGN_KEYS_CAP) {
+		const oldest = finishedPresignKeys.values().next().value;
+		if (oldest !== undefined) finishedPresignKeys.delete(oldest);
+	}
+	finishedPresignKeys.add(key);
+}
+
+export function isPresignKeyUploaded(key?: string): boolean {
+	return Boolean(key && finishedPresignKeys.has(key));
+}
+
+export function clearFinishedPresignKeysForTest(): void {
+	finishedPresignKeys.clear();
+}
+
 export async function putAttachmentFile(
 	attachment: PreparedAttachment,
 	file: Blob,
@@ -70,8 +91,16 @@ export async function putAttachmentFile(
 	signal?: AbortSignal
 ): Promise<boolean> {
 	const key = getPresignUploadKey(attachment.uploadName);
+	if (key && finishedPresignKeys.has(key)) {
+		onProgress?.(key, 1);
+		onSent?.();
+		return true;
+	}
 	if (attachment.deduped) {
-		if (key) onProgress?.(key, 1);
+		if (key) {
+			markPresignKeyUploaded(key);
+			onProgress?.(key, 1);
+		}
 		onSent?.();
 		return true;
 	}
@@ -88,6 +117,7 @@ export async function putAttachmentFile(
 			signal
 		});
 		await finishMultipart(attachment.multipart.uploadId, parts, attachment.multipart.filename);
+		markPresignKeyUploaded(key);
 		onSent?.();
 		return true;
 	}
@@ -95,10 +125,14 @@ export async function putAttachmentFile(
 	if (!ingestUrl) {
 		const progressCb = onProgress ? (fraction: number) => key && onProgress(key, fraction) : undefined;
 		const ok = Boolean(await uploadFileToPath(presignedUrl, file, file.size, progressCb, signal));
-		if (ok) onSent?.();
+		if (ok) {
+			markPresignKeyUploaded(key);
+			onSent?.();
+		}
 		return ok;
 	}
 	await uploadToFileIngest(file, presignedUrl, ingestUrl, (fraction) => key && onProgress?.(key, fraction), onSent, signal);
+	markPresignKeyUploaded(key);
 	return true;
 }
 
@@ -335,6 +369,7 @@ export type PendingUpload = {
 	createTimeSeconds: number;
 	aliveAt: number;
 	presignFinish?: string[];
+	uploadedKeys?: string[];
 	files?: (Blob | undefined)[];
 };
 
@@ -372,7 +407,18 @@ export function updatePendingUpload(messageId: string, changes: Partial<PendingU
 	return pendingUploadRequest(changes.presignFinish ? ['meta', 'files'] : ['meta'], 'readwrite', (meta, files) => {
 		files?.delete(messageId);
 		const request = meta.get(messageId);
-		request.onsuccess = () => request.result && meta.put({ ...request.result, ...changes, aliveAt: Date.now() });
+		request.onsuccess = () => {
+			if (!request.result) return;
+			const mergedUploadedKeys = changes.uploadedKeys
+				? Array.from(new Set([...(request.result.uploadedKeys ?? []), ...changes.uploadedKeys]))
+				: request.result.uploadedKeys;
+			meta.put({
+				...request.result,
+				...changes,
+				...(mergedUploadedKeys !== undefined ? { uploadedKeys: mergedUploadedKeys } : {}),
+				aliveAt: Date.now()
+			});
+		};
 		return request;
 	});
 }

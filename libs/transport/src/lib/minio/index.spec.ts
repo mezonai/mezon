@@ -295,11 +295,21 @@ class FakeXMLHttpRequest {
 	url = '';
 	body: unknown;
 	status = 0;
+	readyState = 0;
 	upload: { onprogress: ((event: ProgressEvent) => void) | null } = { onprogress: null };
+	onreadystatechange: (() => void) | null = null;
 	onload: (() => void) | null = null;
 	onerror: (() => void) | null = null;
 	onabort: (() => void) | null = null;
 	ontimeout: (() => void) | null = null;
+
+	setRequestHeader(_name: string, _value: string) {
+		return undefined;
+	}
+
+	getResponseHeader(name: string) {
+		return name.toLowerCase() === 'etag' ? '"etag"' : null;
+	}
 
 	open(method: string, url: string) {
 		this.method = method;
@@ -448,5 +458,64 @@ describe('uploadFileToPath', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(result).toBeInstanceOf(Response);
 		expect((result as Response).status).toBe(200);
+	});
+
+	it('uses a progress-resetting idle timeout for multipart XHR uploads', async () => {
+		jest.useFakeTimers();
+		try {
+			const file = makeFile(1024, 'big.bin', 'application/octet-stream');
+			let activeXhr: FakeXMLHttpRequest | undefined;
+			FakeXMLHttpRequest.onSend = (xhr) => {
+				activeXhr = xhr;
+			};
+
+			const okPromise = uploadMultipart({
+				file,
+				urls: ['https://storage.example/part/1'],
+				partSize: 1024,
+				mimeType: 'application/octet-stream',
+				idleTimeoutMs: 100,
+				onProgress: () => undefined
+			});
+
+			// Advance past total idleTimeoutMs while progress keeps arriving every 60 ms.
+			await jest.advanceTimersByTimeAsync(60);
+			activeXhr?.emitProgress(300, 1024);
+			await jest.advanceTimersByTimeAsync(60);
+			activeXhr?.emitProgress(600, 1024);
+			await jest.advanceTimersByTimeAsync(60);
+			activeXhr?.emitProgress(1024, 1024);
+			activeXhr?.finish(200);
+			await expect(okPromise).resolves.toEqual([{ part_number: 1, e_tag: 'etag' }]);
+
+			// Now stall with no progress past idleTimeoutMs across all attempts -> retryable timeout error.
+			const failPromise = uploadMultipart({
+				file,
+				urls: ['https://storage.example/part/1'],
+				partSize: 1024,
+				mimeType: 'application/octet-stream',
+				idleTimeoutMs: 100,
+				onProgress: () => undefined
+			});
+			const expectation = expect(failPromise).rejects.toThrow('File part upload timed out');
+			await jest.advanceTimersByTimeAsync(10_000);
+			await expectation;
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+});
+
+describe('handleUploadFile multipart filename sanitization', () => {
+	it('sends sanitized filePath to multipartUploadAttachmentFile while preserving original filename', async () => {
+		const client = makeClient();
+		const rawName = 'Báo cáo quý 4 (final).pdf';
+		const result = await upload(client, rawName, makeFile(MULTIPART_MIN_FILE_SIZE, rawName, 'application/pdf'));
+
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
+		const req = client.multipartUploadAttachmentFile.mock.calls[0][1] as { filename: string };
+		expect(req.filename).toMatch(/^\d+_.*B_o_c_o_qu__4__final_\.pdf$/);
+		expect(req.filename).not.toMatch(/[^a-zA-Z0-9._]/);
+		expect(result.filename).toBe(rawName);
 	});
 });

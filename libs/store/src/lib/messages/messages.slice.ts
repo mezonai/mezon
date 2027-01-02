@@ -1556,12 +1556,77 @@ export const editMessageViaApi = createAsyncThunk('messages/editMessageViaApi', 
 	}
 });
 
-const pendingEagerUploads = new Map<string, { promise: Promise<boolean>; controller: AbortController }>();
+type PendingEagerEntry = {
+	promise: Promise<boolean>;
+	controller: AbortController;
+	subscribeProgress?: (listener: (key: string, fraction: number) => void) => () => void;
+	unsubscribePreSendProgress?: () => void;
+};
 
-export const handleUploadFileToMinIO = createAsyncThunk('chat/handleUploadFileToMinIO', async (attachments: PreparedAttachment[], thunkAPI) => {
+const pendingEagerUploads = new Map<string, PendingEagerEntry>();
+
+const getAlreadyFinishedAttachmentKeys = (attachments: ApiMessageAttachment[] = []): string[] =>
+	attachments.flatMap((att) => {
+		const prepared = att as PreparedAttachment;
+		const key = getPresignUploadKey(prepared.uploadName);
+		if (!key) return [];
+		return prepared.deduped || (!prepared.uploadPath && !prepared.multipart) ? [key] : [];
+	});
+
+type HandleUploadFilePayload =
+	| PreparedAttachment[]
+	| {
+			attachments: PreparedAttachment[];
+			skipKeys?: string[];
+			onAttachmentUploaded?: (key: string) => void;
+	  };
+
+export const handleUploadFileToMinIO = createAsyncThunk('chat/handleUploadFileToMinIO', async (payload: HandleUploadFilePayload, thunkAPI) => {
+	const attachments = Array.isArray(payload) ? payload : payload.attachments;
+	const skipKeys = Array.isArray(payload) ? undefined : payload.skipKeys;
+	const onAttachmentUploaded = Array.isArray(payload) ? undefined : payload.onAttachmentUploaded;
+	const skipSet = new Set(skipKeys ?? []);
 	const keys = new Set<string>();
+	const unsubscribes: (() => void)[] = [];
 	try {
-		const hasMultipart = attachments.some((att) => Boolean(att.multipart));
+		const doneKeys: string[] = [];
+		const toUpload: PreparedAttachment[] = [];
+		const eagerWaits: Promise<void>[] = [];
+		for (const att of attachments) {
+			const key = getPresignUploadKey(att.uploadName);
+			const eager = key ? pendingEagerUploads.get(key) : undefined;
+			if (key && skipSet.has(key)) {
+				if (eager) {
+					pendingEagerUploads.delete(key);
+					eager.unsubscribePreSendProgress?.();
+				}
+				doneKeys.push(key);
+				continue;
+			}
+			if (key && eager) {
+				pendingEagerUploads.delete(key);
+				eager.unsubscribePreSendProgress?.();
+				if (eager.subscribeProgress) {
+					unsubscribes.push(
+						eager.subscribeProgress((progressKey, progress) => {
+							keys.add(progressKey);
+							thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key: progressKey, progress }));
+						})
+					);
+				}
+				eagerWaits.push(
+					eager.promise.then((ok) => {
+						if (!ok) throw new Error(`Upload failed for ${att.filename ?? key}`);
+						doneKeys.push(key);
+						onAttachmentUploaded?.(key);
+					})
+				);
+			} else {
+				toUpload.push(att);
+			}
+		}
+
+		const hasMultipart = toUpload.some((att) => Boolean(att.multipart));
 		let finishMultipart: ((uploadId: string, parts: { part_number: number; e_tag: string }[], filename: string) => Promise<void>) | undefined;
 		if (hasMultipart) {
 			const mezon = await ensureSession(getMezonCtx(thunkAPI));
@@ -1573,30 +1638,13 @@ export const handleUploadFileToMinIO = createAsyncThunk('chat/handleUploadFileTo
 			};
 		}
 
-		const doneKeys: string[] = [];
-		const toUpload: PreparedAttachment[] = [];
-		const eagerWaits: Promise<void>[] = [];
-		for (const att of attachments) {
-			const key = getPresignUploadKey(att.uploadName);
-			const eager = key ? pendingEagerUploads.get(key) : undefined;
-			if (key && eager) {
-				pendingEagerUploads.delete(key);
-				eagerWaits.push(
-					eager.promise.then((ok) => {
-						if (!ok) throw new Error(`Upload failed for ${att.filename ?? key}`);
-						doneKeys.push(key);
-					})
-				);
-			} else {
-				toUpload.push(att);
-			}
-		}
-
 		const [uploaded] = await Promise.all([
 			toUpload.length
 				? getWebUploadedAttachments({
 						attachments: toUpload,
 						finishMultipart,
+						skipKeys: skipSet,
+						onAttachmentUploaded,
 						onProgress: (key, progress) => {
 							keys.add(key);
 							thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress }));
@@ -1605,8 +1653,9 @@ export const handleUploadFileToMinIO = createAsyncThunk('chat/handleUploadFileTo
 				: Promise.resolve([]),
 			...eagerWaits
 		]);
-		return [...doneKeys, ...uploaded].filter((attachment) => Boolean(attachment)) as string[];
+		return Array.from(new Set([...doneKeys, ...uploaded].filter((attachment) => Boolean(attachment)))) as string[];
 	} finally {
+		unsubscribes.forEach((unsub) => unsub());
 		keys.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key })));
 	}
 });
@@ -1619,13 +1668,37 @@ const uploadPendingAttachments = createAsyncThunk(
 		{
 			messageId,
 			attachments,
-			stored = []
-		}: { messageId: string; attachments: (ApiMessageAttachment & { uploadPath?: string })[]; stored?: string[] },
+			stored = [],
+			onAttachmentUploaded
+		}: {
+			messageId: string;
+			attachments: PreparedAttachment[];
+			stored?: string[];
+			onAttachmentUploaded?: (key: string) => void;
+		},
 		thunkAPI
 	) => {
+		const completed = new Set<string>(stored);
 		const heartbeat = setInterval(() => void updatePendingUpload(messageId).catch(() => undefined), PENDING_UPLOAD_HEARTBEAT_MS);
 		try {
-			const presignFinish = [...stored, ...(await thunkAPI.dispatch(handleUploadFileToMinIO(attachments)).unwrap())];
+			const newlyUploaded = await thunkAPI
+				.dispatch(
+					handleUploadFileToMinIO({
+						attachments,
+						skipKeys: Array.from(completed),
+						onAttachmentUploaded: (key) => {
+							completed.add(key);
+							onAttachmentUploaded?.(key);
+							void updatePendingUpload(messageId, { uploadedKeys: Array.from(completed) }).catch(() => undefined);
+						}
+					})
+				)
+				.unwrap();
+			for (const key of newlyUploaded) {
+				completed.add(key);
+				onAttachmentUploaded?.(key);
+			}
+			const presignFinish = Array.from(completed);
 			void updatePendingUpload(messageId, { presignFinish }).catch(() => undefined);
 			return presignFinish;
 		} catch (error) {
@@ -1666,7 +1739,12 @@ const getPendingUploadMessage = async (
 const patchPendingUpload = createAsyncThunk(
 	'messages/patchPendingUpload',
 	async (
-		{ upload, presignFinish, imageQr = false }: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean },
+		{
+			upload,
+			presignFinish,
+			imageQr = false,
+			deletePending = true
+		}: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean; deletePending?: boolean },
 		thunkAPI
 	): Promise<IMessageSendPayload | undefined> => {
 		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
@@ -1683,7 +1761,12 @@ const patchPendingUpload = createAsyncThunk(
 			try {
 				const current = await getPendingUploadMessage(upload, thunkAPI);
 				const currentContent = typeof current?.content === 'string' ? safeJSONParse(current.content) : current?.content;
-				const content: IMessageSendPayload = { ...((currentContent as IMessageSendPayload | undefined) ?? upload.content), ...presign };
+				const base = ((currentContent && typeof currentContent === 'object' ? currentContent : upload.content) ??
+					{}) as IMessageSendPayload & {
+					presign_failed?: string[];
+				};
+				const { presign_failed: _prevFailed, ...baseContent } = base;
+				const content: IMessageSendPayload = { ...baseContent, ...presign };
 				const sent = imageQr ? withImageQrFlag(content) : content;
 				await thunkAPI
 					.dispatch(
@@ -1708,7 +1791,9 @@ const patchPendingUpload = createAsyncThunk(
 				if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
 			}
 		}
-		await deletePendingUpload(upload.messageId).catch(() => undefined);
+		if (deletePending) {
+			await deletePendingUpload(upload.messageId).catch(() => undefined);
+		}
 		return patched;
 	}
 );
@@ -1719,11 +1804,12 @@ export type PresignUploadState = { status: PresignUploadStatus; expiresAt?: numb
 
 type PresignUploadRetry = {
 	upload: PendingUpload;
-	attachments: (ApiMessageAttachment & { uploadPath?: string })[];
+	attachments: PreparedAttachment[];
 	publicAttachments: ApiMessageAttachment[];
 	storeChannelId: string;
 	presignIngest: string[];
 	hasImageQr: () => boolean;
+	uploadedKeys: Set<string>;
 	presignFinish?: string[];
 };
 
@@ -1757,11 +1843,31 @@ export const retryPresignUpload = createAsyncThunk(
 		let presignFinish = retry.presignFinish;
 		try {
 			if (!presignFinish) {
-				try {
-					presignFinish = await thunkAPI.dispatch(uploadPendingAttachments({ messageId, attachments: retry.attachments })).unwrap();
-				} catch (error) {
-					await thunkAPI.dispatch(patchPendingUpload({ upload: retry.upload }));
-					throw error;
+				const remaining = retry.attachments.filter((att) => {
+					const key = getPresignUploadKey(att.uploadName);
+					return Boolean(att.uploadPath || att.multipart) && (!key || !retry.uploadedKeys.has(key));
+				});
+				if (remaining.length === 0) {
+					presignFinish = Array.from(retry.uploadedKeys);
+				} else {
+					try {
+						presignFinish = await thunkAPI
+							.dispatch(
+								uploadPendingAttachments({
+									messageId,
+									attachments: remaining,
+									stored: Array.from(retry.uploadedKeys),
+									onAttachmentUploaded: (key) => {
+										retry.uploadedKeys.add(key);
+									}
+								})
+							)
+							.unwrap();
+					} catch (error) {
+						const partialFinish = retry.uploadedKeys.size > 0 ? Array.from(retry.uploadedKeys) : undefined;
+						await thunkAPI.dispatch(patchPendingUpload({ upload: retry.upload, presignFinish: partialFinish }));
+						throw error;
+					}
 				}
 				retry.presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
 				thunkAPI.dispatch(
@@ -1812,7 +1918,15 @@ export const resumePendingUploads = createAsyncThunk('messages/resumePendingUplo
 				if (!pending) return;
 				const { files, ...upload } = pending;
 				let presignFinish = upload.presignFinish;
-				const stored = presignFinish ? [] : await getStoredIngestKeys(upload.attachments);
+				const stored = presignFinish
+					? []
+					: Array.from(
+							new Set([
+								...getAlreadyFinishedAttachmentKeys(upload.attachments),
+								...(upload.uploadedKeys ?? []),
+								...(await getStoredIngestKeys(upload.attachments))
+							])
+						);
 				const remaining = upload.attachments
 					.map((attachment, index) => ({ ...attachment, _sourceFile: files?.[index] as File | undefined }))
 					.filter(
@@ -2305,7 +2419,17 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 							if (eager.done || prepared.deduped) {
 								resolved[index] = { ...prepared, deduped: true, uploadPath: undefined, multipart: undefined };
 							} else if (key) {
-								pendingEagerUploads.set(key, { promise: eager.uploadPromise, controller: eager.controller });
+								const unsubscribePreSendProgress = eager.subscribeProgress
+									? eager.subscribeProgress((progressKey, progress) => {
+											thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key: progressKey, progress }));
+										})
+									: undefined;
+								pendingEagerUploads.set(key, {
+									promise: eager.uploadPromise,
+									controller: eager.controller,
+									subscribeProgress: eager.subscribeProgress,
+									unsubscribePreSendProgress
+								});
 								addedEagerKeys.push(key);
 								resolved[index] = prepared;
 							} else {
@@ -2451,6 +2575,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			}
 
 			if (attachments && attachments.length > 0 && messageResult?.message_id && usePresignFirst) {
+				const initialDoneKeys = getAlreadyFinishedAttachmentKeys(attachments);
 				const pendingUpload: PendingUpload = {
 					messageId: messageResult.message_id,
 					userId: senderId,
@@ -2462,7 +2587,8 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					mentions,
 					attachments: toPublicMessageAttachments(attachments),
 					createTimeSeconds: clientSendTime / 1000,
-					aliveAt: Date.now()
+					aliveAt: Date.now(),
+					...(initialDoneKeys.length > 0 ? { uploadedKeys: initialDoneKeys } : {})
 				};
 				void savePendingUpload(
 					pendingUpload,
@@ -2475,11 +2601,21 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					publicAttachments: attachmentsMessage,
 					storeChannelId,
 					presignIngest,
-					hasImageQr: () => imageQrScan.hasFound()
+					hasImageQr: () => imageQrScan.hasFound(),
+					uploadedKeys: new Set<string>(initialDoneKeys)
 				};
 				try {
 					const presign_finish = await thunkAPI
-						.dispatch(uploadPendingAttachments({ messageId: pendingUpload.messageId, attachments }))
+						.dispatch(
+							uploadPendingAttachments({
+								messageId: pendingUpload.messageId,
+								attachments,
+								stored: initialDoneKeys,
+								onAttachmentUploaded: (key) => {
+									uploadRetry.uploadedKeys.add(key);
+								}
+							})
+						)
 						.unwrap();
 					presignIngest.forEach((key) => thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress: 1 })));
 
@@ -2517,7 +2653,8 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 						});
 				} catch (error) {
 					console.error('error: ', error);
-					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload })).finally(() => {
+					const partialFinish = uploadRetry.uploadedKeys.size > 0 ? Array.from(uploadRetry.uploadedKeys) : undefined;
+					void thunkAPI.dispatch(patchPendingUpload({ upload: pendingUpload, presignFinish: partialFinish })).finally(() => {
 						releaseUpload?.();
 						markPresignUploadFailed(thunkAPI, uploadRetry);
 					});
@@ -2530,7 +2667,9 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 				const pendingEager = pendingEagerUploads.get(key);
 				if (pendingEager) {
 					pendingEagerUploads.delete(key);
+					pendingEager.unsubscribePreSendProgress?.();
 					pendingEager.controller.abort();
+					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key }));
 				}
 			}
 			const payload = originalSendPayload;

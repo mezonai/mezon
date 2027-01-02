@@ -27,4 +27,38 @@ describe('computeFileSha256Hex', () => {
 		await expect(computeFileSha256Hex(blob)).resolves.toBe('0abc00ff');
 		expect(digest).toHaveBeenCalledWith('SHA-256', expect.any(ArrayBuffer));
 	});
+
+	it('serializes concurrent arrayBuffer reads so large files do not pile into memory together', async () => {
+		const digest = jest.fn(async () => new Uint8Array([0x01, 0x02]).buffer);
+		Object.defineProperty(globalThis, 'crypto', { value: { subtle: { digest } }, configurable: true });
+		let active = 0;
+		let maxActive = 0;
+		const resolvers: Array<() => void> = [];
+		const makeBlob = () =>
+			({
+				size: 16,
+				arrayBuffer: () =>
+					new Promise<ArrayBuffer>((resolve) => {
+						active += 1;
+						maxActive = Math.max(maxActive, active);
+						resolvers.push(() => {
+							active -= 1;
+							resolve(new ArrayBuffer(16));
+						});
+					})
+			}) as unknown as Blob;
+
+		const p1 = computeFileSha256Hex(makeBlob());
+		const p2 = computeFileSha256Hex(makeBlob());
+		const p3 = computeFileSha256Hex(makeBlob());
+		await Promise.resolve();
+		expect(active).toBe(1);
+		expect(maxActive).toBe(1);
+		while (resolvers.length > 0) {
+			resolvers.shift()?.();
+			await new Promise(setImmediate);
+		}
+		await Promise.all([p1, p2, p3]);
+		expect(maxActive).toBe(1);
+	});
 });

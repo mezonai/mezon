@@ -1,7 +1,12 @@
 import { presignedUrlExpiry } from '@mezon/transport';
 import type { ApiMessageAttachment, ApiSession, Client } from 'mezon-js';
 import type { PreSendMediaAttachment } from '../types';
+import { Foreman } from './foreman';
 import { generatePathAttachments, getPresignUploadKey, putAttachmentFile, type FinishMultipartFn, type PreparedAttachment } from './presignUpload';
+
+export const EAGER_UPLOAD_CONCURRENCY = 2;
+
+export type EagerProgressListener = (key: string, fraction: number) => void;
 
 export type EagerUploadEntry = {
 	draftId: string;
@@ -10,15 +15,18 @@ export type EagerUploadEntry = {
 	controller: AbortController;
 	preparedPromise: Promise<PreparedAttachment | undefined>;
 	uploadPromise: Promise<boolean>;
+	started: boolean;
 	done: boolean;
 	failed: boolean;
 	expiresAt: number;
+	subscribeProgress: (listener: EagerProgressListener) => () => void;
 };
 
 const EAGER_EXPIRY_SAFETY_MARGIN_MS = 60_000;
 const EAGER_UPLOAD_CAP = 32;
 const NUMERIC_CHANNEL_ID_RE = /^\d+$/;
 const eagerUploads = new Map<string, EagerUploadEntry>();
+let eagerUploadForeman = new Foreman(EAGER_UPLOAD_CONCURRENCY);
 
 export function startEagerPreUploads(params: {
 	client?: Client | null;
@@ -32,6 +40,8 @@ export function startEagerPreUploads(params: {
 	if (!client || !session || !channelId || !NUMERIC_CHANNEL_ID_RE.test(channelId) || channelId === '0' || !attachments?.length) {
 		return;
 	}
+
+	const queueForeman = eagerUploadForeman;
 
 	for (const attachment of attachments) {
 		const pre = attachment as PreSendMediaAttachment;
@@ -47,78 +57,114 @@ export function startEagerPreUploads(params: {
 			}
 		}
 		const controller = new AbortController();
+		const progressListeners = new Set<EagerProgressListener>();
+		let lastProgress: { key: string; fraction: number } | undefined;
+		let resolvePrepared!: (value: PreparedAttachment | undefined) => void;
+		let resolveUpload!: (ok: boolean) => void;
+		const preparedPromise = new Promise<PreparedAttachment | undefined>((resolve) => {
+			resolvePrepared = resolve;
+		});
+		const uploadPromise = new Promise<boolean>((resolve) => {
+			resolveUpload = resolve;
+		});
+
 		const entry: EagerUploadEntry = {
 			draftId,
 			channelId,
 			ingest,
 			controller,
-			preparedPromise: Promise.resolve(undefined),
-			uploadPromise: Promise.resolve(false),
+			preparedPromise,
+			uploadPromise,
+			started: false,
 			done: false,
 			failed: false,
-			expiresAt: Infinity
+			expiresAt: Infinity,
+			subscribeProgress: (listener) => {
+				if (entry.done || entry.failed) {
+					return () => undefined;
+				}
+				progressListeners.add(listener);
+				if (lastProgress) {
+					listener(lastProgress.key, lastProgress.fraction);
+				}
+				return () => {
+					progressListeners.delete(listener);
+				};
+			}
 		};
 		eagerUploads.set(draftId, entry);
 
-		const preparedPromise = generatePathAttachments(client, session, [attachment], channelId, ingest)
-			.then(([prepared]) => {
-				if (!prepared || controller.signal.aborted) {
-					entry.failed = true;
-					return undefined;
-				}
-				const urlForExpiry = prepared.uploadPath ?? prepared.multipart?.urls?.[0];
-				if (urlForExpiry) {
-					entry.expiresAt = presignedUrlExpiry(urlForExpiry) ?? Infinity;
-				}
-				return prepared;
-			})
-			.catch(() => {
-				entry.failed = true;
-				return undefined;
-			});
-
-		const uploadPromise = preparedPromise.then(async (prepared) => {
-			if (!prepared || controller.signal.aborted) {
-				entry.failed = true;
-				return false;
-			}
-			if (prepared.deduped) {
-				entry.done = true;
-				return true;
-			}
-			if (!prepared.uploadPath && !prepared.multipart) {
-				entry.done = true;
-				return true;
-			}
+		const runQueued = async () => {
+			await queueForeman.requestWorker();
 			try {
-				const ok = await putAttachmentFile(
-					prepared,
-					sourceFile,
-					prepared.uploadPath ?? '',
-					undefined,
-					undefined,
-					finishMultipart,
-					controller.signal
-				);
-				if (ok && !controller.signal.aborted) {
-					entry.done = true;
-					return true;
+				if (controller.signal.aborted || entry.failed) {
+					entry.failed = true;
+					resolvePrepared(undefined);
+					resolveUpload(false);
+					return;
 				}
-				entry.failed = true;
-				return false;
-			} catch {
-				entry.failed = true;
-				return false;
-			}
-		});
+				entry.started = true;
+				let prepared: PreparedAttachment | undefined;
+				try {
+					const [first] = await generatePathAttachments(client, session, [attachment], channelId, ingest);
+					if (!first || controller.signal.aborted) {
+						entry.failed = true;
+						resolvePrepared(undefined);
+						resolveUpload(false);
+						return;
+					}
+					const urlForExpiry = first.uploadPath ?? first.multipart?.urls?.[0];
+					if (urlForExpiry) {
+						entry.expiresAt = presignedUrlExpiry(urlForExpiry) ?? Infinity;
+					}
+					prepared = first;
+					resolvePrepared(prepared);
+				} catch {
+					entry.failed = true;
+					resolvePrepared(undefined);
+					resolveUpload(false);
+					return;
+				}
 
-		entry.preparedPromise = preparedPromise;
-		entry.uploadPromise = uploadPromise;
-		void uploadPromise.then(() => {
-			if (entry.failed && eagerUploads.get(draftId) === entry) {
-				eagerUploads.delete(draftId);
+				if (prepared.deduped || (!prepared.uploadPath && !prepared.multipart)) {
+					entry.done = true;
+					resolveUpload(true);
+					return;
+				}
+				try {
+					const ok = await putAttachmentFile(
+						prepared,
+						sourceFile,
+						prepared.uploadPath ?? '',
+						(key, fraction) => {
+							lastProgress = { key, fraction };
+							progressListeners.forEach((listener) => listener(key, fraction));
+						},
+						undefined,
+						finishMultipart,
+						controller.signal
+					);
+					if (ok && !controller.signal.aborted) {
+						entry.done = true;
+						resolveUpload(true);
+						return;
+					}
+					entry.failed = true;
+					resolveUpload(false);
+				} catch {
+					entry.failed = true;
+					resolveUpload(false);
+				}
+			} finally {
+				progressListeners.clear();
+				queueForeman.releaseWorker();
+				if (entry.failed && eagerUploads.get(draftId) === entry) {
+					eagerUploads.delete(draftId);
+				}
 			}
-		});
+		};
+
+		void runQueued();
 	}
 }
 
@@ -145,6 +191,11 @@ export function consumeEagerPreUpload(draftId: string | undefined, channelId: st
 	const entry = eagerUploads.get(draftId);
 	if (!entry) return undefined;
 	eagerUploads.delete(draftId);
+	if (!entry.started) {
+		entry.failed = true;
+		entry.controller.abort();
+		return undefined;
+	}
 	if (entry.channelId !== channelId || entry.failed || entry.controller.signal.aborted) {
 		entry.controller.abort();
 		return undefined;
@@ -166,7 +217,9 @@ export function getEagerUploadKey(prepared?: PreparedAttachment): string | undef
 
 export function clearEagerPreUploadsForTest(): void {
 	for (const entry of eagerUploads.values()) {
+		entry.failed = true;
 		entry.controller.abort();
 	}
 	eagerUploads.clear();
+	eagerUploadForeman = new Foreman(EAGER_UPLOAD_CONCURRENCY);
 }

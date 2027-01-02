@@ -168,6 +168,7 @@ export const MULTIPART_MIN_FILE_SIZE = 8 * 1024 * 1024;
 export const MULTIPART_PART_SIZE = 10 * 1024 * 1024;
 export const MULTIPART_PART_CONCURRENCY = 6;
 export const MULTIPART_PART_ATTEMPTS = 3;
+export const PART_UPLOAD_IDLE_TIMEOUT_MS = 120_000;
 const MAX_MULTIPART_PARTS = 10000;
 const RETRYABLE_PART_STATUSES = new Set([408, 429]);
 
@@ -204,8 +205,9 @@ function putFilePartWithXhr(
 	presignedUrl: string,
 	partBytes: Blob,
 	contentType: string,
-	onSentBytes: (loaded: number) => void,
-	signal?: AbortSignal
+	onSentBytes?: (loaded: number) => void,
+	signal?: AbortSignal,
+	idleTimeoutMs = PART_UPLOAD_IDLE_TIMEOUT_MS
 ): Promise<string> {
 	return new Promise((resolve, reject) => {
 		if (signal?.aborted) {
@@ -213,15 +215,45 @@ function putFilePartWithXhr(
 			return;
 		}
 		const xhr = new XMLHttpRequest();
+		let idleTimer: ReturnType<typeof setTimeout> | undefined;
+		let idleTimedOut = false;
+		let lastLoaded = -1;
+		const clearIdleTimer = () => {
+			if (idleTimer !== undefined) {
+				clearTimeout(idleTimer);
+				idleTimer = undefined;
+			}
+		};
+		const resetIdleTimer = () => {
+			clearIdleTimer();
+			if (idleTimeoutMs <= 0) return;
+			idleTimer = setTimeout(() => {
+				idleTimedOut = true;
+				xhr.abort();
+			}, idleTimeoutMs);
+		};
 		const onAbort = () => xhr.abort();
-		const cleanup = () => signal?.removeEventListener('abort', onAbort);
+		const cleanup = () => {
+			clearIdleTimer();
+			signal?.removeEventListener('abort', onAbort);
+		};
 		xhr.open('PUT', presignedUrl);
-		xhr.timeout = 120_000;
 		if (contentType) {
 			xhr.setRequestHeader('Content-Type', contentType);
 		}
+		xhr.onreadystatechange = () => {
+			if (xhr.readyState >= 2) {
+				resetIdleTimer();
+			}
+		};
 		xhr.upload.onprogress = (event) => {
-			if (event.lengthComputable) onSentBytes(Math.min(partBytes.size, Math.max(0, event.loaded)));
+			if (event.loaded > lastLoaded) {
+				lastLoaded = event.loaded;
+				resetIdleTimer();
+			}
+			if (event.lengthComputable && onSentBytes) {
+				onSentBytes(Math.min(partBytes.size, Math.max(0, event.loaded)));
+			}
 		};
 		xhr.onload = () => {
 			cleanup();
@@ -234,7 +266,7 @@ function putFilePartWithXhr(
 				reject(new PartUploadError('File part upload missing ETag', false));
 				return;
 			}
-			onSentBytes(partBytes.size);
+			onSentBytes?.(partBytes.size);
 			resolve(etag);
 		};
 		xhr.onerror = () => {
@@ -247,9 +279,14 @@ function putFilePartWithXhr(
 		};
 		xhr.onabort = () => {
 			cleanup();
+			if (idleTimedOut) {
+				reject(new PartUploadError('File part upload timed out', true));
+				return;
+			}
 			reject(new PartUploadError('Upload aborted', false));
 		};
 		signal?.addEventListener('abort', onAbort, { once: true });
+		resetIdleTimer();
 		xhr.send(partBytes);
 	});
 }
@@ -259,10 +296,11 @@ async function putFilePartToPresignedUrl(
 	partBytes: Blob,
 	contentType: string,
 	onSentBytes?: (loaded: number) => void,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	idleTimeoutMs?: number
 ) {
-	if (onSentBytes && typeof XMLHttpRequest !== 'undefined') {
-		return putFilePartWithXhr(presignedUrl, partBytes, contentType, onSentBytes, signal);
+	if ((onSentBytes || idleTimeoutMs !== undefined) && typeof XMLHttpRequest !== 'undefined') {
+		return putFilePartWithXhr(presignedUrl, partBytes, contentType, onSentBytes, signal, idleTimeoutMs);
 	}
 	let response: Response;
 	try {
@@ -319,6 +357,7 @@ type UploadMultipartParams = {
 	mimeType: string;
 	onProgress?: (fraction: number) => void;
 	signal?: AbortSignal;
+	idleTimeoutMs?: number;
 };
 
 export async function uploadMultipart({
@@ -327,7 +366,8 @@ export async function uploadMultipart({
 	partSize,
 	mimeType,
 	onProgress,
-	signal
+	signal,
+	idleTimeoutMs
 }: UploadMultipartParams): Promise<MultipartUploadAttachmentPart[]> {
 	const partCount = urls.length;
 	const results: MultipartUploadAttachmentPart[] = new Array(partCount);
@@ -373,7 +413,8 @@ export async function uploadMultipart({
 									report();
 								}
 							: undefined,
-						batchController.signal
+						batchController.signal,
+						idleTimeoutMs
 					);
 					results[index] = { part_number: index + 1, e_tag: etag };
 					lastErr = undefined;
@@ -489,7 +530,7 @@ export async function handleUploadFile(
 				if (file.size >= MULTIPART_MIN_FILE_SIZE) {
 					const partSize = adaptiveMultipartPartSize(file.size);
 					const start = await client.multipartUploadAttachmentFile(session, {
-						filename,
+						filename: filePath,
 						filetype: fileType,
 						height: file.height,
 						size: file.size,
@@ -504,7 +545,7 @@ export async function handleUploadFile(
 							url: getCdnFileUrl(start.type_cdn, start.filename),
 							filetype: shortFileType,
 							size: file.size,
-							filename,
+							filename: originalFilename,
 							height: file.height,
 							width: file.width
 						};
@@ -531,7 +572,7 @@ export async function handleUploadFile(
 						url: getCdnFileUrl(typeCdn, storedFilename),
 						filetype: shortFileType,
 						size: file.size,
-						filename,
+						filename: originalFilename,
 						height: file.height,
 						width: file.width
 					};
