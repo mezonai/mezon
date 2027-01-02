@@ -293,4 +293,29 @@ describe('ChannelAppModalHost', () => {
 			payload: { clanId: 'clan-1', channelId: 'chan-ext-modal' }
 		});
 	});
+
+	it('closes the focused Capp modal when an internal mezon:navigate event fires', () => {
+		const app: ApiChannelAppResponseExtend = {
+			app_id: 'capp-nav-close',
+			channel_id: 'chan-nav-close',
+			clan_id: 'clan-1',
+			app_name: 'Deep Link App',
+			app_url: 'https://cdn.mezon.ai/apps/nav.mza'
+		};
+
+		render(<ChannelAppModalHost />);
+		act(() => {
+			setMockFocusedApp(app);
+		});
+		mockDispatch.mockClear();
+
+		act(() => {
+			window.dispatchEvent(new CustomEvent('mezon:navigate', { detail: { url: '/chat/clans/1/channels/2' } }));
+		});
+
+		expect(mockDispatch).toHaveBeenCalledWith({
+			type: 'channels/removeAppChannelsListShowOnPopUp',
+			payload: { clanId: 'clan-1', channelId: 'chan-nav-close' }
+		});
+	});
 });

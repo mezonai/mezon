@@ -1,5 +1,6 @@
 import {
 	channelAppActions,
+	channelsActions,
 	getStore,
 	giveCoffeeActions,
 	selectChannelAppChannelId,
@@ -12,6 +13,7 @@ import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import { isCappChannelApp, isHttpOrHttpsUrl } from '@mezon/utils';
 import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
+import { resolveCappDeepLink } from './capp/cappProtocol';
 
 const LazyCappHostView = React.lazy(() => import('./capp/CappHostView').then((mod) => ({ default: mod.CappHostView })));
 
@@ -44,54 +46,47 @@ export const buildAppUrl = (appChannel?: ApiChannelAppResponseExtend) => {
 
 const MEZON_NAVIGATE_EVENT = 'mezon:navigate';
 
-const isInternalChatPath = (pathname: string): boolean =>
-	pathname.startsWith('/chat/clans/') || pathname.startsWith('/chat/direct/') || pathname.startsWith('/invite/');
+const closeFocusedChannelApp = (): void => {
+	try {
+		const store = getStore?.();
+		const state = store?.getState?.() as {
+			channels?: { byClans?: Record<string, { appFocused?: Record<string, ApiChannelAppResponseExtend> }> };
+		};
+		const byClans = state?.channels?.byClans;
+		if (!byClans || typeof channelsActions?.removeAppChannelsListShowOnPopUp !== 'function') {
+			return;
+		}
+		for (const [clanId, clanState] of Object.entries(byClans)) {
+			const focused = clanState?.appFocused;
+			if (!focused) continue;
+			for (const channelId of Object.keys(focused)) {
+				store.dispatch(channelsActions.removeAppChannelsListShowOnPopUp({ clanId, channelId }));
+			}
+		}
+	} catch {
+		// Store may not be initialized in isolated test harnesses
+	}
+};
 
 export const openCappDeepLink = (rawTarget: string): void => {
 	const target = rawTarget.trim();
 	if (!target || typeof window === 'undefined') {
 		throw new Error('Deep-link navigation is unavailable');
 	}
-	if (target.startsWith('https://')) {
-		const parsed = new URL(target);
-		if (parsed.origin === window.location.origin && isInternalChatPath(parsed.pathname)) {
-			window.dispatchEvent(
-				new CustomEvent(MEZON_NAVIGATE_EVENT, {
-					detail: { url: `${parsed.pathname}${parsed.search}${parsed.hash}` }
-				})
-			);
-			return;
-		}
-		window.open(target, '_blank', 'noopener,noreferrer');
+	const resolved = resolveCappDeepLink(target);
+	if (!resolved) {
+		throw new Error('Disallowed deep link target');
+	}
+	if (resolved.kind === 'internal') {
+		closeFocusedChannelApp();
+		window.dispatchEvent(
+			new CustomEvent(MEZON_NAVIGATE_EVENT, {
+				detail: { url: resolved.url }
+			})
+		);
 		return;
 	}
-	if (target.startsWith('mezon://') || target.startsWith('mezon.ai://')) {
-		const rest = (target.startsWith('mezon://') ? target.slice('mezon://'.length) : target.slice('mezon.ai://'.length)).replace(/^\/+/, '');
-		const qIdx = rest.search(/[?#]/);
-		const rawPath = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
-		const suffix = qIdx >= 0 ? rest.slice(qIdx) : '';
-		const segs = rawPath.split('/').filter(Boolean);
-		if ((segs[0] === 'channel' || segs[0] === 'channels') && segs.length >= 3 && /^\d+$/.test(segs[1]) && /^\d+$/.test(segs[2])) {
-			window.dispatchEvent(
-				new CustomEvent(MEZON_NAVIGATE_EVENT, {
-					detail: { url: `/chat/clans/${segs[1]}/channels/${segs[2]}` }
-				})
-			);
-			return;
-		}
-		const slashPath = `/${rawPath}`;
-		if (isInternalChatPath(slashPath)) {
-			window.dispatchEvent(
-				new CustomEvent(MEZON_NAVIGATE_EVENT, {
-					detail: { url: `${slashPath}${suffix}` }
-				})
-			);
-			return;
-		}
-		window.open(target, '_blank', 'noopener,noreferrer');
-		return;
-	}
-	throw new Error('Unsupported deep link scheme');
+	window.open(resolved.url, '_blank', 'noopener,noreferrer');
 };
 
 export const ChannelApps = React.memo(({ appChannel }: { appChannel: ApiChannelAppResponseExtend }) => {

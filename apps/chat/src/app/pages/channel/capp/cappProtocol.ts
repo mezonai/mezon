@@ -2287,8 +2287,10 @@ class Surface2dWriter {
 	}
 }
 
-const s2dEnc = new TextEncoder();
-const s2dDec = new TextDecoder('utf-8', { fatal: true });
+let s2dEnc: TextEncoder | null = null;
+let s2dDec: TextDecoder | null = null;
+const getS2dEnc = (): TextEncoder => (s2dEnc ??= new TextEncoder());
+const getS2dDec = (): TextDecoder => (s2dDec ??= new TextDecoder('utf-8', { fatal: true }));
 
 export function encodeSurface2dFrame(frame: Surface2dFrame): Uint8Array {
 	validateSurface2dCommands(frame.commands);
@@ -2381,7 +2383,7 @@ export function encodeSurface2dFrame(frame: Surface2dFrame): Uint8Array {
 		w.writeRawAtU32(strOffsetPos, w.length);
 		w.writeU32(strings.length);
 		for (const s of strings) {
-			const encoded = s2dEnc.encode(s);
+			const encoded = getS2dEnc().encode(s);
 			w.writeU32(encoded.byteLength);
 			w.writeBytes(encoded);
 		}
@@ -2458,7 +2460,7 @@ export function decodeSurface2dFrame(bytes: Uint8Array): Surface2dFrame {
 		for (let i = 0; i < count; i++) {
 			const len = sU32();
 			sNeed(len);
-			strings.push(s2dDec.decode(bytes.subarray(sPos, sPos + len)));
+			strings.push(getS2dDec().decode(bytes.subarray(sPos, sPos + len)));
 			sPos += len;
 		}
 		if (sPos !== bytes.byteLength) throw new Error('Trailing bytes in surface2d string table');
@@ -4030,4 +4032,137 @@ export function parseMezonWebAppDataAssertion(
 			...(avatarUrl ? { avatarUrl } : {})
 		}
 	};
+}
+
+export type ResolvedCappDeepLink = { kind: 'internal'; url: string } | { kind: 'external'; url: string };
+
+const BLOCKED_DEEP_LINK_PREFIXES: ReadonlyArray<ReadonlyArray<string>> = [
+	['developers', 'app', 'install'],
+	['developers', 'bot', 'install'],
+	['bot', 'install'],
+	['app', 'install'],
+	['capp', 'install']
+];
+
+function hasPathPrefix(segments: ReadonlyArray<string>, prefix: ReadonlyArray<string>): boolean {
+	if (segments.length < prefix.length) return false;
+	for (let i = 0; i < prefix.length; i++) {
+		if (segments[i] !== prefix[i]) return false;
+	}
+	return true;
+}
+
+function normalizeDeepLinkSegments(rawPath: string): string[] | null {
+	if (/%2f|%5c|%00/i.test(rawPath)) return null;
+	const segments: string[] = [];
+	for (const rawSeg of rawPath.split('/')) {
+		if (!rawSeg) continue;
+		let decoded: string;
+		try {
+			decoded = decodeURIComponent(rawSeg);
+		} catch {
+			return null;
+		}
+		if (decoded.includes('/') || decoded.includes('\\') || decoded.includes('\0')) return null;
+		if (decoded === '.') continue;
+		if (decoded === '..') {
+			segments.pop();
+			continue;
+		}
+		segments.push(decoded.toLowerCase());
+	}
+	return segments;
+}
+
+function isInternalChatSegments(segments: ReadonlyArray<string>): boolean {
+	if (segments[0] === 'chat' && (segments[1] === 'clans' || segments[1] === 'direct') && segments.length >= 3) {
+		return true;
+	}
+	return segments[0] === 'invite' && segments.length >= 2;
+}
+
+function isBlockedInstallOrLogout(segments: ReadonlyArray<string>, checkLogout: boolean): boolean {
+	if (BLOCKED_DEEP_LINK_PREFIXES.some((prefix) => hasPathPrefix(segments, prefix))) {
+		return true;
+	}
+	return checkLogout && segments[0] === 'logout';
+}
+
+export function resolveCappDeepLink(rawTarget: string, currentOrigin?: string): ResolvedCappDeepLink | null {
+	const target = rawTarget.trim();
+	if (!target || target.length > 2048) return null;
+	for (let i = 0; i < target.length; i++) {
+		const code = target.charCodeAt(i);
+		if (code <= 0x20 || code === 0x7f || code === 0x5c) return null;
+	}
+
+	const ownOrigin = currentOrigin ?? (typeof window !== 'undefined' ? window.location.origin : undefined);
+
+	if (target.startsWith('https://')) {
+		let parsed: URL;
+		try {
+			parsed = new URL(target);
+		} catch {
+			return null;
+		}
+		if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+			return null;
+		}
+		const normalized = normalizeDeepLinkSegments(parsed.pathname);
+		if (!normalized) return null;
+		const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+		const isOwnOrigin = Boolean(ownOrigin && parsed.origin === ownOrigin);
+		const isMezonHost = host === 'mezon.ai' || host === 'www.mezon.ai';
+		if (isBlockedInstallOrLogout(normalized, isOwnOrigin || isMezonHost)) {
+			return null;
+		}
+		if (isOwnOrigin) {
+			if (!isInternalChatSegments(normalized)) {
+				return null;
+			}
+			return { kind: 'internal', url: `${parsed.pathname}${parsed.search}${parsed.hash}` };
+		}
+		if (isBlockedIpLiteral(parsed.hostname)) {
+			return null;
+		}
+		return { kind: 'external', url: parsed.toString() };
+	}
+
+	if (target.startsWith('mezon://') || target.startsWith('mezon.ai://')) {
+		const rest = target.startsWith('mezon://') ? target.slice('mezon://'.length) : target.slice('mezon.ai://'.length);
+		if (!rest || rest.includes('@')) return null;
+		const trimmed = rest.replace(/^\/+/, '');
+		if (!trimmed) return null;
+		const qIdx = trimmed.search(/[?#]/);
+		const rawPath = qIdx >= 0 ? trimmed.slice(0, qIdx) : trimmed;
+		if (/%2f|%5c|%00/i.test(rawPath)) return null;
+		let parsed: URL;
+		try {
+			parsed = new URL(`https://mezon.internal/${trimmed}`);
+		} catch {
+			return null;
+		}
+		const normalized = normalizeDeepLinkSegments(parsed.pathname);
+		if (!normalized || isBlockedInstallOrLogout(normalized, true)) {
+			return null;
+		}
+		if (
+			(normalized[0] === 'channel' || normalized[0] === 'channels') &&
+			normalized.length === 3 &&
+			/^\d+$/.test(normalized[1] ?? '') &&
+			/^\d+$/.test(normalized[2] ?? '')
+		) {
+			return { kind: 'internal', url: `/chat/clans/${normalized[1]}/channels/${normalized[2]}${parsed.search}${parsed.hash}` };
+		}
+		if (isInternalChatSegments(normalized)) {
+			return { kind: 'internal', url: `${parsed.pathname}${parsed.search}${parsed.hash}` };
+		}
+		return null;
+	}
+
+	return null;
+}
+
+export function isSafeDeepLinkTarget(target: string, currentOrigin?: string): boolean {
+	return resolveCappDeepLink(target, currentOrigin) !== null;
 }

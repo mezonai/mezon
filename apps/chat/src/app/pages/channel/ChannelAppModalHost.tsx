@@ -37,6 +37,15 @@ export const ChannelAppModalHost = memo(() => {
 
 	useEffect(() => {
 		if (!focusedApp || !isCappChannelApp(focusedApp)) return;
+		const handleNavigate = () => {
+			closeModal();
+		};
+		window.addEventListener('mezon:navigate', handleNavigate);
+		return () => window.removeEventListener('mezon:navigate', handleNavigate);
+	}, [closeModal, focusedApp]);
+
+	useEffect(() => {
+		if (!focusedApp || !isCappChannelApp(focusedApp)) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return;
 			if (event.defaultPrevented) return;

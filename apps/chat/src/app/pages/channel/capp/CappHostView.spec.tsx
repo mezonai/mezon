@@ -2832,9 +2832,10 @@ describe('CappHostView', () => {
 
 			renderer.applyCommit(makeImgCommit(1, 1, 'asset://assets/icon.svg'));
 			const okImg = renderer.getElement(1) as HTMLImageElement;
-			expect(okImg.src).toBe('blob:test-1');
+			const expectedSvgB64 = btoa('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"></svg>');
+			expect(okImg.src).toBe(`data:image/svg+xml;base64,${expectedSvgB64}`);
 			expect(okImg.dataset.blockedSrc).toBeUndefined();
-			expect(createdBlobs[0]?.type).toBe('image/svg+xml');
+			expect(createdBlobs).toHaveLength(0);
 
 			renderer.applyCommit(makeImgCommit(2, 2, 'asset://assets/evil.svg'));
 			const badSvg = renderer.getElement(2) as HTMLImageElement;
@@ -3084,5 +3085,177 @@ describe('CappHostView', () => {
 		expect(mockBridge.setScreenShareEnabled).not.toHaveBeenCalled();
 
 		unmount();
+	});
+
+	it('keeps the join consent dialog open if the app disables microphone while disconnected', async () => {
+		const mza = makeTestMza('console.log("join-consent");', 0, { sfu_voice_room: true });
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		let snap = {
+			state: 'disconnected' as 'disconnected' | 'connecting' | 'connected',
+			roomKey: null as string | null,
+			participants: [],
+			localMicEnabled: false,
+			localCameraEnabled: false,
+			localScreenEnabled: false
+		};
+		const listeners = new Set<() => void>();
+		const notify = () => listeners.forEach((fn) => fn());
+		const mockBridge = {
+			join: jest.fn(async ({ roomKey, audio, video }: { roomKey: string; audio: boolean; video: boolean }) => {
+				snap = { ...snap, state: 'connected', roomKey, localMicEnabled: audio, localCameraEnabled: video };
+				notify();
+				return { ...snap };
+			}),
+			leave: jest.fn(async () => ({ ...snap })),
+			setMicrophoneEnabled: jest.fn(async (enabled: boolean) => {
+				snap = { ...snap, localMicEnabled: enabled };
+				notify();
+				return { ...snap };
+			}),
+			setCameraEnabled: jest.fn(async () => ({ ...snap })),
+			setScreenShareEnabled: jest.fn(async () => ({ ...snap })),
+			getSnapshot: () => ({ ...snap }),
+			getRemoteVideoState: () => ({ callActive: false, roomId: null, entries: [] }),
+			subscribe: (listener: () => void) => {
+				listeners.add(listener);
+				return () => listeners.delete(listener);
+			},
+			dispose: jest.fn()
+		};
+
+		const prevLatest = MockSandboxWorker.latest();
+		const { container, unmount } = render(
+			<CappHostView
+				appChannel={{ app_id: 'app-join', app_name: 'JoinApp', channel_id: 'ch-join' }}
+				bundleUrl="https://cdn.mezon.ai/apps/join.mza"
+				voiceBridge={mockBridge}
+			/>
+		);
+		const worker = await waitForWorker(prevLatest);
+		act(() => {
+			worker.emit({ type: 'mezon:capp:sandbox-ready' });
+		});
+		await waitFor(() => expect(worker.sent.some((m) => m.type === 'mezon:capp:init')).toBe(true));
+
+		const enc = new TextEncoder();
+		const lbl = enc.encode('Join');
+		const strStart = 24 + 17 + 13 + 18;
+		const fixedBuf = new Uint8Array(strStart + 8 + lbl.byteLength);
+		const fv = new DataView(fixedBuf.buffer);
+		fv.setUint32(0, COMMIT_MAGIC, true);
+		fv.setUint16(4, PROTOCOL_VERSION, true);
+		fv.setUint16(6, 1, true);
+		fv.setUint32(8, 1, true);
+		fv.setUint32(12, 0, true);
+		fv.setUint32(16, strStart, true);
+		fv.setUint32(20, 3, true);
+		let fp = 24;
+		fixedBuf[fp] = Opcode.CREATE_NODE;
+		fv.setUint16(fp + 1, 14, true);
+		fv.setUint32(fp + 3, 23, true);
+		fv.setUint16(fp + 7, 11, true);
+		fv.setUint32(fp + 9, 0, true);
+		fv.setUint32(fp + 13, 0, true);
+		fp += 17;
+		fixedBuf[fp] = 0x07;
+		fv.setUint16(fp + 1, 10, true);
+		fv.setUint32(fp + 3, 23, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint32(fp + 9, 1, true);
+		fp += 13;
+		fixedBuf[fp] = Opcode.PATCH_PROPS;
+		fv.setUint16(fp + 1, 15, true);
+		fv.setUint32(fp + 3, 23, true);
+		fv.setUint16(fp + 7, 1, true);
+		fv.setUint16(fp + 9, 30, true);
+		fixedBuf[fp + 11] = TypeTag.STRING_REF;
+		fv.setUint16(fp + 12, 4, true);
+		fv.setUint32(fp + 14, 0, true);
+		fv.setUint32(strStart, 1, true);
+		fv.setUint32(strStart + 4, lbl.byteLength, true);
+		fixedBuf.set(lbl, strStart + 8);
+		await act(async () => {
+			worker.emit({ type: 'mezon:capp:commit', payload: fixedBuf });
+		});
+		const shadowHost = container.querySelector('[data-capp-id="ai.mezon.test-host"] > div:last-child') as HTMLElement;
+		const btn = shadowHost.shadowRoot?.querySelector('button') as HTMLButtonElement;
+		await act(async () => {
+			btn.click();
+		});
+		const uiEvt = worker.sent
+			.filter(
+				(m): m is { type: string; payload: Uint8Array } =>
+					m.type === 'mezon:capp:host-msg' && m.payload instanceof Uint8Array && m.payload[4] === ControlMsgType.UI_EVENT
+			)
+			.pop()!;
+		const gesture = new DataView(uiEvt.payload.buffer, uiEvt.payload.byteOffset, uiEvt.payload.byteLength).getBigUint64(19, true);
+
+		// App requests join -> consent dialog opens while room is disconnected
+		await act(async () => {
+			worker.emit({
+				type: 'mezon:capp:cap-call',
+				payload: encodeCapCall(91, CapId.MEDIA, 5, { roomKey: 'lobby-1', audio: true, video: false }, gesture)
+			});
+		});
+		await waitFor(() => expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull());
+
+		// App disables mic while disconnected -> emits state update, join consent MUST remain open
+		await act(async () => {
+			worker.emit({ type: 'mezon:capp:cap-call', payload: encodeCapCall(92, CapId.MEDIA, 7, { enabled: false }, BigInt(0)) });
+		});
+		await waitFor(() => {
+			expect(mockBridge.setMicrophoneEnabled).toHaveBeenCalledWith(false);
+		});
+		expect(container.querySelector('[data-testid="capp-private-voice-consent-dialog"]')).not.toBeNull();
+
+		// User clicks Allow -> join succeeds with OK instead of PERMISSION_DENIED
+		await act(async () => {
+			(container.querySelector('[data-testid="capp-private-voice-consent-allow"]') as HTMLButtonElement).click();
+		});
+		await waitFor(() => {
+			expect(worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 91)).toBeDefined();
+		});
+		const joinRes = decodeHostControlMessage(
+			worker.sent.find((m) => isCapMsgPayload(m) && decodeHostControlMessage(m.payload).reqId === 91)!.payload as Uint8Array
+		);
+		expect(joinRes.status).toBe(CapStatus.OK);
+		expect(mockBridge.join).toHaveBeenCalledWith({ roomKey: 'lobby-1', audio: true, video: false });
+
+		unmount();
+	});
+
+	it('rejects traversal, logout, same-origin non-chat, and real install routes in isSafeDeepLinkTarget', async () => {
+		const { isSafeDeepLinkTarget } = await import('./cappProtocol');
+		const origin = 'https://mezon.ai';
+		expect(isSafeDeepLinkTarget('https://example.com/docs', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('https://mezon.ai/chat/clans/1/channels/2', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('https://mezon.ai/invite/abc', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('mezon://channel/11/22', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('mezon.ai://chat/clans/1/channels/2?messageId=9', origin)).toBe(true);
+
+		const disallowed = [
+			'mezon://invite/../logout/callback',
+			'mezon://invite/%2e%2e/logout/callback',
+			'mezon://invite/%2e%2e/developers/app/install/42',
+			'mezon://logout/callback',
+			'https://mezon.ai/logout/callback',
+			'https://mezon.ai/settings/profile',
+			'https://mezon.ai/developers/app/install/42',
+			'https://mezon.ai/developers/bot/install/42',
+			'mezon.ai://bot/install/42',
+			'mezon://app/install/42',
+			'mezon://capp/install/42',
+			'https://other.example/developers/app/install/42',
+			'https://other.example/developers/bot/install/42',
+			'mezon://invite/%2f../logout/callback'
+		];
+		for (const url of disallowed) {
+			expect(isSafeDeepLinkTarget(url, origin)).toBe(false);
+		}
 	});
 });

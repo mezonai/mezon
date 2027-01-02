@@ -6,11 +6,16 @@ import { ChannelApps, buildAppUrl, isCappChannelApp, openCappDeepLink } from './
 
 const mockCappHostView = jest.fn((_props: Record<string, unknown>) => null);
 
+const mockStoreDispatch = jest.fn();
+let mockStoreState: Record<string, unknown> = {};
+const mockRemoveAppPopup = jest.fn((payload: unknown) => ({ type: 'channels/removeAppChannelsListShowOnPopUp', payload }));
+
 jest.mock(
 	'@mezon/store',
 	() => ({
 		channelAppActions: { setJoinChannelAppData: jest.fn(), setRoomId: jest.fn(), setChannelId: jest.fn(), setClanId: jest.fn() },
-		getStore: () => ({ getState: () => ({}) }),
+		channelsActions: { removeAppChannelsListShowOnPopUp: (payload: unknown) => mockRemoveAppPopup(payload) },
+		getStore: () => ({ getState: () => mockStoreState, dispatch: mockStoreDispatch }),
 		giveCoffeeActions: { setSendTokenEvent: jest.fn(), setInfoSendToken: jest.fn() },
 		selectChannelAppChannelId: () => null,
 		selectChannelAppClanId: () => null,
@@ -159,7 +164,18 @@ describe('isCappChannelApp', () => {
 });
 
 describe('openCappDeepLink', () => {
-	it('opens external https links in a new tab and dispatches mezon:navigate for internal routes', () => {
+	it('opens external https links in a new tab, dispatches mezon:navigate for internal routes, closes focused app, and blocks unsafe targets', () => {
+		mockStoreDispatch.mockClear();
+		mockRemoveAppPopup.mockClear();
+		mockStoreState = {
+			channels: {
+				byClans: {
+					'clan-1': {
+						appFocused: { 'chan-app-1': { app_id: 'app-1', channel_id: 'chan-app-1', clan_id: 'clan-1' } }
+					}
+				}
+			}
+		};
 		const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
 		const navEvents: string[] = [];
 		const listener = (event: Event) => {
@@ -169,20 +185,39 @@ describe('openCappDeepLink', () => {
 		try {
 			openCappDeepLink('https://example.com/docs');
 			expect(openSpy).toHaveBeenCalledWith('https://example.com/docs', '_blank', 'noopener,noreferrer');
+			expect(mockStoreDispatch).not.toHaveBeenCalled();
 
-			openCappDeepLink(`${window.location.origin.replace(/^http:/, 'https:')}/chat/clans/1/channels/2`);
 			openCappDeepLink('mezon://channel/11/22');
 			openCappDeepLink('mezon.ai://chat/clans/1/channels/2?messageId=9');
+			expect(navEvents).toEqual(['/chat/clans/11/channels/22', '/chat/clans/1/channels/2?messageId=9']);
+			expect(mockRemoveAppPopup).toHaveBeenCalledWith({ clanId: 'clan-1', channelId: 'chan-app-1' });
+			expect(mockStoreDispatch).toHaveBeenCalledWith({
+				type: 'channels/removeAppChannelsListShowOnPopUp',
+				payload: { clanId: 'clan-1', channelId: 'chan-app-1' }
+			});
 
-			if (window.location.origin.startsWith('https://')) {
-				expect(navEvents).toEqual(['/chat/clans/1/channels/2', '/chat/clans/11/channels/22', '/chat/clans/1/channels/2?messageId=9']);
-			} else {
-				expect(navEvents).toEqual(['/chat/clans/11/channels/22', '/chat/clans/1/channels/2?messageId=9']);
-				expect(openSpy).toHaveBeenCalledTimes(2);
+			// Traversal, logout, and real install routes must be refused (never opened or navigated)
+			const blocked = [
+				'mezon://invite/../logout/callback',
+				'mezon://invite/%2e%2e/logout/callback',
+				'mezon://logout/callback',
+				'mezon.ai://bot/install/123',
+				'mezon://developers/app/install/123',
+				'mezon://developers/bot/install/123',
+				'https://mezon.ai/logout/callback',
+				'https://mezon.ai/developers/app/install/123',
+				'https://mezon.ai/developers/bot/install/123',
+				`${window.location.origin.replace(/^http:/, 'https:')}/logout/callback`
+			];
+			for (const bad of blocked) {
+				expect(() => openCappDeepLink(bad)).toThrow();
 			}
+			expect(navEvents).toHaveLength(2);
+			expect(openSpy).toHaveBeenCalledTimes(1);
 		} finally {
 			window.removeEventListener('mezon:navigate', listener);
 			openSpy.mockRestore();
+			mockStoreState = {};
 		}
 	});
 });

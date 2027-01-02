@@ -50,6 +50,7 @@ import {
 	executeCappNetFetch,
 	hasMzaMagic,
 	isBlockedIpLiteral,
+	isSafeDeepLinkTarget,
 	loadAndValidateMzaBundle,
 	normalizeVoiceRoomKey,
 	parseMezonWebAppDataAssertion,
@@ -92,34 +93,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 	return btoa(bin);
 }
 
-function isSafeDeepLinkTarget(target: string): boolean {
-	if (!target || target.length > 2048) return false;
-	for (let i = 0; i < target.length; i++) {
-		const code = target.charCodeAt(i);
-		if (code <= 0x20 || code === 0x7f || code === 0x5c) return false;
-	}
-	const hasInstallRoute = (rawPath: string): boolean => {
-		const p = rawPath.replace(/^\/+/, '').toLowerCase();
-		const match = (r: string) => p === r || p.startsWith(`${r}/`) || p.startsWith(`${r}?`) || p.startsWith(`${r}#`);
-		return match('capp/install') || match('app/install');
-	};
-	if (target.startsWith('https://')) {
-		try {
-			const parsed = new URL(target);
-			if (parsed.protocol !== 'https:' || parsed.username || parsed.password || isBlockedIpLiteral(parsed.hostname)) {
-				return false;
-			}
-			return !hasInstallRoute(parsed.pathname);
-		} catch {
-			return false;
-		}
-	}
-	if (target.startsWith('mezon://') || target.startsWith('mezon.ai://')) {
-		const rest = target.startsWith('mezon://') ? target.slice('mezon://'.length) : target.slice('mezon.ai://'.length);
-		return Boolean(rest) && !rest.includes('@') && !hasInstallRoute(rest);
-	}
-	return false;
-}
+export { isSafeDeepLinkTarget };
 
 function extractOptionalSha256Pin(bundleUrl: string, appChannel: ApiChannelAppResponseExtend): { pin: string | null; invalid: boolean } {
 	const sha256Re = /^[0-9a-f]{64}$/i;
@@ -704,7 +678,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				if (disposed || !voiceController) return;
 				const nextSnap = cloneVoiceSessionSnapshot(voiceController.getSnapshot());
 				if (nextSnap.state === 'disconnected') {
-					if (pendingVoiceConsentRef.current) {
+					if (pendingVoiceConsentRef.current && pendingVoiceConsentRef.current.kind !== 'join') {
 						pendingVoiceConsentRef.current.resolve(false);
 					}
 					grantedVoiceDevicesRef.current = { mic: false, camera: false, screen: false };

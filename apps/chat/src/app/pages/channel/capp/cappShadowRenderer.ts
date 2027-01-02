@@ -696,20 +696,29 @@ export class CappShadowRenderer {
 						img.alt = 'Blocked unsafe image asset';
 						return;
 					}
+					const prev = this.blobUrls.get(nodeId);
+					if (prev && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+						URL.revokeObjectURL(prev);
+					}
+					this.blobUrls.delete(nodeId);
 					const low = assetPath.toLowerCase();
-					const mime = low.endsWith('.svg')
-						? 'image/svg+xml'
-						: low.endsWith('.jpg') || low.endsWith('.jpeg')
+					if (low.endsWith('.svg')) {
+						let bin = '';
+						for (let i = 0; i < bytes.byteLength; i++) {
+							bin += String.fromCharCode(bytes[i]!);
+						}
+						delete img.dataset.blockedSrc;
+						img.src = `data:image/svg+xml;base64,${btoa(bin)}`;
+						return;
+					}
+					const mime =
+						low.endsWith('.jpg') || low.endsWith('.jpeg')
 							? 'image/jpeg'
 							: low.endsWith('.webp')
 								? 'image/webp'
 								: low.endsWith('.gif')
 									? 'image/gif'
 									: 'image/png';
-					const prev = this.blobUrls.get(nodeId);
-					if (prev && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-						URL.revokeObjectURL(prev);
-					}
 					if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined') {
 						const blobUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
 						this.blobUrls.set(nodeId, blobUrl);
