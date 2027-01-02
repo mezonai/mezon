@@ -207,7 +207,7 @@ export class MezonNSEngine {
 	/**
 	 * Load the ONNX model from URL or buffer.
 	 */
-	async loadModel(modelUrlOrBuffer = 'https://cdn.komu.vn/ns/mezon_ns_v2_4_int8.onnx') {
+	async loadModel(modelUrlOrBuffer = 'https://cdn.komu.vn/ns/mezon_ns_v2_int8.onnx') {
 		const sessionOptions = {
 			executionProviders: ['wasm'],
 			graphOptimizationLevel: 'all'

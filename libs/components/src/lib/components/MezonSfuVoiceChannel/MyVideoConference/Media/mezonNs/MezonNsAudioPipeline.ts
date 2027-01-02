@@ -2,7 +2,7 @@ import { WINDOW_EVENTS } from '@mezon/transport';
 const assetBase = () => `${process.env.NODE_ENV === 'production' ? '/chat' : ''}/assets/mezon-ns/`;
 const cdnBase = () => (['localhost', '127.0.0.1'].includes(window.location.hostname) ? '/mezon-ns-cdn/' : 'https://cdn.komu.vn/ns/');
 const ASSET_VERSION = 'mezon-ns-v2-4';
-const MODEL_FILE = 'mezon_ns_v2_4_int8.onnx';
+const MODEL_FILE = 'mezon_ns_v2_int8.onnx';
 const LOG_PREFIX = '[MezonSFU][Mezon-NS]';
 const READY_TIMEOUT_MS = 5000;
 let resourcesPromise: Promise<{ model: Uint8Array; wasm: Uint8Array }> | undefined;
