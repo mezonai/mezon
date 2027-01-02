@@ -6,6 +6,7 @@ import ListMemberInviteItem from './ListMemberInviteItem';
 
 const mockCreateDirectMessageWithUser = jest.fn<(...args: unknown[]) => Promise<{ channel_id?: string }>>();
 const mockSendInviteMessage = jest.fn<(...args: unknown[]) => Promise<void>>();
+const mockSendInviteQrMessage = jest.fn<(...args: unknown[]) => Promise<void>>();
 const mockDispatch = jest.fn();
 const mockToastError = jest.fn();
 let mockDirectById: Record<string, unknown> = {};
@@ -14,7 +15,7 @@ jest.mock(
 	'@mezon/core',
 	() => ({
 		useDirect: () => ({ createDirectMessageWithUser: mockCreateDirectMessageWithUser }),
-		useSendInviteMessage: () => ({ sendInviteMessage: mockSendInviteMessage })
+		useSendInviteMessage: () => ({ sendInviteMessage: mockSendInviteMessage, sendInviteQrMessage: mockSendInviteQrMessage })
 	}),
 	{ virtual: true }
 );
@@ -70,6 +71,7 @@ describe('ListMemberInviteItem', () => {
 	beforeEach(() => {
 		mockCreateDirectMessageWithUser.mockReset();
 		mockSendInviteMessage.mockReset();
+		mockSendInviteQrMessage.mockReset();
 		mockDispatch.mockReset();
 		mockToastError.mockReset();
 		mockDirectById = {};
@@ -151,5 +153,93 @@ describe('ListMemberInviteItem', () => {
 		expect(mockSendInviteMessage).toHaveBeenCalledWith('https://invite', 'dm-1', 3, undefined, undefined);
 		expect(onSend).toHaveBeenCalledWith(existingDm);
 		expect(screen.getByRole('button').textContent).toBe('buttons.sent');
+	});
+
+	it('sends the QR blob with the invite link on an existing DM when inviteQrBlob is provided', async () => {
+		const qrBlob = new Blob(['qr'], { type: 'image/png' });
+		const inviteQrBlob = jest.fn<() => Promise<Blob | null>>().mockResolvedValue(qrBlob);
+		const existingDm = {
+			id: 'dm-1',
+			channel_id: 'dm-1',
+			user_ids: ['u-peer'],
+			type: 3
+		};
+		mockDirectById['dm-1'] = existingDm;
+		const onSend = jest.fn();
+
+		render(<ListMemberInviteItem url="https://s.mezon.ai/Room1" dmGroup={existingDm as never} inviteQrBlob={inviteQrBlob} onSend={onSend} />);
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button'));
+		});
+
+		expect(inviteQrBlob).toHaveBeenCalledTimes(1);
+		expect(mockSendInviteQrMessage).toHaveBeenCalledWith(qrBlob, 'dm-1', 3, 'https://s.mezon.ai/Room1');
+		expect(mockSendInviteMessage).not.toHaveBeenCalled();
+		expect(onSend).toHaveBeenCalledWith(existingDm);
+		expect(screen.getByRole('button').textContent).toBe('buttons.sent');
+	});
+
+	it('sends the QR blob with the invite link after creating a new DM for external calling invites', async () => {
+		const qrBlob = new Blob(['qr'], { type: 'image/png' });
+		const inviteQrBlob = jest.fn<() => Promise<Blob | null>>().mockResolvedValue(qrBlob);
+		mockCreateDirectMessageWithUser.mockResolvedValue({ channel_id: 'dm-new' });
+		const onSend = jest.fn();
+		const user = {
+			id: 'u-far',
+			username: 'olga',
+			clan_nick: 'Olga Far',
+			clan_avatar: 'far.png',
+			type: 3
+		};
+
+		render(
+			<ListMemberInviteItem
+				url="https://s.mezon.ai/Room1"
+				isExternalCalling
+				usersInviteExternal={user as never}
+				inviteQrBlob={inviteQrBlob}
+				onSend={onSend}
+			/>
+		);
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button'));
+		});
+
+		expect(mockCreateDirectMessageWithUser).toHaveBeenCalledWith('u-far', 'Olga Far', 'olga', 'far.png');
+		expect(mockSendInviteQrMessage).toHaveBeenCalledWith(qrBlob, 'dm-new', 3, 'https://s.mezon.ai/Room1');
+		expect(mockSendInviteMessage).not.toHaveBeenCalled();
+		expect(onSend).toHaveBeenCalledWith({
+			id: 'u-far',
+			channel_id: 'dm-new',
+			user_ids: ['u-far'],
+			type: 3
+		});
+		expect(screen.getByRole('button').textContent).toBe('buttons.sent');
+	});
+
+	it('shows an error toast and does not mark sent when inviteQrBlob resolves null', async () => {
+		const inviteQrBlob = jest.fn<() => Promise<Blob | null>>().mockResolvedValue(null);
+		const existingDm = {
+			id: 'dm-1',
+			channel_id: 'dm-1',
+			user_ids: ['u-peer'],
+			type: 3
+		};
+		mockDirectById['dm-1'] = existingDm;
+		const onSend = jest.fn();
+
+		render(<ListMemberInviteItem url="" dmGroup={existingDm as never} inviteQrBlob={inviteQrBlob} onSend={onSend} />);
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole('button'));
+		});
+
+		expect(mockSendInviteQrMessage).not.toHaveBeenCalled();
+		expect(mockSendInviteMessage).not.toHaveBeenCalled();
+		expect(onSend).not.toHaveBeenCalled();
+		expect(mockToastError).toHaveBeenCalledWith('share.error');
+		expect(screen.getByRole('button').textContent).toBe('buttons.invite');
 	});
 });

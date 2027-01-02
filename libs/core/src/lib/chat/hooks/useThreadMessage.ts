@@ -13,7 +13,7 @@ import {
 } from '@mezon/store';
 import { useMezon } from '@mezon/transport';
 import type { IMessageSendPayload } from '@mezon/utils';
-import { CREATING_THREAD, EBacktickType, findPreviewLinkIndex, isTikTokLink, isYouTubeLink, uniqueUsers } from '@mezon/utils';
+import { CREATING_THREAD, EBacktickType, applyTextBankTransfer, findPreviewLinkIndex, isTikTokLink, isYouTubeLink, uniqueUsers } from '@mezon/utils';
 import type { ApiChannelDescription, ApiMessageAttachment, ApiMessageMention, ApiMessageRef } from 'mezon-js';
 import { ChannelStreamMode } from 'mezon-js';
 import React, { useMemo } from 'react';
@@ -126,9 +126,9 @@ export function useThreadMessage({ channelId, username }: UseThreadMessage) {
 
 	const editSendMessage = React.useCallback(
 		async (content: string, messageId: string) => {
-			const editMessage: IMessageSendPayload = {
+			const editMessage: IMessageSendPayload = applyTextBankTransfer({
 				t: content
-			};
+			});
 			const session = sessionRef.current;
 			const client = clientRef.current;
 

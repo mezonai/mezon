@@ -5,7 +5,7 @@ import { createTransform, persistReducer, persistStore } from 'redux-persist';
 import storage from 'redux-persist/lib/storage';
 import { ACCOUNT_FEATURE_KEY, accountReducer } from './account/account.slice';
 import { appReducer } from './app/app.slice';
-import { authReducer, setupSessionSyncListener } from './auth/auth.slice';
+import { authLogoutCleanupListenerMiddleware, authReducer, setupSessionSyncListener } from './auth/auth.slice';
 import { createAuthPersistStorage, setAuthPersistPaused } from './auth/authPersistStorage';
 import { setupAuthStorageSync } from './auth/authStorageSync';
 import { categoriesReducer } from './categories/categories.slice';
@@ -527,7 +527,8 @@ export const initStore = (mezon: MezonContextValue, preloadedState?: PreloadedRo
 			const withListeners = base.prepend(
 				errorListenerMiddleware.middleware,
 				toastListenerMiddleware.middleware,
-				walletVaultListenerMiddleware.middleware
+				walletVaultListenerMiddleware.middleware,
+				authLogoutCleanupListenerMiddleware.middleware
 			);
 
 			if (isDev) {

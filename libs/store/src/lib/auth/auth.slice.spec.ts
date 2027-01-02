@@ -1,5 +1,6 @@
 import { captureSentryError } from '@mezon/logger';
 import { publishSessionUpdate, subscribeSessionUpdate } from '@mezon/transport';
+import { clearCappKvStorage } from '@mezon/utils';
 import { configureStore, createSlice } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
 import { persistReducer, persistStore } from 'redux-persist';
@@ -8,6 +9,7 @@ import {
 	AUTH_FEATURE_KEY,
 	LOGOUT_REVOKE_TIMEOUT_MS,
 	authActions,
+	authLogoutCleanupListenerMiddleware,
 	authReducer,
 	authenticateMezon,
 	logOut,
@@ -48,7 +50,10 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('@mezon/utils', () => ({ clearPendingUploads: jest.fn(async () => undefined) }));
+jest.mock('@mezon/utils', () => ({
+	clearPendingUploads: jest.fn(async () => undefined),
+	clearCappKvStorage: jest.fn(async () => undefined)
+}));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('../badge/badgeService', () => ({ badgeService: { onReconnect: jest.fn() } }));
@@ -976,5 +981,32 @@ describe('logOut clean-up order', () => {
 				expect(restoreLocalStorage).not.toHaveBeenCalledWith(expect.arrayContaining(['other_ephemeral_key']));
 			}
 		);
+	});
+
+	it('clears Capp KV storage on logOut and when setLogout or resetSession is dispatched directly', async () => {
+		jest.mocked(clearCappKvStorage).mockClear();
+		const sessionRef: { current: typeof sessionWithoutIdToken | null } = { current: sessionWithoutIdToken };
+		jest.mocked(getMezonCtx).mockImplementation(
+			() => ({ revokeSession: jest.fn(async () => undefined), sessionRef, logOutMezon: jest.fn(async () => undefined) }) as never
+		);
+
+		const store = configureStore({
+			reducer: { [AUTH_FEATURE_KEY]: authReducer },
+			middleware: (getDefaultMiddleware) => getDefaultMiddleware().prepend(authLogoutCleanupListenerMiddleware.middleware)
+		});
+		store.dispatch(authActions.setSession(sessionWithoutIdToken));
+
+		await store.dispatch(logOut({ skipServerRevoke: true }));
+		expect(clearCappKvStorage).toHaveBeenCalled();
+
+		jest.mocked(clearCappKvStorage).mockClear();
+		store.dispatch(authActions.setLogout());
+		await Promise.resolve();
+		expect(clearCappKvStorage).toHaveBeenCalledTimes(1);
+
+		jest.mocked(clearCappKvStorage).mockClear();
+		store.dispatch(authActions.resetSession());
+		await Promise.resolve();
+		expect(clearCappKvStorage).toHaveBeenCalledTimes(1);
 	});
 });

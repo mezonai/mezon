@@ -1,8 +1,8 @@
-import { ModalInvite } from '@mezon/components';
-import { authActions, createExternalMezonMeet, selectIsLogin, useAppDispatch } from '@mezon/store';
+import { DottedQrCode, ModalInvite, buildDottedQrDataUrl } from '@mezon/components';
+import { accountActions, authActions, createExternalMezonMeet, directActions, friendsActions, selectIsLogin, useAppDispatch } from '@mezon/store';
 import { socketState, useMezon } from '@mezon/transport';
 import { MezonIcon, MzIcons16, MzIcons32 } from '@mezon/ui';
-import { buildLoginPath } from '@mezon/utils';
+import { buildLoginPath, copyImageToClipboard, toQrUrl } from '@mezon/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModal } from 'react-modal-hook';
@@ -19,8 +19,10 @@ const isMeetAuthError = (error: unknown): boolean => {
 	return msg.includes('unauthenticated') || msg.includes('invalid token') || msg.includes('token expired') || msg.includes('auth token');
 };
 
+const MEET_QR_EXPORT_SIZE = 512;
+
 export default function MeetPage() {
-	const { t } = useTranslation(['homepage', 'common']);
+	const { t } = useTranslation(['homepage', 'common', 'invitation']);
 	const dispatch = useAppDispatch();
 	const [error, setError] = useState<string | null>(null);
 	const [externalLink, setExternalLink] = useState<string | null>(null);
@@ -31,6 +33,7 @@ export default function MeetPage() {
 	const { pathname, search, hash } = useLocation();
 	const isLogin = useSelector(selectIsLogin);
 	const mountedRef = useRef(false);
+	const inviteContactsLoadedRef = useRef(false);
 
 	const createMeeting = useCallback(async () => {
 		const loginRedirectPath = buildLoginPath(`${pathname}${search}${hash}`);
@@ -160,30 +163,58 @@ export default function MeetPage() {
 		window.location.href = externalLink;
 	}, [externalLink]);
 
-	const handleCopyLink = useCallback(() => {
-		if (externalLink) {
-			navigator.clipboard
-				.writeText(externalLink)
-				.then(() => {
-					toast.success(t('externalMeet.toastSuccess'));
-				})
-				.catch((err) => {
-					toast.error(t('externalMeet.toastFail'));
-					console.error('Copy error:', err);
-				});
+	const handleCopyLink = useCallback(async () => {
+		if (!externalLink) return;
+		try {
+			await navigator.clipboard.writeText(externalLink);
+			toast.success(t('externalMeet.toastSuccess'));
+		} catch (err) {
+			toast.error(t('externalMeet.toastFail'));
+			console.error('Copy error:', err);
+		}
+	}, [externalLink, t]);
+
+	const handleCopyQr = useCallback(async () => {
+		if (!externalLink) return;
+		const qrDataUrl = buildDottedQrDataUrl(toQrUrl(externalLink), {
+			size: MEET_QR_EXPORT_SIZE,
+			margin: 4,
+			level: 'M'
+		});
+		const copied = await copyImageToClipboard(qrDataUrl);
+		if (copied) {
+			toast.success(t('invitation:messages.qrCopiedSuccess'));
+		} else {
+			toast.error(t('invitation:errors.copyFailed'));
 		}
 	}, [externalLink, t]);
 
 	const [openInviteModal, closeInviteModal] = useModal(
-		() => <ModalInvite onClose={closeInviteModal} open={true} isInviteExternalCalling={true} privateRoomLink={externalLink || ''} />,
+		() => (
+			<ModalInvite
+				onClose={closeInviteModal}
+				open={true}
+				isInviteExternalCalling={true}
+				privateRoomLink={externalLink || ''}
+				sendInviteAsQr={true}
+			/>
+		),
 		[externalLink]
 	);
 
 	const handleInvite = useCallback(() => {
-		if (externalLink) {
-			openInviteModal();
+		if (!externalLink) return;
+		openInviteModal();
+		if (!inviteContactsLoadedRef.current) {
+			inviteContactsLoadedRef.current = true;
+			void (async () => {
+				await Promise.resolve(dispatch(accountActions.getUserProfile())).catch(() => undefined);
+				if (!mountedRef.current) return;
+				void Promise.resolve(dispatch(friendsActions.fetchListFriends({}))).catch(() => undefined);
+				void Promise.resolve(dispatch(directActions.fetchDirectMessage({}))).catch(() => undefined);
+			})();
 		}
-	}, [externalLink, openInviteModal]);
+	}, [dispatch, externalLink, openInviteModal]);
 
 	return (
 		<div
@@ -202,17 +233,26 @@ export default function MeetPage() {
 
 				{externalLink && !isCreating && (
 					<div className="mz-glass-modal w-full max-w-lg bg-theme-setting-primary border border-theme-primary text-theme-primary rounded-2xl p-6 flex flex-col items-center gap-4 shadow-2xl">
-						<div className="text-center mb-4">
-							<h1 className="text-3xl font-bold mb-2 text-theme-primary-active">{t('externalMeet.title')}</h1>
+						<div className="text-center">
+							<h1 className="text-3xl font-bold text-theme-primary-active">{t('externalMeet.title')}</h1>
 						</div>
-						<div className="text-center mb-4">
-							<div className="w-16 h-16 mx-auto mb-4 flex items-center justify-center rounded-full bg-green-500/20">
+						<div className="text-center">
+							<div className="w-16 h-16 mx-auto mb-2 flex items-center justify-center rounded-full bg-green-500/20">
 								<MezonIcon icon={MzIcons32.mzCheck} className="text-[#10b981]" />
 							</div>
-							<p className="text-lg font-semibold mb-2 text-theme-primary-active">{t('externalMeet.creatingMeeting')}</p>
+							<p className="text-lg font-semibold text-theme-primary-active">{t('externalMeet.creatingMeeting')}</p>
+						</div>
+						<div className="w-52 max-w-full overflow-hidden rounded-2xl bg-white p-2 shadow-lg">
+							<DottedQrCode
+								value={toQrUrl(externalLink)}
+								size={MEET_QR_EXPORT_SIZE}
+								level="M"
+								margin={4}
+								label={t('externalMeet.title')}
+							/>
 						</div>
 
-						<div className="flex gap-2 w-full flex-col sm:flex-row justify-center">
+						<div className="flex flex-wrap gap-2 w-full flex-col sm:flex-row justify-center">
 							<button
 								onClick={handleJoin}
 								className="flex-1 px-4 py-3 btn-primary btn-primary-hover text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
@@ -231,8 +271,15 @@ export default function MeetPage() {
 								onClick={handleCopyLink}
 								className="px-4 py-3 bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
 							>
-								<MezonIcon icon={MzIcons16.mzCopy} />
+								<MezonIcon icon={MzIcons16.mzLink} />
 								<span>{t('externalMeet.copyLink')}</span>
+							</button>
+							<button
+								onClick={handleCopyQr}
+								className="px-4 py-3 bg-button-secondary bg-secondary-button-hover border border-theme-primary text-theme-primary-active rounded-xl font-medium transition-colors flex items-center justify-center gap-2 whitespace-nowrap text-sm cursor-pointer"
+							>
+								<MezonIcon icon={MzIcons16.mzCopy} />
+								<span>{t('invitation:buttons.copyQR')}</span>
 							</button>
 						</div>
 					</div>

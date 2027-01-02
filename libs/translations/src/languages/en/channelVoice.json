@@ -307,5 +307,40 @@
 			"title": "Reaction sound effects",
 			"description": "Play sounds sent from the soundboard."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Private Capp Voice",
+		"inRoom": "({{count}} in room)",
+		"camOn": "· Cam On",
+		"screenOn": "· Screen On",
+		"mute": "Mute",
+		"unmute": "Unmute",
+		"muteAriaLabel": "Private Voice Mute",
+		"leave": "Leave",
+		"leaveAriaLabel": "Leave Private Voice",
+		"toggleMicFailed": "Unable to toggle private microphone",
+		"leaveFailed": "Unable to leave private voice",
+		"consent": {
+			"joinTitle": "Join Private Voice Room?",
+			"micTitle": "Enable Microphone?",
+			"cameraTitle": "Enable Camera?",
+			"screenTitle": "Allow Screen Sharing?",
+			"joinDescription": "{{appName}} requests access to join private room {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} requests access to turn on your microphone in private room {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} requests access to turn on your microphone.",
+			"cameraDescription": "{{appName}} requests access to turn on your camera in private room {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} requests access to turn on your camera.",
+			"screenDescription": "{{appName}} requests access to share your screen in private room {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} requests access to share your screen.",
+			"accessMicAndCamera": "Microphone & Camera",
+			"accessMic": "Microphone",
+			"accessCamera": "Camera",
+			"accessListenOnly": "Listen only",
+			"cancel": "Cancel",
+			"allowJoin": "Allow & Join",
+			"allowMic": "Allow Microphone",
+			"allowCamera": "Allow Camera",
+			"allowScreen": "Allow Screen Share"
+		}
 	}
 }

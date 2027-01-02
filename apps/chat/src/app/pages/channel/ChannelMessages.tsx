@@ -53,7 +53,6 @@ import {
 	forceMeasure,
 	isAnimatingScroll,
 	isBackgroundModeActive,
-	isDMStreamMode,
 	requestForcedReflow,
 	requestMeasure,
 	resetScroll,
@@ -1210,8 +1209,7 @@ const ChatMessageList: React.FC<ChatMessageListProps> = memo(
 		const isQuickReactionEnabled = useSelector(selectIsQuickReactionEnabled);
 		const isBanned = useAppSelector((state) => selectBanMeInChannel(state, channelId));
 		const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], channelId);
-		const canReact = isDMStreamMode(mode) ? !isBlocked : canSendMessage;
-		const canQuickReact = isQuickReactionEnabled && !!quickReaction?.id && canReact && !isBanned && !hasMoreBottom;
+		const canQuickReact = isQuickReactionEnabled && !!quickReaction?.id && !isBlocked && !isBanned && !hasMoreBottom;
 		const quickReactionCandidateId = canQuickReact ? getQuickReactionCandidateId(entities, messageIds, user?.user?.id) : undefined;
 		const [settledQuickReactionId, setSettledQuickReactionId] = useState(quickReactionCandidateId);
 		const isQuickReactionSettled =
