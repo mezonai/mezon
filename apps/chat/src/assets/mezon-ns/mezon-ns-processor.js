@@ -1,3 +1,4 @@
+/* global currentTime */
 const MAKEUP_GAIN = 1.0;
 const LIMITER_KNEE = 0.70794576;
 const LIMITER_CEILING = 0.8912509;
@@ -37,12 +38,22 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 		this.underrunReported = false;
 		this.inferencePort = null;
 		this.startupFramesToDiscard = 6;
+		this.MAX_IN_FLIGHT_FRAMES = 12;
+		this.OVERLOAD_WINDOW_SEC = 2.0;
+		this.OVERLOAD_WINDOW_DROPS = 4;
+		this.inFlightFrames = 0;
+		this.warnedAboutBacklog = false;
+		this.overloadWindowStartSec = 0;
+		this.overloadWindowDrops = 0;
+		this.overloadFailed = false;
+		this.frameClockSec = 0;
 		this.port.onmessage = ({ data: msg }) => {
 			if (!msg) return;
 			if (msg.type === 'clean_frame' && msg.requestId === this.requestId) {
 				this.acceptCleanFrame(msg);
 			} else if (msg.type === 'bind_inference_port') {
 				this.inferencePort = msg.port;
+				this.resetOverloadTracking();
 				this.inferencePort.onmessage = ({ data }) => {
 					if (data?.type === 'clean_frame' && data.requestId === this.requestId) this.acceptCleanFrame(data);
 				};
@@ -53,6 +64,7 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 				this.outputEnabled = false;
 				this.outputGain = 0;
 				this.underrunReported = false;
+				this.resetOverloadTracking();
 				this.outReadPos = this.outWritePos;
 				this.outAvailable = 0;
 				this.outputReady = false;
@@ -61,13 +73,22 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 				this.outputEnabled = !!msg.enabled;
 				if (!this.outputEnabled) this.outputGain = 0;
 			} else if (msg.type === 'dispose') {
+				this.resetOverloadTracking();
 				this.inferencePort?.close();
 				this.inferencePort = null;
 			}
 		};
 	}
 
+	resetOverloadTracking() {
+		this.inFlightFrames = 0;
+		this.overloadWindowStartSec = 0;
+		this.overloadWindowDrops = 0;
+		this.overloadFailed = false;
+	}
+
 	acceptCleanFrame(msg) {
+		this.inFlightFrames = Math.max(0, this.inFlightFrames - 1);
 		if (this.startupFramesToDiscard > 0) {
 			this.startupFramesToDiscard--;
 			return;
@@ -112,6 +133,30 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 				this.inReadPos = (this.inReadPos + 1) % this.RING_SIZE;
 			}
 			this.inAvailable -= this.FRAME_SIZE;
+			this.frameClockSec += this.FRAME_SIZE / 16000;
+			if (!this.denoisingEnabled || this.overloadFailed) continue;
+			if (this.inFlightFrames >= this.MAX_IN_FLIGHT_FRAMES) {
+				if (!this.warnedAboutBacklog) {
+					this.warnedAboutBacklog = true;
+					this.port.postMessage({ type: 'backlog', requestId: this.requestId });
+				}
+				const nowSec = typeof currentTime === 'number' ? currentTime : this.frameClockSec;
+				if (this.overloadWindowDrops === 0 || nowSec - this.overloadWindowStartSec >= this.OVERLOAD_WINDOW_SEC) {
+					this.overloadWindowStartSec = nowSec;
+					this.overloadWindowDrops = 0;
+				}
+				this.overloadWindowDrops++;
+				if (this.overloadWindowDrops >= this.OVERLOAD_WINDOW_DROPS) {
+					this.overloadFailed = true;
+					this.port.postMessage({
+						type: 'overload',
+						requestId: this.requestId,
+						error: 'Mezon-NS inference overloaded; falling back to native noise suppression'
+					});
+				}
+				continue;
+			}
+			this.inFlightFrames++;
 			const frame = this.tempFrame.slice();
 			(this.inferencePort || this.port).postMessage({ type: 'process_frame', requestId: this.requestId, frame }, [frame.buffer]);
 		}

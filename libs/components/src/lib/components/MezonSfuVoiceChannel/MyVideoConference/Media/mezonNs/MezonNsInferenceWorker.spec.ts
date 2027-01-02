@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vm from 'vm';
 
 const mockLoadModel = jest.fn<() => Promise<void>>(async () => undefined);
 const mockProcessFrame = jest.fn<(input: Float32Array, output: Float32Array) => Promise<void>>(async () => undefined);
@@ -188,46 +191,150 @@ describe('MezonNsInferenceWorker', () => {
 			error: expect.stringContaining('too slow')
 		});
 	});
+});
 
-	it('posts backlog on first drop and failure after 4 drops within 2 seconds', async () => {
-		const { OVERLOAD_WINDOW_DROPS } = await loadWorker();
-		const port = createFakePort();
+describe('mezon-ns-processor overload tracking', () => {
+	type ProcessorPort = {
+		onmessage: ((event: { data: unknown }) => void) | null;
+		postMessage: jest.Mock<(msg: unknown, transfer?: unknown[]) => void>;
+		close: jest.Mock<() => void>;
+	};
 
-		workerScope.onmessage?.({
-			data: {
-				type: 'init',
-				model: new ArrayBuffer(8),
-				wasm: new ArrayBuffer(8),
-				port,
-				wasmPaths: '/mezon-ns-cdn/',
-				captureActive: true
+	const loadProcessor = () => {
+		let ProcessorCtor:
+			| (new (options?: unknown) => {
+					port: ProcessorPort;
+					process: (inputs: Float32Array[][], outputs: Float32Array[][]) => boolean;
+					inFlightFrames: number;
+			  })
+			| undefined;
+		let fakeTimeSec = 0;
+		const processorPath = path.resolve(process.cwd(), 'apps/chat/src/assets/mezon-ns/mezon-ns-processor.js');
+		const source = fs.readFileSync(processorPath, 'utf8');
+		class BaseAudioWorkletProcessor {
+			port: ProcessorPort = {
+				onmessage: null,
+				postMessage: jest.fn(),
+				close: jest.fn()
+			};
+		}
+		const context = vm.createContext({
+			AudioWorkletProcessor: BaseAudioWorkletProcessor,
+			Float32Array,
+			Math,
+			registerProcessor: (_name: string, ctor: NonNullable<typeof ProcessorCtor>) => {
+				ProcessorCtor = ctor;
 			}
-		} as MessageEvent);
-		await flushMicrotasks(60);
-		expect(workerScope.postMessage).toHaveBeenCalledWith({ type: 'ready' });
-		workerScope.postMessage.mockClear();
+		});
+		Object.defineProperty(context, 'currentTime', {
+			get: () => fakeTimeSec,
+			configurable: true
+		});
+		vm.runInContext(source, context, { filename: processorPath });
+		if (!ProcessorCtor) {
+			throw new Error('mezon-ns-processor did not register a processor');
+		}
+		const instance = new ProcessorCtor({ processorOptions: { denoisingEnabled: true } });
+		const inferencePort: ProcessorPort = {
+			onmessage: null,
+			postMessage: jest.fn(),
+			close: jest.fn()
+		};
+		instance.port.onmessage?.({ data: { type: 'bind_inference_port', port: inferencePort } });
+		const pushFrame = () => {
+			const input = [new Float32Array(160)];
+			const output = [new Float32Array(160)];
+			instance.process([input], [output]);
+		};
+		const returnCleanFrame = (requestId = 0) => {
+			inferencePort.onmessage?.({ data: { type: 'clean_frame', requestId, frame: new Float32Array(160) } });
+		};
+		return {
+			instance,
+			inferencePort,
+			pushFrame,
+			returnCleanFrame,
+			advanceTime: (sec: number) => {
+				fakeTimeSec += sec;
+			}
+		};
+	};
 
-		mockProcessFrame.mockImplementation(() => new Promise<void>(() => undefined));
+	it('posts backlog at frame 13 and overload after 4 drops within 2 s while capping in-flight frames', () => {
+		const { instance, inferencePort, pushFrame, advanceTime } = loadProcessor();
 
 		for (let i = 0; i < 12; i++) {
-			port.onmessage?.({
-				data: { type: 'process_frame', requestId: 1, frame: new Float32Array(160) }
-			} as MessageEvent);
+			pushFrame();
+			advanceTime(0.01);
 		}
-		expect(workerScope.postMessage).not.toHaveBeenCalled();
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.inFlightFrames).toBe(12);
+		expect(instance.port.postMessage).not.toHaveBeenCalled();
 
-		nowValue = 100;
-		for (let i = 0; i < OVERLOAD_WINDOW_DROPS; i++) {
-			nowValue += 200;
-			port.onmessage?.({
-				data: { type: 'process_frame', requestId: 1, frame: new Float32Array(160) }
-			} as MessageEvent);
+		// Next 4 frames exceed MAX_IN_FLIGHT_FRAMES (12) within 2 s
+		for (let i = 0; i < 4; i++) {
+			pushFrame();
+			advanceTime(0.2);
 		}
-
-		expect(workerScope.postMessage.mock.calls).toEqual([
-			[{ type: 'backlog' }],
-			[{ type: 'failure', error: expect.stringContaining('overloaded') }]
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.port.postMessage.mock.calls).toEqual([
+			[{ type: 'backlog', requestId: 0 }],
+			[
+				{
+					type: 'overload',
+					requestId: 0,
+					error: expect.stringContaining('overloaded')
+				}
+			]
 		]);
-		expect(port.close).toHaveBeenCalledTimes(1);
+
+		// Further frames do not re-emit overload or send to worker
+		pushFrame();
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.port.postMessage).toHaveBeenCalledTimes(2);
+	});
+
+	it('allows 12 warmup frames and resets in-flight count as clean_frame replies arrive', () => {
+		const { instance, inferencePort, pushFrame, returnCleanFrame } = loadProcessor();
+
+		for (let i = 0; i < 12; i++) {
+			pushFrame();
+		}
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.inFlightFrames).toBe(12);
+
+		// All 6 startup discarded frames + 6 prefill frames decrement inFlightFrames
+		for (let i = 0; i < 12; i++) {
+			returnCleanFrame(0);
+		}
+		expect(instance.inFlightFrames).toBe(0);
+
+		for (let i = 0; i < 12; i++) {
+			pushFrame();
+		}
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(24);
+		expect(instance.port.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'backlog' }));
+		expect(instance.port.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'overload' }));
+	});
+
+	it('resets drop counter after the 2 s window expires', () => {
+		const { instance, inferencePort, pushFrame, advanceTime } = loadProcessor();
+
+		for (let i = 0; i < 12; i++) {
+			pushFrame();
+		}
+		// 3 drops at t=0.0, 0.2, 0.4
+		for (let i = 0; i < 3; i++) {
+			pushFrame();
+			advanceTime(0.2);
+		}
+		// Wait past the 2 s window so the next 3 drops start a fresh window
+		advanceTime(2.0);
+		for (let i = 0; i < 3; i++) {
+			pushFrame();
+			advanceTime(0.2);
+		}
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.port.postMessage.mock.calls).toEqual([[{ type: 'backlog', requestId: 0 }]]);
 	});
 });

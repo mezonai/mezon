@@ -19,8 +19,6 @@ const scope = globalThis as unknown as {
 
 export const PROBE_FRAMES = 20;
 export const PROBE_BUDGET_MS = 150;
-export const OVERLOAD_WINDOW_MS = 2000;
-export const OVERLOAD_WINDOW_DROPS = 4;
 
 export const filterKeepsUp = async (
 	targetEngine: Pick<MezonNSEngine, 'processFrame' | 'reset'>,
@@ -45,10 +43,6 @@ let audioPort: MessagePort | undefined;
 let captureActive = false;
 let warmedUp = false;
 let failed = false;
-let queuedFrames = 0;
-let warnedAboutBacklog = false;
-let overloadWindowStart = 0;
-let overloadWindowDrops = 0;
 let processing = Promise.resolve();
 
 const fail = (cause: unknown) => {
@@ -60,23 +54,6 @@ const fail = (cause: unknown) => {
 
 const processFrame = ({ requestId, frame }: FrameMessage) => {
 	if (failed || !engine) return;
-	if (queuedFrames >= 12) {
-		if (!warnedAboutBacklog) {
-			warnedAboutBacklog = true;
-			scope.postMessage({ type: 'backlog' });
-		}
-		const now = performance.now();
-		if (overloadWindowDrops === 0 || now - overloadWindowStart >= OVERLOAD_WINDOW_MS) {
-			overloadWindowStart = now;
-			overloadWindowDrops = 0;
-		}
-		overloadWindowDrops++;
-		if (overloadWindowDrops >= OVERLOAD_WINDOW_DROPS) {
-			fail(new Error('Mezon-NS inference overloaded; falling back to native noise suppression'));
-		}
-		return;
-	}
-	queuedFrames++;
 	processing = processing
 		.then(async () => {
 			if (failed || !engine || !audioPort) return;
@@ -90,10 +67,7 @@ const processFrame = ({ requestId, frame }: FrameMessage) => {
 			}
 			audioPort.postMessage({ type: 'clean_frame', requestId, frame: output }, [output.buffer]);
 		})
-		.catch(fail)
-		.finally(() => {
-			queuedFrames--;
-		});
+		.catch(fail);
 };
 
 scope.onmessage = ({ data }) => {
@@ -109,10 +83,6 @@ scope.onmessage = ({ data }) => {
 	if (data.type !== 'init') return;
 	failed = false;
 	warmedUp = false;
-	queuedFrames = 0;
-	warnedAboutBacklog = false;
-	overloadWindowStart = 0;
-	overloadWindowDrops = 0;
 	processing = Promise.resolve();
 	engine = undefined;
 	captureActive = data.captureActive;

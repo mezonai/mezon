@@ -279,6 +279,7 @@ export class MezonNsAudioPipeline {
 					type: string;
 					requestId?: number;
 					enabled?: boolean;
+					error?: string;
 				}>
 			) => {
 				const message = event.data;
@@ -297,6 +298,11 @@ export class MezonNsAudioPipeline {
 				} else if (message.type === 'output_underrun' && !warnedAboutUnderrun) {
 					warnedAboutUnderrun = true;
 					console.warn(`${LOG_PREFIX} filtered audio underrun; audio was briefly silent`);
+				} else if (message.type === 'backlog' && !warnedAboutBacklog) {
+					warnedAboutBacklog = true;
+					console.warn(`${LOG_PREFIX} inference worker backlog`);
+				} else if (message.type === 'overload' || message.type === 'failure') {
+					created.fail(new Error(message.error || 'Mezon-NS inference overloaded; falling back to native noise suppression'));
 				}
 			};
 			source.connect(worklet);
