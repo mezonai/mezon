@@ -285,7 +285,7 @@ describe('mezon-ns-processor overload tracking', () => {
 	});
 
 	it('counts at most one drop per second and triggers overload on the 4th counted second', () => {
-		const { instance, inferencePort, pushFrame, advanceTime } = loadProcessor();
+		const { instance, inferencePort, pushFrame, returnCleanFrame, advanceTime } = loadProcessor();
 
 		for (let i = 0; i < 12; i++) {
 			pushFrame();
@@ -319,10 +319,17 @@ describe('mezon-ns-processor overload tracking', () => {
 			]
 		]);
 
-		// Further frames do not re-emit overload or send to worker
+		// While still saturated at 12 in-flight frames, do not re-emit overload or exceed cap
 		advanceTime(1.0);
 		pushFrame();
 		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.port.postMessage).toHaveBeenCalledTimes(2);
+
+		// Draining in-flight frames resumes sending so older tabs without overload handling recover audio
+		returnCleanFrame(0);
+		pushFrame();
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(13);
+		expect(instance.inFlightFrames).toBe(12);
 		expect(instance.port.postMessage).toHaveBeenCalledTimes(2);
 	});
 

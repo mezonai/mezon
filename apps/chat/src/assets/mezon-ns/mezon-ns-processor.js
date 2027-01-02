@@ -140,27 +140,29 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 			this.inAvailable -= this.FRAME_SIZE;
 			this.processedFrames++;
 			this.frameClockSec = (this.processedFrames * this.FRAME_SIZE) / 16000;
-			if (!this.denoisingEnabled || this.overloadFailed) continue;
+			if (!this.denoisingEnabled) continue;
 			if (this.inFlightFrames >= this.MAX_IN_FLIGHT_FRAMES) {
 				if (!this.warnedAboutBacklog) {
 					this.warnedAboutBacklog = true;
 					this.port.postMessage({ type: 'backlog', requestId: this.requestId });
 				}
-				const nowSec = typeof currentTime === 'number' ? currentTime : this.frameClockSec;
-				if (this.overloadDrops > 0 && nowSec - this.lastDropSec + TIME_EPSILON_SEC >= this.OVERLOAD_FORGET_SEC) {
-					this.overloadDrops = 0;
-				}
-				this.lastDropSec = nowSec;
-				if (this.overloadDrops === 0 || nowSec - this.lastCountedDropSec + TIME_EPSILON_SEC >= this.OVERLOAD_DROP_INTERVAL_SEC) {
-					this.lastCountedDropSec = nowSec;
-					this.overloadDrops++;
-					if (this.overloadDrops >= this.OVERLOAD_MAX_DROPS) {
-						this.overloadFailed = true;
-						this.port.postMessage({
-							type: 'overload',
-							requestId: this.requestId,
-							error: 'Mezon-NS inference overloaded; falling back to native noise suppression'
-						});
+				if (!this.overloadFailed) {
+					const nowSec = typeof currentTime === 'number' ? currentTime : this.frameClockSec;
+					if (this.overloadDrops > 0 && nowSec - this.lastDropSec + TIME_EPSILON_SEC >= this.OVERLOAD_FORGET_SEC) {
+						this.overloadDrops = 0;
+					}
+					this.lastDropSec = nowSec;
+					if (this.overloadDrops === 0 || nowSec - this.lastCountedDropSec + TIME_EPSILON_SEC >= this.OVERLOAD_DROP_INTERVAL_SEC) {
+						this.lastCountedDropSec = nowSec;
+						this.overloadDrops++;
+						if (this.overloadDrops >= this.OVERLOAD_MAX_DROPS) {
+							this.overloadFailed = true;
+							this.port.postMessage({
+								type: 'overload',
+								requestId: this.requestId,
+								error: 'Mezon-NS inference overloaded; falling back to native noise suppression'
+							});
+						}
 					}
 				}
 				continue;
