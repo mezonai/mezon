@@ -24,6 +24,7 @@ import type {
 	VoiceSessionSnapshot
 } from './cappProtocol';
 import {
+	CURRENT_HOST_VERSION,
 	CapId,
 	CapStatus,
 	CappPaymentPolicyGuard,
@@ -263,6 +264,8 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		voiceBridgeRef.current = voiceBridge;
 		const voiceControllerRef = useRef<CappPrivateVoiceBridge | null>(null);
 
+		const useWorkerSandbox = typeof Worker === 'function';
+
 		useEffect(() => {
 			rendererRef.current?.setTheme(themeMode);
 			sendHostUpdateRef.current?.();
@@ -319,7 +322,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			const { bundle, wasmBytes } = loadedBundle;
 
 			if (!mountRef.current) return;
-			const currentIframe = iframeRef.current;
+			const currentIframe = useWorkerSandbox ? null : iframeRef.current;
 			if (currentIframe && lastLoadedIframeRef.current === currentIframe && sandboxLoadCountRef.current > 1) {
 				setErrorMsg('Capp sandbox frame navigated unexpectedly and was terminated');
 				setStatus('error');
@@ -332,6 +335,25 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 
 			let disposed = false;
 			let sandboxInitSent = false;
+			let sandboxMounted = false;
+			let sandboxWorker: Worker | null = null;
+			let workerTerminateTimer: ReturnType<typeof setTimeout> | null = null;
+			const terminateWorkerNow = () => {
+				if (workerTerminateTimer) {
+					clearTimeout(workerTerminateTimer);
+					workerTerminateTimer = null;
+				}
+				if (sandboxWorker) {
+					try {
+						sandboxWorker.onmessage = null;
+						sandboxWorker.onerror = null;
+						sandboxWorker.terminate();
+					} catch {
+						// ignore worker terminate errors during teardown
+					}
+					sandboxWorker = null;
+				}
+			};
 			const container = mountRef.current;
 			const tierMaxBytes = (bundle.manifest.requested_tier === 'elevated' ? 32 : 16) * 1024 * 1024;
 			const rawQuotaMb = Number.isFinite(bundle.manifest.capabilities.kv_local_quota_mb)
@@ -472,9 +494,27 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					})
 				: null;
 
+			const postToSandbox = (message: { type: string; payload?: unknown }, transferables?: Transferable[]) => {
+				if (useWorkerSandbox) {
+					if (!sandboxWorker) return;
+					if (transferables && transferables.length > 0) {
+						try {
+							sandboxWorker.postMessage(message, transferables);
+							return;
+						} catch {
+							// Fallback for mocks that do not accept transfer lists.
+						}
+					}
+					sandboxWorker.postMessage(message);
+					return;
+				}
+				iframeRef.current?.contentWindow?.postMessage(message, '*');
+			};
+
 			const sendToSandbox = (bytes: Uint8Array) => {
 				if (disposed) return;
-				iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:host-msg', payload: bytes }, '*');
+				const transfer = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? [bytes.buffer] : undefined;
+				postToSandbox({ type: 'mezon:capp:host-msg', payload: bytes }, transfer);
 			};
 
 			const sendHostUpdate = () => {
@@ -502,19 +542,22 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				effectiveWatchdogMs,
 				() => {
 					if (disposed || !sandboxInitSent) return;
-					iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:heartbeat', payload: { ts: Date.now() } }, '*');
+					postToSandbox({ type: 'mezon:capp:heartbeat', payload: { ts: Date.now() } });
 				},
 				() => {
 					if (disposed) return;
+					cleanupSandbox(false);
 					setErrorMsg('Capp sandbox became unresponsive (watchdog timeout)');
 					setStatus('error');
 				}
 			);
 
 			const sendSandboxInit = () => {
-				if (disposed || sandboxInitSent || !iframeRef.current?.contentWindow) return;
+				if (disposed || sandboxInitSent) return;
+				if (!useWorkerSandbox && !iframeRef.current?.contentWindow) return;
+				if (useWorkerSandbox && !sandboxWorker) return;
 				sandboxInitSent = true;
-				if (iframeRef.current) {
+				if (!useWorkerSandbox && iframeRef.current) {
 					initializedIframesRef.current.add(iframeRef.current);
 				}
 				const supportedFeatures = ['surface2d'];
@@ -535,24 +578,21 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				const rawChannelId = String(appChannel.channel_id ?? '');
 				const scopedChannelId = rawChannelId ? sha256Hex(`${bundle.manifest.id}:${rawChannelId}`) : '';
 
-				iframeRef.current.contentWindow.postMessage(
-					{
-						type: 'mezon:capp:init',
-						payload: {
-							appId: bundle.manifest.id,
-							instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
-							hostVersion: '2.4.0',
-							userId: scopedUserId,
-							displayName: currentDisplayName,
-							channelId: scopedChannelId,
-							supportedFeatures,
-							entryWasmBytes: loadedBundle.entryBytes,
-							maxHeapBytes: bundle.manifest.requested_tier === 'elevated' ? 64 * 1024 * 1024 : 32 * 1024 * 1024,
-							maxWasmBytes: bundle.manifest.requested_tier === 'elevated' ? 8 * 1024 * 1024 : 4 * 1024 * 1024
-						}
-					},
-					'*'
-				);
+				postToSandbox({
+					type: 'mezon:capp:init',
+					payload: {
+						appId: bundle.manifest.id,
+						instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
+						hostVersion: CURRENT_HOST_VERSION,
+						userId: scopedUserId,
+						displayName: currentDisplayName,
+						channelId: scopedChannelId,
+						supportedFeatures,
+						entryWasmBytes: loadedBundle.entryBytes,
+						maxHeapBytes: bundle.manifest.requested_tier === 'elevated' ? 64 * 1024 * 1024 : 32 * 1024 * 1024,
+						maxWasmBytes: bundle.manifest.requested_tier === 'elevated' ? 8 * 1024 * 1024 : 4 * 1024 * 1024
+					}
+				});
 				sendHostUpdate();
 				watchdog.start();
 			};
@@ -684,12 +724,27 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				if (disposed) return;
 				if (dispatchUnmount && sandboxInitSent) {
 					try {
-						iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:lifecycle', payload: { action: 'unmount' } }, '*');
+						postToSandbox({ type: 'mezon:capp:lifecycle', payload: { action: 'unmount' } });
 					} catch {
 						// ignore lifecycle post failures during teardown
 					}
 				}
 				disposed = true;
+				if (useWorkerSandbox && sandboxWorker) {
+					if (dispatchUnmount && sandboxInitSent) {
+						const workerToClose = sandboxWorker;
+						workerToClose.onerror = null;
+						workerToClose.onmessage = (ev: MessageEvent) => {
+							const msg = ev.data as { type?: string } | null;
+							if (msg?.type === 'mezon:capp:unmounted') {
+								terminateWorkerNow();
+							}
+						};
+						workerTerminateTimer = setTimeout(terminateWorkerNow, 50);
+					} else {
+						terminateWorkerNow();
+					}
+				}
 				sendHostUpdateRef.current = null;
 				if (terminateSandboxRef.current === terminateForUnexpectedNavigation) {
 					terminateSandboxRef.current = null;
@@ -697,7 +752,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				watchdog.stop();
 				resizeObserver?.disconnect();
 				if (typeof window !== 'undefined') {
-					window.removeEventListener('message', handleMessage);
+					if (!useWorkerSandbox) {
+						window.removeEventListener('message', handleMessage);
+					}
 					window.removeEventListener('resize', sendHostUpdate);
 					window.removeEventListener('keydown', handleEscapeCapture, true);
 				}
@@ -744,13 +801,9 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				return 'info';
 			};
 
-			const handleMessage = async (ev: MessageEvent) => {
-				if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
-				if (ev.origin !== 'null' && ev.origin !== '') {
-					terminateForUnexpectedNavigation('Capp sandbox message originated from an unexpected origin');
-					return;
-				}
-				const msg = ev.data as { type?: string; payload?: unknown };
+			const handleSandboxMessageData = async (rawData: unknown) => {
+				if (disposed || !rawData) return;
+				const msg = rawData as { type?: string; payload?: unknown };
 				if (msg.type === 'mezon:capp:sandbox-navigated') {
 					terminateForUnexpectedNavigation('Capp sandbox frame navigated unexpectedly and was terminated');
 					return;
@@ -763,6 +816,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 						return;
 					}
 					sendSandboxInit();
+					return;
+				}
+				if (msg.type === 'mezon:capp:mounted') {
+					sandboxMounted = true;
 					return;
 				}
 				if (msg.type === 'mezon:capp:heartbeat-ack') {
@@ -785,8 +842,11 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					return;
 				}
 				if (msg.type === 'mezon:capp:runtime-error' && typeof msg.payload === 'object' && msg.payload) {
-					const message = String((msg.payload as { message?: unknown }).message ?? 'Sandbox runtime error');
-					if (renderer.getHostTree().commitSeq === 0) {
+					const rawErr = msg.payload as { message?: unknown; mounted?: unknown };
+					const message = String(rawErr.message ?? 'Sandbox runtime error');
+					const isMounted = rawErr.mounted === true || (rawErr.mounted !== false && sandboxMounted);
+					if (!isMounted || renderer.getHostTree().commitSeq === 0) {
+						cleanupSandbox(false);
 						setErrorMsg(message);
 						setStatus('error');
 					} else {
@@ -1288,6 +1348,15 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				}
 			};
 
+			const handleMessage = (ev: MessageEvent) => {
+				if (disposed || ev.source !== iframeRef.current?.contentWindow || !ev.data) return;
+				if (ev.origin !== 'null' && ev.origin !== '') {
+					terminateForUnexpectedNavigation('Capp sandbox message originated from an unexpected origin');
+					return;
+				}
+				void handleSandboxMessageData(ev.data);
+			};
+
 			const handleVisibilityChange = () => {
 				if (disposed) return;
 				const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -1295,10 +1364,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				watchdog.setPaused(isHidden);
 				sendHostUpdate();
 				if (sandboxInitSent) {
-					iframeRef.current?.contentWindow?.postMessage(
-						{ type: 'mezon:capp:lifecycle', payload: { action: isHidden ? 'suspend' : 'resume' } },
-						'*'
-					);
+					postToSandbox({ type: 'mezon:capp:lifecycle', payload: { action: isHidden ? 'suspend' : 'resume' } });
 				}
 			};
 
@@ -1335,14 +1401,37 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 					: null;
 			resizeObserver?.observe(container);
 			if (typeof window !== 'undefined') {
-				window.addEventListener('message', handleMessage);
+				if (!useWorkerSandbox) {
+					window.addEventListener('message', handleMessage);
+				}
 				window.addEventListener('resize', sendHostUpdate);
 				window.addEventListener('keydown', handleEscapeCapture, true);
 			}
 			if (typeof document !== 'undefined') {
 				document.addEventListener('visibilitychange', handleVisibilityChange);
 			}
-			iframeRef.current?.contentWindow?.postMessage({ type: 'mezon:capp:ping' }, '*');
+			if (useWorkerSandbox) {
+				try {
+					sandboxWorker = new Worker(resolveRetainedSandboxBootstrapUrl());
+					sandboxWorker.onmessage = (ev: MessageEvent) => {
+						void handleSandboxMessageData(ev.data);
+					};
+					sandboxWorker.onerror = (ev: ErrorEvent) => {
+						if (disposed) return;
+						cleanupSandbox(false);
+						setErrorMsg(ev.message || 'Capp worker error');
+						setStatus('error');
+					};
+					postToSandbox({ type: 'mezon:capp:ping' });
+				} catch (err) {
+					cleanupSandbox(false);
+					setErrorMsg(err instanceof Error ? err.message : String(err));
+					setStatus('error');
+					return;
+				}
+			} else {
+				postToSandbox({ type: 'mezon:capp:ping' });
+			}
 
 			return () => {
 				cleanupSandbox(true);
@@ -1360,17 +1449,18 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			currentAvatarUrl,
 			dispatch,
 			iframeInstanceGen,
-			sandboxWatchdogTimeoutMs
+			sandboxWatchdogTimeoutMs,
+			useWorkerSandbox
 		]);
 
 		const sandboxSrcDoc = useMemo(() => {
-			if (!loadedBundle) return '';
+			if (!loadedBundle || useWorkerSandbox) return '';
 			return buildRetainedSandboxSrcDoc({
 				enableWasm: true,
 				bootstrapUrl: resolveRetainedSandboxBootstrapUrl(),
 				relayUrl: resolveRetainedSandboxRelayUrl()
 			});
-		}, [loadedBundle]);
+		}, [loadedBundle, useWorkerSandbox]);
 
 		const handleTogglePrivateMic = async () => {
 			if (voiceActionPending || !voiceControllerRef.current) return;
@@ -1421,27 +1511,29 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		return (
 			<div ref={hostRootRef} className="relative w-full h-full rounded-b-lg overflow-hidden">
 				<div data-testid="capp-scroll-container" className="w-full h-full overflow-auto p-3" data-capp-id={loadedBundle?.bundle.manifest.id}>
-					<iframe
-						key={`${bundleUrl}:${currentUserId}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle?.bundle.manifest.id ?? ''}:${iframeInstanceGen}`}
-						ref={iframeRef}
-						title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
-						sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
-						referrerPolicy="no-referrer"
-						srcDoc={sandboxSrcDoc}
-						onLoad={(ev) => {
-							const el = ev.currentTarget;
-							if (lastLoadedIframeRef.current !== el) {
-								lastLoadedIframeRef.current = el;
-								sandboxLoadCountRef.current = 1;
-								return;
-							}
-							sandboxLoadCountRef.current += 1;
-							if (sandboxLoadCountRef.current > 1) {
-								terminateSandboxRef.current?.('Capp sandbox frame navigated unexpectedly and was terminated');
-							}
-						}}
-						className="hidden"
-					/>
+					{!useWorkerSandbox ? (
+						<iframe
+							key={`${bundleUrl}:${currentUserId}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle?.bundle.manifest.id ?? ''}:${iframeInstanceGen}`}
+							ref={iframeRef}
+							title={`capp-sandbox-${loadedBundle?.bundle.manifest.id ?? 'runtime'}`}
+							sandbox={SANDBOX_IFRAME_ATTRS.sandbox}
+							referrerPolicy="no-referrer"
+							srcDoc={sandboxSrcDoc}
+							onLoad={(ev) => {
+								const el = ev.currentTarget;
+								if (lastLoadedIframeRef.current !== el) {
+									lastLoadedIframeRef.current = el;
+									sandboxLoadCountRef.current = 1;
+									return;
+								}
+								sandboxLoadCountRef.current += 1;
+								if (sandboxLoadCountRef.current > 1) {
+									terminateSandboxRef.current?.('Capp sandbox frame navigated unexpectedly and was terminated');
+								}
+							}}
+							className="hidden"
+						/>
+					) : null}
 					{privateVoiceState.state === 'connected' ? (
 						<div
 							data-testid="capp-private-voice-bar"

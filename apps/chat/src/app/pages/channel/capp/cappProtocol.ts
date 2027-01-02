@@ -1,6 +1,8 @@
 import type { CappLiveRemoteVideoState } from '@mezon/utils';
 import { Decompress } from 'fzstd';
 
+export const CURRENT_HOST_VERSION = '2.5.0';
+export const MAX_ZSTD_WINDOW_BYTES = 8 * 1024 * 1024;
 export const COMMIT_MAGIC = 0x4d5a5549; // "MZUI"
 export const CONTROL_MAGIC = 0x4d5a4d53; // "MZMS"
 export const SURFACE2D_MAGIC = 0x4d5a3244; // "MZ2D"
@@ -661,6 +663,21 @@ function validateManifestOriginAllowlist(list: unknown, fieldName: string): stri
 	return out;
 }
 
+export function compareSemver(a: string, b: string): number {
+	const parseTriple = (s: string): [number, number, number] => {
+		const core = s.split('-')[0] ?? '';
+		const parts = core.split('.');
+		return [Number(parts[0] ?? 0) || 0, Number(parts[1] ?? 0) || 0, Number(parts[2] ?? 0) || 0];
+	};
+	const pa = parseTriple(a);
+	const pb = parseTriple(b);
+	for (let i = 0; i < 3; i++) {
+		if (pa[i]! < pb[i]!) return -1;
+		if (pa[i]! > pb[i]!) return 1;
+	}
+	return 0;
+}
+
 export function validateManifest(raw: unknown): CappManifest {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
 		throw new Error('Manifest must be a JSON object');
@@ -680,6 +697,9 @@ export function validateManifest(raw: unknown): CappManifest {
 	}
 	if (typeof m.min_host_version !== 'string' || !SEMVER_RE.test(m.min_host_version)) {
 		throw new Error(`Invalid min_host_version: ${String(m.min_host_version)}`);
+	}
+	if (compareSemver(CURRENT_HOST_VERSION, m.min_host_version) < 0) {
+		throw new Error(`App requires host version ${m.min_host_version} (current ${CURRENT_HOST_VERSION})`);
 	}
 	if (m.ui_mode !== 'retained') {
 		throw new Error(`Invalid ui_mode: ${String(m.ui_mode)} (only 'retained' Core Wasm mode is supported)`);
@@ -782,7 +802,113 @@ export function validateManifest(raw: unknown): CappManifest {
 	};
 }
 
+function validateZstdFrameHeaders(compressed: Uint8Array, expectedBytes: number, path: string): void {
+	const len = compressed.byteLength;
+	if (len < 4) {
+		throw new Error(`Zstd decompression failed for '${path}': truncated frame header`);
+	}
+	const view = new DataView(compressed.buffer, compressed.byteOffset, len);
+	const maxWindow = BigInt(MAX_ZSTD_WINDOW_BYTES);
+	const maxExpected = BigInt(expectedBytes);
+	let pos = 0;
+
+	while (pos < len) {
+		if (pos + 4 > len) {
+			throw new Error(`Zstd decompression failed for '${path}': truncated frame magic`);
+		}
+		const magic = view.getUint32(pos, true);
+		if (magic >>> 4 === 0x0184d2a5) {
+			if (pos + 8 > len) {
+				throw new Error(`Zstd decompression failed for '${path}': truncated skippable frame header`);
+			}
+			const skipLen = view.getUint32(pos + 4, true);
+			if (skipLen > len - (pos + 8)) {
+				throw new Error(`Zstd decompression failed for '${path}': skippable frame exceeds input size`);
+			}
+			pos += 8 + skipLen;
+			continue;
+		}
+		if (magic !== 0xfd2fb528) {
+			throw new Error(`Zstd decompression failed for '${path}': invalid zstd frame magic`);
+		}
+		if (pos + 5 > len) {
+			throw new Error(`Zstd decompression failed for '${path}': truncated frame header descriptor`);
+		}
+		const flg = compressed[pos + 4]!;
+		if ((flg & 0x08) !== 0) {
+			throw new Error(`Zstd decompression failed for '${path}': reserved frame header bit set`);
+		}
+		const singleSegment = (flg >> 5) & 1;
+		const contentChecksum = (flg >> 2) & 1;
+		const dictIdFlag = flg & 3;
+		const dictBytes = dictIdFlag === 3 ? 4 : dictIdFlag;
+		const fcsFlag = flg >> 6;
+		const fcsBytes = fcsFlag ? 1 << fcsFlag : singleSegment;
+		const winDescBytes = singleSegment ? 0 : 1;
+		const headerEnd = pos + 5 + winDescBytes + dictBytes + fcsBytes;
+		if (headerEnd > len) {
+			throw new Error(`Zstd decompression failed for '${path}': truncated frame header`);
+		}
+
+		let frameContentSize = BigInt(0);
+		if (fcsBytes > 0) {
+			const fcsOffset = pos + 5 + winDescBytes + dictBytes;
+			if (fcsBytes === 1) {
+				frameContentSize = BigInt(compressed[fcsOffset]!);
+			} else if (fcsBytes === 2) {
+				frameContentSize = BigInt(view.getUint16(fcsOffset, true)) + BigInt(256);
+			} else if (fcsBytes === 4) {
+				frameContentSize = BigInt(view.getUint32(fcsOffset, true));
+			} else {
+				frameContentSize = view.getBigUint64(fcsOffset, true);
+			}
+			if (frameContentSize > maxExpected || frameContentSize > maxWindow) {
+				throw new Error(`Zstd frame content size (${frameContentSize} bytes) exceeds limit for '${path}'`);
+			}
+		}
+
+		let windowSize: bigint;
+		if (singleSegment === 1) {
+			windowSize = frameContentSize;
+		} else {
+			const wd = compressed[pos + 5]!;
+			const wb = BigInt(1) << BigInt(10 + (wd >> 3));
+			windowSize = wb + (wb >> BigInt(3)) * BigInt(wd & 7);
+		}
+		if (windowSize > maxWindow) {
+			throw new Error(`Zstd frame window size (${windowSize} bytes) exceeds ${MAX_ZSTD_WINDOW_BYTES} byte limit for '${path}'`);
+		}
+
+		let cur = headerEnd;
+		let lastBlock = 0;
+		while (lastBlock === 0) {
+			if (cur + 3 > len) {
+				throw new Error(`Zstd decompression failed for '${path}': truncated block header`);
+			}
+			const bh = compressed[cur]! | (compressed[cur + 1]! << 8) | (compressed[cur + 2]! << 16);
+			lastBlock = bh & 1;
+			const blockType = (bh >> 1) & 3;
+			if (blockType === 3) {
+				throw new Error(`Zstd decompression failed for '${path}': invalid block type`);
+			}
+			const payloadLen = blockType === 1 ? 1 : bh >>> 3;
+			if (payloadLen > len - (cur + 3)) {
+				throw new Error(`Zstd decompression failed for '${path}': truncated block payload`);
+			}
+			cur += 3 + payloadLen;
+		}
+		if (contentChecksum === 1) {
+			if (cur + 4 > len) {
+				throw new Error(`Zstd decompression failed for '${path}': truncated frame checksum`);
+			}
+			cur += 4;
+		}
+		pos = cur;
+	}
+}
+
 function decompressZstdBounded(compressed: Uint8Array, expectedBytes: number, path: string): Uint8Array {
+	validateZstdFrameHeaders(compressed, expectedBytes, path);
 	const out = new Uint8Array(expectedBytes);
 	let offset = 0;
 	try {

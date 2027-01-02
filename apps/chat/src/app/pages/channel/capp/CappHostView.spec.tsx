@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type * as NodeUtilModule from 'node:util';
+import { Worker as NodeWorker } from 'node:worker_threads';
 import zlib from 'node:zlib';
 import type * as ReactModule from 'react';
 import type { CappHostView as CappHostViewComponent } from './CappHostView';
@@ -375,7 +376,7 @@ describe('CappHostView', () => {
 				payload: {
 					appId: 'ai.mezon.test-host',
 					instanceId: 'web-app-1',
-					hostVersion: '2.4.0',
+					hostVersion: '2.5.0',
 					userId: sha256Hex('ai.mezon.test-host:user-1'),
 					displayName: 'Alice',
 					channelId: sha256Hex('ai.mezon.test-host:chan-1'),
@@ -2888,6 +2889,225 @@ describe('CappHostView', () => {
 					expect(val).toContain(ph);
 				}
 			}
+		}
+	});
+
+	it('shows error UI when capp_mount fails even after emitting a first commit', async () => {
+		const mzaBytes = makeTestMza('console.log("mount-fail");');
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mzaBytes.buffer.slice(mzaBytes.byteOffset, mzaBytes.byteOffset + mzaBytes.byteLength)
+		})) as unknown as typeof fetch;
+
+		const appChannel = { app_id: 'app-mount-err', channel_id: 'chan-mount-err', app_url: 'https://cdn.mezon.ai/apps/mount-err.mza' };
+		const { container } = render(<CappHostView appChannel={appChannel} bundleUrl="https://cdn.mezon.ai/apps/mount-err.mza" />);
+
+		const iframe = await waitFor(() => {
+			const el = container.querySelector('iframe[title="capp-sandbox-ai.mezon.test-host"]') as HTMLIFrameElement | null;
+			expect(el).not.toBeNull();
+			return el!;
+		});
+
+		const commitPkt = new Uint8Array(24 + 1 + 1 + 4 + 1 + 4 + 4);
+		const cv = new DataView(commitPkt.buffer);
+		cv.setUint32(0, 0x4d5a5549, true); // COMMIT_MAGIC
+		cv.setUint16(4, 1, true); // PROTOCOL_VERSION
+		cv.setUint16(6, 0, true); // flags
+		cv.setUint32(8, 1, true); // commitSeq = 1
+		cv.setUint32(12, 0, true); // baseSeq = 0
+		cv.setUint32(16, 1, true); // opCount = 1
+		cv.setUint32(20, 0, true); // stringTableLen = 0
+		let off = 24;
+		commitPkt[off++] = 0x01; // CREATE_NODE
+		cv.setUint32(off, 1, true); // nodeId = 1
+		off += 4;
+		commitPkt[off++] = 0; // NodeKind.ROOT = 0
+		cv.setUint32(off, 0, true); // parentId = 0
+		off += 4;
+		cv.setUint32(off, 0, true); // index = 0
+
+		await act(async () => {
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:commit', payload: commitPkt }
+				})
+			);
+			window.dispatchEvent(
+				new MessageEvent('message', {
+					source: iframe.contentWindow,
+					data: { type: 'mezon:capp:runtime-error', payload: { message: 'trap in capp_mount', mounted: false } }
+				})
+			);
+		});
+
+		await waitFor(() => {
+			const errEl = container.querySelector('[data-testid="capp-error"]');
+			expect(errEl).not.toBeNull();
+			expect(errEl?.textContent).toContain('trap in capp_mount');
+		});
+	});
+
+	it('runs retained Wasm in a host-managed Worker and terminates an infinite loop via watchdog without freezing main thread', async () => {
+		const bootstrapSource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-bootstrap.js'), 'utf8');
+		const encodeSec = (id: number, body: number[]) => [id, body.length, ...body];
+		const encName = (s: string) => {
+			const b = Array.from(new TextEncoder().encode(s));
+			return [b.length, ...b];
+		};
+		const loopWasm = new Uint8Array([
+			0x00,
+			0x61,
+			0x73,
+			0x6d,
+			0x01,
+			0x00,
+			0x00,
+			0x00,
+			...encodeSec(1, [2, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 0]),
+			...encodeSec(3, [3, 0, 1, 1]),
+			...encodeSec(5, [1, 0x00, 0x01]),
+			...encodeSec(7, [
+				4,
+				...encName('memory'),
+				2,
+				0,
+				...encName('capp_alloc'),
+				0,
+				0,
+				...encName('capp_mount'),
+				0,
+				1,
+				...encName('capp_on_host_message'),
+				0,
+				2
+			]),
+			...encodeSec(10, [3, 4, 0, 0x41, 0x08, 0x0b, 7, 0, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b, 2, 0, 0x0b])
+		]);
+
+		const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+		const pubDer = publicKey.export({ format: 'der', type: 'spki' });
+		const pubHex = pubDer.subarray(pubDer.length - 32).toString('hex');
+		const keyId = crypto.createHash('sha256').update(Buffer.from(pubHex, 'hex')).digest().subarray(0, 16);
+		const manifestBuf = Buffer.from(
+			JSON.stringify({
+				id: 'ai.mezon.worker-loop',
+				version: '1.0.0',
+				version_code: 1,
+				sdk_api_version: 1,
+				min_host_version: '2.5.0',
+				ui_mode: 'retained',
+				entry: 'dist/app.wasm',
+				requested_tier: 'standard',
+				capabilities: {
+					kv_local_quota_mb: 1,
+					auth_audiences: [],
+					network_allowlist: [],
+					image_proxy_allowlist: [],
+					chat_card_post: false,
+					sfu_audio_meter: false,
+					payments: false
+				}
+			}),
+			'utf8'
+		);
+		const pathBuf = Buffer.from('dist/app.wasm', 'utf8');
+		const manifestOffset = 24;
+		const tocOffset = manifestOffset + 4 + manifestBuf.length;
+		const chunkOffset = tocOffset + 4 + 2 + pathBuf.length + 49;
+		const trailerOffset = chunkOffset + loopWasm.byteLength;
+		const mza = Buffer.alloc(trailerOffset + 196);
+		mza.writeUInt32LE(MZA_MAGIC, 0);
+		mza.writeUInt16LE(1, 4);
+		mza.writeBigUInt64LE(BigInt(manifestOffset), 8);
+		mza.writeBigUInt64LE(BigInt(tocOffset), 16);
+		mza.writeUInt32LE(manifestBuf.length, manifestOffset);
+		manifestBuf.copy(mza, manifestOffset + 4);
+		mza.writeUInt32LE(1, tocOffset);
+		mza.writeUInt16LE(pathBuf.length, tocOffset + 4);
+		pathBuf.copy(mza, tocOffset + 6);
+		const mp = tocOffset + 6 + pathBuf.length;
+		mza.writeBigUInt64LE(BigInt(chunkOffset), mp);
+		mza.writeUInt32LE(loopWasm.byteLength, mp + 8);
+		mza.writeUInt32LE(loopWasm.byteLength, mp + 12);
+		mza.writeUInt8(0, mp + 16);
+		crypto
+			.createHash('sha256')
+			.update(loopWasm)
+			.digest()
+			.copy(mza, mp + 17);
+		Buffer.from(loopWasm).copy(mza, chunkOffset);
+		const digest = crypto.createHash('sha256').update(mza.subarray(0, chunkOffset)).digest();
+		const sig = crypto.sign(null, digest, privateKey);
+		mza.writeUInt32LE(MZA_TRAILER_MAGIC, trailerOffset);
+		keyId.copy(mza, trailerOffset + 4);
+		sig.copy(mza, trailerOffset + 20);
+		keyId.copy(mza, trailerOffset + 84);
+		sig.copy(mza, trailerOffset + 100);
+		digest.copy(mza, trailerOffset + 164);
+
+		global.fetch = jest.fn(async () => ({
+			ok: true,
+			status: 200,
+			arrayBuffer: async () => mza.buffer.slice(mza.byteOffset, mza.byteOffset + mza.byteLength)
+		})) as unknown as typeof fetch;
+
+		const terminatedCalls: number[] = [];
+		const originalWorker = (globalThis as { Worker?: unknown }).Worker;
+		class MockBrowserWorker {
+			onmessage: ((ev: { data: unknown }) => void) | null = null;
+			onerror: ((ev: { message: string }) => void) | null = null;
+			private inner: NodeWorker;
+			constructor(_url: string) {
+				const wrapper = [
+					"const { parentPort } = require('node:worker_threads');",
+					'globalThis.postMessage = (msg, transfer) => parentPort.postMessage(msg, transfer);',
+					'const __listeners = new Map();',
+					'globalThis.addEventListener = (type, fn) => { const list = __listeners.get(type) ?? []; list.push(fn); __listeners.set(type, list); };',
+					"parentPort.on('message', (data) => { for (const fn of (__listeners.get('message') ?? [])) fn({ data }); });",
+					bootstrapSource
+				].join('\n');
+				this.inner = new NodeWorker(wrapper, { eval: true });
+				this.inner.on('message', (data) => this.onmessage?.({ data }));
+				this.inner.on('error', (err) => this.onerror?.({ message: err.message }));
+			}
+			postMessage(msg: unknown, transfer?: Transferable[]) {
+				this.inner.postMessage(msg, transfer as never);
+			}
+			terminate() {
+				terminatedCalls.push(Date.now());
+				void this.inner.terminate();
+			}
+		}
+		Object.defineProperty(globalThis, 'Worker', { value: MockBrowserWorker, configurable: true, writable: true });
+
+		try {
+			const { container } = render(
+				<CappHostView
+					appChannel={{ app_id: 'app-worker-loop', channel_id: 'chan-worker', app_url: 'https://cdn.mezon.ai/apps/loop.mza' }}
+					bundleUrl="https://cdn.mezon.ai/apps/loop.mza"
+					sandboxWatchdogTimeoutMs={80}
+					trustConfig={{
+						trustedDeveloperKeys: { [keyId.toString('hex')]: pubHex },
+						trustedRegistryKeys: { [keyId.toString('hex')]: pubHex }
+					}}
+				/>
+			);
+
+			await waitFor(
+				() => {
+					const errEl = container.querySelector('[data-testid="capp-error"]');
+					expect(errEl).not.toBeNull();
+					expect(errEl?.textContent).toContain('watchdog timeout');
+				},
+				{ timeout: 3000 }
+			);
+			expect(container.querySelector('iframe')).toBeNull();
+			expect(terminatedCalls.length).toBeGreaterThanOrEqual(1);
+		} finally {
+			if (originalWorker === undefined) delete (globalThis as { Worker?: unknown }).Worker;
+			else Object.defineProperty(globalThis, 'Worker', { value: originalWorker, configurable: true, writable: true });
 		}
 	});
 });

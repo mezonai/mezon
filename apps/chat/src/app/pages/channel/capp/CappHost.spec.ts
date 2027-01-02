@@ -12,6 +12,7 @@ import type { CappComputeWorkerLike } from './cappProtocol';
 import {
 	COMMIT_MAGIC,
 	CONTROL_MAGIC,
+	CURRENT_HOST_VERSION,
 	CapStatus,
 	CappGestureTokenRegistry,
 	CappHostTree,
@@ -24,6 +25,7 @@ import {
 	MAX_WASM_INPUT_BYTES,
 	MAX_WASM_MEMORY_PAGES,
 	MAX_WASM_QUEUE_DEPTH,
+	MAX_ZSTD_WINDOW_BYTES,
 	MZA_MAGIC,
 	MZA_TRAILER_MAGIC,
 	NodeKind,
@@ -2721,6 +2723,243 @@ describe('mezon-capp Web host protocol', () => {
 			else delete (globalThis as Record<string, unknown>).MediaStream;
 			if (originalDoc !== undefined) Object.defineProperty(globalThis, 'document', { value: originalDoc, configurable: true, writable: true });
 			else delete (globalThis as Record<string, unknown>).document;
+		}
+	});
+
+	it('enforces min_host_version comparison against CURRENT_HOST_VERSION', () => {
+		const baseManifest = {
+			id: 'ai.mezon.version-check',
+			version: '1.0.0',
+			version_code: 1,
+			sdk_api_version: 1,
+			min_host_version: CURRENT_HOST_VERSION,
+			ui_mode: 'retained' as const,
+			entry: 'dist/app.wasm',
+			requested_tier: 'standard' as const,
+			capabilities: {
+				kv_local_quota_mb: 1,
+				auth_audiences: [],
+				network_allowlist: [],
+				image_proxy_allowlist: [],
+				chat_card_post: false,
+				sfu_audio_meter: false,
+				payments: false
+			}
+		};
+
+		expect(validateManifest(baseManifest).min_host_version).toBe('2.5.0');
+		expect(validateManifest({ ...baseManifest, min_host_version: '2.4.9' }).min_host_version).toBe('2.4.9');
+		expect(validateManifest({ ...baseManifest, min_host_version: '2.5.0-beta.1' }).min_host_version).toBe('2.5.0-beta.1');
+		expect(() => validateManifest({ ...baseManifest, min_host_version: '2.5.1' })).toThrow(
+			/App requires host version 2\.5\.1 \(current 2\.5\.0\)/
+		);
+		expect(() => validateManifest({ ...baseManifest, min_host_version: '3.0.0' })).toThrow(
+			/App requires host version 3\.0\.0 \(current 2\.5\.0\)/
+		);
+	});
+
+	it('rejects zstd entries whose frame header declares an oversized window or content size before fzstd allocates', async () => {
+		const buildSignedSingleEntryMza = (entryBytes: Uint8Array, declaredUncompressedSize: number, codec: number) => {
+			const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+			const pubDer = publicKey.export({ format: 'der', type: 'spki' });
+			const pubHex = pubDer.subarray(pubDer.length - 32).toString('hex');
+			const keyId = crypto.createHash('sha256').update(Buffer.from(pubHex, 'hex')).digest().subarray(0, 16);
+			const manifestObj = {
+				id: 'ai.mezon.zstd-window',
+				version: '1.0.0',
+				version_code: 1,
+				sdk_api_version: 1,
+				min_host_version: '2.5.0',
+				ui_mode: 'retained',
+				entry: 'dist/app.wasm',
+				requested_tier: 'standard',
+				capabilities: {
+					kv_local_quota_mb: 1,
+					auth_audiences: [],
+					network_allowlist: [],
+					image_proxy_allowlist: [],
+					chat_card_post: false,
+					sfu_audio_meter: false,
+					payments: false
+				}
+			};
+			const manifestBuf = Buffer.from(JSON.stringify(manifestObj), 'utf8');
+			const entryPathBuf = Buffer.from('dist/app.wasm', 'utf8');
+			const manifestOffset = 24;
+			const tocOffset = manifestOffset + 4 + manifestBuf.length;
+			const tocLen = 4 + 2 + entryPathBuf.length + 8 + 4 + 4 + 1 + 32;
+			const chunkOffset = tocOffset + tocLen;
+			const trailerOffset = chunkOffset + entryBytes.byteLength;
+			const buf = Buffer.alloc(trailerOffset + 196);
+			buf.writeUInt32LE(MZA_MAGIC, 0);
+			buf.writeUInt16LE(1, 4);
+			buf.writeBigUInt64LE(BigInt(manifestOffset), 8);
+			buf.writeBigUInt64LE(BigInt(tocOffset), 16);
+			buf.writeUInt32LE(manifestBuf.length, manifestOffset);
+			manifestBuf.copy(buf, manifestOffset + 4);
+			buf.writeUInt32LE(1, tocOffset);
+			buf.writeUInt16LE(entryPathBuf.length, tocOffset + 4);
+			entryPathBuf.copy(buf, tocOffset + 6);
+			const metaPos = tocOffset + 6 + entryPathBuf.length;
+			buf.writeBigUInt64LE(BigInt(chunkOffset), metaPos);
+			buf.writeUInt32LE(entryBytes.byteLength, metaPos + 8);
+			buf.writeUInt32LE(declaredUncompressedSize, metaPos + 12);
+			buf.writeUInt8(codec, metaPos + 16);
+			crypto
+				.createHash('sha256')
+				.update(Buffer.alloc(declaredUncompressedSize))
+				.digest()
+				.copy(buf, metaPos + 17);
+			Buffer.from(entryBytes).copy(buf, chunkOffset);
+			const digest = crypto.createHash('sha256').update(buf.subarray(0, chunkOffset)).digest();
+			const sig = crypto.sign(null, digest, privateKey);
+			buf.writeUInt32LE(MZA_TRAILER_MAGIC, trailerOffset);
+			keyId.copy(buf, trailerOffset + 4);
+			sig.copy(buf, trailerOffset + 20);
+			keyId.copy(buf, trailerOffset + 84);
+			sig.copy(buf, trailerOffset + 100);
+			digest.copy(buf, trailerOffset + 164);
+			const trust = {
+				trustedDeveloperKeys: { [keyId.toString('hex')]: pubHex },
+				trustedRegistryKeys: { [keyId.toString('hex')]: pubHex },
+				versionStore: new CappVersionCodeStore(null)
+			};
+			return { bytes: new Uint8Array(buf), trust };
+		};
+
+		// 9-byte zstd frame with Window_Descriptor = 0xa7 (~1.9 GB window)
+		const hugeWindowFrame = new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0x00, 0xa7, 0x01, 0x00, 0x00]);
+		const hugeWindow = buildSignedSingleEntryMza(hugeWindowFrame, 8, 1);
+		expect(() => parseMzaArchive(hugeWindow.bytes).readFile('dist/app.wasm')).toThrow(
+			new RegExp(`Zstd frame window size .* exceeds ${MAX_ZSTD_WINDOW_BYTES}`)
+		);
+		await expect(loadAndValidateMzaBundle(hugeWindow.bytes, hugeWindow.trust)).rejects.toThrow(/Zstd frame window size .* exceeds/);
+
+		// Skippable frame followed by a huge-window zstd frame
+		const skippablePrefixed = new Uint8Array([0x50, 0x2a, 0x4d, 0x18, 0x02, 0x00, 0x00, 0x00, 0xaa, 0xbb, ...hugeWindowFrame]);
+		const prefixedBundle = buildSignedSingleEntryMza(skippablePrefixed, 8, 1);
+		expect(() => parseMzaArchive(prefixedBundle.bytes).readFile('dist/app.wasm')).toThrow(/Zstd frame window size .* exceeds/);
+
+		// Single-segment frame claiming Frame_Content_Size larger than MAX_ZSTD_WINDOW_BYTES / declared uncompressed size
+		const hugeFcsFrame = new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0xe0, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00]);
+		const hugeFcsBundle = buildSignedSingleEntryMza(hugeFcsFrame, 8, 1);
+		expect(() => parseMzaArchive(hugeFcsBundle.bytes).readFile('dist/app.wasm')).toThrow(/Zstd frame content size .* exceeds/);
+	});
+
+	it('runs retained Wasm bootstrap inside a killable Worker, locks ambient globals, and terminates infinite loops without blocking host', async () => {
+		const bootstrapSource = fs.readFileSync(path.resolve(__dirname, '../../../../assets/capp-sandbox-bootstrap.js'), 'utf8');
+		const createBootstrapWorker = () => {
+			const wrapper = [
+				"const { parentPort } = require('node:worker_threads');",
+				'globalThis.postMessage = (msg, transfer) => parentPort.postMessage(msg, transfer);',
+				'const __listeners = new Map();',
+				'globalThis.addEventListener = (type, fn) => { const list = __listeners.get(type) ?? []; list.push(fn); __listeners.set(type, list); };',
+				"parentPort.on('message', (data) => { for (const fn of (__listeners.get('message') ?? [])) fn({ data }); });",
+				// Provide ambient globals before bootstrap locks them down
+				"globalThis.fetch = () => { throw new Error('should be blocked'); };",
+				'globalThis.indexedDB = { open: () => {} };',
+				'globalThis.WebSocket = function FakeWs() {};',
+				'globalThis.XMLHttpRequest = function FakeXhr() {};',
+				'globalThis.importScripts = () => {};',
+				bootstrapSource,
+				'globalThis.__cappAmbientCheck = {',
+				'  fetch: typeof globalThis.fetch,',
+				'  indexedDB: typeof globalThis.indexedDB,',
+				'  WebSocket: typeof globalThis.WebSocket,',
+				'  XMLHttpRequest: typeof globalThis.XMLHttpRequest,',
+				'  importScripts: typeof globalThis.importScripts',
+				'};',
+				"parentPort.postMessage({ type: '__ambient__', payload: globalThis.__cappAmbientCheck });"
+			].join('\n');
+			const w = new Worker(wrapper, { eval: true });
+			const messages: Array<{ type: string; payload?: unknown }> = [];
+			w.on('message', (msg) => messages.push(msg));
+			return { worker: w, messages };
+		};
+
+		const encodeSec = (id: number, body: number[]) => [id, body.length, ...body];
+		const encName = (s: string) => {
+			const b = Array.from(new TextEncoder().encode(s));
+			return [b.length, ...b];
+		};
+		const buildLoopWasm = (loopInMount: boolean) =>
+			new Uint8Array([
+				0x00,
+				0x61,
+				0x73,
+				0x6d,
+				0x01,
+				0x00,
+				0x00,
+				0x00,
+				...encodeSec(1, [2, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 0]),
+				...encodeSec(3, [3, 0, 1, 1]),
+				...encodeSec(5, [1, 0x00, 0x01]),
+				...encodeSec(7, [
+					4,
+					...encName('memory'),
+					2,
+					0,
+					...encName('capp_alloc'),
+					0,
+					0,
+					...encName('capp_mount'),
+					0,
+					1,
+					...encName('capp_on_host_message'),
+					0,
+					2
+				]),
+				...encodeSec(10, [
+					3,
+					4,
+					0,
+					0x41,
+					0x08,
+					0x0b, // capp_alloc -> 8
+					...(loopInMount ? [7, 0, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b, 2, 0, 0x0b] : [2, 0, 0x0b, 7, 0, 0x03, 0x40, 0x0c, 0x00, 0x0b, 0x0b])
+				])
+			]);
+
+		for (const loopInMount of [true, false]) {
+			const { worker, messages } = createBootstrapWorker();
+			await new Promise((r) => setTimeout(r, 80));
+			const ambient = messages.find((m) => m.type === '__ambient__')?.payload as Record<string, string> | undefined;
+			expect(ambient).toEqual({
+				fetch: 'undefined',
+				indexedDB: 'undefined',
+				WebSocket: 'undefined',
+				XMLHttpRequest: 'undefined',
+				importScripts: 'undefined'
+			});
+			expect(messages.some((m) => m.type === 'mezon:capp:sandbox-ready')).toBe(true);
+
+			worker.postMessage({
+				type: 'mezon:capp:init',
+				payload: { appId: 'ai.mezon.loop', entryWasmBytes: buildLoopWasm(loopInMount), maxHeapBytes: 2 * 1024 * 1024 }
+			});
+			if (!loopInMount) {
+				await new Promise((r) => setTimeout(r, 40));
+				expect(messages.some((m) => m.type === 'mezon:capp:mounted')).toBe(true);
+				worker.postMessage({ type: 'mezon:capp:host-msg', payload: new Uint8Array([1, 2, 3]) });
+			}
+			// Give WebAssembly.compile/instantiate a moment to enter the infinite loop before sending the heartbeat probe
+			await new Promise((r) => setTimeout(r, 30));
+
+			// Host event loop stays responsive while worker spins forever, and heartbeat gets no ack.
+			const before = messages.filter((m) => m.type === 'mezon:capp:heartbeat-ack').length;
+			let ticks = 0;
+			const timer = setInterval(() => {
+				ticks += 1;
+			}, 10);
+			worker.postMessage({ type: 'mezon:capp:heartbeat', payload: { ts: Date.now() } });
+			await new Promise((r) => setTimeout(r, 80));
+			clearInterval(timer);
+			expect(ticks).toBeGreaterThanOrEqual(3);
+			expect(messages.filter((m) => m.type === 'mezon:capp:heartbeat-ack').length).toBe(before);
+
+			const exitCode = await worker.terminate();
+			expect(typeof exitCode).toBe('number');
 		}
 	});
 });

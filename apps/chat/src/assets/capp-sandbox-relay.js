@@ -4,6 +4,8 @@
 	const HOST_TO_INNER = new Set(['mezon:capp:ping', 'mezon:capp:heartbeat', 'mezon:capp:lifecycle', 'mezon:capp:init', 'mezon:capp:host-msg']);
 	const INNER_TO_HOST = new Set([
 		'mezon:capp:sandbox-ready',
+		'mezon:capp:mounted',
+		'mezon:capp:unmounted',
 		'mezon:capp:heartbeat-ack',
 		'mezon:capp:runtime-error',
 		'mezon:capp:commit',
