@@ -93,9 +93,7 @@ function escapeHtmlAttr(value: string): string {
 	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export function buildSandboxCsp(
-	opts: { enableWasm?: boolean; allowWebViewMedia?: boolean; scriptNonce?: string; bootstrapScriptUrl?: string } = {}
-): string {
+export function buildSandboxCsp(opts: { enableWasm?: boolean; scriptNonce?: string; bootstrapScriptUrl?: string } = {}): string {
 	const scriptParts = ["'self'"];
 	if (opts.enableWasm) scriptParts.push("'wasm-unsafe-eval'");
 	if (opts.scriptNonce) {
@@ -108,9 +106,7 @@ export function buildSandboxCsp(
 	}
 	scriptParts.push('blob:');
 	const scriptSrc = scriptParts.join(' ');
-	const imgSrc = opts.allowWebViewMedia ? 'asset: blob: data:' : "'none'";
-	const styleSrc = opts.allowWebViewMedia ? "'self' 'unsafe-inline'" : "'none'";
-	return `default-src 'none'; script-src ${scriptSrc}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src ${imgSrc}; style-src ${styleSrc}; base-uri 'none'; form-action 'none';`;
+	return `default-src 'none'; script-src ${scriptSrc}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';`;
 }
 
 export function buildSandboxRelayCsp(opts: { enableWasm?: boolean; relayScriptUrl?: string; bootstrapScriptUrl?: string } = {}): string {
@@ -125,12 +121,6 @@ export function buildSandboxRelayCsp(opts: { enableWasm?: boolean; relayScriptUr
 	}
 	scriptParts.push('blob:');
 	return `default-src 'none'; script-src ${scriptParts.join(' ')}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';`;
-}
-
-export function buildWebViewStageSrcDoc(entryHtml: string, csp: string): string {
-	const cleanHtml = entryHtml.replace(/^\uFEFF/, '');
-	const metaTag = `<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttr(csp)}">`;
-	return `<!doctype html><head>${metaTag}</head>${cleanHtml}`;
 }
 
 export function buildRetainedSandboxSrcDoc(opts: { enableWasm?: boolean; bootstrapUrl?: string; relayUrl?: string } = {}): string {
@@ -527,7 +517,7 @@ export interface CappManifest {
 	version_code: number;
 	sdk_api_version: number;
 	min_host_version: string;
-	ui_mode: 'retained' | 'webview';
+	ui_mode: 'retained';
 	entry: string;
 	requested_tier: 'standard' | 'elevated';
 	capabilities: {
@@ -545,12 +535,6 @@ export interface CappManifest {
 	integrity?: {
 		hash_algorithm: 'sha256';
 		wasm_compute: string | null;
-	};
-	webview?: {
-		presentation: 'stage' | 'modal';
-		webgl?: boolean;
-		webgpu?: boolean;
-		preferred_aspect_ratio?: string;
 	};
 }
 
@@ -697,15 +681,15 @@ export function validateManifest(raw: unknown): CappManifest {
 	if (typeof m.min_host_version !== 'string' || !SEMVER_RE.test(m.min_host_version)) {
 		throw new Error(`Invalid min_host_version: ${String(m.min_host_version)}`);
 	}
-	if (m.ui_mode !== 'retained' && m.ui_mode !== 'webview') {
-		throw new Error(`Invalid ui_mode: ${String(m.ui_mode)}`);
+	if (m.ui_mode !== 'retained') {
+		throw new Error(`Invalid ui_mode: ${String(m.ui_mode)} (only 'retained' Core Wasm mode is supported)`);
 	}
 	if (typeof m.entry !== 'string') {
 		throw new Error('Manifest missing string entry path');
 	}
 	const entry = canonicalizeBundlePath(m.entry);
-	if (m.ui_mode === 'retained' && !entry.toLowerCase().endsWith('.wasm')) {
-		throw new Error(`Retained ui_mode requires a .wasm entry (got '${entry}')`);
+	if (!entry.toLowerCase().endsWith('.wasm')) {
+		throw new Error(`Manifest entry must end with .wasm (got '${entry}')`);
 	}
 	if (m.requested_tier !== 'standard' && m.requested_tier !== 'elevated') {
 		throw new Error(`Invalid requested_tier: ${String(m.requested_tier)}`);
@@ -769,32 +753,8 @@ export function validateManifest(raw: unknown): CappManifest {
 		};
 	}
 
-	let webview: CappManifest['webview'];
 	if (m.webview !== undefined) {
-		if (!m.webview || typeof m.webview !== 'object' || Array.isArray(m.webview)) {
-			throw new Error('manifest.webview must be an object');
-		}
-		const wv = m.webview as Record<string, unknown>;
-		if (wv.presentation !== 'stage' && wv.presentation !== 'modal') {
-			throw new Error(`Invalid webview.presentation '${String(wv.presentation)}': inline placement is forbidden`);
-		}
-		if (wv.webgl !== undefined && typeof wv.webgl !== 'boolean') {
-			throw new Error('manifest.webview.webgl must be boolean');
-		}
-		if (wv.webgpu !== undefined && typeof wv.webgpu !== 'boolean') {
-			throw new Error('manifest.webview.webgpu must be boolean');
-		}
-		if (wv.preferred_aspect_ratio !== undefined && typeof wv.preferred_aspect_ratio !== 'string') {
-			throw new Error('manifest.webview.preferred_aspect_ratio must be string');
-		}
-		webview = {
-			presentation: wv.presentation,
-			...(wv.webgl !== undefined ? { webgl: wv.webgl } : {}),
-			...(wv.webgpu !== undefined ? { webgpu: wv.webgpu } : {}),
-			...(wv.preferred_aspect_ratio !== undefined ? { preferred_aspect_ratio: wv.preferred_aspect_ratio } : {})
-		};
-	} else if (m.ui_mode === 'webview') {
-		throw new Error('WebView ui_mode requires webview metadata block');
+		throw new Error('webview mode is not supported');
 	}
 
 	return {
@@ -818,8 +778,7 @@ export function validateManifest(raw: unknown): CappManifest {
 			payments: c.payments
 		},
 		...(assets ? { assets } : {}),
-		...(integrity ? { integrity } : {}),
-		...(webview ? { webview } : {})
+		...(integrity ? { integrity } : {})
 	};
 }
 
@@ -1269,7 +1228,6 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 export interface ValidatedMzaBundle {
 	bundle: ParsedMzaBundle;
 	entryBytes: Uint8Array;
-	entryText: string;
 	wasmBytes: Uint8Array | null;
 }
 
@@ -1384,10 +1342,9 @@ export async function loadAndValidateMzaBundle(bytes: Uint8Array, trustOverrides
 	};
 
 	const entryBytes = bundle.readFile(parsed.manifest.entry);
-	const entryText = parsed.manifest.ui_mode === 'webview' ? dec.decode(entryBytes) : '';
 	const wasmPath = parsed.manifest.integrity?.wasm_compute ?? null;
 	const wasmBytes = wasmPath ? bundle.readFile(wasmPath) : null;
-	return { bundle, entryBytes, entryText, wasmBytes };
+	return { bundle, entryBytes, wasmBytes };
 }
 
 class ByteReader {
@@ -3132,75 +3089,6 @@ export class CappWasmComputeRunner {
 			this.pendingQueue.push({ reqId, fnName, input, resolve, reject });
 			void this.drainQueue();
 		});
-	}
-}
-
-export interface WebViewStageSession {
-	readonly appId: string;
-	readonly instanceId: string;
-	readonly placement: 'stage' | 'modal';
-	readonly csp: string;
-	readonly iframeAttrs: {
-		readonly sandbox: 'allow-scripts allow-pointer-lock';
-		readonly allow: 'fullscreen';
-	};
-	readonly webglEnabled: boolean;
-	readonly webgpuEnabled: boolean;
-	close(): void;
-}
-
-export class CappWebViewStageManager {
-	private activeSession: (WebViewStageSession & { closed: boolean }) | null = null;
-
-	get current(): WebViewStageSession | null {
-		return this.activeSession && !this.activeSession.closed ? this.activeSession : null;
-	}
-
-	open(opts: {
-		instanceId: string;
-		manifest: CappManifest;
-		placement?: string;
-		replaceExisting?: boolean;
-		onClose?: () => void;
-	}): WebViewStageSession {
-		if (opts.manifest.ui_mode !== 'webview') {
-			throw new Error(`WebViewStageManager requires ui_mode='webview', got '${opts.manifest.ui_mode}'`);
-		}
-		const placement = opts.placement ?? opts.manifest.webview?.presentation ?? 'stage';
-		if (placement !== 'stage' && placement !== 'modal') {
-			throw new Error(`Invalid webview placement '${placement}': inline placement is forbidden; use 'stage' or 'modal'`);
-		}
-		if (this.current) {
-			if (!opts.replaceExisting) {
-				throw new Error(`Single-active WebView stage limit reached (${this.current.appId} is active)`);
-			}
-			this.current.close();
-		}
-		const session: WebViewStageSession & { closed: boolean } = {
-			appId: opts.manifest.id,
-			instanceId: opts.instanceId,
-			placement,
-			csp: buildSandboxCsp({ enableWasm: true, allowWebViewMedia: true }),
-			iframeAttrs: {
-				sandbox: 'allow-scripts allow-pointer-lock',
-				allow: 'fullscreen'
-			},
-			webglEnabled: opts.manifest.webview?.webgl ?? true,
-			webgpuEnabled: opts.manifest.webview?.webgpu ?? false,
-			closed: false,
-			close: () => {
-				if (session.closed) return;
-				session.closed = true;
-				if (this.activeSession === session) this.activeSession = null;
-				opts.onClose?.();
-			}
-		};
-		this.activeSession = session;
-		return session;
-	}
-
-	closeActive(): void {
-		this.current?.close();
 	}
 }
 

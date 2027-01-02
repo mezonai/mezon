@@ -21,15 +21,13 @@ import type {
 	RemoteVideoTracksSnapshot,
 	ValidatedMzaBundle,
 	VideoQualityName,
-	VoiceSessionSnapshot,
-	WebViewStageSession
+	VoiceSessionSnapshot
 } from './cappProtocol';
 import {
 	CapId,
 	CapStatus,
 	CappPaymentPolicyGuard,
 	CappWasmComputeRunner,
-	CappWebViewStageManager,
 	Direction,
 	EMPTY_VOICE_SESSION_SNAPSHOT,
 	MAX_IN_FLIGHT_NET_REQS,
@@ -44,7 +42,6 @@ import {
 	areVoiceSessionSnapshotsEqual,
 	buildRetainedSandboxSrcDoc,
 	buildScopedRemoteVideoState,
-	buildWebViewStageSrcDoc,
 	cloneVoiceSessionSnapshot,
 	decodeControlCapCall,
 	decodeControlCapCancel,
@@ -65,7 +62,6 @@ import {
 } from './cappProtocol';
 import { CappShadowRenderer } from './cappShadowRenderer';
 
-const webViewStageManager = new CappWebViewStageManager();
 const DEFAULT_WASM_TIMEOUT_MS = 5000;
 const HOST_SESSION_TTL_MS = 240_000;
 const CHAT_RATE_WINDOW_MS = 10_000;
@@ -225,13 +221,10 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		const lastLoadedIframeRef = useRef<HTMLIFrameElement | null>(null);
 		const sandboxLoadCountRef = useRef(0);
 		const terminateSandboxRef = useRef<((reason: string) => void) | null>(null);
-		const stageLoadCountRef = useRef(0);
-		const stageSessionRef = useRef<WebViewStageSession | null>(null);
 
 		const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 		const [errorMsg, setErrorMsg] = useState<string>('');
 		const [loadedBundle, setLoadedBundle] = useState<ValidatedMzaBundle | null>(null);
-		const [stageSession, setStageSession] = useState<WebViewStageSession | null>(null);
 		const [iframeInstanceGen, setIframeInstanceGen] = useState(0);
 		const [voiceActionPending, setVoiceActionPending] = useState(false);
 		const [voiceError, setVoiceError] = useState<string>('');
@@ -283,7 +276,6 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 				setStatus('loading');
 				setErrorMsg('');
 				setLoadedBundle(null);
-				setStageSession(null);
 				try {
 					const fetchUrl = validateBundleFetchUrl(bundleUrl);
 					const resp = await fetch(fetchUrl, { signal: controller.signal, credentials: 'omit' });
@@ -325,31 +317,6 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		useEffect(() => {
 			if (status !== 'ready' || !loadedBundle) return;
 			const { bundle, wasmBytes } = loadedBundle;
-
-			if (bundle.manifest.ui_mode === 'webview') {
-				try {
-					stageLoadCountRef.current = 0;
-					const sessionObj = webViewStageManager.open({
-						instanceId: `web-${appChannel.app_id ?? bundle.manifest.id}`,
-						manifest: bundle.manifest,
-						replaceExisting: true
-					});
-					stageSessionRef.current = sessionObj;
-					setStageSession(sessionObj);
-					return () => {
-						stageLoadCountRef.current = 0;
-						if (stageSessionRef.current === sessionObj) {
-							stageSessionRef.current = null;
-						}
-						sessionObj.close();
-						setStageSession(null);
-					};
-				} catch (err) {
-					setErrorMsg(err instanceof Error ? err.message : String(err));
-					setStatus('error');
-					return;
-				}
-			}
 
 			if (!mountRef.current) return;
 			const currentIframe = iframeRef.current;
@@ -1397,7 +1364,7 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 		]);
 
 		const sandboxSrcDoc = useMemo(() => {
-			if (!loadedBundle || loadedBundle.bundle.manifest.ui_mode === 'webview') return '';
+			if (!loadedBundle) return '';
 			return buildRetainedSandboxSrcDoc({
 				enableWasm: true,
 				bootstrapUrl: resolveRetainedSandboxBootstrapUrl(),
@@ -1447,43 +1414,6 @@ export const CappHostView: React.FC<CappHostViewProps> = React.memo(
 			return (
 				<div className="w-full h-full flex items-center justify-center rounded-b-lg">
 					<Loading />
-				</div>
-			);
-		}
-
-		if (loadedBundle?.bundle.manifest.ui_mode === 'webview') {
-			if (!stageSession) {
-				return (
-					<div className="w-full h-full flex items-center justify-center rounded-b-lg">
-						<Loading />
-					</div>
-				);
-			}
-			const stageSrcDoc = buildWebViewStageSrcDoc(loadedBundle.entryText, stageSession.csp);
-			return (
-				<div
-					className="relative w-full h-full rounded-b-lg overflow-hidden"
-					data-capp-id={loadedBundle.bundle.manifest.id}
-					data-capp-presentation={stageSession.placement}
-				>
-					<iframe
-						key={`wv:${bundleUrl}:${appChannel.channel_id ?? ''}:${appChannel.app_id ?? loadedBundle.bundle.manifest.id}`}
-						title={`capp-webview-stage-${loadedBundle.bundle.manifest.id}`}
-						sandbox={stageSession.iframeAttrs.sandbox}
-						allow={stageSession.iframeAttrs.allow}
-						referrerPolicy="no-referrer"
-						srcDoc={stageSrcDoc}
-						onLoad={() => {
-							stageLoadCountRef.current += 1;
-							if (stageLoadCountRef.current > 1) {
-								stageSessionRef.current?.close();
-								stageSessionRef.current = null;
-								setErrorMsg('Capp WebView stage navigated unexpectedly and was terminated');
-								setStatus('error');
-							}
-						}}
-						className="w-full h-full border-0"
-					/>
 				</div>
 			);
 		}

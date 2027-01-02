@@ -2334,7 +2334,7 @@ describe('CappHostView', () => {
 		});
 		badSigView.unmount();
 
-		// WebView stage injects <meta http-equiv="Content-Security-Policy"> into srcDoc and never flashes retained sandbox iframe
+		// WebView .mza bundles must fail closed and never mount an iframe
 		const stageMza = makeTestMza(
 			'<html><head><title>Stage</title></head><body><h1>Stage Game</h1></body></html>',
 			0,
@@ -2351,15 +2351,9 @@ describe('CappHostView', () => {
 			<CappHostView appChannel={{ app_id: 'app-stage', channel_id: 'chan-1' }} bundleUrl="https://cdn.mezon.ai/apps/stage.mza" />
 		);
 		await waitFor(() => {
-			const stageIframe = stageView.container.querySelector(
-				'iframe[title="capp-webview-stage-ai.mezon.test-host"]'
-			) as HTMLIFrameElement | null;
-			expect(stageIframe).not.toBeNull();
-			const doc = stageIframe!.getAttribute('srcdoc') ?? stageIframe!.srcdoc;
-			expect(doc).toContain('<meta http-equiv="Content-Security-Policy"');
-			expect(doc).toContain('worker-src &#39;none&#39;');
+			expect(stageView.container.querySelector('[data-testid="capp-error"]')?.textContent).toMatch(/ui_mode/i);
+			expect(stageView.container.querySelector('iframe')).toBeNull();
 		});
-		expect(stageView.container.querySelector('iframe[title^="capp-sandbox-"]')).toBeNull();
 		stageView.unmount();
 
 		// Channel switch with same bundleUrl & userId must issue fresh mezon:capp:init with updated channelId & chat_card_post feature

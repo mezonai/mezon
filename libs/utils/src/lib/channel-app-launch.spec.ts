@@ -46,9 +46,9 @@ describe('isCappBundleUrl and isCappChannelApp', () => {
 		expect(isCappChannelApp({ app_url: 'capp://apps.mezon.ai/poll' })).toBe(true);
 		expect(isCappChannelApp({ app_url: 'https://app.example.com/run', ui_mode: 'retained' })).toBe(true);
 		expect(isCappChannelApp({ app_url: 'https://app.example.com', bundle_url: 'https://cdn.mezon.ai/a.mza' })).toBe(true);
-		expect(isCappChannelApp({ app_url: 'https://cdn.mezon.ai/apps/poll.mza', ui_mode: 'webview' })).toBe(true);
+		expect(isCappChannelApp({ app_url: 'https://cdn.mezon.ai/apps/poll.mza', ui_mode: 'webview' } as any)).toBe(true);
 		expect(isCappChannelApp({ app_url: 'https://games.example.com/index.html' })).toBe(false);
-		expect(isCappChannelApp({ app_url: 'https://games.example.com/index.html', ui_mode: 'webview' })).toBe(false);
+		expect(isCappChannelApp({ app_url: 'https://games.example.com/index.html', ui_mode: 'webview' } as any)).toBe(false);
 		expect(isCappChannelApp(undefined)).toBe(false);
 	});
 });

@@ -10,7 +10,7 @@ export type ChannelAppLaunchParams = {
 export type CappChannelAppDescriptor = {
 	app_url?: string;
 	bundle_url?: string;
-	ui_mode?: 'retained' | 'webview';
+	ui_mode?: 'retained';
 };
 
 export function isCappBundleUrl(rawUrl?: string | null): boolean {

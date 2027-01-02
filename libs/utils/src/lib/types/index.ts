@@ -1651,7 +1651,7 @@ export interface ApiChannelAppResponseExtend extends ApiChannelAppResponse {
 	isBlank?: boolean;
 	code?: string;
 	subpath?: string;
-	ui_mode?: 'retained' | 'webview';
+	ui_mode?: 'retained';
 	bundle_url?: string;
 }
 

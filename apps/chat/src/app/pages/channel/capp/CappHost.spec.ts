@@ -18,7 +18,6 @@ import {
 	CappPaymentPolicyGuard,
 	CappVersionCodeStore,
 	CappWasmComputeRunner,
-	CappWebViewStageManager,
 	ControlMsgType,
 	Direction,
 	ELEVATED_CAPP_LIMITS,
@@ -48,7 +47,6 @@ import {
 	buildSandboxCsp,
 	buildSandboxRelayCsp,
 	buildScopedRemoteVideoState,
-	buildWebViewStageSrcDoc,
 	canonicalizeBundlePath,
 	clearCappVersionCodeStoreForTests,
 	decodeControlCapCall,
@@ -579,7 +577,7 @@ describe('mezon-capp Web host protocol', () => {
 		expect(gestures.consume(tok, 1600)).toBe(false);
 	});
 
-	it('supports surface2d MZ2D canvas, Core Wasm compute, payment policy, and WebView stage ceiling', async () => {
+	it('supports surface2d MZ2D canvas, Core Wasm compute, payment policy, and rejects webview manifests', async () => {
 		const encoded = encodeSurface2dFrame({
 			nodeId: 2,
 			frameSeq: 1,
@@ -707,8 +705,8 @@ describe('mezon-capp Web host protocol', () => {
 			version_code: 1,
 			sdk_api_version: 1,
 			min_host_version: '2.5.0',
-			ui_mode: 'webview' as const,
-			entry: 'dist/index.html',
+			ui_mode: 'retained' as const,
+			entry: 'dist/app.wasm',
 			requested_tier: 'standard' as const,
 			capabilities: {
 				kv_local_quota_mb: 4,
@@ -718,15 +716,11 @@ describe('mezon-capp Web host protocol', () => {
 				chat_card_post: false,
 				sfu_audio_meter: true,
 				payments: true
-			},
-			webview: { presentation: 'stage' as const, webgl: true }
+			}
 		};
 
-		const stageMgr = new CappWebViewStageManager();
-		const s1 = stageMgr.open({ instanceId: 'i-1', manifest });
-		expect(() => stageMgr.open({ instanceId: 'i-2', manifest })).toThrow(/Single-active/);
-		expect(() => stageMgr.open({ instanceId: 'i-3', manifest, placement: 'inline', replaceExisting: true })).toThrow(/inline/);
-		s1.close();
+		expect(() => validateManifest({ ...manifest, ui_mode: 'webview', entry: 'dist/index.html' })).toThrow(/ui_mode/i);
+		expect(() => validateManifest({ ...manifest, webview: { presentation: 'stage' } })).toThrow(/webview mode is not supported/i);
 
 		let confirmCalls = 0;
 		const payGuard = new CappPaymentPolicyGuard({
@@ -1202,7 +1196,6 @@ describe('mezon-capp Web host protocol', () => {
 
 		const valid = await loadAndValidateMzaBundle(buildMza({ wasmBytes: buildMinimalXorWasm() }), trust);
 		expect(Array.from(valid.entryBytes.subarray(0, 4))).toEqual([0x00, 0x61, 0x73, 0x6d]);
-		expect(valid.entryText).toBe('');
 		expect(valid.wasmBytes?.byteLength).toBeGreaterThan(8);
 
 		clearCappVersionCodeStoreForTests();
@@ -2067,26 +2060,20 @@ describe('mezon-capp Web host protocol', () => {
 		};
 		expect(() => validateManifest({ ...baseManifest, ui_mode: 'retained', entry: 'dist/app.js' })).toThrow(/\.wasm/i);
 		expect(validateManifest({ ...baseManifest, ui_mode: 'retained', entry: 'dist/app.wasm' }).entry).toBe('dist/app.wasm');
-		expect(validateManifest({ ...baseManifest, ui_mode: 'webview', entry: 'dist/index.html', webview: { presentation: 'stage' } }).entry).toBe(
-			'dist/index.html'
+		expect(() => validateManifest({ ...baseManifest, ui_mode: 'webview', entry: 'dist/index.html' })).toThrow(/ui_mode/i);
+		expect(() => validateManifest({ ...baseManifest, ui_mode: 'retained', entry: 'dist/index.html' })).toThrow(/\.wasm/i);
+		expect(() => validateManifest({ ...baseManifest, ui_mode: 'retained', entry: 'dist/app.wasm', webview: { presentation: 'stage' } })).toThrow(
+			/webview mode is not supported/i
 		);
 	});
 
-	it('hardens stage srcDoc CSP, SandboxWatchdog, bootstrap origin, bundle URLs, and auth_date TTL', async () => {
-		const csp = buildSandboxCsp({ enableWasm: false, allowWebViewMedia: true });
+	it('hardens sandbox CSP, SandboxWatchdog, bootstrap origin, bundle URLs, and auth_date TTL', async () => {
+		const csp = buildSandboxCsp({ enableWasm: true });
 		expect(csp).toContain("worker-src 'none'");
 		expect(csp).toContain("child-src 'none'");
 		expect(csp).toContain("object-src 'none'");
-
-		const stageEarlyScript = buildWebViewStageSrcDoc('<script>evil()</script><head><title>x</title></head><body>ok</body>', csp);
-		expect(stageEarlyScript.indexOf('Content-Security-Policy')).toBeLessThan(stageEarlyScript.indexOf('<script>'));
-
-		const stageAttrSpoof = buildWebViewStageSrcDoc("<html a='><head>'><body><script>evil()</script></body></html>", csp);
-		expect(stageAttrSpoof.startsWith('<!doctype html><head><meta http-equiv="Content-Security-Policy"')).toBe(true);
-		expect(stageAttrSpoof.indexOf('Content-Security-Policy')).toBeLessThan(stageAttrSpoof.indexOf("<html a='><head>'>"));
-
-		const stageCommentHead = buildWebViewStageSrcDoc('<!-- <head> --><script>evil()</script>', csp);
-		expect(stageCommentHead.indexOf('Content-Security-Policy')).toBeLessThan(stageCommentHead.indexOf('<!-- <head> -->'));
+		expect(csp).toContain("img-src 'none'; style-src 'none';");
+		expect(csp).toContain("'wasm-unsafe-eval'");
 
 		expect(resolveRetainedSandboxBootstrapUrl('null')).toBe('/assets/capp-sandbox-bootstrap.js');
 		expect(resolveRetainedSandboxRelayUrl('null')).toBe('/assets/capp-sandbox-relay.js');
