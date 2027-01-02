@@ -1,5 +1,5 @@
 import { AttachmentPreviewThumbnail, FileSelectionButton, MentionReactInput, PreviewOgp, ReplyMessageBox, UserMentionList } from '@mezon/components';
-import { useChatSending, useDragAndDrop, useReference, useSeenMessagePool } from '@mezon/core';
+import { useChatSending, useDragAndDrop, usePermissionChecker, useReference, useSeenMessagePool } from '@mezon/core';
 import {
 	fetchMessages,
 	referencesActions,
@@ -26,6 +26,7 @@ import { MezonIcon, MzIcons32 } from '@mezon/ui';
 import type { IMessageSendPayload } from '@mezon/utils';
 import {
 	CREATING_TOPIC,
+	EOverriddenPermission,
 	IMAGE_MAX_FILE_SIZE,
 	MAX_FILE_ATTACHMENTS,
 	MAX_FILE_SIZE,
@@ -75,6 +76,7 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 	const { markAsReadSeen } = useSeenMessagePool();
 	const isTopicMounted = useRef(false);
 	const isWindowFocused = !isBackgroundModeActive();
+	const [canSendMessage] = usePermissionChecker([EOverriddenPermission.sendMessage], currentChannelId || '0');
 
 	const mode =
 		currentChannelType === ChannelType.CHANNEL_TYPE_THREAD ? ChannelStreamMode.STREAM_MODE_THREAD : ChannelStreamMode.STREAM_MODE_CHANNEL;
@@ -316,77 +318,88 @@ const TopicDiscussionBox = ({ currentTopicId }: { currentTopicId: string }) => {
 					/>
 				</div>
 			)}
-			<div className={`mz-composer-dock flex-shrink flex flex-col bg-theme-chat h-auto relative`}>
-				{isBanned ? (
-					<BanCountDown
-						banTime={isBanned.ban_time ? isBanned.ban_time - Date.now() : Infinity}
-						channelId={currentChannelId || ''}
-						clanId={currentClanId || ''}
-						userId={sessionUser?.user_id || ''}
-					/>
-				) : (
-					<>
-						{checkAttachment && (
-							<div
-								className={`mz-composer-attachment-tray ${checkAttachment ? 'px-3  pb-1 pt-5  border-b-[1px] border-color-primary' : ''} bg-item-theme max-h-full`}
-							>
-								<div className={`max-h-full flex gap-6 !overflow-y-hidden !overflow-x-auto thread-scroll `}>
-									{attachmentFilteredByChannelId?.files?.map((item: ApiMessageAttachment, index: number) => {
-										return (
-											<Fragment key={index}>
-												<AttachmentPreviewThumbnail
-													attachment={item}
-													channelId={currentInputChannelId}
-													onRemove={removeAttachmentByIndex}
-													indexOfItem={index}
-												/>
-											</Fragment>
-										);
-									})}
-								</div>
-							</div>
-						)}
-						<PreviewOgp contextId={currentInputChannelId} />
-						<div className="mz-composer-box-wrap mx-3 relative">
-							{dataReferences.message_ref_id && <ReplyMessageBox channelId={currentTopicId ?? ''} dataReferences={dataReferences} />}
-							<div
-								className={`mz-glass-composer mz-glass-surface mz-glass-bar flex flex-inline items-start gap-2 box-content max-sm:mb-0
-					bg-theme-surface rounded-lg relative shadow-md border-theme-primary ${checkAttachment || (dataReferences && dataReferences.message_ref_id) ? 'rounded-t-none' : 'rounded-t-lg'}
-					${closeMenu && !statusMenu ? 'max-w-wrappBoxChatViewMobile' : 'w-wrappBoxChatView'}`}
-							>
-								<FileSelectionButton currentChannelId={currentInputChannelId} />
-
-								<div className={`w-[calc(100%_-_58px)] bg-theme-surface gap-3 flex items-center rounded-e-md`}>
-									<div
-										className={`w-full border-none rounded-r-lg gap-3 relative whitespace-pre-wrap`}
-										onContextMenu={handleChildContextMenu}
-									>
-										<MentionReactInput
-											handlePaste={onPastedFiles}
-											onSend={handleSend}
-											onTyping={handleTypingDebounced}
-											listMentions={mentionsList}
-											isTopic
-											handleConvertToFile={onConvertToFiles}
-											currentChannelId={currentInputChannelId}
-										/>
+			{!canSendMessage ? (
+				<div
+					className="h-11 opacity-80 bg-theme-input text-theme-primary ml-4 mb-4 p-2 w-widthInputViewChannelPermission rounded truncate"
+					data-e2e={generateE2eId('chat.message_box.input.no_permission')}
+				>
+					{canSendMessage === false && t('noPermissionToSendMessage')}
+				</div>
+			) : (
+				<div className={`mz-composer-dock flex-shrink flex flex-col bg-theme-chat h-auto relative`}>
+					{isBanned ? (
+						<BanCountDown
+							banTime={isBanned.ban_time ? isBanned.ban_time - Date.now() : Infinity}
+							channelId={currentChannelId || ''}
+							clanId={currentClanId || ''}
+							userId={sessionUser?.user_id || ''}
+						/>
+					) : (
+						<>
+							{checkAttachment && (
+								<div
+									className={`mz-composer-attachment-tray ${checkAttachment ? 'px-3  pb-1 pt-5  border-b-[1px] border-color-primary' : ''} bg-item-theme max-h-full`}
+								>
+									<div className={`max-h-full flex gap-6 !overflow-y-hidden !overflow-x-auto thread-scroll `}>
+										{attachmentFilteredByChannelId?.files?.map((item: ApiMessageAttachment, index: number) => {
+											return (
+												<Fragment key={index}>
+													<AttachmentPreviewThumbnail
+														attachment={item}
+														channelId={currentInputChannelId}
+														onRemove={removeAttachmentByIndex}
+														indexOfItem={index}
+													/>
+												</Fragment>
+											);
+										})}
 									</div>
 								</div>
-							</div>
-							{topicAnonymousMode && currentTopicId && (
-								<div className="absolute -top-3 -right-3 rotate-45 anonymousAnimation" data-e2e={generateE2eId('chat.anonymous')}>
-									<MezonIcon icon={MzIcons32.mzAnonymous} className="text-[var(--mz-icon-selected)]" />
-								</div>
 							)}
-						</div>
-						{currentTopicId ? (
-							<ChannelTyping channelId={currentTopicId || ''} mode={mode} isPublic isDM={false} />
-						) : (
-							<div className="h-4"></div>
-						)}
-					</>
-				)}
-			</div>
+							<PreviewOgp contextId={currentInputChannelId} />
+							<div className="mz-composer-box-wrap mx-3 relative">
+								{dataReferences.message_ref_id && (
+									<ReplyMessageBox channelId={currentTopicId ?? ''} dataReferences={dataReferences} />
+								)}
+								<div
+									className={`mz-glass-composer mz-glass-surface mz-glass-bar flex flex-inline items-start gap-2 box-content max-sm:mb-0
+						bg-theme-surface rounded-lg relative shadow-md border-theme-primary ${checkAttachment || (dataReferences && dataReferences.message_ref_id) ? 'rounded-t-none' : 'rounded-t-lg'}
+						${closeMenu && !statusMenu ? 'max-w-wrappBoxChatViewMobile' : 'w-wrappBoxChatView'}`}
+								>
+									<FileSelectionButton currentChannelId={currentInputChannelId} />
+
+									<div className={`w-[calc(100%_-_58px)] bg-theme-surface gap-3 flex items-center rounded-e-md`}>
+										<div
+											className={`w-full border-none rounded-r-lg gap-3 relative whitespace-pre-wrap`}
+											onContextMenu={handleChildContextMenu}
+										>
+											<MentionReactInput
+												handlePaste={onPastedFiles}
+												onSend={handleSend}
+												onTyping={handleTypingDebounced}
+												listMentions={mentionsList}
+												isTopic
+												handleConvertToFile={onConvertToFiles}
+												currentChannelId={currentInputChannelId}
+											/>
+										</div>
+									</div>
+								</div>
+								{topicAnonymousMode && currentTopicId && (
+									<div className="absolute -top-3 -right-3 rotate-45 anonymousAnimation" data-e2e={generateE2eId('chat.anonymous')}>
+										<MezonIcon icon={MzIcons32.mzAnonymous} className="text-[var(--mz-icon-selected)]" />
+									</div>
+								)}
+							</div>
+							{currentTopicId ? (
+								<ChannelTyping channelId={currentTopicId || ''} mode={mode} isPublic isDM={false} />
+							) : (
+								<div className="h-4"></div>
+							)}
+						</>
+					)}
+				</div>
+			)}
 		</div>
 	);
 };
