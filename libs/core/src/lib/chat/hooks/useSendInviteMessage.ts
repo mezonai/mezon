@@ -1,8 +1,11 @@
 import { getStore, selectDirectById, selectOgpData } from '@mezon/store';
-import { useMezon } from '@mezon/transport';
+import { handleUploadFile, useMezon, type CustomFile } from '@mezon/transport';
 import type { IMessageSendPayload } from '@mezon/utils';
-import { EBacktickType, EOgpType, processText, sleep } from '@mezon/utils';
+import { EBacktickType, EOgpType, processText, sleep, withImageQrFlag } from '@mezon/utils';
 import React, { useMemo } from 'react';
+
+const QR_INVITE_FILENAME = 'mezon-meet-qr.png';
+const QR_INVITE_DEFAULT_SIZE = 512;
 
 export type SendInviteOgpPreview = {
 	url: string;
@@ -17,25 +20,30 @@ export type SendInviteOgpPreview = {
 	is_community?: boolean;
 };
 
+const buildInviteTextMarkdown = (url: string) => {
+	if (!url) return [];
+	const { links, markdowns } = processText(url);
+	const linkInMk: { type: EBacktickType; e?: number; s?: number }[] = [];
+
+	links.forEach((link) => {
+		const item = {
+			type: EBacktickType.LINK,
+			e: link?.e,
+			s: link?.s
+		};
+		linkInMk.push(item);
+	});
+
+	return [...markdowns, ...linkInMk];
+};
+
 export function useSendInviteMessage() {
 	const { clientRef, sessionRef } = useMezon();
 	const client = clientRef.current;
 
 	const sendInviteMessage = React.useCallback(
 		async (url: string, channel_id: string, channelMode: number, code?: number, explicitOgpData?: SendInviteOgpPreview | null) => {
-			const { links, markdowns } = processText(url);
-			const linkInMk: { type: EBacktickType; e?: number; s?: number }[] = [];
-
-			links.forEach((link) => {
-				const item = {
-					type: EBacktickType.LINK,
-					e: link?.e,
-					s: link?.s
-				};
-				linkInMk.push(item);
-			});
-
-			const mk = [...markdowns, ...linkInMk];
+			const mk = buildInviteTextMarkdown(url);
 			const store = getStore();
 			// An explicit invite card can use a canonical URL while its message contains a short link.
 			let ogpData = explicitOgpData;
@@ -100,11 +108,54 @@ export function useSendInviteMessage() {
 		[sessionRef, clientRef]
 	);
 
+	const sendInviteQrMessage = React.useCallback(
+		async (qrBlob: Blob, channel_id: string, channelMode: number, url = '', qrSize = QR_INVITE_DEFAULT_SIZE, code?: number) => {
+			const session = sessionRef.current;
+			const client = clientRef.current;
+			if (!client || !session || !channel_id) {
+				throw new Error('Client is not initialized');
+			}
+
+			const store = getStore();
+			const foundDM = selectDirectById(store.getState(), channel_id);
+			if (!foundDM) {
+				await sleep(100);
+			}
+
+			const file: CustomFile = Object.assign(new File([qrBlob], QR_INVITE_FILENAME, { type: qrBlob.type || 'image/png' }), {
+				width: qrSize,
+				height: qrSize
+			});
+			const attachment = await handleUploadFile(client, session, file.name, file, undefined, channel_id);
+			const mk = buildInviteTextMarkdown(url);
+			const baseContent: IMessageSendPayload = mk.length > 0 ? { t: url, mk } : { t: url };
+			const content: IMessageSendPayload = withImageQrFlag(baseContent);
+
+			await client.sendChannelMessage(
+				session,
+				'0',
+				channel_id,
+				channelMode,
+				false,
+				JSON.stringify(content),
+				[],
+				[attachment],
+				[],
+				undefined,
+				undefined,
+				undefined,
+				code
+			);
+		},
+		[sessionRef, clientRef]
+	);
+
 	return useMemo(
 		() => ({
 			client,
-			sendInviteMessage
+			sendInviteMessage,
+			sendInviteQrMessage
 		}),
-		[client, sendInviteMessage]
+		[client, sendInviteMessage, sendInviteQrMessage]
 	);
 }

@@ -1,13 +1,15 @@
 /** @jest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
 import ListMemberInvite from '.';
 
 type Found = { id?: string; username: string; display_name?: string; clan_nick?: string; clan_avatar?: string; avatar_url?: string };
 type Row = {
-	dmGroup: { id: string; channel_id?: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] };
+	dmGroup?: { id: string; channel_id?: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] };
+	usersInviteExternal?: { id?: string };
 	isSent?: boolean;
-	onSend?: (dmGroup: Row['dmGroup']) => void;
+	onSend?: (dmGroup: NonNullable<Row['dmGroup']>) => void;
 };
 
 const mockRequests: string[] = [];
@@ -26,20 +28,36 @@ const mockFound: Found[] = [
 ];
 type MockInvite = { id: string; type: number; user_ids: string[]; usernames: string[]; channel_label: string; avatars?: string[] };
 const mockRows = new Map<string, Row>();
+const mockMountCounts = new Map<string, number>();
+const mockUnmountCounts = new Map<string, number>();
 const defaultInvites: MockInvite[] = [
 	{ id: 'dm-1', type: 3, user_ids: ['dm-peer'], usernames: ['peer'], channel_label: 'Peer' },
 	{ id: 'near', type: 3, user_ids: ['near'], usernames: ['rolf'], channel_label: 'Rolf Local' },
 	{ id: 'group', type: 2, user_ids: ['far', 'x'], usernames: ['far', 'x'], channel_label: 'Old group' }
 ];
 let mockInvites: MockInvite[] = [...defaultInvites];
+let mockDirects: unknown[] = [];
+let mockFriends: unknown[] = [];
 const mockMembers = [{ id: 'near', user: { id: 'near', username: 'rolf', display_name: 'Rolf Local' } }];
 const mockBlocked = [{ id: 'blocked' }];
 
 jest.mock('./ListMemberInviteItem', () => (props: Row) => {
-	mockRows.set(props.dmGroup.id, props);
+	const id = props.dmGroup?.id ?? props.usersInviteExternal?.id ?? '';
+	mockRows.set(id, props);
+	useEffect(() => {
+		mockMountCounts.set(id, (mockMountCounts.get(id) ?? 0) + 1);
+		return () => {
+			mockUnmountCounts.set(id, (mockUnmountCounts.get(id) ?? 0) + 1);
+		};
+	}, [id]);
 	return (
-		<button type="button" data-testid="row" data-sent={props.isSent ? 'true' : 'false'} onClick={() => props.onSend?.(props.dmGroup)}>
-			{props.dmGroup.id}
+		<button
+			type="button"
+			data-testid="row"
+			data-sent={props.isSent ? 'true' : 'false'}
+			onClick={() => props.dmGroup && props.onSend?.(props.dmGroup)}
+		>
+			{id}
 		</button>
 	);
 });
@@ -53,7 +71,6 @@ jest.mock('@mezon/core', () => ({ useAuth: () => ({ userId: 'me' }), useDMInvite
 jest.mock(
 	'@mezon/store',
 	() => {
-		const none: unknown[] = [];
 		const searchMentionUsers = Object.assign((request: { text: string }) => request, { fulfilled: { match: () => true } });
 		const upsertMentionUsers = (payload: unknown) => ({ kind: 'upsert', payload });
 		const dispatch = async (action: { kind?: string; payload?: unknown; text?: string }) => {
@@ -69,8 +86,8 @@ jest.mock(
 			usersClanActions: { upsertMentionUsers },
 			useAppDispatch: () => dispatch,
 			useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
-			selectAllDirectMessages: () => none,
-			selectAllFriends: () => none,
+			selectAllDirectMessages: () => mockDirects,
+			selectAllFriends: () => mockFriends,
 			selectAllMembersInClan: () => mockMembers,
 			selectBlockedUsers: () => mockBlocked,
 			selectClanRosterCapped: () => mockCapped,
@@ -104,8 +121,12 @@ describe('people offered while inviting', () => {
 		mockRequests.length = 0;
 		mockUpserts.length = 0;
 		mockRows.clear();
+		mockMountCounts.clear();
+		mockUnmountCounts.clear();
 		mockCapped = true;
 		mockInvites = [...defaultInvites];
+		mockDirects = [];
+		mockFriends = [];
 		mockAnswer = mockFound;
 	});
 	afterEach(() => {
@@ -182,7 +203,8 @@ describe('people offered while inviting', () => {
 		expect(farRow?.isSent).toBe(false);
 
 		act(() => {
-			farRow?.onSend?.({ ...farRow.dmGroup, channel_id: 'dm-created' });
+			if (!farRow?.dmGroup) throw new Error('Expected far row dmGroup');
+			farRow.onSend?.({ ...farRow.dmGroup, channel_id: 'dm-created' });
 		});
 
 		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [expect.objectContaining({ id: 'far', username: 'olga', clan_nick: 'Olga Far' })] }]);
@@ -194,5 +216,67 @@ describe('people offered while inviting', () => {
 		];
 		rerender(<ListMemberInvite url="link" includeClanMembers />);
 		expect(mockRows.get('dm-created')?.isSent).toBe(true);
+	});
+
+	it('updates external calling invite rows reactively and excludes self, blocked, and pending friends', async () => {
+		const { rerender } = render(<ListMemberInvite url="link" isInviteExternalCalling />);
+		expect(listed()).toEqual([]);
+
+		mockDirects = [
+			{ id: 'dm-self', type: 3, user_ids: ['me'], usernames: ['me'] },
+			{ id: 'dm-blocked', type: 3, user_ids: ['blocked'], usernames: ['blocked'] },
+			{ id: 'dm-peer', type: 3, user_ids: ['peer'], usernames: ['peer'], display_names: ['Peer Display'] },
+			{ id: 'group-1', channel_id: 'group-1', type: 2, user_ids: ['me', 'peer'], usernames: ['me', 'peer'], channel_label: 'Team' }
+		];
+		mockFriends = [
+			{ id: 'me', state: 0, user: { id: 'me', username: 'me' } },
+			{ id: 'blocked', state: 0, user: { id: 'blocked', username: 'blocked' } },
+			{ id: 'accepted', state: 0, user: { id: 'accepted', username: 'accepted', display_name: 'Accepted Friend' } },
+			{ id: 'pending', state: 1, user: { id: 'pending', username: 'pending', display_name: 'Pending Friend' } }
+		];
+
+		rerender(<ListMemberInvite url="link" isInviteExternalCalling />);
+		expect(listed()).toEqual(['accepted', 'peer', 'group-1']);
+
+		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'accepted friend' } });
+		expect(listed()).toEqual(['accepted']);
+	});
+
+	it('keeps external row order and avoids remounting when a friend gets a new DM mid-send', () => {
+		mockDirects = [{ id: 'dm-peer', type: 3, user_ids: ['peer'], usernames: ['peer'], display_names: ['Peer Display'] }];
+		mockFriends = [
+			{ id: 'accepted', state: 0, user: { id: 'accepted', username: 'accepted', display_name: 'Accepted Friend' } },
+			{ id: 'bob', state: 0, user: { id: 'bob', username: 'bob', display_name: 'Bob Friend' } }
+		];
+
+		const { rerender } = render(<ListMemberInvite url="link" isInviteExternalCalling />);
+		expect(listed()).toEqual(['accepted', 'bob', 'peer']);
+		expect(mockMountCounts.get('accepted')).toBe(1);
+		expect(mockUnmountCounts.get('accepted') ?? 0).toBe(0);
+
+		// Simulate DM creation arriving in Redux while the invite send is still in flight.
+		mockDirects = [
+			{ id: 'dm-peer', type: 3, user_ids: ['peer'], usernames: ['peer'], display_names: ['Peer Display'] },
+			{
+				id: 'dm-accepted',
+				channel_id: 'dm-accepted',
+				type: 3,
+				user_ids: ['accepted'],
+				usernames: ['accepted'],
+				display_names: ['Accepted Friend']
+			}
+		];
+		rerender(<ListMemberInvite url="link" isInviteExternalCalling />);
+		expect(listed()).toEqual(['accepted', 'bob', 'peer']);
+		expect(mockMountCounts.get('accepted')).toBe(1);
+		expect(mockUnmountCounts.get('accepted') ?? 0).toBe(0);
+		expect(mockRows.get('accepted')?.isSent).toBe(false);
+
+		act(() => {
+			mockRows.get('accepted')?.onSend?.({ id: 'accepted', channel_id: 'dm-accepted', user_ids: ['accepted'] });
+		});
+		expect(mockRows.get('accepted')?.isSent).toBe(true);
+		const acceptedButton = screen.queryAllByTestId('row').find((row) => row.textContent === 'accepted');
+		expect(acceptedButton?.getAttribute('data-sent')).toBe('true');
 	});
 });
