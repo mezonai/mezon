@@ -1,10 +1,8 @@
-import { selectShownUser, useEnsureClanMembers } from '@mezon/core';
+import { selectShownUser } from '@mezon/core';
 import { selectCurrentClanId, selectCurrentDmType, selectDmGroupCurrentId, selectMemberByIdAndClanId, useAppSelector } from '@mezon/store';
-import type { IEmbedProps } from '@mezon/utils';
-import { EMessageComponentType, getNameForPrioritize, isRealClanId } from '@mezon/utils';
+import { getNameForPrioritize, isRealClanId } from '@mezon/utils';
 import { ChannelStreamMode, ChannelType } from 'mezon-js';
 import type { ReactNode } from 'react';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import ChannelHashtag from '../../MarkdownFormatText/HashTag';
 import MentionUser from '../../MarkdownFormatText/MentionUser';
@@ -14,14 +12,13 @@ interface EmbedTaggedTextProps {
 	hasCode?: boolean;
 }
 
-type EmbedTagToken = { type: 'text'; value: string } | { type: 'channel'; id: string } | { type: 'user'; id: string };
+type EmbedTagToken = { type: 'text'; value: string } | { type: 'channel' | 'user'; id: string; name?: string };
 
 const CODE_BLOCK_RE = /(`{3}`?)[\s\S]*?\1/g;
-const EMBED_TAG_RE = /`[^`\n]+`|<([#@])([1-9]\d{0,18})>/g;
+const EMBED_TAG_RE = /`[^`\n]+`|<([#@])([1-9]\d{0,18})(?:\|([^>\n]*))?>/g;
 
-function parseEmbedTags(text: string, hasCode = true): { tokens: EmbedTagToken[]; userIds: string[] } {
+function parseEmbedTags(text: string, hasCode = true): EmbedTagToken[] {
 	const tokens: EmbedTagToken[] = [];
-	const userIds: string[] = [];
 	const outsideBlocks = hasCode ? text.replace(CODE_BLOCK_RE, (block) => block.replace(/[^\n]/g, ' ')) : text.replace(/`/g, ' ');
 	let lastIndex = 0;
 	for (let match = EMBED_TAG_RE.exec(outsideBlocks); match !== null; match = EMBED_TAG_RE.exec(outsideBlocks)) {
@@ -29,42 +26,28 @@ function parseEmbedTags(text: string, hasCode = true): { tokens: EmbedTagToken[]
 		if (match.index > lastIndex) {
 			tokens.push({ type: 'text', value: text.slice(lastIndex, match.index) });
 		}
-		if (match[1] === '#') {
-			tokens.push({ type: 'channel', id: match[2] });
-		} else {
-			tokens.push({ type: 'user', id: match[2] });
-			userIds.push(match[2]);
-		}
+		tokens.push({ type: match[1] === '#' ? 'channel' : 'user', id: match[2], name: match[3]?.trim() });
 		lastIndex = match.index + match[0].length;
 	}
 	if (lastIndex < text.length) {
 		tokens.push({ type: 'text', value: text.slice(lastIndex) });
 	}
-	return { tokens, userIds };
+	return tokens;
 }
 
-function LoadMembers({ userIds }: { userIds: string[] }) {
-	useEnsureClanMembers(useAppSelector(selectCurrentClanId), userIds);
-	return null;
-}
-
-export function EmbedTagMembers({ description, fields }: Pick<IEmbedProps, 'description' | 'fields'>) {
-	const userIds = useMemo(() => {
-		const descriptions: unknown[] = [description];
-		const fieldList = Array.isArray(fields) ? fields : [];
-		fieldList.forEach(({ inputs }) => {
-			if (inputs?.type === EMessageComponentType.RADIO && Array.isArray(inputs.component))
-				descriptions.push(...inputs.component.map((option) => option?.description));
-		});
-		return [
-			...descriptions.flatMap((text) => parseEmbedTags(String(text || '').replace(/\*\*/g, ''), false).userIds),
-			...fieldList.flatMap(({ value }) => parseEmbedTags(String(value || '')).userIds)
-		];
-	}, [description, fields]);
-	return userIds.length > 0 ? <LoadMembers userIds={userIds} /> : null;
-}
-
-function EmbedUserTag({ userId, clanId, dmId, mode }: { userId: string; clanId?: string; dmId?: string | null; mode: number }) {
+function EmbedUserTag({
+	userId,
+	sentName,
+	clanId,
+	dmId,
+	mode
+}: {
+	userId: string;
+	sentName?: string;
+	clanId?: string;
+	dmId?: string | null;
+	mode: number;
+}) {
 	const { t } = useTranslation('userProfile');
 	const memberName = useAppSelector((state) => {
 		const member = clanId ? selectMemberByIdAndClanId(state, clanId, userId) : undefined;
@@ -76,7 +59,7 @@ function EmbedUserTag({ userId, clanId, dmId, mode }: { userId: string; clanId?:
 	return (
 		<MentionUser
 			tagUserId={userId}
-			tagUserName={`@${memberName || t('labels.unknownUser')}`}
+			tagUserName={`@${memberName || sentName || t('labels.unknownUser')}`}
 			mode={mode}
 			isTokenClickAble={true}
 			isJumMessageEnabled={false}
@@ -106,13 +89,23 @@ function EmbedTaggedContent({ tokens, hasUserTags }: { tokens: EmbedTagToken[]; 
 						<ChannelHashtag
 							key={`ch-${index}-${token.id}`}
 							channelHashtagId={token.id}
+							channelLabel={token.name}
 							clanId={clanId}
 							isTokenClickAble={true}
 							isJumMessageEnabled={false}
 						/>
 					);
 				}
-				return <EmbedUserTag key={`u-${index}-${token.id}`} userId={token.id} clanId={clanId} dmId={dmId} mode={mentionMode} />;
+				return (
+					<EmbedUserTag
+						key={`u-${index}-${token.id}`}
+						userId={token.id}
+						sentName={token.name}
+						clanId={clanId}
+						dmId={dmId}
+						mode={mentionMode}
+					/>
+				);
 			})}
 		</span>
 	);
@@ -122,9 +115,9 @@ export function EmbedTaggedText({ text, hasCode }: EmbedTaggedTextProps): ReactN
 	if (!text || typeof text !== 'string' || !text.includes('<')) {
 		return text;
 	}
-	const { tokens, userIds } = parseEmbedTags(text, hasCode);
+	const tokens = parseEmbedTags(text, hasCode);
 	if (tokens.every((token) => token.type === 'text')) {
 		return text;
 	}
-	return <EmbedTaggedContent tokens={tokens} hasUserTags={userIds.length > 0} />;
+	return <EmbedTaggedContent tokens={tokens} hasUserTags={tokens.some((token) => token.type === 'user')} />;
 }
