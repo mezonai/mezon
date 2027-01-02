@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "Эшкәртү...",
 		"uploading": "Йөкләү...",
 		"finishing": "Тәмамлау..."
 	},

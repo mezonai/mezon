@@ -13,6 +13,7 @@ import {
 	getStoredIngestKeys,
 	getWebUploadedAttachments,
 	holdPendingUploadLock,
+	resizeMediaAttachments,
 	revokePreSendAttachmentUrls,
 	savePendingUpload,
 	scanImageQr,
@@ -69,6 +70,7 @@ jest.mock('@mezon/utils', () => ({
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
 	generatePathAttachments: jest.fn(),
+	resizeMediaAttachments: jest.fn(async (attachments: unknown) => attachments),
 	getPresignIngestKeys: jest.fn(() => []),
 	getStoredIngestKeys: jest.fn(async () => []),
 	getPresignUploadKey: (uploadName?: string) => uploadName?.split('/').pop()?.split('.')[0],
@@ -406,7 +408,7 @@ it.each([undefined, 'topic'])('inserts a placeholder before session or presign r
 		attachments: [expect.objectContaining({ local_source: 'blob:independent-preview' })]
 	});
 	expect(client.writeChatMessage).not.toHaveBeenCalled();
-	await Promise.resolve();
+	await new Promise(setImmediate);
 	expect(generatePathAttachments).toHaveBeenCalled();
 	expect(store.getState().messages.channelViewPortMessageIds[key]).toEqual([id]);
 	presign.resolve([prepared]);
@@ -415,6 +417,39 @@ it.each([undefined, 'topic'])('inserts a placeholder before session or presign r
 	expect(store.getState().messages.channelViewPortMessageIds[key]).toEqual(['900']);
 	expect(store.getState().messages.queueSending).toEqual({});
 	expect(store.getState().messages.channelMessages[key].entities['900'].isSending).toBe(false);
+});
+
+it('presigns, uploads and remembers the resized file instead of the picked one', async () => {
+	const original = { ...attachment, _sourceFile: new File(['original'], 'photo.png') };
+	const resizedFile = new File(['small'], 'photo.jpg');
+	const resized = { ...original, filename: 'photo.jpg', filetype: 'image/jpeg', size: 5, width: 1280, height: 960, _sourceFile: resizedFile };
+	const shown: unknown[] = [];
+	jest.mocked(resizeMediaAttachments).mockImplementationOnce(async (_attachments, onProgress) => {
+		onProgress?.('blob:original', 0.5);
+		shown.push(store.getState().messages.attachmentUploadProgress['blob:original']);
+		onProgress?.('blob:original');
+		shown.push(store.getState().messages.attachmentUploadProgress['blob:original']);
+		return [resized];
+	});
+	jest.mocked(generatePathAttachments).mockImplementationOnce(async (_client, _session, attachments) =>
+		attachments.map((item) => ({ ...item, ...upload }))
+	);
+	const upload = { url: 'https://cdn.example/photo.jpg', uploadPath: 'https://upload.example/photo', uploadName: 'photo.jpg' };
+	const { store, client } = setup();
+	await store.dispatch(sendMessage({ ...payload, content: { t: 'look' }, attachments: [original] })).unwrap();
+	expect(jest.mocked(resizeMediaAttachments).mock.calls[0][0]).toEqual([original]);
+	expect(shown).toEqual([0.5, undefined]);
+	expect(store.getState().messages.channelMessages.channel.entities['900'].attachments).toEqual([
+		expect.objectContaining({ filename: 'photo.jpg', local_source: 'blob:independent-preview' })
+	]);
+	expect(client.writeChatMessage.mock.calls[0][7]).toEqual([
+		expect.objectContaining({ filename: 'photo.jpg', filetype: 'image/jpeg', size: 5, width: 1280, height: 960 })
+	]);
+	expect(jest.mocked(getWebUploadedAttachments).mock.calls[0][0].attachments[0]).toMatchObject({ _sourceFile: resizedFile });
+	expect(savePendingUpload).toHaveBeenCalledWith(
+		expect.objectContaining({ attachments: [expect.not.objectContaining({ _sourceFile: resizedFile })] }),
+		[resizedFile]
+	);
 });
 
 it('keeps the real avatar off an anonymous message so a reply cannot quote it', async () => {

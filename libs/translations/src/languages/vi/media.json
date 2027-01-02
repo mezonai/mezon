@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "Đang xử lý...",
 		"uploading": "Đang tải lên...",
 		"finishing": "Đang hoàn tất..."
 	},

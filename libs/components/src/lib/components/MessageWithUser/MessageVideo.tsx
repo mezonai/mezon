@@ -215,12 +215,15 @@ function DefaultVideo({
 	const isPlayableWhileUploading = useIngestPlaylistReady(attachmentData.url, isIngest && isPresignPending && !isSending && isIntersecting);
 	const isUploading = isSending || (isPresignPending && !isPlayableWhileUploading);
 	const uploadProgress = useAppSelector((state) => selectAttachmentUploadProgress(state, getPresignKeyFromAttachmentUrl(attachmentData.url)));
+	const resizeProgress = useAppSelector((state) => selectAttachmentUploadProgress(state, attachmentData.url));
 	const uploadLabel =
-		uploadProgress === undefined
-			? t('attachment.uploading')
-			: uploadProgress < 1
-				? `${t('attachment.uploading')} ${Math.floor(uploadProgress * 100)}%`
-				: t('attachment.finishing');
+		resizeProgress !== undefined
+			? `${t('attachment.processing')} ${Math.floor(resizeProgress * 100)}%`
+			: uploadProgress === undefined
+				? t('attachment.uploading')
+				: uploadProgress < 1
+					? `${t('attachment.uploading')} ${Math.floor(uploadProgress * 100)}%`
+					: t('attachment.finishing');
 	const { width, height, mediaStyle } = useVideoMediaDimensions(attachmentData, isMobile, isPreview);
 	const { download: handleDownloadVideo, isDownloading } = useDownloadVideo(attachmentData.url, attachmentData.filename);
 	const localSource = (attachmentData as PreSendMediaAttachment).local_source;

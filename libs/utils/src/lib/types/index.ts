@@ -1162,6 +1162,9 @@ export type PreSendMediaAttachmentFields = {
 	 * pins a 404 in the image proxy's cache.
 	 */
 	local_source?: string;
+	_canChooseQuality?: boolean;
+	_highQuality?: boolean;
+	_draftUploadId?: string;
 };
 
 export type PreSendMediaAttachment = ApiMessageAttachment & PreSendMediaAttachmentFields;

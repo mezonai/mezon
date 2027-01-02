@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "Przetwarzanie...",
 		"uploading": "Przekazywanie...",
 		"finishing": "Kończenie..."
 	},

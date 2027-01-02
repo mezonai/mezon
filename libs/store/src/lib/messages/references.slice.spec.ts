@@ -40,3 +40,15 @@ it('can clear an already empty draft', () => {
 	expect(() => referencesReducer(undefined, referencesActions.clearAttachmentDraft('channel'))).not.toThrow();
 	expect(revokePreSendAttachmentUrls).not.toHaveBeenCalled();
 });
+
+it('applies high quality to every attachment in the draft, including the ones added later', () => {
+	const setHighQuality = (highQuality: boolean) => referencesActions.setAttachmentsHighQuality({ channelId: 'channel', highQuality });
+	const add = referencesActions.setAtachmentAfterUpload({ channelId: 'channel', files });
+	const draft = referencesReducer(undefined, add);
+	const marked = referencesReducer(referencesReducer(draft, setHighQuality(true)), add);
+	expect(marked.attachmentAfterUpload.channel.files).toEqual([...files, ...files].map((file) => ({ ...file, _highQuality: true })));
+	const unmarked = referencesReducer(marked, setHighQuality(false));
+	expect(unmarked.attachmentAfterUpload.channel.files).toEqual([...files, ...files].map((file) => ({ ...file, _highQuality: false })));
+	expect(referencesReducer(draft, add).attachmentAfterUpload.channel.files).toEqual([...files, ...files]);
+	expect(() => referencesReducer(undefined, setHighQuality(true))).not.toThrow();
+});

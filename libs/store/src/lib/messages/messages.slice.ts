@@ -42,6 +42,7 @@ import {
 	isTikTokLink,
 	isYouTubeLink,
 	mergePresignFinishContent,
+	resizeMediaAttachments,
 	revokePreSendAttachmentUrls,
 	savePendingUpload,
 	scanImageQr,
@@ -2225,6 +2226,13 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 			// instead of leaving an acknowledged message pointing at a missing file.
 			const postsFirst = !anonymous && !topicId && mode !== ChannelStreamMode.STREAM_MODE_THREAD;
 			if (attachments?.length) {
+				const resizedAttachments = await resizeMediaAttachments(attachments, (key, progress) =>
+					thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress }))
+				);
+				if (resizedAttachments !== attachments) {
+					attachments = resizedAttachments;
+					fakeMess = { ...fakeMess, create_time_seconds: Date.now() / 1000 };
+				}
 				const mezon = await ensureSession(getMezonCtx(thunkAPI));
 				const client = mezon.clientRef.current;
 				const session = mezon.sessionRef.current;
@@ -2361,7 +2369,7 @@ export const sendMessage = createAsyncThunk('messages/sendMessage', async (paylo
 					content,
 					mentions,
 					attachments: toPublicMessageAttachments(attachments),
-					createTimeSeconds: clientSendTime / 1000,
+					createTimeSeconds: fakeMess.create_time_seconds ?? clientSendTime / 1000,
 					aliveAt: Date.now()
 				};
 				void savePendingUpload(
@@ -3033,23 +3041,13 @@ export const messagesSlice = createSlice({
 				return;
 			}
 
-			// This runs on the upload-first path (anonymous sends), where the
-			// public metadata that lands here has a CDN url and no local copy.
-			// Handing the row that alone sends the sender to the image proxy for
-			// an object uploaded seconds ago — the request that pins a failure in
-			// the proxy's cache, and the one thing this whole path exists to
-			// avoid. The picture stays; only the wire payload is public.
 			const previous = (existingMessage.attachments ?? []) as PreSendMediaAttachment[];
-			const spare = [...previous];
 			const carried = new Set<string>();
-			const withLocalSource = attachments.map((attachment) => {
-				const at = spare.findIndex((p) => p.local_source && p.filename === attachment.filename);
-				if (at === -1) {
-					return attachment;
-				}
-				const [match] = spare.splice(at, 1);
-				carried.add(match.local_source as string);
-				return { ...attachment, local_source: match.local_source };
+			const withLocalSource = attachments.map((attachment, index) => {
+				const localSource = previous[index]?.local_source;
+				if (!localSource) return attachment;
+				carried.add(localSource);
+				return { ...attachment, local_source: localSource };
 			});
 
 			previous.forEach((attachment) => revokePreSendAttachmentUrls(attachment, carried));

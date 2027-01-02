@@ -25,6 +25,7 @@ import type { ReactElement } from 'react';
 import { Fragment, Suspense, lazy, memo, useCallback, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { ReplyMessageBox } from '../ReplyMessageBox';
+import AttachmentOptionsMenu from './AttachmentOptionsMenu';
 import AttachmentPreviewThumbnail from './AttachmentPreviewThumbnail';
 import AudioRecorderControl from './AudioRecorder/AudioRecorderControl';
 import FileSelectionButton from './FileSelectionButton';
@@ -174,6 +175,7 @@ const MessageBox = (props: MessageBoxProps): ReactElement => {
 								</Fragment>
 							);
 						})}
+						<AttachmentOptionsMenu attachments={attachmentFilteredByChannelId?.files} channelId={currentChannelId ?? ''} />
 					</div>
 				</div>
 			)}

@@ -189,6 +189,7 @@ export default defineConfig(({ mode }) => {
 				'@reduxjs/toolkit',
 				'react-redux',
 				'mezon-js',
+				'mediabunny',
 				'onnxruntime-web'
 			],
 			esbuildOptions: {

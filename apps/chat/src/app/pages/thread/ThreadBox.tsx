@@ -1,4 +1,5 @@
 import {
+	AttachmentOptionsMenu,
 	AttachmentPreviewThumbnail,
 	ChannelMessageThread,
 	FileSelectionButton,
@@ -516,6 +517,7 @@ const ThreadBox = () => {
 								</Fragment>
 							);
 						})}
+						<AttachmentOptionsMenu attachments={attachmentFilteredByChannelId?.files} channelId={currentInputChannelId} />
 					</div>
 				</div>
 			)}
