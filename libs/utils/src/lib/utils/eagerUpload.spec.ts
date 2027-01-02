@@ -2,7 +2,7 @@ import type { ApiMessageAttachment, ApiSession, Client } from 'mezon-js';
 import type { PreSendMediaAttachment } from '../types';
 import {
 	EAGER_UPLOAD_CONCURRENCY,
-	cancelChannelEagerPreUploads,
+	cancelAllEagerPreUploads,
 	cancelEagerPreUpload,
 	clearEagerPreUploadsForTest,
 	consumeEagerPreUpload,
@@ -91,8 +91,26 @@ describe('eagerUpload', () => {
 		expect(putSpy).not.toHaveBeenCalled();
 	});
 
-	it('cancels individual and per-channel eager uploads and rejects mismatched channel or ingest mode', () => {
-		jest.spyOn(presignUpload, 'generatePathAttachments').mockImplementation(() => new Promise(() => undefined));
+	it('cancels individual and all eager uploads (including consumed running ones) and rejects mismatched channel or ingest mode', () => {
+		const signals = new Map<string, AbortSignal | undefined>();
+		jest.spyOn(presignUpload, 'generatePathAttachments').mockImplementation(async (_c, _s, atts) => {
+			const id = (atts[0] as PreSendMediaAttachment)._draftUploadId!;
+			return [
+				{
+					filename: `${id}.png`,
+					filetype: 'image',
+					size: 4,
+					url: `https://cdn.example/${id}.png`,
+					uploadName: `ch/${id}.png`,
+					uploadPath: `https://minio.example/ch/${id}.png`
+				}
+			];
+		});
+		jest.spyOn(presignUpload, 'putAttachmentFile').mockImplementation(async (att, _f, _u, _p, _s, _fm, signal) => {
+			const id = att.uploadName!.split('/').pop()!.split('.')[0];
+			signals.set(id, signal);
+			return new Promise(() => undefined);
+		});
 
 		startEagerPreUploads({
 			client,
@@ -118,11 +136,64 @@ describe('eagerUpload', () => {
 		cancelEagerPreUpload('d1');
 		expect(consumeEagerPreUpload('d1', '1001')).toBeUndefined();
 
-		cancelChannelEagerPreUploads('1001');
-		expect(consumeEagerPreUpload('d2', '1001')).toBeUndefined();
-
 		expect(consumeEagerPreUpload('d3', 'wrong-channel')).toBeUndefined();
 		expect(consumeEagerPreUpload('d4', '1002', false)).toBeUndefined();
+
+		const running = consumeEagerPreUpload('d2', '1001');
+		cancelAllEagerPreUploads();
+		expect(running?.controller.signal.aborted ?? true).toBe(true);
+		expect(consumeEagerPreUpload('d2', '1001')).toBeUndefined();
+	});
+
+	it('aborts running (even consumed) and queued eager uploads on cancelAllEagerPreUploads', async () => {
+		const startedIds: string[] = [];
+		const signals = new Map<string, AbortSignal | undefined>();
+		const finishPuts: Array<() => void> = [];
+		jest.spyOn(presignUpload, 'generatePathAttachments').mockImplementation(async (_c, _s, atts) => {
+			const id = (atts[0] as PreSendMediaAttachment)._draftUploadId!;
+			startedIds.push(id);
+			return [
+				{
+					filename: `${id}.mp4`,
+					filetype: 'video',
+					size: 100,
+					url: `https://cdn.example/${id}.mp4`,
+					uploadName: `ch/${id}.mp4`,
+					uploadPath: `https://minio.example/ch/${id}.mp4`
+				}
+			];
+		});
+		jest.spyOn(presignUpload, 'putAttachmentFile').mockImplementation(async (att, _f, _u, _p, _s, _fm, signal) => {
+			const id = att.uploadName!.split('/').pop()!.split('.')[0];
+			signals.set(id, signal);
+			return new Promise<boolean>((resolve) => {
+				finishPuts.push(() => resolve(false));
+			});
+		});
+
+		startEagerPreUploads({
+			client,
+			session,
+			channelId: '1001',
+			attachments: ['s1', 's2', 's3'].map(makeAttachment) as unknown as ApiMessageAttachment[]
+		});
+		await new Promise(setImmediate);
+		expect(startedIds).toEqual(['s1', 's2']);
+
+		// Consume s1 so it is removed from eagerUploads map while still running.
+		const s1 = consumeEagerPreUpload('s1', '1001');
+		expect(s1).toBeDefined();
+
+		cancelAllEagerPreUploads();
+		expect(signals.get('s1')?.aborted).toBe(true);
+		expect(signals.get('s2')?.aborted).toBe(true);
+		expect(consumeEagerPreUpload('s3', '1001')).toBeUndefined();
+
+		while (finishPuts.length > 0) {
+			finishPuts.shift()?.();
+			await new Promise(setImmediate);
+		}
+		expect(startedIds).toEqual(['s1', 's2']);
 	});
 
 	it('queues eager uploads through EAGER_UPLOAD_CONCURRENCY, drops unstarted entries on consume, and replays/forwards progress', async () => {

@@ -330,5 +330,11 @@
 			"annually": "毎年",
 			"everyWeekday": "毎平日"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "元画",
+		"optimizedBadge": "最適",
+		"originalTooltip": "オリジナル ({{originalSize}}) — クリックして圧縮 ({{compressedSize}})",
+		"optimizedTooltip": "最適化済み ({{compressedSize}}) — クリックしてオリジナル ({{originalSize}})"
 	}
 }

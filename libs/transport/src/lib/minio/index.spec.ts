@@ -504,6 +504,45 @@ describe('uploadFileToPath', () => {
 			jest.useRealTimers();
 		}
 	});
+
+	it('throttles multipart progress to whole-percent advances across parts', async () => {
+		const partSize = 1000;
+		const file = makeFile(partSize * 2, 'big.bin', 'application/octet-stream');
+		const xhrs: FakeXMLHttpRequest[] = [];
+		const progress: number[] = [];
+		FakeXMLHttpRequest.onSend = (xhr) => {
+			xhrs.push(xhr);
+		};
+
+		const uploadPromise = uploadMultipart({
+			file,
+			urls: ['https://storage.example/part/1', 'https://storage.example/part/2'],
+			partSize,
+			mimeType: 'application/octet-stream',
+			onProgress: (fraction) => progress.push(fraction)
+		});
+
+		expect(xhrs).toHaveLength(2);
+		// Emit 250 sub-1% updates across both parts (125 per part).
+		for (let i = 1; i <= 125; i++) {
+			const loaded = Math.round((i / 125) * partSize);
+			xhrs[0].emitProgress(loaded, partSize);
+			xhrs[1].emitProgress(loaded, partSize);
+		}
+		xhrs[0].finish(200);
+		xhrs[1].finish(200);
+
+		await expect(uploadPromise).resolves.toEqual([
+			{ part_number: 1, e_tag: 'etag' },
+			{ part_number: 2, e_tag: 'etag' }
+		]);
+		const percents = progress.map((f) => Math.floor(f * 100));
+		expect(progress.length).toBeLessThanOrEqual(101);
+		expect(percents[percents.length - 1]).toBe(100);
+		for (let i = 1; i < percents.length; i++) {
+			expect(percents[i]).toBeGreaterThan(percents[i - 1]);
+		}
+	});
 });
 
 describe('handleUploadFile multipart filename sanitization', () => {

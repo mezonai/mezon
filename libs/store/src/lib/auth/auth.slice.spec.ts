@@ -1,5 +1,6 @@
 import { captureSentryError } from '@mezon/logger';
 import { publishSessionUpdate, subscribeSessionUpdate } from '@mezon/transport';
+import { cancelAllEagerPreUploads } from '@mezon/utils';
 import { configureStore, createSlice } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
 import { persistReducer, persistStore } from 'redux-persist';
@@ -48,7 +49,7 @@ jest.mock(
 	}),
 	{ virtual: true }
 );
-jest.mock('@mezon/utils', () => ({ clearPendingUploads: jest.fn(async () => undefined) }));
+jest.mock('@mezon/utils', () => ({ cancelAllEagerPreUploads: jest.fn(), clearPendingUploads: jest.fn(async () => undefined) }));
 jest.mock('i18next', () => ({ t: (key: string) => key }));
 jest.mock('react-toastify', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('../badge/badgeService', () => ({ badgeService: { onReconnect: jest.fn() } }));
@@ -647,6 +648,7 @@ describe('logOut', () => {
 		expect(store.getState().auth.isLogin).toBe(false);
 		expect(mockLogOutMezon).toHaveBeenCalledTimes(1);
 		expect(mockLogOutMezon).toHaveBeenCalledWith('device-1', 'web', false);
+		expect(cancelAllEagerPreUploads).toHaveBeenCalled();
 	});
 
 	it('logs out without calling revokeSession when skipServerRevoke is true', async () => {

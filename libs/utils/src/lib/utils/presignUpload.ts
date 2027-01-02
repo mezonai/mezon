@@ -73,10 +73,6 @@ export function markPresignKeyUploaded(key?: string): void {
 	finishedPresignKeys.add(key);
 }
 
-export function isPresignKeyUploaded(key?: string): boolean {
-	return Boolean(key && finishedPresignKeys.has(key));
-}
-
 export function clearFinishedPresignKeysForTest(): void {
 	finishedPresignKeys.clear();
 }
@@ -431,6 +427,7 @@ export function deletePendingUpload(messageId: string) {
 }
 
 export function clearPendingUploads() {
+	finishedPresignKeys.clear();
 	return pendingUploadRequest(['meta', 'files'], 'readwrite', (meta, files) => {
 		files.clear();
 		return meta.clear();

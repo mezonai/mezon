@@ -330,5 +330,11 @@
 			"annually": "Varje år",
 			"everyWeekday": "Varje vardag"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Orig",
+		"optimizedBadge": "OPT",
+		"originalTooltip": "Original ({{originalSize}}) — klicka för att komprimera ({{compressedSize}})",
+		"optimizedTooltip": "Optimerad ({{compressedSize}}) — klicka för original ({{originalSize}})"
 	}
 }

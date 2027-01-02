@@ -372,13 +372,14 @@ export async function uploadMultipart({
 	const partCount = urls.length;
 	const results: MultipartUploadAttachmentPart[] = new Array(partCount);
 	const partSent = new Array<number>(partCount).fill(0);
-	let lastReported = 0;
+	let lastPercent = -1;
 	const report = () => {
 		if (!onProgress || file.size <= 0) return;
 		const sum = partSent.reduce((acc, v) => acc + v, 0);
-		const fraction = Math.min(1, sum / file.size);
-		if (fraction >= lastReported) {
-			lastReported = fraction;
+		const fraction = Math.min(1, Math.max(0, sum / file.size));
+		const percent = Math.floor(fraction * 100);
+		if (percent > lastPercent) {
+			lastPercent = percent;
 			onProgress(fraction);
 		}
 	};

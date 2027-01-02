@@ -6,6 +6,7 @@ import {
 	selectAttachmentByChannelId,
 	selectChannelById,
 	selectDirectById,
+	selectTopicAnonymousMode,
 	useAppDispatch,
 	useAppSelector
 } from '@mezon/store';
@@ -30,20 +31,26 @@ import FileSelectionModal from './FileSelectionModal';
 
 export type FileSelectionButtonProps = {
 	currentChannelId: string;
+	parentChannelId?: string;
 	mode?: number;
 };
 
-function FileSelectionButton({ currentChannelId, mode }: FileSelectionButtonProps) {
+function FileSelectionButton({ currentChannelId, parentChannelId, mode }: FileSelectionButtonProps) {
 	const { t } = useTranslation('message');
 	const dispatch = useAppDispatch();
 	const uploadedAttachmentsInChannel = useAppSelector((state) => selectAttachmentByChannelId(state, currentChannelId))?.files || [];
 	const currentChannel = useAppSelector((state) => selectChannelById(state, currentChannelId));
 	const currentDirect = useAppSelector((state) => selectDirectById(state, currentChannelId));
 	const anonymousMode = useAppSelector((state) => selectAnonymousMode(state, currentChannelId));
+	const topicAnonymousMode = useAppSelector(selectTopicAnonymousMode);
 	const channelType = currentChannel?.type ?? currentDirect?.type;
 	const clanId = currentChannel?.clan_id ?? currentDirect?.clan_id ?? '0';
 	const isThread = mode === ChannelStreamMode.STREAM_MODE_THREAD || channelType === ChannelType.CHANNEL_TYPE_THREAD;
-	const canEagerUpload = /^\d+$/.test(currentChannelId) && currentChannelId !== '0' && !anonymousMode;
+	const isTopic = Boolean(parentChannelId);
+	const uploadChannelId = parentChannelId ?? currentChannelId;
+	const hasTargetChannel = isTopic || Boolean(currentChannel || currentDirect);
+	const isAnonymous = isTopic ? Boolean(topicAnonymousMode) : Boolean(anonymousMode);
+	const canEagerUpload = hasTargetChannel && /^\d+$/.test(uploadChannelId) && uploadChannelId !== '0' && !isAnonymous;
 	const isOneToOneDM = channelType === ChannelType.CHANNEL_TYPE_DM;
 	const isPollDisabled = !channelType || isOneToOneDM;
 	const { setOverUploadingState } = useDragAndDrop();
@@ -83,9 +90,9 @@ function FileSelectionButton({ currentChannelId, mode }: FileSelectionButtonProp
 				startEagerPreUploads({
 					client,
 					session,
-					channelId: currentChannelId,
+					channelId: uploadChannelId,
 					attachments: updatedFiles,
-					ingest: !isThread,
+					ingest: !isThread && !isTopic,
 					finishMultipart: async (uploadId, parts, filename) => {
 						const liveClient = clientRef.current ?? client;
 						const liveSession = sessionRef.current ?? session;

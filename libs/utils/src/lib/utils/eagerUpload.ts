@@ -2,7 +2,7 @@ import { presignedUrlExpiry } from '@mezon/transport';
 import type { ApiMessageAttachment, ApiSession, Client } from 'mezon-js';
 import type { PreSendMediaAttachment } from '../types';
 import { Foreman } from './foreman';
-import { generatePathAttachments, getPresignUploadKey, putAttachmentFile, type FinishMultipartFn, type PreparedAttachment } from './presignUpload';
+import { generatePathAttachments, putAttachmentFile, type FinishMultipartFn, type PreparedAttachment } from './presignUpload';
 
 export const EAGER_UPLOAD_CONCURRENCY = 2;
 
@@ -26,6 +26,7 @@ const EAGER_EXPIRY_SAFETY_MARGIN_MS = 60_000;
 const EAGER_UPLOAD_CAP = 32;
 const NUMERIC_CHANNEL_ID_RE = /^\d+$/;
 const eagerUploads = new Map<string, EagerUploadEntry>();
+const activeEagerControllers = new Set<AbortController>();
 let eagerUploadForeman = new Foreman(EAGER_UPLOAD_CONCURRENCY);
 
 export function startEagerPreUploads(params: {
@@ -93,6 +94,7 @@ export function startEagerPreUploads(params: {
 			}
 		};
 		eagerUploads.set(draftId, entry);
+		activeEagerControllers.add(controller);
 
 		const runQueued = async () => {
 			await queueForeman.requestWorker();
@@ -157,6 +159,7 @@ export function startEagerPreUploads(params: {
 				}
 			} finally {
 				progressListeners.clear();
+				activeEagerControllers.delete(controller);
 				queueForeman.releaseWorker();
 				if (entry.failed && eagerUploads.get(draftId) === entry) {
 					eagerUploads.delete(draftId);
@@ -177,13 +180,17 @@ export function cancelEagerPreUpload(draftId?: string): void {
 	eagerUploads.delete(draftId);
 }
 
-export function cancelChannelEagerPreUploads(channelId?: string): void {
-	if (!channelId) return;
-	for (const [draftId, entry] of Array.from(eagerUploads.entries())) {
-		if (entry.channelId === channelId) {
-			cancelEagerPreUpload(draftId);
-		}
+export function cancelAllEagerPreUploads(): void {
+	for (const entry of eagerUploads.values()) {
+		entry.failed = true;
+		entry.controller.abort();
 	}
+	eagerUploads.clear();
+	for (const controller of activeEagerControllers) {
+		controller.abort();
+	}
+	activeEagerControllers.clear();
+	eagerUploadForeman = new Foreman(EAGER_UPLOAD_CONCURRENCY);
 }
 
 export function consumeEagerPreUpload(draftId: string | undefined, channelId: string, wantIngest?: boolean): EagerUploadEntry | undefined {
@@ -211,15 +218,6 @@ export function consumeEagerPreUpload(draftId: string | undefined, channelId: st
 	return entry;
 }
 
-export function getEagerUploadKey(prepared?: PreparedAttachment): string | undefined {
-	return getPresignUploadKey(prepared?.uploadName);
-}
-
 export function clearEagerPreUploadsForTest(): void {
-	for (const entry of eagerUploads.values()) {
-		entry.failed = true;
-		entry.controller.abort();
-	}
-	eagerUploads.clear();
-	eagerUploadForeman = new Foreman(EAGER_UPLOAD_CONCURRENCY);
+	cancelAllEagerPreUploads();
 }

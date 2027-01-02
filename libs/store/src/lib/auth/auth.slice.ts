@@ -10,7 +10,7 @@ import {
 	subscribeSessionUpdate
 } from '@mezon/transport';
 import type { LoadingStatus } from '@mezon/utils';
-import { clearPendingUploads } from '@mezon/utils';
+import { cancelAllEagerPreUploads, clearPendingUploads } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
 import { t } from 'i18next';
@@ -268,6 +268,7 @@ export const authenticatePhoneSMSOTPRequest = createAsyncThunk(
 export const logOut = createAsyncThunk(
 	'auth/logOut',
 	async ({ device_id, platform, skipServerRevoke }: { device_id?: string; platform?: string; skipServerRevoke?: boolean }, thunkAPI) => {
+		cancelAllEagerPreUploads?.();
 		const mezon = getMezonCtx(thunkAPI);
 		const rootState = thunkAPI.getState() as {
 			[AUTH_FEATURE_KEY]: AuthState;
@@ -338,6 +339,7 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(videoStreamActions.resetPlayback());
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
+		cancelAllEagerPreUploads?.();
 		void clearPendingUploads().catch(() => undefined);
 		const ownReminderKey = logoutUserId ? getPersonalRemindersStorageKey(logoutUserId) : null;
 		const otherReminderKeys = listPersonalRemindersStorageKeys().filter((key) => key !== ownReminderKey);

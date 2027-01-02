@@ -330,5 +330,11 @@
 			"annually": "Annuale",
 			"everyWeekday": "Ogni giorno feriale"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Orig",
+		"optimizedBadge": "OTT",
+		"originalTooltip": "Originale ({{originalSize}}) — clicca per comprimere ({{compressedSize}})",
+		"optimizedTooltip": "Ottimizzato ({{compressedSize}}) — clicca per l’originale ({{originalSize}})"
 	}
 }

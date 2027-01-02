@@ -5,7 +5,6 @@ import {
 	generatePathAttachments,
 	getPresignIngestKeys,
 	getStoredIngestKeys,
-	isPresignKeyUploaded,
 	putAttachmentFile
 } from './presignUpload';
 
@@ -266,7 +265,6 @@ describe('putAttachmentFile', () => {
 		await expect(putAttachmentFile(multipartAttachment, file, '', undefined, undefined, finishMultipart)).resolves.toBe(true);
 		expect(uploadMultipart).toHaveBeenCalledTimes(1);
 		expect(finishMultipart).toHaveBeenCalledTimes(1);
-		expect(isPresignKeyUploaded('1846031000000002001_archive')).toBe(true);
 
 		const onProgress = jest.fn();
 		const onSent = jest.fn();

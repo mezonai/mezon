@@ -330,5 +330,11 @@
 			"annually": "Jaarlijks",
 			"everyWeekday": "Elke werkdag"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Orig",
+		"optimizedBadge": "OPT",
+		"originalTooltip": "Origineel ({{originalSize}}) — klik om te comprimeren ({{compressedSize}})",
+		"optimizedTooltip": "Geoptimaliseerd ({{compressedSize}}) — klik voor origineel ({{originalSize}})"
 	}
 }

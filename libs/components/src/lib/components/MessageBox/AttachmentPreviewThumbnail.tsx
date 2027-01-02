@@ -53,14 +53,20 @@ const AttachmentPreviewThumbnail: React.FC<AttachmentPreviewThumbnailProps> = ({
 					onClick={handleToggleOriginal}
 					title={
 						pre._sendOriginal
-							? `Original (${formatCompactSize(pre._originalFile.size)}) — click to compress (${formatCompactSize(pre._compressedFile.size)})`
-							: `Optimized (${formatCompactSize(pre._compressedFile.size)}) — click for original (${formatCompactSize(pre._originalFile.size)})`
+							? t('attachmentPreview.originalTooltip', {
+									originalSize: formatCompactSize(pre._originalFile.size),
+									compressedSize: formatCompactSize(pre._compressedFile.size)
+								})
+							: t('attachmentPreview.optimizedTooltip', {
+									compressedSize: formatCompactSize(pre._compressedFile.size),
+									originalSize: formatCompactSize(pre._originalFile.size)
+								})
 					}
 					className={`absolute bottom-1 left-1 z-10 rounded px-1 py-0.5 text-[10px] font-semibold leading-none ${
 						pre._sendOriginal ? 'bg-indigo-600 text-white' : 'bg-black/70 text-white'
 					}`}
 				>
-					{pre._sendOriginal ? 'Orig' : 'OPT'}
+					{pre._sendOriginal ? t('attachmentPreview.originalBadge') : t('attachmentPreview.optimizedBadge')}
 				</button>
 			)}
 

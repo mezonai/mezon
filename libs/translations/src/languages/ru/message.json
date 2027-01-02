@@ -330,5 +330,11 @@
 			"annually": "Ежегодно",
 			"everyWeekday": "По будням"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Ориг",
+		"optimizedBadge": "ОПТ",
+		"originalTooltip": "Оригинал ({{originalSize}}) — нажмите для сжатия ({{compressedSize}})",
+		"optimizedTooltip": "Сжато ({{compressedSize}}) — нажмите для оригинала ({{originalSize}})"
 	}
 }

@@ -1638,21 +1638,28 @@ export const handleUploadFileToMinIO = createAsyncThunk('chat/handleUploadFileTo
 			};
 		}
 
-		const [uploaded] = await Promise.all([
-			toUpload.length
-				? getWebUploadedAttachments({
-						attachments: toUpload,
-						finishMultipart,
-						skipKeys: skipSet,
-						onAttachmentUploaded,
-						onProgress: (key, progress) => {
-							keys.add(key);
-							thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress }));
-						}
-					})
-				: Promise.resolve([]),
-			...eagerWaits
-		]);
+		const uploadTask = toUpload.length
+			? getWebUploadedAttachments({
+					attachments: toUpload,
+					finishMultipart,
+					skipKeys: skipSet,
+					onAttachmentUploaded,
+					onProgress: (key, progress) => {
+						keys.add(key);
+						thunkAPI.dispatch(messagesActions.setAttachmentUploadProgress({ key, progress }));
+					}
+				})
+			: Promise.resolve([] as string[]);
+		const [uploadOutcome, ...eagerOutcomes] = await Promise.allSettled([uploadTask, ...eagerWaits]);
+		if (uploadOutcome.status === 'rejected') {
+			throw uploadOutcome.reason;
+		}
+		for (const outcome of eagerOutcomes) {
+			if (outcome.status === 'rejected') {
+				throw outcome.reason;
+			}
+		}
+		const uploaded = uploadOutcome.value;
 		return Array.from(new Set([...doneKeys, ...uploaded].filter((attachment) => Boolean(attachment)))) as string[];
 	} finally {
 		unsubscribes.forEach((unsub) => unsub());
@@ -1739,12 +1746,7 @@ const getPendingUploadMessage = async (
 const patchPendingUpload = createAsyncThunk(
 	'messages/patchPendingUpload',
 	async (
-		{
-			upload,
-			presignFinish,
-			imageQr = false,
-			deletePending = true
-		}: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean; deletePending?: boolean },
+		{ upload, presignFinish, imageQr = false }: { upload: PendingUpload; presignFinish?: string[]; imageQr?: boolean },
 		thunkAPI
 	): Promise<IMessageSendPayload | undefined> => {
 		// Every key the upload did not finish is failed, so none is left "uploading" for its 24 hours as an ingest video.
@@ -1791,9 +1793,7 @@ const patchPendingUpload = createAsyncThunk(
 				if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
 			}
 		}
-		if (deletePending) {
-			await deletePendingUpload(upload.messageId).catch(() => undefined);
-		}
+		await deletePendingUpload(upload.messageId).catch(() => undefined);
 		return patched;
 	}
 );
@@ -3442,7 +3442,15 @@ export const messagesSlice = createSlice({
 			const { channelId, messageId } = action.payload;
 			handleRemoveOneMessage({ state, channelId, messageId });
 		},
-		removeAll: () => initialMessagesState,
+		removeAll: () => {
+			for (const entry of pendingEagerUploads.values()) {
+				entry.unsubscribePreSendProgress?.();
+				entry.controller.abort();
+			}
+			pendingEagerUploads.clear();
+			presignUploadRetries.clear();
+			return initialMessagesState;
+		},
 		setChannelLastMessage: (state, action: PayloadAction<SetChannelLastMessageArgs>) => {
 			state.unreadMessagesEntries = {
 				...state.unreadMessagesEntries,
