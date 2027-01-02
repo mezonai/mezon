@@ -5,7 +5,6 @@ export const FILE_INGEST_MAX_SIZE = 1024 * 1024 * 1024;
 export const FILE_INGEST_TIMEOUT_MS = 10 * 60 * 1000;
 export const FILE_INGEST_CONCURRENCY = 4;
 const STATUS_POLL_MS = 2000;
-const LONG_POLL_FAST_RETURN_MS = 200;
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000, 30000];
 const RETRY_STATUSES = new Set([408, 500, 503]);
 const VIDEO_EXTENSIONS = new Set(['3g2', '3gp', 'avi', 'flv', 'm2ts', 'm4v', 'mkv', 'mov', 'mp4', 'mpeg', 'mpg', 'mts', 'ogv', 'qt', 'webm', 'wmv']);
@@ -50,10 +49,6 @@ export function getFileIngestUrl(presignedUrl: string | undefined, file: FileIng
 	const match = presignedUrl && isFileIngestCandidate(file) ? /^https?:\/\/([^/?#]+)(\/.*)$/i.exec(presignedUrl) : null;
 	const base = match ? ingestBaseUrls().get(match[1].toLowerCase()) : undefined;
 	return match && base ? base + match[2] : undefined;
-}
-
-export function appendIngestWaitParam(url: string): string {
-	return `${url}${url.includes('?') ? '&' : '?'}wait=1`;
 }
 
 export async function moovAfterMdat(file: Blob): Promise<number> {
@@ -301,20 +296,31 @@ export async function uploadToFileIngest(
 		const moov = await bounded(() => moovAfterMdat(file));
 		let status: FileIngestStatus | undefined;
 		let receivedBytes = 0;
+		let lastPercent = -1;
 		let retries = 0;
 		let sentNotified = false;
-		let useLongPoll = true;
-		let lastLongPollFast = false;
 		const inFlightSent = new Map<number, number>();
 		const useXhr = Boolean(onProgress) && typeof XMLHttpRequest !== 'undefined';
 
 		const reportProgress = () => {
 			if (!onProgress || size <= 0) return;
-			let extra = 0;
-			inFlightSent.forEach((bytes) => {
-				extra += bytes;
+			const inFlightRanges: ByteRange[] = [];
+			inFlightSent.forEach((loaded, first) => {
+				if (loaded > 0) {
+					inFlightRanges.push([first, Math.min(size - 1, first + loaded - 1)]);
+				}
 			});
-			onProgress(Math.min(1, (receivedBytes + extra) / size));
+			const coveredBytes = status?.stored
+				? size
+				: inFlightRanges.length === 0
+					? receivedBytes
+					: mergeByteRanges(status?.received ?? [], inFlightRanges).reduce((total, [from, to]) => total + to - from + 1, 0);
+			const fraction = Math.min(1, Math.max(0, coveredBytes / size));
+			const percent = Math.floor(fraction * 100);
+			if (percent > lastPercent) {
+				lastPercent = percent;
+				onProgress(fraction);
+			}
 		};
 
 		const notifySent = () => {
@@ -343,7 +349,16 @@ export async function uploadToFileIngest(
 						},
 						signal
 					)
-				).finally(() => inFlightSent.delete(first));
+				).then(
+					(res) => {
+						if (res?.status !== 200) inFlightSent.delete(first);
+						return res;
+					},
+					(err) => {
+						inFlightSent.delete(first);
+						throw err;
+					}
+				);
 			}
 			return bounded(() =>
 				fetch(ingestUrl, {
@@ -356,17 +371,12 @@ export async function uploadToFileIngest(
 			);
 		};
 
-		const getStatus = async (delayMs: number, longPoll = false): Promise<{ response: Response | undefined; elapsedMs: number }> => {
+		const getStatus = async (delayMs: number): Promise<Response | undefined> => {
 			if (delayMs > 0) await wait(Math.min(delayMs, remaining()), controller.signal);
-			const target = longPoll ? appendIngestWaitParam(ingestUrl) : ingestUrl;
-			const reqStart = Date.now();
-			const response = await bounded(() =>
-				fetch(target, { credentials: 'omit', cache: 'no-store', signal: controller.signal }).catch(() => undefined)
-			);
-			return { response, elapsedMs: Date.now() - reqStart };
+			return bounded(() => fetch(ingestUrl, { credentials: 'omit', cache: 'no-store', signal: controller.signal }).catch(() => undefined));
 		};
 
-		const accept = async (response: Response, authoritative = false) => {
+		const accept = async (response: Response, authoritative = false, completedKey?: number) => {
 			const next = (await bounded(() => response.json())) as FileIngestStatus;
 			if (next.size !== size) throw new Error('The file ingest reported a different file size');
 			const prevHeld = receivedBytes;
@@ -382,6 +392,11 @@ export async function uploadToFileIngest(
 			if (receivedBytes > prevHeld) {
 				timeoutAt = Date.now() + FILE_INGEST_TIMEOUT_MS;
 			}
+			if (authoritative) {
+				inFlightSent.clear();
+			} else if (completedKey !== undefined) {
+				inFlightSent.delete(completedKey);
+			}
 			reportProgress();
 		};
 
@@ -390,6 +405,7 @@ export async function uploadToFileIngest(
 			requireValidUrl();
 			status = undefined;
 			receivedBytes = 0;
+			lastPercent = 0;
 			sentNotified = false;
 			inFlightSent.clear();
 			onProgress?.(0);
@@ -417,7 +433,7 @@ export async function uploadToFileIngest(
 		const retryWithStatus = async () => {
 			for (;;) {
 				if (retries >= RETRY_DELAYS_MS.length) throw new Error('The file ingest is unreachable');
-				const { response: answer } = await getStatus(RETRY_DELAYS_MS[retries++], false);
+				const answer = await getStatus(RETRY_DELAYS_MS[retries++]);
 				if (answer?.status === 200) {
 					await accept(answer, true);
 					return;
@@ -441,18 +457,10 @@ export async function uploadToFileIngest(
 					notifySent();
 					if (status.stored) return;
 				}
-				const wantLongPoll = Boolean(status) && useLongPoll;
-				const delayMs = !status ? 0 : wantLongPoll && !lastLongPollFast ? 0 : STATUS_POLL_MS;
-				const { response, elapsedMs } = await getStatus(delayMs, wantLongPoll);
+				const response = await getStatus(status ? STATUS_POLL_MS : 0);
 				if (response?.status === 200) {
 					await accept(response, true);
-					lastLongPollFast = wantLongPoll && !status?.stored && elapsedMs < LONG_POLL_FAST_RETURN_MS;
 					retries = 0;
-					continue;
-				}
-				if (wantLongPoll && (response?.status === 400 || response?.status === 403)) {
-					useLongPoll = false;
-					lastLongPollFast = false;
 					continue;
 				}
 				if (response?.status === 404) {
@@ -495,7 +503,7 @@ export async function uploadToFileIngest(
 					pending.delete(key);
 					if (needDirect || hardError || needRetry) continue;
 					if (response?.status === 200) {
-						await accept(response, false);
+						await accept(response, false, key);
 						retries = 0;
 						schedule();
 						continue;
@@ -516,6 +524,7 @@ export async function uploadToFileIngest(
 			} finally {
 				controller.signal.removeEventListener('abort', onMainAbort);
 				batchController.abort();
+				inFlightSent.clear();
 				pending.forEach((entry) => void entry.promise.catch(() => undefined));
 			}
 			if (hardError) throw hardError;
