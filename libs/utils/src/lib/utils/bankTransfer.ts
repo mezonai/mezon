@@ -306,8 +306,9 @@ const UNLABELED_NUMBER_WORDS = ['so dien thoai', 'dien thoai', 'ma', 'gd', 'don 
 const OTHER_NUMBER_LABELS = [...NON_ACCOUNT_NUMBER_WORDS, ...PHONE_LABEL_WORDS, ...UNLABELED_NUMBER_WORDS];
 const ORDER_LABELS = ['don', 'order'];
 const ORDER_LABEL_BEFORE_REGEX = new RegExp(`(?:#|\\b(?:${ORDER_LABELS.join('|')})(?: so)?)[ :]*$`);
+const LABELS_AFTER_NUMBER = OTHER_NUMBER_LABELS.filter((label) => label !== 'ma').join('|');
 const OTHER_LABEL_AFTER_REGEX = new RegExp(
-	`^[ ,-]*(?:[([] *(?:${OTHER_NUMBER_LABELS.join('|')})\\b[^()[\\]\\d\\n]*[)\\]]|(?:${OTHER_NUMBER_LABELS.join('|')}) *(?:$|[\\n.,;!?]))`
+	`^[ ,-]*(?:[([] *(?:${LABELS_AFTER_NUMBER}|ma (?:gd|don hang|don|order|hoa don|hd|khach hang|kh|so thue))\\b[^()[\\]\\d\\n]*[)\\]]|(?:${LABELS_AFTER_NUMBER}) *(?:$|[\\n.,;!?]))`
 );
 const MOBILE_NUMBER_REGEX = /^0[35789]\d{8}$/;
 const CLAUSE_BREAK_REGEX = /[\n,;.!?\d]/;
@@ -371,6 +372,10 @@ const BANK_MARKER_AFTER_REGEX = /^ bank\b/;
 const HELD_AT_BANK_REGEX = /^ tai $/;
 const SOURCE_BANK_BEFORE_REGEX = /\b(?:tu|bang|from)(?: (?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))* +$/;
 const DESTINATION_AFTER_REGEX = /^ *(?:sang|qua|den|toi|vao)\b/;
+const TRANSFER_DETAILS = '\\d[\\d.,]{0,12}(?: ?[a-z₫]{1,5}\\d{0,3})?|cua(?: [a-z]+){1,4}|chuyen(?: khoan| tien)?|ck|gui|ban';
+const DESTINATION_AFTER_DETAILS_REGEX = new RegExp(
+	`^(?:[ ,]*(?:(?:${TRANSFER_DETAILS})[ ,]+){0,3}(?:(?:sang|qua|den|toi|vao|ve|to)\\b|[-=]*>|[→➡])| *(?:(?:${TRANSFER_DETAILS}) +){0,3}cho\\b)`
+);
 const HOLDER_LABELS = 'chu tk|chu tai khoan|chu the|ctk|ho ten|ho va ten|ten|nguoi nhan|nguoi huong|nguoi thu huong|thu huong';
 const CLEAR_ACCOUNT_END_REGEX = new RegExp(`^[^\\S\\n]*(?:$|[\\n\\d]|(?:${HOLDER_LABELS})\\b|[.,;:!?)\\]}"'*_…](?!\\d)|[-–—(|] ?[a-z])`);
 const HOLDER_NAME_BEFORE_REGEX = new RegExp(`\\b(?:${HOLDER_LABELS})\\b[\\s:-]*[^\\n,;.!?\\d]*$`);
@@ -912,7 +917,7 @@ function isBalanceOrSecretCode(folded: string, start: number): boolean {
 function isLabelAloneOnLineAbove(folded: string, start: number): boolean {
 	const lineStart = folded.lastIndexOf('\n', start - 1) + 1;
 	const lineAbove = folded.slice(0, lineStart).trimEnd().split('\n').pop() ?? '';
-	return [...OTHER_NUMBER_LABELS, ...ORDER_LABELS].includes(lineAbove.replace(/^[^a-z]+|[^a-z]+$/g, ''));
+	return [...OTHER_NUMBER_LABELS, ...ORDER_LABELS].includes(lineAbove.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''));
 }
 
 function isNamedAsOtherNumber(folded: string, start: number, end: number): boolean {
@@ -991,12 +996,13 @@ function isUnlabeledAccount(folded: string, account: AccountCandidate, bankMatch
 	);
 }
 
-function isSourceAccount(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[]): boolean {
+function isSourceAccount(folded: string, account: AccountCandidate, bankMatches: readonly BankMatch[], hasLaterAccount: boolean): boolean {
+	const destinationRegex = hasLaterAccount ? DESTINATION_AFTER_DETAILS_REGEX : DESTINATION_AFTER_REGEX;
 	return bankMatches.some(
 		(bank) =>
 			isLinkedToAccount(folded, bank, account) &&
 			SOURCE_BANK_BEFORE_REGEX.test(folded.slice(0, Math.min(bank.start, account.start))) &&
-			DESTINATION_AFTER_REGEX.test(folded.slice(Math.max(bank.end, account.end)))
+			destinationRegex.test(folded.slice(Math.max(bank.end, account.end)))
 	);
 }
 
@@ -1019,7 +1025,6 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 		if (isExplicitlyLabeledPhone(folded, start)) continue;
 
 		const account = { normalizedAccount: digits, start, end };
-		if (isSourceAccount(folded, account, bankMatches)) continue;
 		if (digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH && !digits.endsWith('000') && !isNamedAsOtherNumber(folded, start, end)) {
 			longNumbers.push(account);
 		}
@@ -1038,13 +1043,19 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 		if (isBalanceOrSecretCode(folded, start)) continue;
 		const end = start + rawValue.length;
 		if (candidates.some((c) => c.start < end && c.end > start)) continue;
-		const account = { normalizedAccount: rawValue, start, end };
-		if (!isSourceAccount(folded, account, bankMatches)) candidates.push(account);
+		candidates.push({ normalizedAccount: rawValue, start, end });
 	}
 
-	if (candidates.length) return { accounts: candidates, longNumbers };
-	const hasOneLongNumber = new Set(longNumbers.map((number) => number.normalizedAccount)).size <= 1;
-	return { accounts: hasOneLongNumber ? unlabeled : [], longNumbers };
+	const accounts = [...candidates, ...unlabeled];
+	const isPayee = (account: AccountCandidate) => {
+		const hasLaterAccount = accounts.some((other) => other.start >= account.end && other.normalizedAccount !== account.normalizedAccount);
+		return !isSourceAccount(folded, account, bankMatches, hasLaterAccount);
+	};
+	const payees = candidates.filter(isPayee);
+	const payeeNumbers = longNumbers.filter(isPayee);
+	if (payees.length) return { accounts: payees, longNumbers: payeeNumbers };
+	const hasOneLongNumber = new Set(payeeNumbers.map((number) => number.normalizedAccount)).size <= 1;
+	return { accounts: hasOneLongNumber ? unlabeled.filter(isPayee) : [], longNumbers: payeeNumbers };
 }
 
 function textBetween(folded: string, bank: BankMatch, account: AccountCandidate): string {

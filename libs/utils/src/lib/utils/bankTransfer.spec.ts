@@ -135,6 +135,12 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('Đơn #261231987654 VCB')).toBeUndefined();
 		expect(detectBankTransferInText('SĐT:\nVCB 0987654321')).toBeUndefined();
 		expect(detectBankTransferInText('VCB: 0987654321 (zalo)')).toBeUndefined();
+		expect(detectBankTransferInText('VCB 261231987654 (mã đơn)')).toBeUndefined();
+		expect(detectBankTransferInText('tcb 190358837700 hoặc 190358837799 mà')).toBeUndefined();
+		expect(detectBankTransferInText('SĐT: 0987654321\nVCB 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('Đơn #12345\nVCB 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('Hóa đơn 500.000\nVCB 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
+		expect(detectBankTransferInText('VCB 1028984042 mà')).toEqual({ bin: '970436', acc: '1028984042' });
 		expect(detectBankTransferInText('anh Tuấn 1903 5883 7700 12 tcb')).toEqual({ bin: '970407', acc: '19035883770012' });
 		expect(detectBankTransferInText('vcb 4791 100956')).toEqual({ bin: '970436', acc: '4791100956' });
 		expect(detectBankTransferInText('stk vcb 1028984042')).toEqual({ bin: '970436', acc: '1028984042' });
@@ -265,6 +271,16 @@ describe('bankTransfer utilities', () => {
 		expect(detectBankTransferInText('chuyển vào stk 1028984042 bằng app VCB nhé')).toBeUndefined();
 		expect(detectBankTransferInText('transfer from VCB to stk 1028984042')).toBeUndefined();
 		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 sang tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 về tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700, sang tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 -> tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 500k sang tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 của em sang tcb 190358837799')).toEqual({
+			bin: '970407',
+			acc: '190358837799'
+		});
+		expect(detectBankTransferInText('chuyển từ tcb stk 190358837700 cho tcb 190358837799')).toEqual({ bin: '970407', acc: '190358837799' });
+		expect(detectBankTransferInText('ck bằng vcb stk 1028984042 cho em')).toEqual(vcb);
 		expect(detectBankTransferInText('chuyển vào VCB, stk 1028984042 từ VCB nhé')).toEqual(vcb);
 		expect(detectBankTransferInText('anh Tú VCB stk 1028984042')).toEqual(vcb);
 	});
