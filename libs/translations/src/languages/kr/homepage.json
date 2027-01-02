@@ -136,9 +136,6 @@
 		"title": "회의",
 		"creatingMeeting": "회의가 성공적으로 생성되었습니다!",
 		"invite": "초대",
-		"joinMeeting": "회의 참여",
-		"copyLink": "링크 복사",
-		"toastSuccess": "링크 복사됨!",
-		"toastFail": "복사 실패."
+		"joinMeeting": "회의 참여"
 	}
 }

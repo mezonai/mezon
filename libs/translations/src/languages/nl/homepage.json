@@ -136,9 +136,6 @@
 		"title": "Vergadering",
 		"creatingMeeting": "Vergadering succesvol aangemaakt!",
 		"invite": "Uitnodigen",
-		"joinMeeting": "Vergadering Bijwonen",
-		"copyLink": "Link Kopiëren",
-		"toastSuccess": "Link is gekopieerd!",
-		"toastFail": "Kopiëren mislukt."
+		"joinMeeting": "Vergadering Bijwonen"
 	}
 }

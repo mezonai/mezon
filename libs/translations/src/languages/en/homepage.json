@@ -136,9 +136,6 @@
 		"title": "Mezon External Meeting",
 		"creatingMeeting": "Meeting created successfully!",
 		"invite": "Invite",
-		"joinMeeting": "Join Meeting",
-		"copyLink": "Copy Link",
-		"toastSuccess": "Meeting link copied to clipboard!",
-		"toastFail": "Failed to copy link."
+		"joinMeeting": "Join Meeting"
 	}
 }

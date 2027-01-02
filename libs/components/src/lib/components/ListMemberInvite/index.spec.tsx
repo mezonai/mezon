@@ -5,9 +5,10 @@ import ListMemberInvite from '.';
 
 type Found = { id?: string; username: string; display_name?: string; clan_nick?: string; clan_avatar?: string; avatar_url?: string };
 type Row = {
-	dmGroup: { id: string; channel_id?: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] };
+	dmGroup?: { id: string; channel_id?: string; user_ids?: string[]; usernames?: string[]; channel_label?: string; avatars?: string[] };
+	usersInviteExternal?: { id?: string };
 	isSent?: boolean;
-	onSend?: (dmGroup: Row['dmGroup']) => void;
+	onSend?: (dmGroup: NonNullable<Row['dmGroup']>) => void;
 };
 
 const mockRequests: string[] = [];
@@ -32,14 +33,22 @@ const defaultInvites: MockInvite[] = [
 	{ id: 'group', type: 2, user_ids: ['far', 'x'], usernames: ['far', 'x'], channel_label: 'Old group' }
 ];
 let mockInvites: MockInvite[] = [...defaultInvites];
+let mockDirects: unknown[] = [];
+let mockFriends: unknown[] = [];
 const mockMembers = [{ id: 'near', user: { id: 'near', username: 'rolf', display_name: 'Rolf Local' } }];
 const mockBlocked = [{ id: 'blocked' }];
 
 jest.mock('./ListMemberInviteItem', () => (props: Row) => {
-	mockRows.set(props.dmGroup.id, props);
+	const id = props.dmGroup?.id ?? props.usersInviteExternal?.id ?? '';
+	mockRows.set(id, props);
 	return (
-		<button type="button" data-testid="row" data-sent={props.isSent ? 'true' : 'false'} onClick={() => props.onSend?.(props.dmGroup)}>
-			{props.dmGroup.id}
+		<button
+			type="button"
+			data-testid="row"
+			data-sent={props.isSent ? 'true' : 'false'}
+			onClick={() => props.dmGroup && props.onSend?.(props.dmGroup)}
+		>
+			{id}
 		</button>
 	);
 });
@@ -53,7 +62,6 @@ jest.mock('@mezon/core', () => ({ useAuth: () => ({ userId: 'me' }), useDMInvite
 jest.mock(
 	'@mezon/store',
 	() => {
-		const none: unknown[] = [];
 		const searchMentionUsers = Object.assign((request: { text: string }) => request, { fulfilled: { match: () => true } });
 		const upsertMentionUsers = (payload: unknown) => ({ kind: 'upsert', payload });
 		const dispatch = async (action: { kind?: string; payload?: unknown; text?: string }) => {
@@ -69,8 +77,8 @@ jest.mock(
 			usersClanActions: { upsertMentionUsers },
 			useAppDispatch: () => dispatch,
 			useAppSelector: (selector: (state: unknown) => unknown) => selector({}),
-			selectAllDirectMessages: () => none,
-			selectAllFriends: () => none,
+			selectAllDirectMessages: () => mockDirects,
+			selectAllFriends: () => mockFriends,
 			selectAllMembersInClan: () => mockMembers,
 			selectBlockedUsers: () => mockBlocked,
 			selectClanRosterCapped: () => mockCapped,
@@ -106,6 +114,8 @@ describe('people offered while inviting', () => {
 		mockRows.clear();
 		mockCapped = true;
 		mockInvites = [...defaultInvites];
+		mockDirects = [];
+		mockFriends = [];
 		mockAnswer = mockFound;
 	});
 	afterEach(() => {
@@ -182,7 +192,8 @@ describe('people offered while inviting', () => {
 		expect(farRow?.isSent).toBe(false);
 
 		act(() => {
-			farRow?.onSend?.({ ...farRow.dmGroup, channel_id: 'dm-created' });
+			if (!farRow?.dmGroup) throw new Error('Expected far row dmGroup');
+			farRow.onSend?.({ ...farRow.dmGroup, channel_id: 'dm-created' });
 		});
 
 		expect(mockUpserts).toEqual([{ clanId: 'clan-1', users: [expect.objectContaining({ id: 'far', username: 'olga', clan_nick: 'Olga Far' })] }]);
@@ -194,5 +205,29 @@ describe('people offered while inviting', () => {
 		];
 		rerender(<ListMemberInvite url="link" includeClanMembers />);
 		expect(mockRows.get('dm-created')?.isSent).toBe(true);
+	});
+
+	it('updates external calling invite rows reactively and excludes self, blocked, and pending friends', async () => {
+		const { rerender } = render(<ListMemberInvite url="link" isInviteExternalCalling />);
+		expect(listed()).toEqual([]);
+
+		mockDirects = [
+			{ id: 'dm-self', type: 3, user_ids: ['me'], usernames: ['me'] },
+			{ id: 'dm-blocked', type: 3, user_ids: ['blocked'], usernames: ['blocked'] },
+			{ id: 'dm-peer', type: 3, user_ids: ['peer'], usernames: ['peer'], display_names: ['Peer Display'] },
+			{ id: 'group-1', channel_id: 'group-1', type: 2, user_ids: ['me', 'peer'], usernames: ['me', 'peer'], channel_label: 'Team' }
+		];
+		mockFriends = [
+			{ id: 'me', state: 0, user: { id: 'me', username: 'me' } },
+			{ id: 'blocked', state: 0, user: { id: 'blocked', username: 'blocked' } },
+			{ id: 'accepted', state: 0, user: { id: 'accepted', username: 'accepted', display_name: 'Accepted Friend' } },
+			{ id: 'pending', state: 1, user: { id: 'pending', username: 'pending', display_name: 'Pending Friend' } }
+		];
+
+		rerender(<ListMemberInvite url="link" isInviteExternalCalling />);
+		expect(listed()).toEqual(['accepted', 'peer', 'group-1']);
+
+		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'accepted friend' } });
+		expect(listed()).toEqual(['accepted']);
 	});
 });

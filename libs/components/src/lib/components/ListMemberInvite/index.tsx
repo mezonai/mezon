@@ -5,7 +5,7 @@ import { selectAllDirectMessages, selectAllFriends, selectAllMembersInClan, sele
 import { generateE2eId, type UsersClanEntity } from '@mezon/utils';
 import { ChannelType } from 'mezon-js';
 import type { ChangeEvent } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import { useThrottledCallback } from 'use-debounce';
@@ -19,6 +19,7 @@ export type ModalParam = {
 	includeClanMembers?: boolean;
 	isInviteExternalCalling?: boolean;
 	inviteOgp?: SendInviteOgpPreview | null;
+	inviteQrBlob?: () => Promise<Blob | null>;
 };
 const ListMemberInvite = (props: ModalParam) => {
 	const { t } = useTranslation('invitation');
@@ -112,26 +113,26 @@ const ListMemberInvite = (props: ModalParam) => {
 		setSendIds({});
 	}, [props.url]);
 
-	const dmGroupChatListRef = useRef(useAppSelector(selectAllDirectMessages));
-	///
+	const dmGroupChatList = useAppSelector(selectAllDirectMessages);
 	const membersClan = useSelector(selectAllMembersInClan);
-	const dmGroupChatList = dmGroupChatListRef.current;
 	const friends = useSelector(selectAllFriends);
 
 	const dataUserToInvite = useMemo(() => {
-		const userData = processUserData(membersClan as UsersClanEntity[], dmGroupChatList as DirectEntity[], friends as FriendsEntity[]);
+		const userData = processUserData(membersClan as UsersClanEntity[], dmGroupChatList as DirectEntity[], friends as FriendsEntity[], userId);
 		const blockedUserIds = new Set(blockedUsers?.map((user) => user.id).filter(Boolean));
-		return userData.filter((user) => user?.id && !blockedUserIds.has(user.id));
-	}, [membersClan, dmGroupChatList, friends, blockedUsers]);
+		return userData.filter((user) => user?.id && user.id !== userId && !blockedUserIds.has(user.id));
+	}, [membersClan, dmGroupChatList, friends, blockedUsers, userId]);
 	const filteredDataToInvite = useMemo(() => {
 		if (!searchTerm) {
 			return dataUserToInvite;
 		}
 
+		const needle = searchTerm.toLowerCase();
 		return dataUserToInvite.filter(
 			(item) =>
-				item?.username?.toLowerCase().includes(searchTerm?.toLowerCase()) ||
-				item?.clan_nick?.toLowerCase().includes(searchTerm?.toLowerCase())
+				item?.username?.toLowerCase().includes(needle) ||
+				item?.clan_nick?.toLowerCase().includes(needle) ||
+				item?.display_name?.toLowerCase().includes(needle)
 		);
 	}, [searchTerm, dataUserToInvite]);
 
@@ -156,6 +157,7 @@ const ListMemberInvite = (props: ModalParam) => {
 									key={`${index}${user.id}`}
 									url={props.url}
 									inviteOgp={props.inviteOgp}
+									inviteQrBlob={props.inviteQrBlob}
 									onSend={handleSend}
 									isSent={!!sendIds[user.id as string]}
 									isExternalCalling={true}
@@ -174,6 +176,7 @@ const ListMemberInvite = (props: ModalParam) => {
 								key={dmGroup.id}
 								url={props.url}
 								inviteOgp={props.inviteOgp}
+								inviteQrBlob={props.inviteQrBlob}
 								onSend={handleSend}
 								isSent={!!sendIds[dmGroup.id]}
 							/>
@@ -181,7 +184,7 @@ const ListMemberInvite = (props: ModalParam) => {
 					</div>
 				) : null}
 			</div>
-			<hr className="border-t-theme-primary rounded-t " />
+			{!props.inviteQrBlob && <hr className="border-t-theme-primary rounded-t " />}
 		</>
 	);
 };

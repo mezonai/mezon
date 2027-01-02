@@ -136,9 +136,6 @@
 		"title": "Reunión Externa Mezon",
 		"creatingMeeting": "¡Reunión creada con éxito!",
 		"invite": "Invitar",
-		"joinMeeting": "Unirse a la reunión",
-		"copyLink": "Copiar enlace",
-		"toastSuccess": "¡Enlace copiado al portapapeles!",
-		"toastFail": "Error al copiar el enlace."
+		"joinMeeting": "Unirse a la reunión"
 	}
 }

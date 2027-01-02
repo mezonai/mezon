@@ -5,6 +5,7 @@ import { act, create } from 'react-test-renderer';
 import { useSendInviteMessage, type SendInviteOgpPreview } from './useSendInviteMessage';
 
 const mockSend = jest.fn();
+const mockUploadFile = jest.fn();
 jest.mock(
 	'@mezon/store',
 	() => ({
@@ -17,6 +18,7 @@ jest.mock(
 jest.mock(
 	'@mezon/transport',
 	() => ({
+		handleUploadFile: (...args: unknown[]) => mockUploadFile(...args),
 		useMezon: () => ({ clientRef: { current: { sendChannelMessage: mockSend } }, sessionRef: { current: {} } })
 	}),
 	{ virtual: true }
@@ -24,7 +26,9 @@ jest.mock(
 jest.mock('@mezon/utils', () => ({
 	...jest.requireActual('../../../../../utils/src/lib/types/messageLine'),
 	...jest.requireActual('../../../../../utils/src/lib/utils/detectTokenMessage'),
-	EOgpType: { image: 'image' }
+	EOgpType: { image: 'image' },
+	sleep: () => Promise.resolve(),
+	withImageQrFlag: (content: object) => ({ ...content, is_qr: 'true' })
 }));
 
 const url = 'https://mezon.ai/chat/alice?data=profile';
@@ -65,4 +69,53 @@ it('respects an explicit opt-out and the canonical URL of a short invitation', a
 	const canonical = 'https://mezon.ai/invite/1234567890123456789';
 	expect(await send('https://mezon.ai/s/short', { url: canonical })).toEqual([expect.objectContaining({ url: canonical })]);
 	expect(selectOgpData).not.toHaveBeenCalled();
+});
+
+it('uploads the QR image scoped to channel_id and sends it with is_qr flag', async () => {
+	const uploaded = { url: 'https://cdn.mezon.ai/qr.png', filename: 'mezon-meet-qr.png', filetype: 'image/png', width: 512, height: 512 };
+	mockUploadFile.mockResolvedValueOnce(uploaded);
+	const qrBlob = new Blob(['png-bytes'], { type: 'image/png' });
+
+	let hook!: ReturnType<typeof useSendInviteMessage>;
+	function Harness() {
+		hook = useSendInviteMessage();
+		return null;
+	}
+	let renderer!: ReturnType<typeof create>;
+	act(() => {
+		renderer = create(React.createElement(Harness));
+	});
+	await hook.sendInviteQrMessage(qrBlob, 'dm-42', 3);
+	act(() => renderer.unmount());
+
+	expect(mockUploadFile).toHaveBeenCalledTimes(1);
+	const [, , filename, file, index, channelId] = mockUploadFile.mock.calls[0];
+	expect(filename).toBe('mezon-meet-qr.png');
+	expect(file).toBeInstanceOf(File);
+	expect(file.width).toBe(512);
+	expect(file.height).toBe(512);
+	expect(index).toBeUndefined();
+	expect(channelId).toBe('dm-42');
+
+	expect(mockSend).toHaveBeenCalledTimes(1);
+	expect(mockSend.mock.calls[0][2]).toBe('dm-42');
+	expect(mockSend.mock.calls[0][3]).toBe(3);
+	expect(mockSend.mock.calls[0][5]).toBe(JSON.stringify({ t: '', is_qr: 'true' }));
+	expect(mockSend.mock.calls[0][7]).toEqual([uploaded]);
+});
+
+it('rejects sendInviteQrMessage when channel_id is empty', async () => {
+	let hook!: ReturnType<typeof useSendInviteMessage>;
+	function Harness() {
+		hook = useSendInviteMessage();
+		return null;
+	}
+	let renderer!: ReturnType<typeof create>;
+	act(() => {
+		renderer = create(React.createElement(Harness));
+	});
+	await expect(hook.sendInviteQrMessage(new Blob(['png'], { type: 'image/png' }), '', 3)).rejects.toThrow('Client is not initialized');
+	act(() => renderer.unmount());
+	expect(mockUploadFile).not.toHaveBeenCalled();
+	expect(mockSend).not.toHaveBeenCalled();
 });

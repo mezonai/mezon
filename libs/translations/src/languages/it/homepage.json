@@ -136,9 +136,6 @@
 		"title": "Riunione",
 		"creatingMeeting": "Riunione creata con successo!",
 		"invite": "Invita",
-		"joinMeeting": "Partecipa alla riunione",
-		"copyLink": "Copia link",
-		"toastSuccess": "Link copiato!",
-		"toastFail": "Copia fallita."
+		"joinMeeting": "Partecipa alla riunione"
 	}
 }
