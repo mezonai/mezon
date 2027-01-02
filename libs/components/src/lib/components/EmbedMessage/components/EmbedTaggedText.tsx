@@ -12,10 +12,10 @@ interface EmbedTaggedTextProps {
 	hasCode?: boolean;
 }
 
-type EmbedTagToken = { type: 'text'; value: string } | { type: 'channel' | 'user'; id: string; name?: string };
+type EmbedTagToken = { type: 'text'; value: string } | { type: 'channel' | 'user'; id: string; name: string };
 
 const CODE_BLOCK_RE = /(`{3}`?)[\s\S]*?\1/g;
-const EMBED_TAG_RE = /`[^`\n]+`|<([#@])([1-9]\d{0,18})(?:\|([^>\n]*))?>/g;
+const EMBED_TAG_RE = /`[^`\n]+`|<([#@])([1-9]\d{0,18})(?:\|(?:(?!<[#@])[^>\n])*)?>/g;
 
 function parseEmbedTags(text: string, hasCode = true): EmbedTagToken[] {
 	const tokens: EmbedTagToken[] = [];
@@ -26,8 +26,9 @@ function parseEmbedTags(text: string, hasCode = true): EmbedTagToken[] {
 		if (match.index > lastIndex) {
 			tokens.push({ type: 'text', value: text.slice(lastIndex, match.index) });
 		}
-		tokens.push({ type: match[1] === '#' ? 'channel' : 'user', id: match[2], name: match[3]?.trim() });
 		lastIndex = match.index + match[0].length;
+		const name = text.slice(match.index + match[2].length + 3, lastIndex - 1).trim();
+		tokens.push({ type: match[1] === '#' ? 'channel' : 'user', id: match[2], name });
 	}
 	if (lastIndex < text.length) {
 		tokens.push({ type: 'text', value: text.slice(lastIndex) });
@@ -43,7 +44,7 @@ function EmbedUserTag({
 	mode
 }: {
 	userId: string;
-	sentName?: string;
+	sentName: string;
 	clanId?: string;
 	dmId?: string | null;
 	mode: number;
@@ -90,6 +91,7 @@ function EmbedTaggedContent({ tokens, hasUserTags }: { tokens: EmbedTagToken[]; 
 							key={`ch-${index}-${token.id}`}
 							channelHashtagId={token.id}
 							channelLabel={token.name}
+							channelType={ChannelType.CHANNEL_TYPE_CHANNEL}
 							clanId={clanId}
 							isTokenClickAble={true}
 							isJumMessageEnabled={false}

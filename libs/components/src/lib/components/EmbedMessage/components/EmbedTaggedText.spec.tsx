@@ -414,12 +414,12 @@ describe('EmbedTaggedText', () => {
 	});
 
 	it('shows the sent name of a person the app does not know, and asks the server for nobody', () => {
-		const text = '<@301|Alice Nguyễn | QA <3> <@302| > <@302|> <@201|Old Nick>';
+		const text = '<@301|Alice O`Nguyễn | QA <3> <@302| > <@302|> <@201|Old Nick>';
 		const draw = () => <EmbedMessage embed={{ description: `**${text}**`, fields: [{ name: 'a', value: text }] }} channelId="101" />;
 		let renderer = render(draw());
 		const names = () => renderer.root.findAll((node) => node.props['data-entity-type'] === 'MessageEntityMentionName').map(collectText);
 		const unknown = '@userProfile:labels.unknownUser';
-		const sent = ['@Alice Nguyễn | QA <3', unknown, unknown, '@Nick'];
+		const sent = ['@Alice O`Nguyễn | QA <3', unknown, unknown, '@Nick'];
 		expect(names()).toEqual([...sent, ...sent]);
 		expect(mockDispatch).not.toHaveBeenCalled();
 		expect(mockUseEnsureClanMember).not.toHaveBeenCalled();
@@ -431,15 +431,24 @@ describe('EmbedTaggedText', () => {
 	});
 
 	it.each([
-		{ text: '<#999|secrets>', fetchSuccess: false, shown: 'secrets' },
-		{ text: '<#999|secrets>', fetchSuccess: true, shown: 'message:noAccess' },
-		{ text: '<#101|old name>', fetchSuccess: false, shown: 'general' },
-		{ text: '<#101|old name>', fetchSuccess: true, shown: 'general' }
-	])('shows the sent name of a channel only while the channels are loading (%o)', ({ text, fetchSuccess, shown }) => {
+		{ text: '<#999|secrets>', fetchSuccess: false, shown: 'secrets', icon: 'mzChannel' },
+		{ text: '<#999|secrets>', fetchSuccess: true, shown: 'message:noAccess', icon: 'mzLock' },
+		{ text: '<#101|old name>', fetchSuccess: false, shown: 'general', icon: 'mzChannel' },
+		{ text: '<#101|old name>', fetchSuccess: true, shown: 'general', icon: 'mzChannel' }
+	])('shows the sent name of a channel only while the channels are loading (%o)', ({ text, fetchSuccess, shown, icon }) => {
 		mockState.fetchSuccess = fetchSuccess;
 		const renderer = render(<EmbedTaggedText text={text} />);
 		expect(collectText(renderer.toJSON())).toBe(shown);
+		expect(
+			renderer.root.findAll((node) => node.type === 'span' && Boolean(node.props['data-icon'])).map((node) => node.props['data-icon'])
+		).toEqual([icon]);
 		expect(mockDispatch).not.toHaveBeenCalled();
+		renderer.unmount();
+	});
+
+	it('leaves a tag without an end as text and keeps the tag after it', () => {
+		const renderer = render(<EmbedTaggedText text="ask <@201|Alice in <#101> now" />);
+		expect(collectText(renderer.toJSON())).toBe('ask <@201|Alice in general now');
 		renderer.unmount();
 	});
 
