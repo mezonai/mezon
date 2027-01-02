@@ -370,10 +370,10 @@ const BANK_MARKERS = '(?:(?:ten|tai) )?(?:ngan hang|nh)(?: (?:nguoi )?(?:thu huo
 const BANK_MARKER_BEFORE_REGEX = new RegExp(`\\b(?:${BANK_MARKERS})[\\s:-]*$`);
 const BANK_MARKER_AFTER_REGEX = /^ bank\b/;
 const HELD_AT_BANK_REGEX = /^ tai $/;
-const SOURCE_WORDS = '(?:tu|bang|from)(?: (?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))*';
+const SOURCE_WORDS = '(?:tu|bang|from)(?:[\\s:]+(?:app|ung dung|vi|the|acc|my|so tai khoan|tai khoan|so tk|stk|tk|ngan hang|nh|bank))*';
 const SOURCE_BANK_BEFORE_REGEX = new RegExp(`\\b${SOURCE_WORDS} +$`);
 const SOURCE_ACCOUNT_BEFORE_REGEX = new RegExp(`\\b${SOURCE_WORDS}(?: +| *:\\s*)$`);
-const SOURCE_LOOKALIKE_REGEX = /(^|[^\p{L}\p{N}_])t[úư](?![\p{L}\p{N}_]| v[àa](?![\p{L}\p{N}_]))/giu;
+const SOURCE_LOOKALIKE_REGEX = /(^|[^\p{L}\p{N}_])(?:tư(?! v[àa](?![\p{L}\p{N}_]))|t[úửựứủ]|b[ảă]ng|sáng|tối)(?![\p{L}\p{N}_])/giu;
 const DESTINATION_AFTER_REGEX = /^ *(?:sang|qua|den|toi|vao)\b/;
 const HOLDER_LABELS = 'chu tk|chu tai khoan|chu the|ctk|ho ten|ho va ten|ten|nguoi nhan|nguoi huong|nguoi thu huong|thu huong';
 const CLEAR_ACCOUNT_END_REGEX = new RegExp(`^[^\\S\\n]*(?:$|[\\n\\d]|(?:${HOLDER_LABELS})\\b|[.,;:!?)\\]}"'*_…](?!\\d)|[-–—(|] ?[a-z])`);
@@ -1026,11 +1026,11 @@ function findNumbers(folded: string, bankMatches: readonly BankMatch[]): FoundNu
 		const account = { normalizedAccount: digits, start, end };
 		const isLong = digits.length >= MIN_UNLABELED_ACCOUNT_LENGTH;
 		const isRound = digits.endsWith('000');
-		if ((isLong || !isRound) && !isNamedAsOtherNumber(folded, start, end)) {
-			unnamedNumbers.push(account);
-			if (isLong && !isRound) longNumbers.push(account);
-		}
-		if (endsWithSeparateNumber(folded, end, rawSlice, bankMatches)) continue;
+		const isUnnamed = (isLong || !isRound) && !isNamedAsOtherNumber(folded, start, end);
+		const isBeforeSeparateNumber = endsWithSeparateNumber(folded, end, rawSlice, bankMatches);
+		if (isUnnamed && (isLong || !isBeforeSeparateNumber)) unnamedNumbers.push(account);
+		if (isUnnamed && isLong && !isRound) longNumbers.push(account);
+		if (isBeforeSeparateNumber) continue;
 		if (isNapasCardNumber(digits) || isLabeledAccount(folded, start, digits, bankMatches)) candidates.push(account);
 		else if (isUnlabeledAccount(folded, account, bankMatches)) unlabeled.push(account);
 	}
