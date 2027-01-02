@@ -31,5 +31,5 @@ it('sends parts of one size for a 60 MiB file that is not a video', async () => 
 
 	await handleUploadFile(client as unknown as Client, {} as ApiSession, 'archive.zip', file, 0, '123');
 
-	expect(partBytes).toEqual([10, 10, 10, 10, 10, 10]);
+	expect(partBytes).toEqual([8, 8, 8, 8, 8, 8, 8, 4]);
 });

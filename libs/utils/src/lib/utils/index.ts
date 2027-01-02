@@ -41,7 +41,7 @@ import { getDateLocale } from './dateI18n';
 import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
-import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
+import { getPresignUploadKey, putAttachmentFile, type FinishMultipartFn, type PreparedAttachment } from './presignUpload';
 import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl } from './urlSanitization';
 export * from './animateScroll';
 export * from './audio';
@@ -56,11 +56,13 @@ export * from './canvasLink';
 export * from './cdnSignature';
 export * from './clanBadgeIcons';
 export * from './clanChannel';
+export * from './contentHash';
 export * from './convertMessageToHtml';
 export * from './dateI18n';
 export * from './detectTokenMessage';
 export * from './developerPortalRedirect';
 export * from './downloadBlob';
+export * from './eagerUpload';
 export * from './embed-social';
 export * from './file';
 export * from './fileNameToItemName';
@@ -764,21 +766,32 @@ const MAX_WORKERS = 4;
 const fileUploadForeman = new Foreman(MAX_WORKERS);
 
 export async function getWebUploadedAttachments(payload: {
-	attachments: (ApiMessageAttachment & { uploadPath?: string; thumbnailUpload?: string; uploadName?: string })[];
+	attachments: PreparedAttachment[];
 	onProgress?: (key: string, fraction: number) => void;
+	finishMultipart?: FinishMultipartFn;
+	signal?: AbortSignal;
+	skipKeys?: ReadonlySet<string>;
+	onAttachmentUploaded?: (key: string) => void;
 }) {
-	const { attachments, onProgress } = payload;
+	const { attachments, onProgress, finishMultipart, signal, skipKeys, onAttachmentUploaded } = payload;
 	if (!attachments || attachments?.length === 0) {
 		return [];
 	}
 	const nonDirectAttachments = attachments.filter((att) => {
+		if (att.deduped) return true;
+		if (att.multipart) return true;
 		return att.uploadPath && !isTenorUrl(att.uploadPath) && !isMezonCdnUrl(att.uploadPath);
 	});
 
 	if (!nonDirectAttachments.length) {
 		return [];
 	}
-	const uploadPromises = nonDirectAttachments.map(async (attachment, index) => {
+	const uploadPromises = nonDirectAttachments.map(async (attachment) => {
+		const id = getPresignUploadKey(attachment.uploadName);
+		if (attachment.deduped || (id && skipKeys?.has(id))) {
+			if (id) onAttachmentUploaded?.(id);
+			return id;
+		}
 		await fileUploadForeman.requestWorker();
 		let working = true;
 		const release = () => {
@@ -817,11 +830,19 @@ export async function getWebUploadedAttachments(payload: {
 				createdFile.uploadPath = attachment.uploadPath;
 			}
 
-			if (!createdFile.uploadPath) {
+			if (!attachment.multipart && !createdFile.uploadPath) {
 				throw new Error(`Upload path not found for file ${createdFile.name}`);
 			}
 
-			const result = await putAttachmentFile(attachment, createdFile, createdFile.uploadPath, onProgress, release);
+			const result = await putAttachmentFile(
+				attachment,
+				createdFile,
+				createdFile.uploadPath ?? '',
+				onProgress,
+				release,
+				finishMultipart,
+				signal
+			);
 
 			// The id returned here becomes a presign_finish key, i.e. a promise to
 			// every client that the object is on the CDN. Returning it after a
@@ -836,7 +857,7 @@ export async function getWebUploadedAttachments(payload: {
 			// exists. It used to be uploaded here instead, after the message had
 			// already published the url, with the result discarded.
 			release();
-			const id = getPresignUploadKey(attachment.uploadName);
+			if (id) onAttachmentUploaded?.(id);
 			return id;
 		} catch (error) {
 			release();
@@ -845,13 +866,23 @@ export async function getWebUploadedAttachments(payload: {
 		}
 	});
 
-	try {
-		const uploadedAttachments = await Promise.all(uploadPromises);
-		return uploadedAttachments;
-	} catch (error) {
-		console.error('Failed to upload attachments:', error);
-		throw error;
+	const settled = await Promise.allSettled(uploadPromises);
+	const uploadedAttachments: string[] = [];
+	let firstError: unknown;
+	let hasError = false;
+	for (const outcome of settled) {
+		if (outcome.status === 'fulfilled') {
+			if (outcome.value) uploadedAttachments.push(outcome.value);
+		} else if (!hasError) {
+			hasError = true;
+			firstError = outcome.reason;
+		}
 	}
+	if (hasError) {
+		console.error('Failed to upload attachments:', firstError);
+		throw firstError;
+	}
+	return uploadedAttachments;
 }
 
 export const blankReferenceObj: ApiMessageRef = {

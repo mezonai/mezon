@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ApiSession, Client } from 'mezon-js';
-import { handleUploadEmoticon, handleUploadFile, handleUploadPublicFile, uploadFileToPath, type CustomFile } from './index';
+import {
+	MULTIPART_MIN_FILE_SIZE,
+	adaptiveMultipartPartSize,
+	handleUploadEmoticon,
+	handleUploadFile,
+	handleUploadPublicFile,
+	presignAttachmentWithHash,
+	presignMultipartWithHash,
+	uploadFileToPath,
+	uploadMultipart,
+	type CustomFile
+} from './index';
 
 const MiB = 1024 * 1024;
 const session = {} as ApiSession;
@@ -47,24 +58,62 @@ describe('profile cover uploads', () => {
 });
 
 describe('handleUploadFile', () => {
-	it.each([50 * MiB + 1, 60 * MiB])('sends a video of %i bytes in one PUT without starting a multipart upload', async (size) => {
+	it.each([8 * MiB + 1, 60 * MiB])('uses multipart upload for a video of %i bytes', async (size) => {
 		const client = makeClient();
 
 		const result = await upload(client, 'clip.mp4', makeFile(size, 'clip.mp4', 'video/mp4'));
 
-		expect(client.multipartUploadAttachmentFile).not.toHaveBeenCalled();
-		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(1);
-		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect((fetchMock.mock.calls[0][1]?.body as Blob).size).toBe(size);
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
+		expect(client.uploadAttachmentFile).not.toHaveBeenCalled();
 		expect(result.size).toBe(size);
 	});
 
-	it('fails when the PUT of a large video is refused', async () => {
+	it('fails when a part PUT of a large video is refused', async () => {
 		fetchMock.mockImplementation(async () => new Response(null, { status: 403 }));
 		const client = makeClient();
 
-		await expect(upload(client, 'clip.mp4', makeFile(60 * MiB, 'clip.mp4', 'video/mp4'))).rejects.toThrow('Failed to upload file to MinIO.');
-		expect(client.multipartUploadAttachmentFile).not.toHaveBeenCalled();
+		await expect(upload(client, 'clip.mp4', makeFile(60 * MiB, 'clip.mp4', 'video/mp4'))).rejects.toThrow('File part upload failed (403)');
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
+	});
+
+	it('picks adaptive multipart part sizes and respects the 10000-part limit', () => {
+		expect(adaptiveMultipartPartSize(20 * MiB)).toBe(5 * MiB);
+		expect(adaptiveMultipartPartSize(60 * MiB)).toBe(8 * MiB);
+		expect(adaptiveMultipartPartSize(300 * MiB)).toBe(16 * MiB);
+	});
+
+	it('retries transient multipart part errors and skips PUT when multipart start returns deduped', async () => {
+		let part1Calls = 0;
+		fetchMock.mockImplementation(async (url) => {
+			if (String(url).endsWith('/1') && part1Calls++ === 0) {
+				return new Response(null, { status: 503 });
+			}
+			return new Response(null, { status: 200, headers: { ETag: '"etag"' } });
+		});
+		const parts = await uploadMultipart({
+			file: makeFile(10 * MiB, 'f.bin', 'application/octet-stream'),
+			urls: ['https://storage.example/part/1', 'https://storage.example/part/2'],
+			partSize: 5 * MiB,
+			mimeType: 'application/octet-stream'
+		});
+		expect(parts).toEqual([
+			{ part_number: 1, e_tag: 'etag' },
+			{ part_number: 2, e_tag: 'etag' }
+		]);
+		expect(part1Calls).toBe(2);
+
+		fetchMock.mockClear();
+		const dedupClient = makeClient();
+		dedupClient.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: '',
+			filename: 'user/deduped.zip',
+			type_cdn: 1,
+			urls: []
+		});
+		const result = await upload(dedupClient, 'deduped.zip', makeFile(20 * MiB, 'deduped.zip', 'application/zip'));
+		expect(result.url).toBe('https://cdn.example/user/deduped.zip');
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(dedupClient.multipartUploadAttachmentFileFinish).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -133,11 +182,11 @@ describe('handleUploadFile', () => {
 		await expect(upload(makeClient(), 'archive.zip', makeFile(50 * MiB + 1, 'archive.zip', 'application/zip'))).rejects.toThrow('CDN');
 	});
 
-	it.each([50 * MiB, 50 * MiB + 1])('uses the correct upload path at the 50 MiB boundary (%i bytes)', async (size) => {
+	it.each([MULTIPART_MIN_FILE_SIZE, MULTIPART_MIN_FILE_SIZE + 1])('uses the correct upload path at the 8 MiB boundary (%i bytes)', async (size) => {
 		const client = makeClient();
 		const result = await upload(client, 'archive.zip', makeFile(size, 'archive.zip', 'application/zip'));
-		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(size > 50 * MiB ? 1 : 0);
-		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(size > 50 * MiB ? 0 : 1);
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(size >= MULTIPART_MIN_FILE_SIZE ? 1 : 0);
+		expect(client.uploadAttachmentFile).toHaveBeenCalledTimes(size >= MULTIPART_MIN_FILE_SIZE ? 0 : 1);
 		expect(result.url).toMatch(/^https:\/\/cdn\.example\//);
 	});
 
@@ -156,6 +205,86 @@ describe('handleUploadFile', () => {
 		expect(client.multipartUploadAttachmentFileFinish).toHaveBeenCalledTimes(1);
 		expect(client.uploadAttachmentFile).not.toHaveBeenCalled();
 	});
+
+	it('forwards lowercase sha256 through client RPCs without fetch and detects deduped responses', async () => {
+		const hashUpper = 'A'.repeat(64);
+		const hashLower = 'a'.repeat(64);
+		const client = makeClient();
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'user/dedup-single.png', url: '', type_cdn: 1 });
+		client.multipartUploadAttachmentFile.mockResolvedValue({ upload_id: '', filename: 'user/dedup-mp.bin', type_cdn: 1, urls: [] });
+
+		const single = await presignAttachmentWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'photo.png', filetype: 'image', size: 10, channel_id: '123' },
+			hashUpper
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(client.uploadAttachmentFile).toHaveBeenCalledWith(session, expect.objectContaining({ sha256: hashLower }));
+		expect(single.deduped).toBe(true);
+
+		const mp = await presignMultipartWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'archive.bin', filetype: 'doc', size: 20 * MiB, part_count: 4, channel_id: '123' },
+			hashUpper
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledWith(session, expect.objectContaining({ sha256: hashLower }));
+		expect(mp.deduped).toBe(true);
+
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'user/fresh.png', url: 'https://storage.example/fresh', type_cdn: 1 });
+		const miss = await presignAttachmentWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'fresh.png', filetype: 'image', size: 10, channel_id: '123', sha256: 'bad-hash' },
+			undefined
+		);
+		expect(client.uploadAttachmentFile).toHaveBeenLastCalledWith(session, {
+			filename: 'fresh.png',
+			filetype: 'image',
+			size: 10,
+			channel_id: '123'
+		});
+		expect(miss.deduped).toBe(false);
+
+		client.uploadAttachmentFile.mockResolvedValue({ filename: 'user/broken.png', url: '', type_cdn: 1 });
+		const noHashEmptyUrl = await presignAttachmentWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'broken.png', filetype: 'image', size: 10, channel_id: '123', sha256: 'bad-hash' },
+			undefined
+		);
+		expect(noHashEmptyUrl.deduped).toBe(false);
+
+		client.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: '',
+			filename: 'user/single-fallback.bin',
+			type_cdn: 1,
+			urls: ['https://storage.example/only-one']
+		});
+		const mpFallback = await presignMultipartWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'archive.bin', filetype: 'doc', size: 20 * MiB, part_count: 4, channel_id: '123' },
+			hashUpper
+		);
+		expect(mpFallback.deduped).toBe(false);
+
+		client.multipartUploadAttachmentFile.mockResolvedValue({
+			upload_id: '',
+			filename: 'user/empty-no-hash.bin',
+			type_cdn: 1,
+			urls: []
+		});
+		const mpNoHashEmpty = await presignMultipartWithHash(
+			client as unknown as Client,
+			session,
+			{ filename: 'archive.bin', filetype: 'doc', size: 20 * MiB, part_count: 4, channel_id: '123' },
+			undefined
+		);
+		expect(mpNoHashEmpty.deduped).toBe(false);
+	});
 });
 
 class FakeXMLHttpRequest {
@@ -166,11 +295,21 @@ class FakeXMLHttpRequest {
 	url = '';
 	body: unknown;
 	status = 0;
+	readyState = 0;
 	upload: { onprogress: ((event: ProgressEvent) => void) | null } = { onprogress: null };
+	onreadystatechange: (() => void) | null = null;
 	onload: (() => void) | null = null;
 	onerror: (() => void) | null = null;
 	onabort: (() => void) | null = null;
 	ontimeout: (() => void) | null = null;
+
+	setRequestHeader(_name: string, _value: string) {
+		return undefined;
+	}
+
+	getResponseHeader(name: string) {
+		return name.toLowerCase() === 'etag' ? '"etag"' : null;
+	}
 
 	open(method: string, url: string) {
 		this.method = method;
@@ -319,5 +458,103 @@ describe('uploadFileToPath', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(result).toBeInstanceOf(Response);
 		expect((result as Response).status).toBe(200);
+	});
+
+	it('uses a progress-resetting idle timeout for multipart XHR uploads', async () => {
+		jest.useFakeTimers();
+		try {
+			const file = makeFile(1024, 'big.bin', 'application/octet-stream');
+			let activeXhr: FakeXMLHttpRequest | undefined;
+			FakeXMLHttpRequest.onSend = (xhr) => {
+				activeXhr = xhr;
+			};
+
+			const okPromise = uploadMultipart({
+				file,
+				urls: ['https://storage.example/part/1'],
+				partSize: 1024,
+				mimeType: 'application/octet-stream',
+				idleTimeoutMs: 100,
+				onProgress: () => undefined
+			});
+
+			// Advance past total idleTimeoutMs while progress keeps arriving every 60 ms.
+			await jest.advanceTimersByTimeAsync(60);
+			activeXhr?.emitProgress(300, 1024);
+			await jest.advanceTimersByTimeAsync(60);
+			activeXhr?.emitProgress(600, 1024);
+			await jest.advanceTimersByTimeAsync(60);
+			activeXhr?.emitProgress(1024, 1024);
+			activeXhr?.finish(200);
+			await expect(okPromise).resolves.toEqual([{ part_number: 1, e_tag: 'etag' }]);
+
+			// Now stall with no progress past idleTimeoutMs across all attempts -> retryable timeout error.
+			const failPromise = uploadMultipart({
+				file,
+				urls: ['https://storage.example/part/1'],
+				partSize: 1024,
+				mimeType: 'application/octet-stream',
+				idleTimeoutMs: 100,
+				onProgress: () => undefined
+			});
+			const expectation = expect(failPromise).rejects.toThrow('File part upload timed out');
+			await jest.advanceTimersByTimeAsync(10_000);
+			await expectation;
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('throttles multipart progress to whole-percent advances across parts', async () => {
+		const partSize = 1000;
+		const file = makeFile(partSize * 2, 'big.bin', 'application/octet-stream');
+		const xhrs: FakeXMLHttpRequest[] = [];
+		const progress: number[] = [];
+		FakeXMLHttpRequest.onSend = (xhr) => {
+			xhrs.push(xhr);
+		};
+
+		const uploadPromise = uploadMultipart({
+			file,
+			urls: ['https://storage.example/part/1', 'https://storage.example/part/2'],
+			partSize,
+			mimeType: 'application/octet-stream',
+			onProgress: (fraction) => progress.push(fraction)
+		});
+
+		expect(xhrs).toHaveLength(2);
+		// Emit 250 sub-1% updates across both parts (125 per part).
+		for (let i = 1; i <= 125; i++) {
+			const loaded = Math.round((i / 125) * partSize);
+			xhrs[0].emitProgress(loaded, partSize);
+			xhrs[1].emitProgress(loaded, partSize);
+		}
+		xhrs[0].finish(200);
+		xhrs[1].finish(200);
+
+		await expect(uploadPromise).resolves.toEqual([
+			{ part_number: 1, e_tag: 'etag' },
+			{ part_number: 2, e_tag: 'etag' }
+		]);
+		const percents = progress.map((f) => Math.floor(f * 100));
+		expect(progress.length).toBeLessThanOrEqual(101);
+		expect(percents[percents.length - 1]).toBe(100);
+		for (let i = 1; i < percents.length; i++) {
+			expect(percents[i]).toBeGreaterThan(percents[i - 1]);
+		}
+	});
+});
+
+describe('handleUploadFile multipart filename sanitization', () => {
+	it('sends sanitized filePath to multipartUploadAttachmentFile while preserving original filename', async () => {
+		const client = makeClient();
+		const rawName = 'Báo cáo quý 4 (final).pdf';
+		const result = await upload(client, rawName, makeFile(MULTIPART_MIN_FILE_SIZE, rawName, 'application/pdf'));
+
+		expect(client.multipartUploadAttachmentFile).toHaveBeenCalledTimes(1);
+		const req = client.multipartUploadAttachmentFile.mock.calls[0][1] as { filename: string };
+		expect(req.filename).toMatch(/^\d+_.*B_o_c_o_qu__4__final_\.pdf$/);
+		expect(req.filename).not.toMatch(/[^a-zA-Z0-9._]/);
+		expect(result.filename).toBe(rawName);
 	});
 });

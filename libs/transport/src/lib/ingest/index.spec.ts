@@ -295,7 +295,7 @@ describe('uploadToFileIngest', () => {
 		expect(ranges(log)).toEqual([`bytes 0-${8 * MiB - 1}/${size}`, `bytes ${8 * MiB}-${size - 1}/${size}`]);
 	});
 
-	it('polls the status every 2 s until the original is stored, reporting the share held, then 1 while it finishes', async () => {
+	it('polls the status every 2 s with plain GET until the original is stored, reporting strictly higher whole percents', async () => {
 		const size = 10 * MiB;
 		const progress: number[] = [];
 		const log = serve(
@@ -309,11 +309,15 @@ describe('uploadToFileIngest', () => {
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST, (fraction) => progress.push(fraction)));
 
 		expect(ranges(log)).toEqual([`bytes 0-${8 * MiB - 1}/${size}`, `bytes ${8 * MiB}-${size - 1}/${size}`, 'GET', 'GET', 'GET']);
+		expect(log[2].at - log[1].at).toBe(2000);
 		expect(log[3].at - log[2].at).toBe(2000);
 		expect(log[4].at - log[3].at).toBe(2000);
+		expect(log[2].url).toBe(INGEST);
+		expect(log[3].url).toBe(INGEST);
+		expect(log[4].url).toBe(INGEST);
 		expect(log[2].init?.credentials).toBe('omit');
 		expect(log[2].init?.body).toBeUndefined();
-		expect(progress).toEqual([0.8, 1, 1, 1, 1]);
+		expect(progress).toEqual([0.8, 1]);
 	});
 
 	it('reports the file sent once the ingest holds every byte, before the original is stored', async () => {
@@ -350,7 +354,8 @@ describe('uploadToFileIngest', () => {
 
 		await run(uploadToFileIngest(file, url, INGEST, progress));
 
-		expect(Date.now() - started).toBeGreaterThan(FILE_INGEST_TIMEOUT_MS);
+		expect(Date.now() - started).toBeGreaterThan(200_000);
+		expect(Date.now() - started).toBeLessThan(FILE_INGEST_TIMEOUT_MS);
 		expect(fetchMock).toHaveBeenCalledTimes(size / FILE_INGEST_CHUNK_SIZE);
 		expect(progress).toHaveBeenLastCalledWith(1);
 		expect(jest.getTimerCount()).toBe(0);
@@ -473,7 +478,8 @@ describe('uploadToFileIngest', () => {
 		const size = 20 * MiB;
 		const log = serve(status(size, [[0, 8 * MiB - 1]]), answer(409));
 		await expect(run(uploadToFileIngest(flat(size), PRESIGNED, INGEST))).rejects.toThrow('409');
-		expect(log).toHaveLength(2);
+		// Chunk 1 runs serially, then the remaining 2 chunks launch in parallel before 409 aborts the batch.
+		expect(log).toHaveLength(3);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
 	});
 
@@ -491,17 +497,24 @@ describe('uploadToFileIngest', () => {
 		['a dropped connection', 'drop']
 	])('waits after %s, then sends only what the status says is missing', async (_name, failure) => {
 		const size = 20 * MiB;
-		const log = serve(status(size, [[0, 8 * MiB - 1]]), failure, status(size, [[0, 12 * MiB - 1]]), status(size, [[0, size - 1]], true));
+		const log = serve(
+			status(size, [[0, 8 * MiB - 1]]),
+			failure,
+			answer(503),
+			status(size, [[0, 12 * MiB - 1]]),
+			status(size, [[0, size - 1]], true)
+		);
 
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
 
 		expect(ranges(log)).toEqual([
 			`bytes 0-${8 * MiB - 1}/${size}`,
 			`bytes ${8 * MiB}-${16 * MiB - 1}/${size}`,
+			`bytes ${16 * MiB}-${size - 1}/${size}`,
 			'GET',
 			`bytes ${12 * MiB}-${size - 1}/${size}`
 		]);
-		expect(log[2].at - log[1].at).toBe(1000);
+		expect(log[3].at - log[2].at).toBe(1000);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
 	});
 
@@ -520,6 +533,7 @@ describe('uploadToFileIngest', () => {
 		const log = serve(
 			status(size, [[moov, size - 1]]),
 			'drop',
+			answer(503),
 			answer(404),
 			status(size, [[moov, size - 1]]),
 			status(size, [
@@ -534,6 +548,7 @@ describe('uploadToFileIngest', () => {
 		expect(ranges(log)).toEqual([
 			`bytes ${moov}-${size - 1}/${size}`,
 			`bytes 0-${8 * MiB - 1}/${size}`,
+			`bytes ${8 * MiB}-${moov - 1}/${size}`,
 			'GET',
 			`bytes ${moov}-${size - 1}/${size}`,
 			`bytes 0-${8 * MiB - 1}/${size}`,
@@ -545,11 +560,12 @@ describe('uploadToFileIngest', () => {
 	it('takes a 503 on the first chunk of the restarted upload as a new upload', async () => {
 		const size = 20 * MiB;
 		jest.mocked(uploadFileToPath).mockResolvedValue(new Response(null, { status: 200 }));
-		const log = serve(status(size, [[0, 8 * MiB - 1]]), answer(500), answer(404), answer(503));
+		const log = serve(status(size, [[0, 8 * MiB - 1]]), answer(500), answer(503), answer(404), answer(503));
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
 		expect(ranges(log)).toEqual([
 			`bytes 0-${8 * MiB - 1}/${size}`,
 			`bytes ${8 * MiB}-${16 * MiB - 1}/${size}`,
+			`bytes ${16 * MiB}-${size - 1}/${size}`,
 			'GET',
 			`bytes 0-${8 * MiB - 1}/${size}`
 		]);
@@ -659,12 +675,129 @@ describe('uploadToFileIngest', () => {
 	});
 
 	it.each(['poll', 'retry'])('does not restart an expired upload after a %s returns 404', async (phase) => {
-		jest.setSystemTime(SIGNED_AT + 899_500);
+		jest.setSystemTime(SIGNED_AT + (phase === 'poll' ? 900_000 : 899_500));
 		const log = serve(phase === 'poll' ? status(16, [[0, 15]]) : 'drop', answer(404));
 		await expect(run(uploadToFileIngest(flat(16), PRESIGNED, INGEST))).rejects.toThrow('expired');
-		expect(ranges(log)).toEqual(['bytes 0-15/16', 'GET']);
+		expect(ranges(log)).toEqual([phase === 'poll' ? 'GET' : 'bytes 0-15/16', 'GET']);
 		expect(uploadFileToPath).not.toHaveBeenCalled();
 		expect(jest.getTimerCount()).toBe(0);
+	});
+
+	it('polls plain ingest URL without a wait query parameter and aborts on external signal', async () => {
+		const size = MiB;
+		const log = serve(status(size, [[0, size - 1]]), status(size, [[0, size - 1]], true));
+		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
+		expect(log[1].url).toBe(INGEST);
+		expect(log[1].url).not.toContain('wait=');
+
+		const controller = new AbortController();
+		controller.abort();
+		await expect(uploadToFileIngest(flat(size), PRESIGNED, INGEST, undefined, undefined, controller.signal)).rejects.toThrow('aborted');
+	});
+
+	it('throttles XHR chunk progress to strictly higher whole percents and avoids dips when chunks finish', async () => {
+		const size = 3 * FILE_INGEST_CHUNK_SIZE;
+		const originalXhr = globalThis.XMLHttpRequest;
+		const xhrs: Array<{
+			range: string;
+			chunkSize: number;
+			status: number;
+			responseText: string;
+			upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null };
+			onload: (() => void) | null;
+			open: () => void;
+			setRequestHeader: (k: string, v: string) => void;
+			send: (body: Blob) => void;
+			abort: () => void;
+		}> = [];
+
+		class FakeXhr {
+			range = '';
+			chunkSize = 0;
+			status = 0;
+			responseText = '';
+			upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+			onload: (() => void) | null = null;
+			onerror: (() => void) | null = null;
+			onabort: (() => void) | null = null;
+			ontimeout: (() => void) | null = null;
+			open() {
+				this.status = 0;
+			}
+			setRequestHeader(key: string, value: string) {
+				if (key.toLowerCase() === 'content-range') this.range = value;
+			}
+			send(body: Blob) {
+				this.chunkSize = body.size;
+				xhrs.push(this);
+			}
+			abort() {
+				this.onabort?.();
+			}
+		}
+
+		globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest;
+		try {
+			const progress: number[] = [];
+			const uploadPromise = uploadToFileIngest(flat(size), PRESIGNED, INGEST, (fraction) => progress.push(fraction));
+
+			const waitForXhrs = async (count: number) => {
+				for (let i = 0; i < 30 && xhrs.length < count; i++) {
+					await Promise.resolve();
+				}
+			};
+
+			await waitForXhrs(1);
+			expect(xhrs).toHaveLength(1);
+			// Emit many granular events within the same whole percentages
+			for (let step = 1; step <= 20; step++) {
+				xhrs[0].upload.onprogress?.({
+					lengthComputable: true,
+					loaded: Math.floor((xhrs[0].chunkSize * step) / 20),
+					total: xhrs[0].chunkSize
+				});
+			}
+			xhrs[0].status = 200;
+			xhrs[0].responseText = JSON.stringify({ size, received: [[0, FILE_INGEST_CHUNK_SIZE - 1]], stored: false, hls: '' });
+			xhrs[0].onload?.();
+
+			await waitForXhrs(3);
+			expect(xhrs).toHaveLength(3);
+			// Chunk 2 finishes before its progress/JSON settles while chunk 3 emits granular progress
+			const chunk1 = xhrs[1];
+			const chunk2 = xhrs[2];
+			chunk1.upload.onprogress?.({ lengthComputable: true, loaded: chunk1.chunkSize, total: chunk1.chunkSize });
+			chunk2.upload.onprogress?.({ lengthComputable: true, loaded: Math.floor(chunk2.chunkSize * 0.5), total: chunk2.chunkSize });
+			chunk1.status = 200;
+			chunk1.responseText = JSON.stringify({
+				size,
+				received: [[0, 2 * FILE_INGEST_CHUNK_SIZE - 1]],
+				stored: false,
+				hls: ''
+			});
+			chunk1.onload?.();
+			// Emit another update from chunk 2 immediately before chunk 1's response.json() settles
+			chunk2.upload.onprogress?.({ lengthComputable: true, loaded: Math.floor(chunk2.chunkSize * 0.6), total: chunk2.chunkSize });
+
+			await Promise.resolve();
+			await Promise.resolve();
+			chunk2.upload.onprogress?.({ lengthComputable: true, loaded: chunk2.chunkSize, total: chunk2.chunkSize });
+			chunk2.status = 200;
+			chunk2.responseText = JSON.stringify({ size, received: [[0, size - 1]], stored: true, hls: '' });
+			chunk2.onload?.();
+
+			await run(uploadPromise);
+
+			expect(progress.length).toBeGreaterThan(0);
+			expect(progress.length).toBeLessThanOrEqual(101);
+			for (let i = 1; i < progress.length; i++) {
+				expect(Math.floor(progress[i] * 100)).toBeGreaterThan(Math.floor(progress[i - 1] * 100));
+				expect(progress[i]).toBeGreaterThanOrEqual(progress[i - 1]);
+			}
+			expect(progress[progress.length - 1]).toBe(1);
+		} finally {
+			globalThis.XMLHttpRequest = originalXhr;
+		}
 	});
 
 	it('does not start a direct fallback after the presigned URL expires', async () => {

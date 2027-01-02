@@ -330,5 +330,11 @@
 			"annually": "Ел саен",
 			"everyWeekday": "Һәр эш көнендә"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Төп",
+		"optimizedBadge": "ОПТ",
+		"originalTooltip": "Төп нөсхә ({{originalSize}}) — кысу өчен басыгыз ({{compressedSize}})",
+		"optimizedTooltip": "Оптимальләштерелгән ({{compressedSize}}) — төп нөсхә өчен басыгыз ({{originalSize}})"
 	}
 }

@@ -136,10 +136,23 @@ export function revokePreSendAttachmentUrls(attachment: ApiMessageAttachment, ke
 /** Strip in-memory pre-send fields before persisting on a message entity. */
 export function toPublicMessageAttachments(attachments: ApiMessageAttachment[]): ApiMessageAttachment[] {
 	return attachments.map((attachment) => {
-		const { _sourceFile: _sf, _thumbnailBlob: _tb, _previewBlob: _pb, ...publicAttachment } = attachment as PreSendMediaAttachment;
+		const {
+			_sourceFile: _sf,
+			_thumbnailBlob: _tb,
+			_previewBlob: _pb,
+			_originalFile: _of,
+			_compressedFile: _cf,
+			_sendOriginal: _so,
+			_originalDimensions: _od,
+			_compressedDimensions: _cd,
+			_draftUploadId: _id,
+			...publicAttachment
+		} = attachment as PreSendMediaAttachment;
 		return publicAttachment;
 	});
 }
+
+let draftUploadSeq = 0;
 
 function createFileMetadata<T>(file: File): T {
 	const checkIsImage = getImageExtension(file.name);
@@ -147,7 +160,8 @@ function createFileMetadata<T>(file: File): T {
 		filename: file.name,
 		filetype: checkIsImage || file.type,
 		size: file.size,
-		url: URL.createObjectURL(file)
+		url: URL.createObjectURL(file),
+		_draftUploadId: `draft_${Date.now()}_${++draftUploadSeq}`
 	} as T;
 }
 
@@ -174,7 +188,8 @@ async function processVideoFile<T>(file: File): Promise<T> {
 		filetype: getImageExtension(file.name) || file.type,
 		size: file.size,
 		url: objectUrl,
-		_sourceFile: file
+		_sourceFile: file,
+		_draftUploadId: `draft_${Date.now()}_${++draftUploadSeq}`
 	};
 
 	try {
@@ -243,6 +258,101 @@ function downscaledPreviewBlob(img: HTMLImageElement, type: string): Promise<Blo
 	});
 }
 
+export const IMAGE_COMPRESS_MAX_WIDTH = 2560;
+const IMAGE_COMPRESS_QUALITY = 0.85;
+const IMAGE_COMPRESS_MIN_BYTES = 256 * 1024;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+export async function isAnimatedPng(file: Blob): Promise<boolean> {
+	if (!file || file.size < 33) return false;
+	try {
+		const initialSize = Math.min(file.size, 65536);
+		const initialSlice = file.slice(0, initialSize);
+		const initialBuf =
+			typeof initialSlice.arrayBuffer === 'function' ? await initialSlice.arrayBuffer() : await new Response(initialSlice).arrayBuffer();
+		const initialBytes = new Uint8Array(initialBuf);
+		if (initialBytes.length < 8) return false;
+		for (let i = 0; i < PNG_SIGNATURE.length; i++) {
+			if (initialBytes[i] !== PNG_SIGNATURE[i]) return false;
+		}
+		let offset = 8;
+		for (let chunk = 0; chunk < 64 && offset + 8 <= file.size; chunk++) {
+			let header: DataView;
+			if (offset + 8 <= initialBytes.byteLength) {
+				header = new DataView(initialBuf, offset, 8);
+			} else {
+				const slice = file.slice(offset, offset + 8);
+				const sliceBuf = typeof slice.arrayBuffer === 'function' ? await slice.arrayBuffer() : await new Response(slice).arrayBuffer();
+				if (sliceBuf.byteLength < 8) return false;
+				header = new DataView(sliceBuf);
+			}
+			const length = header.getUint32(0, false);
+			const type = String.fromCharCode(header.getUint8(4), header.getUint8(5), header.getUint8(6), header.getUint8(7));
+			if (offset + 12 + length > file.size) return false;
+			if (type === 'acTL') return true;
+			if (type === 'IDAT' || type === 'IEND') return false;
+			offset += 12 + length;
+		}
+		return false;
+	} catch {
+		return false;
+	}
+}
+
+function replaceFileExtension(filename: string, mimeType: string): string {
+	const ext = mimeType === 'image/webp' ? '.webp' : mimeType === 'image/jpeg' ? '.jpg' : '.png';
+	const dot = filename.lastIndexOf('.');
+	return dot > 0 ? `${filename.slice(0, dot)}${ext}` : `${filename}${ext}`;
+}
+
+function encodeCanvasBlob(canvas: HTMLCanvasElement, mimeType: string, quality: number): Promise<Blob | null> {
+	return new Promise((resolve) => {
+		try {
+			canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+		} catch {
+			resolve(null);
+		}
+	});
+}
+
+export async function compressImageForUpload(img: HTMLImageElement, file: File): Promise<{ file: File; width: number; height: number } | undefined> {
+	if (ANIMATED_IMAGE_TYPES.has(file.type) || file.type === 'image/svg+xml' || !file.type.startsWith('image/')) {
+		return undefined;
+	}
+	if (await isAnimatedPng(file)) {
+		return undefined;
+	}
+	if (!img.width || !img.height) return undefined;
+	if (file.size < IMAGE_COMPRESS_MIN_BYTES && img.width <= IMAGE_COMPRESS_MAX_WIDTH) {
+		return undefined;
+	}
+	try {
+		const scale = Math.min(1, IMAGE_COMPRESS_MAX_WIDTH / img.width);
+		const width = Math.max(1, Math.round(img.width * scale));
+		const height = Math.max(1, Math.round(img.height * scale));
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return undefined;
+		ctx.drawImage(img, 0, 0, width, height);
+
+		let blob = await encodeCanvasBlob(canvas, 'image/webp', IMAGE_COMPRESS_QUALITY);
+		let outputType = blob?.type === 'image/webp' ? 'image/webp' : '';
+		if (!outputType && file.type !== 'image/png') {
+			blob = await encodeCanvasBlob(canvas, 'image/jpeg', IMAGE_COMPRESS_QUALITY);
+			outputType = blob?.type === 'image/jpeg' ? 'image/jpeg' : '';
+		}
+		if (!blob || !outputType || blob.size === 0 || blob.size >= file.size) {
+			return undefined;
+		}
+		const compressed = new File([blob], replaceFileExtension(file.name, outputType), { type: outputType, lastModified: file.lastModified });
+		return { file: compressed, width, height };
+	} catch {
+		return undefined;
+	}
+}
+
 function processImageFile<T>(file: File): Promise<T> {
 	return new Promise((resolve) => {
 		const reader = new FileReader();
@@ -256,15 +366,37 @@ function processImageFile<T>(file: File): Promise<T> {
 			}
 			const img = new Image();
 			img.onload = async () => {
-				const metadata = {
-					...createFileMetadata(file),
-					width: img.width,
-					height: img.height,
-					_sourceFile: file,
-					_previewBlob: ANIMATED_IMAGE_TYPES.has(file.type) ? undefined : await downscaledPreviewBlob(img, file.type)
-				} as T;
+				const isAnimated = ANIMATED_IMAGE_TYPES.has(file.type) || (await isAnimatedPng(file));
+				const [previewBlob, compressed] = await Promise.all([
+					isAnimated ? Promise.resolve(undefined) : downscaledPreviewBlob(img, file.type),
+					isAnimated ? Promise.resolve(undefined) : compressImageForUpload(img, file)
+				]);
+				const base = createFileMetadata<PreSendMediaAttachment>(file);
+				const metadata: PreSendMediaAttachment = compressed
+					? {
+							...base,
+							filename: compressed.file.name,
+							filetype: compressed.file.type,
+							size: compressed.file.size,
+							width: compressed.width,
+							height: compressed.height,
+							_sourceFile: compressed.file,
+							_originalFile: file,
+							_compressedFile: compressed.file,
+							_sendOriginal: false,
+							_originalDimensions: { width: img.width, height: img.height },
+							_compressedDimensions: { width: compressed.width, height: compressed.height },
+							_previewBlob: previewBlob
+						}
+					: {
+							...base,
+							width: img.width,
+							height: img.height,
+							_sourceFile: file,
+							_previewBlob: previewBlob
+						};
 
-				resolve(metadata);
+				resolve(metadata as T);
 			};
 			img.onerror = fallback;
 			img.src = event.target.result;

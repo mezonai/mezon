@@ -1,6 +1,12 @@
-import { isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import { isFileIngestStored, uploadFileToPath, uploadMultipart, uploadToFileIngest } from '@mezon/transport';
 import type { ApiSession, Client } from 'mezon-js';
-import { generatePathAttachments, getPresignIngestKeys, getStoredIngestKeys, putAttachmentFile } from './presignUpload';
+import {
+	clearFinishedPresignKeysForTest,
+	generatePathAttachments,
+	getPresignIngestKeys,
+	getStoredIngestKeys,
+	putAttachmentFile
+} from './presignUpload';
 
 jest.mock(
 	'@mezon/transport',
@@ -8,6 +14,7 @@ jest.mock(
 		...jest.requireActual('../../../../transport/src/lib/ingest'),
 		getCdnFileUrl: jest.requireActual('../../../../transport/src/lib/minio').getCdnFileUrl,
 		uploadFileToPath: jest.fn(async () => new Response(null, { status: 200 })),
+		uploadMultipart: jest.fn(async () => [{ part_number: 1, e_tag: 'etag' }]),
 		uploadToFileIngest: jest.fn(async () => undefined),
 		isFileIngestStored: jest.fn(async () => false)
 	}),
@@ -193,6 +200,10 @@ describe('getStoredIngestKeys', () => {
 describe('putAttachmentFile', () => {
 	const file = new Blob([new Uint8Array(4)]);
 
+	beforeEach(() => {
+		clearFinishedPresignKeysForTest();
+	});
+
 	it('sends a video prepared for the ingest through it, reporting its progress under its key and when it is sent', async () => {
 		const attachment = prepared('clip.mp4', 'video', 4, true);
 		const onProgress = jest.fn();
@@ -205,7 +216,7 @@ describe('putAttachmentFile', () => {
 
 		await expect(putAttachmentFile(attachment, file, attachment.uploadPath, onProgress, onSent)).resolves.toBe(true);
 
-		expect(uploadToFileIngest).toHaveBeenCalledWith(file, attachment.uploadPath, attachment.ingestUrl, expect.any(Function), onSent);
+		expect(uploadToFileIngest).toHaveBeenCalledWith(file, attachment.uploadPath, attachment.ingestUrl, expect.any(Function), onSent, undefined);
 		expect(onProgress.mock.calls).toEqual([
 			['1846031000000002001_clip', 0.5],
 			['1846031000000002001_clip', 1]
@@ -217,11 +228,11 @@ describe('putAttachmentFile', () => {
 	it('PUTs straight to the presigned URL whatever was not prepared for the ingest, videos included', async () => {
 		const photo = prepared('photo.png', 'image', 4);
 		await expect(putAttachmentFile(photo, file, photo.uploadPath)).resolves.toBe(true);
-		expect(uploadFileToPath).toHaveBeenLastCalledWith(photo.uploadPath, file, 4);
+		expect(uploadFileToPath).toHaveBeenLastCalledWith(photo.uploadPath, file, 4, undefined, undefined);
 
 		const video = prepared('clip.mp4', 'video', 4);
 		await putAttachmentFile(video, file, video.uploadPath);
-		expect(uploadFileToPath).toHaveBeenLastCalledWith(video.uploadPath, file, 4);
+		expect(uploadFileToPath).toHaveBeenLastCalledWith(video.uploadPath, file, 4, undefined, undefined);
 		expect(uploadToFileIngest).not.toHaveBeenCalled();
 	});
 
@@ -233,5 +244,95 @@ describe('putAttachmentFile', () => {
 		const video = prepared('clip.mp4', 'video', 4, true);
 		jest.mocked(uploadToFileIngest).mockRejectedValueOnce(new Error('The file ingest answered 409'));
 		await expect(putAttachmentFile(video, file, video.uploadPath)).rejects.toThrow('409');
+	});
+
+	it('remembers completed multipart keys and skips re-uploading parts on retry', async () => {
+		clearFinishedPresignKeysForTest();
+		jest.mocked(uploadMultipart).mockClear();
+		const finishMultipart = jest.fn(async () => undefined);
+		const multipartAttachment = {
+			...prepared('archive.zip', 'application/zip', 10 * MiB),
+			uploadPath: undefined,
+			multipart: {
+				uploadId: 'up-1',
+				urls: ['https://storage.example/part/1'],
+				partSize: 10 * MiB,
+				filename: '0000000000031031/1846031000000002001_archive.zip',
+				mimeType: 'application/zip'
+			}
+		};
+
+		await expect(putAttachmentFile(multipartAttachment, file, '', undefined, undefined, finishMultipart)).resolves.toBe(true);
+		expect(uploadMultipart).toHaveBeenCalledTimes(1);
+		expect(finishMultipart).toHaveBeenCalledTimes(1);
+
+		const onProgress = jest.fn();
+		const onSent = jest.fn();
+		await expect(putAttachmentFile(multipartAttachment, file, '', onProgress, onSent, finishMultipart)).resolves.toBe(true);
+		expect(uploadMultipart).toHaveBeenCalledTimes(1);
+		expect(finishMultipart).toHaveBeenCalledTimes(1);
+		expect(onProgress).toHaveBeenCalledWith('1846031000000002001_archive', 1);
+		expect(onSent).toHaveBeenCalledTimes(1);
+		clearFinishedPresignKeysForTest();
+	});
+});
+
+describe('generatePathAttachments batch sha256 dedup', () => {
+	const originalCrypto = globalThis.crypto;
+
+	afterEach(() => {
+		Object.defineProperty(globalThis, 'crypto', { value: originalCrypto, configurable: true });
+	});
+
+	it('sends sha256 for non-HLS items, skips hashing for HLS items, and gates deduped on sent sha256', async () => {
+		const digestBytes = new Uint8Array(32).fill(0xab);
+		const expectedHash = 'ab'.repeat(32);
+		const digest = jest.fn(async () => digestBytes.buffer);
+		Object.defineProperty(globalThis, 'crypto', { value: { subtle: { digest } }, configurable: true });
+
+		const makeSource = (size: number) => ({ size, arrayBuffer: jest.fn(async () => new ArrayBuffer(size)) }) as unknown as Blob;
+		const hlsSource = makeSource(1024);
+
+		const client = {
+			uploadBatchAttachmentFile: jest.fn(async () => ({
+				uploaded_files: [
+					{ filename: '0001/hit.png', url: '', type_cdn: 1 },
+					{ filename: '0001/miss.png', url: presigned('miss.png'), type_cdn: 1 },
+					{ filename: '0001/unhashed-empty.png', url: '', type_cdn: 1 },
+					{ filename: '0001/hls.mp4', url: presigned('hls.mp4'), type_cdn: 1 }
+				]
+			})),
+			uploadAttachmentFile: jest.fn()
+		};
+
+		const result = await generatePathAttachments(
+			client as unknown as Client,
+			{} as ApiSession,
+			[
+				{ filename: 'hit.png', filetype: 'image/png', size: 100, url: 'blob:1', _sourceFile: makeSource(100) },
+				{ filename: 'miss.png', filetype: 'image/png', size: 100, url: 'blob:2', _sourceFile: makeSource(100) },
+				{ filename: 'unhashed.png', filetype: 'image/png', size: 100, url: 'blob:3' },
+				{ filename: 'hls.mp4', filetype: 'video/mp4', size: 1024, url: 'blob:4', _sourceFile: hlsSource }
+			] as Parameters<typeof generatePathAttachments>[2],
+			'channel'
+		);
+
+		expect(client.uploadBatchAttachmentFile).toHaveBeenCalledTimes(1);
+		const req = client.uploadBatchAttachmentFile.mock.calls[0][1] as {
+			upload_files: Array<{ sha256?: string; transcode_hls?: boolean }>;
+		};
+		expect(req.upload_files[0].sha256).toBe(expectedHash);
+		expect(req.upload_files[1].sha256).toBe(expectedHash);
+		expect(req.upload_files[2].sha256).toBeUndefined();
+		expect(req.upload_files[3].transcode_hls).toBe(true);
+		expect(req.upload_files[3].sha256).toBeUndefined();
+		expect(hlsSource.arrayBuffer).not.toHaveBeenCalled();
+
+		expect(result[0].deduped).toBe(true);
+		expect(result[0].uploadPath).toBeUndefined();
+		expect(result[1].deduped).toBe(false);
+		expect(result[1].uploadPath).toBe(presigned('miss.png'));
+		expect(result[2].deduped).toBe(false);
+		expect(result[3].deduped).toBe(false);
 	});
 });

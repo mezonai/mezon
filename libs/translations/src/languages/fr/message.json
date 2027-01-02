@@ -330,5 +330,11 @@
 			"annually": "Tous les ans",
 			"everyWeekday": "Tous les jours de la semaine"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Orig",
+		"optimizedBadge": "OPT",
+		"originalTooltip": "Original ({{originalSize}}) — cliquer pour compresser ({{compressedSize}})",
+		"optimizedTooltip": "Optimisé ({{compressedSize}}) — cliquer pour l’original ({{originalSize}})"
 	}
 }

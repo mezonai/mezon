@@ -3,6 +3,7 @@ import {
 	Direction_Mode,
 	EBacktickType,
 	TypeMessage,
+	consumeEagerPreUpload,
 	createLocalPreviewUrl,
 	deletePendingUpload,
 	generatePathAttachments,
@@ -68,6 +69,7 @@ jest.mock('@mezon/utils', () => ({
 	findPreviewLinkIndex: jest.requireActual('../../../../utils/src/lib/utils/detectTokenMessage').findPreviewLinkIndex,
 	EOgpType: {},
 	createLocalPreviewUrl: jest.fn(() => 'blob:independent-preview'),
+	consumeEagerPreUpload: jest.fn(() => undefined),
 	generatePathAttachments: jest.fn(),
 	getPresignIngestKeys: jest.fn(() => []),
 	getStoredIngestKeys: jest.fn(async () => []),
@@ -1226,6 +1228,276 @@ describe('an attachment upload that fails after its message was posted', () => {
 		await expect(store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap()).rejects.toMatchObject({
 			message: 'Upload retry is not available for this message'
 		});
+	});
+
+	it('counts early-finished and uploadedKeys attachments as stored on reload instead of presign_failed', async () => {
+		const earlyDone = {
+			filename: 'early.mp4',
+			filetype: 'video',
+			size: 100,
+			url: 'https://cdn.example/ch/early.mp4',
+			uploadName: 'ch/early.mp4'
+		};
+		const mpDone = {
+			filename: 'done.zip',
+			filetype: 'application/zip',
+			size: 10 * 1024 * 1024,
+			url: 'https://cdn.example/ch/done.zip',
+			uploadName: 'ch/done.zip',
+			multipart: {
+				uploadId: 'u1',
+				urls: ['https://storage.example/p1'],
+				partSize: 10 * 1024 * 1024,
+				filename: 'ch/done.zip',
+				mimeType: 'application/zip'
+			}
+		};
+		const record = {
+			messageId: '955',
+			userId: 'user',
+			clanId: 'clan',
+			channelId: 'channel',
+			mode: 2,
+			isPublic: true,
+			content: { t: 'hi' },
+			attachments: [earlyDone, mpDone],
+			uploadedKeys: ['done'],
+			createTimeSeconds: 1,
+			aliveAt: Date.now() - 11 * 60 * 1000,
+			files: [undefined, undefined]
+		};
+		jest.mocked(getPendingUploads).mockResolvedValueOnce([record]);
+		jest.mocked(getPendingUpload).mockResolvedValueOnce(record);
+		const { store, client } = setup();
+
+		await store.dispatch(messagesActions.resumePendingUploads()).unwrap();
+
+		expect(getWebUploadedAttachments).not.toHaveBeenCalled();
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+			t: 'hi',
+			presign_finish: ['early', 'done']
+		});
+	});
+
+	it('skips completed multipart siblings on retry and strips stale presign_failed on success', async () => {
+		const mp1 = {
+			...prepared,
+			filename: 'a.zip',
+			uploadName: 'channel/a.zip',
+			uploadPath: undefined,
+			multipart: {
+				uploadId: 'up-a',
+				urls: ['https://storage.example/a1'],
+				partSize: 10 * 1024 * 1024,
+				filename: 'channel/a.zip',
+				mimeType: 'application/zip'
+			}
+		};
+		const mp2 = {
+			...prepared,
+			filename: 'b.zip',
+			uploadName: 'channel/b.zip',
+			uploadPath: undefined,
+			multipart: {
+				uploadId: 'up-b',
+				urls: ['https://storage.example/b1'],
+				partSize: 10 * 1024 * 1024,
+				filename: 'channel/b.zip',
+				mimeType: 'application/zip'
+			}
+		};
+		jest.mocked(generatePathAttachments).mockResolvedValueOnce([mp1, mp2]);
+		jest.mocked(getWebUploadedAttachments)
+			.mockImplementationOnce(async ({ onAttachmentUploaded }: { onAttachmentUploaded?: (key: string) => void }) => {
+				onAttachmentUploaded?.('a');
+				throw new Error('b failed');
+			})
+			.mockImplementationOnce(async ({ attachments, skipKeys }: { attachments: (typeof mp2)[]; skipKeys?: ReadonlySet<string> }) => {
+				expect(attachments.map((x) => x.uploadName)).toEqual(['channel/b.zip']);
+				expect(skipKeys?.has('a')).toBe(true);
+				return ['b'];
+			});
+
+		const { store, client } = setup();
+		client.listChannelMessages.mockResolvedValue({
+			messages: [{ id: '900', content: JSON.stringify({ presign_finish: ['a'], presign_failed: ['b'] }) }]
+		});
+
+		const localFile = new Blob(['data']);
+		await store
+			.dispatch(
+				sendMessage({
+					...payload,
+					attachments: [
+						{ ...attachment, filename: 'a.zip', _sourceFile: localFile },
+						{ ...attachment, filename: 'b.zip', _sourceFile: localFile }
+					]
+				})
+			)
+			.unwrap();
+		await new Promise(setImmediate);
+
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+			presign_finish: ['a'],
+			presign_failed: ['b']
+		});
+
+		await store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+
+		expect(getWebUploadedAttachments).toHaveBeenCalledTimes(2);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({
+			presign_finish: ['a', 'b']
+		});
+		expect(status(store)).toBeUndefined();
+	});
+
+	it('forwards progress from an in-flight eager upload once the message is sent and clears it when done', async () => {
+		const preparedVideo = {
+			...prepared,
+			filename: 'clip.mp4',
+			filetype: 'video',
+			uploadName: 'channel/clip.mp4'
+		};
+		let emitProgress: ((key: string, fraction: number) => void) | undefined;
+		let resolveUpload!: (ok: boolean) => void;
+		const uploadPromise = new Promise<boolean>((resolve) => {
+			resolveUpload = resolve;
+		});
+		const subscribeProgress = (listener: (key: string, fraction: number) => void) => {
+			emitProgress = listener;
+			listener('clip', 0.4);
+			return () => {
+				emitProgress = undefined;
+			};
+		};
+		const { store } = setup();
+		jest.mocked(consumeEagerPreUpload).mockReturnValueOnce({
+			draftId: 'draft-1',
+			channelId: 'channel',
+			ingest: false,
+			controller: new AbortController(),
+			preparedPromise: Promise.resolve(preparedVideo),
+			uploadPromise,
+			started: true,
+			done: false,
+			failed: false,
+			expiresAt: Date.now() + 60_000,
+			subscribeProgress
+		});
+		const localFile = new Blob(['data']);
+		// In non-presign-first mode (or after doSend), handleUploadFileToMinIO awaits uploadPromise.
+		// Dispatch sendMessage without awaiting completion while the eager upload is still in flight.
+		const sendPromise = store
+			.dispatch(
+				sendMessage({
+					...payload,
+					attachments: [
+						{ ...attachment, filename: 'clip.mp4', filetype: 'video/mp4', _draftUploadId: 'draft-1', _sourceFile: localFile } as never
+					]
+				})
+			)
+			.unwrap();
+		await new Promise(setImmediate);
+
+		expect(selectAttachmentUploadProgress(store.getState() as any, 'clip')).toBe(0.4);
+		emitProgress?.('clip', 0.8);
+		expect(selectAttachmentUploadProgress(store.getState() as any, 'clip')).toBe(0.8);
+
+		resolveUpload(true);
+		await sendPromise;
+		await new Promise(setImmediate);
+		expect(selectAttachmentUploadProgress(store.getState() as any, 'clip')).toBeUndefined();
+	});
+
+	it('waits for an in-flight eager multipart upload when a sibling file fails so retry skips the completed multipart', async () => {
+		const preparedBig = {
+			...prepared,
+			filename: 'big.zip',
+			uploadName: 'channel/big.zip',
+			uploadPath: undefined,
+			multipart: {
+				uploadId: 'up-big',
+				urls: ['https://storage.example/big1'],
+				partSize: 10 * 1024 * 1024,
+				filename: 'channel/big.zip',
+				mimeType: 'application/zip'
+			}
+		};
+		const preparedSmall = {
+			...prepared,
+			filename: 'small.png',
+			uploadName: 'channel/small.png',
+			uploadPath: 'https://storage.example/small.png'
+		};
+		let resolveBig!: (ok: boolean) => void;
+		const bigUploadPromise = new Promise<boolean>((resolve) => {
+			resolveBig = resolve;
+		});
+		jest.mocked(consumeEagerPreUpload)
+			.mockReturnValueOnce({
+				draftId: 'draft-big',
+				channelId: 'channel',
+				ingest: true,
+				controller: new AbortController(),
+				preparedPromise: Promise.resolve(preparedBig),
+				uploadPromise: bigUploadPromise,
+				started: true,
+				done: false,
+				failed: false,
+				expiresAt: Date.now() + 60_000,
+				subscribeProgress: () => () => undefined
+			})
+			.mockReturnValueOnce(undefined);
+		jest.mocked(generatePathAttachments).mockResolvedValueOnce([preparedSmall]);
+		jest.mocked(getWebUploadedAttachments)
+			.mockRejectedValueOnce(new Error('small failed'))
+			.mockImplementationOnce(async ({ attachments, skipKeys }: { attachments: (typeof preparedSmall)[]; skipKeys?: ReadonlySet<string> }) => {
+				expect(attachments.map((x) => x.uploadName)).toEqual(['channel/small.png']);
+				expect(skipKeys?.has('big')).toBe(true);
+				return ['small'];
+			});
+
+		const { store, client } = setup();
+		client.listChannelMessages.mockResolvedValue({
+			messages: [{ id: '900', content: JSON.stringify({ presign_finish: ['big'], presign_failed: ['small'] }) }]
+		});
+
+		const localFile = new Blob(['data']);
+		const sendPromise = store
+			.dispatch(
+				sendMessage({
+					...payload,
+					attachments: [
+						{ ...attachment, filename: 'big.zip', _draftUploadId: 'draft-big', _sourceFile: localFile } as never,
+						{ ...attachment, filename: 'small.png', _sourceFile: localFile } as never
+					]
+				})
+			)
+			.unwrap();
+		await new Promise(setImmediate);
+		await new Promise(setImmediate);
+
+		// small.png already rejected, but patchPendingUpload must wait until big.zip settles.
+		expect(client.updateChannelMessage).not.toHaveBeenCalled();
+
+		resolveBig(true);
+		await sendPromise;
+		await new Promise(setImmediate);
+		await new Promise(setImmediate);
+
+		expect(client.updateChannelMessage).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[0][6])).toEqual({
+			presign_finish: ['big'],
+			presign_failed: ['small']
+		});
+
+		await store.dispatch(messagesActions.retryPresignUpload({ channelId: 'channel', messageId: '900' })).unwrap();
+
+		expect(getWebUploadedAttachments).toHaveBeenCalledTimes(2);
+		expect(JSON.parse(client.updateChannelMessage.mock.calls[1][6])).toEqual({
+			presign_finish: ['big', 'small']
+		});
+		expect(status(store)).toBeUndefined();
 	});
 });
 

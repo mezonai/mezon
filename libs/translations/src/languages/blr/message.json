@@ -330,5 +330,11 @@
 			"annually": "Штогод",
 			"everyWeekday": "Кожны будны дзень"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Арыг",
+		"optimizedBadge": "АПТ",
+		"originalTooltip": "Арыгінал ({{originalSize}}) — націсніце для сціскання ({{compressedSize}})",
+		"optimizedTooltip": "Аптымізавана ({{compressedSize}}) — націсніце для арыгінала ({{originalSize}})"
 	}
 }

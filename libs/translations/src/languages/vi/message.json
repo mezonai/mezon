@@ -330,5 +330,11 @@
 			"annually": "Hàng năm",
 			"everyWeekday": "Mỗi ngày trong tuần"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Gốc",
+		"optimizedBadge": "Nén",
+		"originalTooltip": "Bản gốc ({{originalSize}}) — nhấn để nén ({{compressedSize}})",
+		"optimizedTooltip": "Đã tối ưu ({{compressedSize}}) — nhấn để gửi bản gốc ({{originalSize}})"
 	}
 }

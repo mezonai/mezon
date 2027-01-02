@@ -330,5 +330,11 @@
 			"annually": "Щороку",
 			"everyWeekday": "Щоробочого дня"
 		}
+	},
+	"attachmentPreview": {
+		"originalBadge": "Ориг",
+		"optimizedBadge": "ОПТ",
+		"originalTooltip": "Оригінал ({{originalSize}}) — натисніть для стиснення ({{compressedSize}})",
+		"optimizedTooltip": "Оптимізовано ({{compressedSize}}) — натисніть для оригіналу ({{originalSize}})"
 	}
 }

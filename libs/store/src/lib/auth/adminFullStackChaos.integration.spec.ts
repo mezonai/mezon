@@ -89,6 +89,7 @@ Object.defineProperty(globalThis, 'window', {
 jest.mock('@mezon/logger', () => ({ captureSentryError: jest.fn() }));
 jest.mock('@mezon/translations', () => ({ t: (k: string) => k }), { virtual: true });
 jest.mock('@mezon/utils', () => ({
+	cancelAllEagerPreUploads: jest.fn(),
 	clearPendingUploads: jest.fn(async () => undefined),
 	LIMIT_CLAN_ITEM: 50,
 	trackError: jest.fn()

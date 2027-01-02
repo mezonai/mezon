@@ -1,7 +1,15 @@
 import { useDragAndDrop } from '@mezon/core';
-import { referencesActions, selectAttachmentByChannelId, useAppDispatch, useAppSelector } from '@mezon/store';
-import { IMAGE_MAX_FILE_SIZE, MAX_FILE_ATTACHMENTS, MAX_FILE_SIZE, UploadLimitReason, processFilesForAttachment } from '@mezon/utils';
-import type { ApiMessageAttachment } from 'mezon-js';
+import { referencesActions, selectAnonymousMode, selectAttachmentByChannelId, selectChannelById, useAppDispatch, useAppSelector } from '@mezon/store';
+import { useMezon } from '@mezon/transport';
+import {
+	IMAGE_MAX_FILE_SIZE,
+	MAX_FILE_ATTACHMENTS,
+	MAX_FILE_SIZE,
+	UploadLimitReason,
+	processFilesForAttachment,
+	startEagerPreUploads
+} from '@mezon/utils';
+import { ChannelType } from 'mezon-js';
 import type { DragEvent } from 'react';
 import DragAndDropUI from './DragAndDropUI';
 
@@ -12,8 +20,13 @@ type FileUploadByDnDOpt = {
 function FileUploadByDnD({ currentId }: FileUploadByDnDOpt) {
 	const dispatch = useAppDispatch();
 	const uploadedAttachmentsInChannel = useAppSelector((state) => selectAttachmentByChannelId(state, currentId))?.files || [];
+	const currentChannel = useAppSelector((state) => selectChannelById(state, currentId));
+	const anonymousMode = useAppSelector((state) => selectAnonymousMode(state, currentId));
+	const isThread = currentChannel?.type === ChannelType.CHANNEL_TYPE_THREAD;
+	const canEagerUpload = /^\d+$/.test(currentId) && currentId !== '0' && !anonymousMode;
 
 	const { setDraggingState, setOverUploadingState } = useDragAndDrop();
+	const { clientRef, sessionRef } = useMezon();
 
 	const handleDragEnter = (e: DragEvent<HTMLElement>) => {
 		e.preventDefault();
@@ -59,6 +72,22 @@ function FileUploadByDnD({ currentId }: FileUploadByDnDOpt) {
 				files: updatedFiles
 			})
 		);
+		const client = clientRef.current;
+		const session = sessionRef.current;
+		if (client && session && canEagerUpload) {
+			startEagerPreUploads({
+				client,
+				session,
+				channelId: currentId,
+				attachments: updatedFiles,
+				ingest: !isThread,
+				finishMultipart: async (uploadId, parts, filename) => {
+					const liveClient = clientRef.current ?? client;
+					const liveSession = sessionRef.current ?? session;
+					await liveClient.multipartUploadAttachmentFileFinish(liveSession, { upload_id: uploadId, parts, filename });
+				}
+			});
+		}
 	};
 	return <DragAndDropUI onDragEnter={handleDragEnter} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} />;
 }
