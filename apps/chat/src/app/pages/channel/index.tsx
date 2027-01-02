@@ -53,6 +53,7 @@ import {
 	usersClanActions
 } from '@mezon/store';
 import { MezonIcon, MzIcons20, MzIcons24, MzIcons32 } from '@mezon/ui';
+import type { ApiChannelAppResponseExtend } from '@mezon/utils';
 import {
 	DONE_ONBOARDING_STATUS,
 	EOverriddenPermission,
@@ -66,6 +67,7 @@ import {
 	buildChannelAppLaunchUrl,
 	generateE2eId,
 	isBackgroundModeActive,
+	isCappChannelApp,
 	isHttpOrHttpsUrl,
 	titleMission,
 	useBackgroundMode
@@ -249,8 +251,23 @@ const ChannelMainContentText = ({ channelId, canSendMessage }: ChannelMainConten
 	const handleLaunchApp = async () => {
 		if (isAppChannel) {
 			const store = getStore();
-			const appChannel = selectAppChannelById(store.getState(), channelId);
-			if (appChannel.app_id && isHttpOrHttpsUrl(appChannel.app_url)) {
+			const appChannel = selectAppChannelById(store.getState(), channelId) as ApiChannelAppResponseExtend | undefined;
+			if (appChannel && isCappChannelApp(appChannel)) {
+				const targetClanId = appChannel.clan_id || currentChannel?.clan_id || currentClanId || '';
+				dispatch(
+					channelsActions.setAppChannelsListShowOnPopUp({
+						clanId: targetClanId,
+						channelId,
+						appChannel: {
+							...appChannel,
+							channel_id: appChannel.channel_id || channelId,
+							clan_id: targetClanId
+						}
+					})
+				);
+				return;
+			}
+			if (appChannel?.app_id && isHttpOrHttpsUrl(appChannel.app_url)) {
 				const hashData = await dispatch(
 					channelAppActions.generateAppUserHash({
 						appId: appChannel.app_id

@@ -1490,21 +1490,18 @@ export const channelsSlice = createSlice({
 			const { clanId, channelId } = action.payload;
 			const clanState = state.byClans[clanId];
 
-			if (!clanState || !Array.isArray(clanState.appChannelsListShowOnPopUp)) return;
+			if (!clanState) return;
 
-			const appList = clanState.appChannelsListShowOnPopUp;
-			const index = appList.findIndex((app) => app.channel_id === channelId);
+			if (Array.isArray(clanState.appChannelsListShowOnPopUp)) {
+				const index = clanState.appChannelsListShowOnPopUp.findIndex((app) => app.channel_id === channelId);
+				if (index !== -1) {
+					clanState.appChannelsListShowOnPopUp.splice(index, 1);
+				}
+			}
 
-			if (index === -1) return;
-
-			const focusCandidates = index === 0 ? [appList[1]] : [appList[index - 1], appList[index]].filter(Boolean);
-
-			appList.splice(index, 1);
-
-			if (appList.length > 0 && focusCandidates.length > 0) {
-				const newFocusApp = focusCandidates[0];
-				clanState.appFocused = { [newFocusApp.channel_id as string]: { ...newFocusApp, isBlank: false } };
-			} else {
+			if (!channelId || clanState.appFocused?.[channelId]) {
+				clanState.appFocused = {};
+			} else if (clanState.appFocused && Object.keys(clanState.appFocused).length > 0) {
 				clanState.appFocused = {};
 			}
 		},
@@ -1541,6 +1538,7 @@ export const channelsSlice = createSlice({
 			}
 
 			state.byClans[clanId].appChannelsListShowOnPopUp = [];
+			state.byClans[clanId].appFocused = {};
 		},
 		setShowPinBadgeOfChannel: (state, action: PayloadAction<{ clanId: string; channelId: string; isShow: boolean }>) => {
 			const { clanId, channelId, isShow } = action.payload;
@@ -1752,7 +1750,24 @@ export const channelsSlice = createSlice({
 				if (favoriteFromCache || !favoriteChannelIds || !state.byClans[clanId]) return;
 				state.byClans[clanId].favoriteChannels = favoriteChannelIds;
 				state.byClans[clanId].favoriteChannelsCache = createCacheMetadata(LIST_CHANNEL_CACHED_TIME);
-			});
+			})
+			.addCase('auth/setLogout', (state) => {
+				state.byClans = {};
+				state.loadingStatus = 'not loaded';
+				state.socketStatus = 'not loaded';
+			})
+			.addMatcher(
+				(action): action is PayloadAction<string> => action.type === 'clans/setCurrentClanId',
+				(state, action) => {
+					const nextClanId = action.payload;
+					for (const [clanId, clan] of Object.entries(state.byClans)) {
+						if (clan && clanId !== nextClanId) {
+							clan.appFocused = {};
+							clan.appChannelsListShowOnPopUp = [];
+						}
+					}
+				}
+			);
 	}
 });
 
@@ -2037,6 +2052,15 @@ export const selectToCheckAppIsOpening = createSelector(
 
 export const selectAppChannelsList = createSelector([getChannelsState, (state: RootState) => state.clans.currentClanId as string], (state, clanId) =>
 	Object.values(state.byClans[clanId]?.appChannelsList || {})
+);
+
+export const selectAppChannelFocus = createSelector(
+	[getChannelsState, (state: RootState) => state.clans.currentClanId as string],
+	(state, clanId): ApiChannelAppResponseExtend | undefined => {
+		const focused = state.byClans[clanId]?.appFocused;
+		if (!focused) return undefined;
+		return Object.values(focused)[0];
+	}
 );
 
 const getScrollStateKey = (_: unknown, channelId: string, viewMode?: 'default' | 'timeline') =>

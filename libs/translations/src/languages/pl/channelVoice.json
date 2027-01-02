@@ -306,5 +306,40 @@
 			"title": "Efekty dźwiękowe reakcji",
 			"description": "Odtwarzaj dźwięki wysłane z soundboardu."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Prywatny głos Capp",
+		"inRoom": "({{count}} w pokoju)",
+		"camOn": "· Kamera wł.",
+		"screenOn": "· Ekran wł.",
+		"mute": "Wycisz",
+		"unmute": "Wyłącz wyciszenie",
+		"muteAriaLabel": "Wycisz prywatny mikrofon",
+		"leave": "Opuść",
+		"leaveAriaLabel": "Opuść prywatny pokój głosowy",
+		"toggleMicFailed": "Nie udało się przełączyć prywatnego mikrofonu",
+		"leaveFailed": "Nie udało się opuścić prywatnego pokoju głosowego",
+		"consent": {
+			"joinTitle": "Dołączyć do prywatnego pokoju głosowego?",
+			"micTitle": "Włączyć mikrofon?",
+			"cameraTitle": "Włączyć kamerę?",
+			"screenTitle": "Zezwolić na udostępnianie ekranu?",
+			"joinDescription": "{{appName}} prosi o dostęp do prywatnego pokoju {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} prosi o pozwolenie na włączenie mikrofonu w prywatnym pokoju {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} prosi o pozwolenie na włączenie mikrofonu.",
+			"cameraDescription": "{{appName}} prosi o pozwolenie na włączenie kamery w prywatnym pokoju {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} prosi o pozwolenie na włączenie kamery.",
+			"screenDescription": "{{appName}} prosi o pozwolenie na udostępnienie ekranu w prywatnym pokoju {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} prosi o pozwolenie na udostępnienie ekranu.",
+			"accessMicAndCamera": "Mikrofon i kamera",
+			"accessMic": "Mikrofon",
+			"accessCamera": "Kamera",
+			"accessListenOnly": "Tylko słuchanie",
+			"cancel": "Anuluj",
+			"allowJoin": "Zezwól i dołącz",
+			"allowMic": "Zezwól na mikrofon",
+			"allowCamera": "Zezwól na kamerę",
+			"allowScreen": "Zezwól na udostępnianie ekranu"
+		}
 	}
 }

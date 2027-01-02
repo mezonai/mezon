@@ -306,5 +306,40 @@
 			"title": "Ljudeffekter för reaktioner",
 			"description": "Spela upp ljud som skickas från ljudpanelen."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Privat Capp-röst",
+		"inRoom": "({{count}} i rummet)",
+		"camOn": "· Kamera på",
+		"screenOn": "· Skärm på",
+		"mute": "Tysta",
+		"unmute": "Slå på ljud",
+		"muteAriaLabel": "Växla privat mikrofon",
+		"leave": "Lämna",
+		"leaveAriaLabel": "Lämna privat röstsamtal",
+		"toggleMicFailed": "Kunde inte växla privat mikrofon",
+		"leaveFailed": "Kunde inte lämna privat röstsamtal",
+		"consent": {
+			"joinTitle": "Gå med i privat röstrum?",
+			"micTitle": "Aktivera mikrofon?",
+			"cameraTitle": "Aktivera kamera?",
+			"screenTitle": "Tillåt skärmdelning?",
+			"joinDescription": "{{appName}} begär åtkomst för att gå med i det privata rummet {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} begär åtkomst för att slå på din mikrofon i det privata rummet {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} begär åtkomst för att slå på din mikrofon.",
+			"cameraDescription": "{{appName}} begär åtkomst för att slå på din kamera i det privata rummet {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} begär åtkomst för att slå på din kamera.",
+			"screenDescription": "{{appName}} begär åtkomst för att dela din skärm i det privata rummet {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} begär åtkomst för att dela din skärm.",
+			"accessMicAndCamera": "Mikrofon och kamera",
+			"accessMic": "Mikrofon",
+			"accessCamera": "Kamera",
+			"accessListenOnly": "Endast lyssna",
+			"cancel": "Avbryt",
+			"allowJoin": "Tillåt & Gå med",
+			"allowMic": "Tillåt mikrofon",
+			"allowCamera": "Tillåt kamera",
+			"allowScreen": "Tillåt skärmdelning"
+		}
 	}
 }

@@ -306,5 +306,40 @@
 			"title": "Efectos de sonido de reacción",
 			"description": "Reproducir sonidos enviados desde el panel de sonidos."
 		}
+	},
+	"cappPrivateVoice": {
+		"title": "Voz privada de Capp",
+		"inRoom": "({{count}} en la sala)",
+		"camOn": "· Cámara act.",
+		"screenOn": "· Pantalla act.",
+		"mute": "Silenciar",
+		"unmute": "Activar audio",
+		"muteAriaLabel": "Silenciar voz privada",
+		"leave": "Salir",
+		"leaveAriaLabel": "Salir de voz privada",
+		"toggleMicFailed": "No se pudo cambiar el micrófono privado",
+		"leaveFailed": "No se pudo salir de la sala de voz privada",
+		"consent": {
+			"joinTitle": "¿Unirse a la sala de voz privada?",
+			"micTitle": "¿Activar el micrófono?",
+			"cameraTitle": "¿Activar la cámara?",
+			"screenTitle": "¿Permitir compartir pantalla?",
+			"joinDescription": "{{appName}} solicita acceso para unirse a la sala privada {{roomKey}} ({{access}}).",
+			"micDescription": "{{appName}} solicita acceso para activar tu micrófono en la sala privada {{roomKey}}.",
+			"micDescriptionNoRoom": "{{appName}} solicita acceso para activar tu micrófono.",
+			"cameraDescription": "{{appName}} solicita acceso para activar tu cámara en la sala privada {{roomKey}}.",
+			"cameraDescriptionNoRoom": "{{appName}} solicita acceso para activar tu cámara.",
+			"screenDescription": "{{appName}} solicita acceso para compartir tu pantalla en la sala privada {{roomKey}}.",
+			"screenDescriptionNoRoom": "{{appName}} solicita acceso para compartir tu pantalla.",
+			"accessMicAndCamera": "Micrófono y cámara",
+			"accessMic": "Micrófono",
+			"accessCamera": "Cámara",
+			"accessListenOnly": "Solo escuchar",
+			"cancel": "Cancelar",
+			"allowJoin": "Permitir y unirse",
+			"allowMic": "Permitir micrófono",
+			"allowCamera": "Permitir cámara",
+			"allowScreen": "Permitir compartir pantalla"
+		}
 	}
 }

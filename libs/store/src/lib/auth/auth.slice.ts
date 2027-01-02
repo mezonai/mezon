@@ -10,9 +10,9 @@ import {
 	subscribeSessionUpdate
 } from '@mezon/transport';
 import type { LoadingStatus } from '@mezon/utils';
-import { clearPendingUploads } from '@mezon/utils';
+import { clearCappKvStorage, clearPendingUploads } from '@mezon/utils';
 import type { PayloadAction } from '@reduxjs/toolkit';
-import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createListenerMiddleware, createSelector, createSlice, isAnyOf } from '@reduxjs/toolkit';
 import { t } from 'i18next';
 import type { ApiLinkAccountConfirmRequest, ApiSession } from 'mezon-js';
 import { toast } from 'react-toastify';
@@ -339,6 +339,7 @@ export const logOut = createAsyncThunk(
 		thunkAPI.dispatch(fcmActions.clearGotifyToken());
 		clearApiCallTracker();
 		void clearPendingUploads().catch(() => undefined);
+		await clearCappKvStorage().catch(() => undefined);
 		const ownReminderKey = logoutUserId ? getPersonalRemindersStorageKey(logoutUserId) : null;
 		const otherReminderKeys = listPersonalRemindersStorageKeys().filter((key) => key !== ownReminderKey);
 		const restoreKey = [
@@ -648,6 +649,14 @@ export const authSlice = createSlice({
 				state.isLogin = true;
 			}
 		);
+	}
+});
+
+export const authLogoutCleanupListenerMiddleware = createListenerMiddleware();
+authLogoutCleanupListenerMiddleware.startListening({
+	matcher: isAnyOf(authSlice.actions.setLogout, authSlice.actions.resetSession),
+	effect: async () => {
+		await clearCappKvStorage().catch(() => undefined);
 	}
 });
 
