@@ -4,7 +4,6 @@ import { EmbedDescription } from './components/EmbedDescription';
 import { EmbedFields } from './components/EmbedFields';
 import { EmbedFooter } from './components/EmbedFooter';
 import { EmbedImage } from './components/EmbedImage';
-import { EmbedTagMembers } from './components/EmbedTaggedText';
 import { EmbedThumbnail } from './components/EmbedThumbnail';
 import { EmbedTitle } from './components/EmbedTitle';
 
@@ -21,7 +20,6 @@ export function EmbedMessage({ embed, message_id, senderId, onClick, channelId, 
 	const { color, title, url, author, description, fields, image, timestamp, footer, thumbnail } = embed;
 	return (
 		<div className="mz-msg-card max-w-[520px] shadow-sm rounded-lg text-left relative mt-2  bg-theme-setting-primary border-theme-primary text-theme-message">
-			<EmbedTagMembers description={description} fields={fields} />
 			<div className="flex flex-col px-5 pt-2 pb-4">
 				<div className={`absolute left-0 top-0 h-full w-1 `} style={{ backgroundColor: color }} />
 				<div className={'flex flex-row justify-between'}>

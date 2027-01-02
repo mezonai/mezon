@@ -1,11 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { RadioComponent } from '@mezon/utils';
 import type { ReactElement } from 'react';
 import ChannelHashtag from '../../MarkdownFormatText/HashTag';
 import { EmbedMessage } from '../EmbedMessage';
 import { EmbedDescription } from './EmbedDescription';
 import { EmbedFields } from './EmbedFields';
-import { EmbedTagMembers, EmbedTaggedText } from './EmbedTaggedText';
+import { EmbedTaggedText } from './EmbedTaggedText';
 
 type TestNode = { type: string; props: Record<string, unknown>; children: Array<TestNode | string> };
 type TestRenderer = {
@@ -35,7 +34,7 @@ const mockState = {
 			channel_private: 0
 		}
 	} as Record<string, Record<string, unknown>>,
-	channelDetails: {} as Record<string, Record<string, unknown>>,
+	channelDetails: {} as Record<string, Record<string, unknown> | null>,
 	members: {
 		'clan-1': {
 			'201': { clan_nick: 'Nick', user: { id: '201', display_name: 'Display201', username: 'user201' } },
@@ -61,7 +60,7 @@ const mockState = {
 };
 
 const mockUseAppSelector = jest.fn((selector: (state: typeof mockState) => unknown) => selector(mockState));
-const mockUseEnsureClanMembers = jest.fn();
+const mockUseEnsureClanMember = jest.fn();
 const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
 const mockNavigation = {
@@ -170,8 +169,7 @@ jest.mock(
 		getTagById: (id?: string) => (id ? mockState.channels[id] : undefined),
 		selectShownUser: jest.requireActual<Record<string, unknown>>('../../../../../../core/src/lib/chat/hooks/useUserById').selectShownUser,
 		useAppNavigation: () => mockNavigation,
-		useEnsureClanMember: jest.fn(),
-		useEnsureClanMembers: (...args: unknown[]) => mockUseEnsureClanMembers(...args)
+		useEnsureClanMember: (...args: unknown[]) => mockUseEnsureClanMember(...args)
 	}),
 	{ virtual: true }
 );
@@ -234,7 +232,7 @@ beforeEach(() => {
 	delete mockState.members['clan-1']['301'];
 	delete mockState.members['clan-1']['302'];
 	mockUseAppSelector.mockClear();
-	mockUseEnsureClanMembers.mockClear();
+	mockUseEnsureClanMember.mockClear();
 	mockDispatch.mockClear();
 	mockNavigate.mockClear();
 	mockShowModal.mockClear();
@@ -257,15 +255,11 @@ describe('EmbedTaggedText', () => {
 			children: [{ type: 'span', props: {}, children: ['plain embed text'] }]
 		});
 		const fields = render(<EmbedFields fields={[{ name: 'Status', value: 'All green' }]} message_id="m1" senderId="s1" channelId="101" />);
-		const members = render(<EmbedTagMembers description="plain embed text" fields={[{ name: 'Status', value: 'All green' }]} />);
-		expect(members.toJSON()).toBeNull();
 		expect(collectText(fields.toJSON())).toBe('StatusAll green');
 		expect(mockUseAppSelector).toHaveBeenCalledTimes(0);
-		expect(mockUseEnsureClanMembers).toHaveBeenCalledTimes(0);
 		tagged.unmount();
 		desc.unmount();
 		fields.unmount();
-		members.unmount();
 	});
 
 	it('renders clickable channel and user tags at boundaries, side by side, and for 1 and 19 digit ids', async () => {
@@ -297,16 +291,23 @@ describe('EmbedTaggedText', () => {
 		renderer.unmount();
 	});
 
-	it.each(['<#abc>', '<@>', '<#>', '<#12345678901234567890>', '<@12345678901234567890>', '<@0>', '<@042>', '<script>alert(1)</script>'])(
-		'keeps malformed tag %s literal with no store hook calls',
-		(text) => {
-			const renderer = render(<EmbedTaggedText text={text} />);
-			expect(renderer.toJSON()).toBe(text);
-			expect(mockUseAppSelector).toHaveBeenCalledTimes(0);
-			expect(mockUseEnsureClanMembers).toHaveBeenCalledTimes(0);
-			renderer.unmount();
-		}
-	);
+	it.each([
+		'<#abc>',
+		'<@>',
+		'<#>',
+		'<#12345678901234567890>',
+		'<@12345678901234567890>',
+		'<@0>',
+		'<@042>',
+		'<@|Alice>',
+		'<@201|Alice\n>',
+		'<script>alert(1)</script>'
+	])('keeps malformed tag %s literal with no store hook calls', (text) => {
+		const renderer = render(<EmbedTaggedText text={text} />);
+		expect(renderer.toJSON()).toBe(text);
+		expect(mockUseAppSelector).toHaveBeenCalledTimes(0);
+		renderer.unmount();
+	});
 
 	it.each([true, false])('renders hidden channel as private with lock icon when fetchSuccess is %s', (fetchSuccess) => {
 		mockState.fetchSuccess = fetchSuccess;
@@ -398,60 +399,63 @@ describe('EmbedTaggedText', () => {
 		['````\n<@302>\n```` `<@302>` <#101> <@301>', 1, ['301']],
 		['a `<@302> ```code``` b` <@301> <#101>', 1, ['301']],
 		['``` <@302> <#101>', 1, ['302']]
-	])('reads code the same way in a field and for the names: %s', (text, channels, userIds) => {
+	])('draws only the tags outside code in a field: %s', (text, channels, userIds) => {
 		const field = render(<EmbedTaggedText text={text} />);
 		const drawn = (type: string) => field.root.findAll((node) => node.props['data-entity-type'] === type);
 		expect(drawn('MessageEntityHashtag')).toHaveLength(channels);
 		expect(drawn('MessageEntityMentionName').map((node) => node.props['data-user-id'])).toEqual(userIds);
 		field.unmount();
-		const asked: string[] = [];
-		mockUseEnsureClanMembers.mockImplementation((_, ids) => asked.push(...(ids as string[])));
-		render(<EmbedTagMembers fields={[{ name: 'a', value: text }]} />).unmount();
-		expect(asked).toEqual(userIds);
-		mockUseEnsureClanMembers.mockReset();
-	});
-
-	it.each([
-		'**as `<@301>`** or <@302>',
-		'**a ``b`` <@301> ``c`` d**',
-		'**a ```\n<@301>\n``` b** <@302>',
-		'```\nSELECT `id`, don`t\n``` <@302> `<@301>`',
-		'<@30****1>'
-	])('asks for everybody a description draws: %s', (description) => {
-		const renderer = render(<EmbedDescription description={description} />);
-		const drawn = renderer.root
-			.findAll((node) => node.props['data-entity-type'] === 'MessageEntityMentionName')
-			.map((node) => node.props['data-user-id']);
-		expect(drawn).toContain('301');
-		renderer.unmount();
-		const radio = { type: 5, id: 'r', component: [{ label: 'a', value: 'a', description }] } as unknown as RadioComponent;
-		render(<EmbedTagMembers description={description} />).unmount();
-		render(<EmbedTagMembers fields={[{ name: 'a', value: '', inputs: radio }]} />).unmount();
-		expect(mockUseEnsureClanMembers.mock.calls).toEqual(Array(2).fill(['clan-1', expect.arrayContaining(drawn)]));
-	});
-
-	it('asks once for the people of the whole embed', () => {
-		const radio = { type: 5, id: 'r', component: [{ label: 'a', value: 'a', description: '<@304>' }] } as unknown as RadioComponent;
-		const fields = [
-			{ name: '<@9>', value: '<@301> `<@8>`' },
-			{ name: 'b', value: '<@302>', inputs: radio }
-		];
-		const renderer = render(<EmbedTagMembers description={'**<@303>** ```\n<@7>\n```'} fields={fields} />);
-		expect(mockUseEnsureClanMembers.mock.calls).toEqual([['clan-1', ['303', '7', '304', '301', '302']]]);
-		renderer.unmount();
-	});
-
-	it.each([undefined, null, {}, [null]])('does not break on a choice field whose options are %p', (component) => {
-		const fields = [{ name: 'a', value: '<@301>', inputs: { type: 5, id: 'r', component } as unknown as RadioComponent }];
-		const renderer = render(<EmbedTagMembers fields={fields} />);
-		expect(mockUseEnsureClanMembers.mock.calls).toEqual([['clan-1', ['301']]]);
-		renderer.unmount();
 	});
 
 	it.each(['', 0, false, {}])('does not break on fields that are no list: %p', (fields) => {
 		const renderer = render(<EmbedMessage embed={{ description: '<@301>', fields: fields as unknown as [] }} channelId="101" />);
-		expect(mockUseEnsureClanMembers.mock.calls).toEqual([['clan-1', ['301']]]);
 		expect(collectText(renderer.toJSON())).toBe('@userProfile:labels.unknownUser');
+		renderer.unmount();
+	});
+
+	it('shows the sent name of a person the app does not know, and asks the server for nobody', () => {
+		const text = '<@301|Alice O`Nguyễn | QA <3> <@302| > <@302|> <@201|Old Nick>';
+		const draw = () => <EmbedMessage embed={{ description: `**${text}**`, fields: [{ name: 'a', value: text }] }} channelId="101" />;
+		let renderer = render(draw());
+		const names = () => renderer.root.findAll((node) => node.props['data-entity-type'] === 'MessageEntityMentionName').map(collectText);
+		const unknown = '@userProfile:labels.unknownUser';
+		const sent = ['@Alice O`Nguyễn | QA <3', unknown, unknown, '@Nick'];
+		expect(names()).toEqual([...sent, ...sent]);
+		expect(mockDispatch).not.toHaveBeenCalled();
+		expect(mockUseEnsureClanMember).not.toHaveBeenCalled();
+		mockState.members['clan-1']['301'] = { user: { id: '301', display_name: 'Display301', username: 'u301' } };
+		renderer.unmount();
+		renderer = render(draw());
+		expect(names()[0]).toBe('@Display301');
+		renderer.unmount();
+	});
+
+	it.each([
+		{ text: '<#999|secrets>', fetchSuccess: false, shown: 'secrets', icon: 'mzChannel' },
+		{ text: '<#999|secrets>', fetchSuccess: true, shown: 'message:noAccess', icon: 'mzLock' },
+		{ text: '<#101|old name>', fetchSuccess: false, shown: 'general', icon: 'mzChannel' },
+		{ text: '<#101|old name>', fetchSuccess: true, shown: 'general', icon: 'mzChannel' },
+		{ text: '<#888|old name>', fetchSuccess: false, shown: 'Real thread', icon: 'mzThread' },
+		{ text: '<#889|secrets>', fetchSuccess: false, shown: 'message:noAccess', icon: 'mzLock' }
+	])('shows the sent name of a channel only while the channels are loading (%o)', ({ text, fetchSuccess, shown, icon }) => {
+		mockState.fetchSuccess = fetchSuccess;
+		mockState.channelDetails = {
+			'888': { id: '888', channel_label: 'Real thread', clan_id: 'clan-1', parent_id: '101', type: 7 },
+			'889': null
+		};
+		const renderer = render(<EmbedTaggedText text={text} />);
+		expect(collectText(renderer.toJSON())).toBe(shown);
+		expect(
+			renderer.root.findAll((node) => node.type === 'span' && Boolean(node.props['data-icon'])).map((node) => node.props['data-icon'])
+		).toEqual([icon]);
+		expect(mockDispatch).not.toHaveBeenCalled();
+		renderer.unmount();
+		mockState.channelDetails = {};
+	});
+
+	it('leaves a tag without an end as text and keeps the tag after it', () => {
+		const renderer = render(<EmbedTaggedText text="ask <@201|Alice in <#101> now" />);
+		expect(collectText(renderer.toJSON())).toBe('ask <@201|Alice in general now');
 		renderer.unmount();
 	});
 
