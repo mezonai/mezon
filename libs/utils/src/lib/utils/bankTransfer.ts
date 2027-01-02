@@ -387,8 +387,7 @@ const PAIR_LABEL_WORDS_REGEX = new RegExp(
 const LABELED_ALPHANUMERIC_ACCOUNT_REGEX =
 	/(?:^|[^A-Za-z0-9])(?:so\s+tai\s+khoan|account\s+number|so\s+tk|stk)\s*[:-]?\s*([A-Za-z0-9]{6,19})(?![A-Za-z0-9])/gi;
 
-const SPACED_DONG_REGEX =
-	/((?:(?:^|\D)[1-9]\d{0,8}|000) )(?:đồng|đ)(?= *(?:$|\(|[.,;!)-](?!\p{L})| (?:tiền|nhé|nha|ạ|cho|để|mua)(?!\p{L})))/gimu;
+const SPACED_DONG_REGEX = /((?:(?:^|\D)[1-9]\d{0,8}|000) )(?:đồng|đ)(?= *(?:$|\(|[.,;!)-](?!\p{L})| (?:tiền|nhé|nha|ạ|cho|để|mua)(?!\p{L})))/gimu;
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : undefined;
 
@@ -1105,9 +1104,7 @@ function findOnlyBank(folded: string, numbers: FoundNumbers, bankMatches: readon
 	const isBankPhrase = bankNames.length ? isPossibleBankPhrase : isClearBankPhrase;
 	const bankPhrases = separateMatches.filter(
 		(match) =>
-			match.isEverydayPhrase &&
-			isBankPhrase(folded, match.start) &&
-			(!isBankNameLinked || isPhraseLinkedBeforeAccount(folded, match, account))
+			match.isEverydayPhrase && isBankPhrase(folded, match.start) && (!isBankNameLinked || isPhraseLinkedBeforeAccount(folded, match, account))
 	);
 
 	const banks = [...bankNames, ...bankPhrases];

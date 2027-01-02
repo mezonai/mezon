@@ -52,7 +52,9 @@ const FileItem = ({ attachmentData, channelId, isDirect = false, fallbackUsernam
 	const handleDownload = async (event: React.MouseEvent) => {
 		event.stopPropagation();
 		try {
-			const blob = await fetchDownloadBlob(signCdnUrl(attachmentData?.url) as string);
+			const parsedSize = Number(attachmentData?.filesize);
+			const expectedSize = Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : undefined;
+			const blob = await fetchDownloadBlob(signCdnUrl(attachmentData?.url) as string, undefined, {}, { expectedSize });
 			if (!blob) {
 				return;
 			}

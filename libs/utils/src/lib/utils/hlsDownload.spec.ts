@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { FragmentedMp4Indexer, finalizedMp4Blob } from './fragmentedMp4';
-import { fetchDownloadBlob, finishedHlsParts, hasFinishedHlsCopy } from './hlsDownload';
+import { fetchDownloadBlob, fetchHlsCopy, finishedHlsParts, hasFinishedHlsCopy } from './hlsDownload';
 
 const VIDEO = 'https://cdn.mezon.ai/1cf93b197d401000/2080000000000000001_clip.mp4';
 const BASE = 'https://cdn.mezon.ai/hls/1cf93b197d401000/2080000000000000001_clip.mp4';
@@ -263,5 +263,181 @@ describe('fetchDownloadBlob', () => {
 
 		await expect(fetchDownloadBlob(VIDEO, controller.signal)).rejects.toBe(abortError);
 		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('downloads large files in parallel Range requests, retries transient 503 chunks, and reports progress', async () => {
+		const payload = new Uint8Array(100);
+		for (let i = 0; i < payload.length; i++) payload[i] = i & 0xff;
+		let inFlight = 0;
+		let maxInFlight = 0;
+		const attempts = new Map<string, number>();
+		const progress: number[] = [];
+
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+			const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+			const match = /^bytes=(\d+)-(\d+)$/.exec(rangeHeader);
+			if (!match) return new Response(payload, { status: 200 });
+			const start = Number(match[1]);
+			const end = Number(match[2]);
+			const count = (attempts.get(rangeHeader) ?? 0) + 1;
+			attempts.set(rangeHeader, count);
+			if (start > 0) {
+				inFlight += 1;
+				maxInFlight = Math.max(maxInFlight, inFlight);
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				inFlight -= 1;
+			}
+			if (start === 20 && count === 1) {
+				return new Response('Busy', { status: 503 });
+			}
+			return new Response(payload.slice(start, end + 1), {
+				status: 206,
+				headers: {
+					'Content-Range': `bytes ${start}-${end}/${payload.length}`,
+					'Content-Type': 'application/octet-stream'
+				}
+			});
+		});
+
+		const blob = await fetchDownloadBlob(
+			VIDEO,
+			undefined,
+			{},
+			{
+				expectedSize: payload.length,
+				minParallelSize: 50,
+				chunkSize: 20,
+				concurrency: 3,
+				retryBaseDelayMs: 0,
+				onProgress: (fraction) => progress.push(fraction)
+			}
+		);
+
+		expect(blob).toBeDefined();
+		expect(maxInFlight).toBeGreaterThan(1);
+		expect(maxInFlight).toBeLessThanOrEqual(3);
+		expect(attempts.get('bytes=20-39')).toBe(2);
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(progress[progress.length - 1]).toBe(1);
+	});
+
+	it('returns the full 200 response directly when the server ignores Range on chunk 0', async () => {
+		const payload = new Uint8Array([9, 8, 7, 6, 5, 4]);
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(payload, { status: 200 }));
+
+		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: payload.length, minParallelSize: 4, chunkSize: 2 });
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('falls back to a single GET when the Range probe fails with CORS or 416', async () => {
+		const payload = new Uint8Array([11, 22, 33, 44]);
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+			const rangeHeader = new Headers(init?.headers).get('Range');
+			if (rangeHeader) {
+				throw new TypeError('Failed to fetch');
+			}
+			return new Response(payload, { status: 200 });
+		});
+
+		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: payload.length, minParallelSize: 4, chunkSize: 2 });
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('falls back to a single GET when a later chunk returns 416', async () => {
+		const payload = new Uint8Array(80);
+		for (let i = 0; i < payload.length; i++) payload[i] = i & 0xff;
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+			const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+			if (rangeHeader === 'bytes=0-19') {
+				return new Response(payload.slice(0, 20), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 0-19/${payload.length}` }
+				});
+			}
+			if (rangeHeader) {
+				return new Response('Range Not Satisfiable', { status: 416 });
+			}
+			return new Response(payload, { status: 200 });
+		});
+
+		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: payload.length, minParallelSize: 40, chunkSize: 20 });
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(fetchMock.mock.calls.some((call) => !new Headers(call[1]?.headers).has('Range'))).toBe(true);
+	});
+
+	it('falls back to a single GET when a later chunk reports a mismatched Content-Range total', async () => {
+		const payload = new Uint8Array(80);
+		for (let i = 0; i < payload.length; i++) payload[i] = (i * 3) & 0xff;
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+			const rangeHeader = new Headers(init?.headers).get('Range') ?? '';
+			if (rangeHeader === 'bytes=0-19') {
+				return new Response(payload.slice(0, 20), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 0-19/${payload.length}` }
+				});
+			}
+			if (rangeHeader === 'bytes=20-39') {
+				return new Response(payload.slice(20, 40), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 20-39/${payload.length + 10}` }
+				});
+			}
+			if (rangeHeader) {
+				return new Response(payload.slice(40, 60), {
+					status: 206,
+					headers: { 'Content-Range': `bytes 40-59/${payload.length}` }
+				});
+			}
+			return new Response(payload, { status: 200 });
+		});
+
+		const blob = await fetchDownloadBlob(
+			VIDEO,
+			undefined,
+			{},
+			{ expectedSize: payload.length, minParallelSize: 40, chunkSize: 20, concurrency: 1 }
+		);
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+	});
+
+	it('retries transient 503 segment responses in fetchHlsCopy and succeeds', async () => {
+		const { init, seg0, seg1 } = buildSyntheticHlsFmp4();
+		let seg0Attempts = 0;
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+			const url = String(input);
+			if (url.startsWith(`${PLAYLIST}?probe=`)) {
+				return new Response(FINISHED_PLAYLIST, { status: 200 });
+			}
+			if (url === `${BASE}/init.mp4`) {
+				return new Response(init, { status: 200 });
+			}
+			if (url === `${BASE}/seg00000.m4s`) {
+				seg0Attempts += 1;
+				if (seg0Attempts === 1) {
+					return new Response('Busy', { status: 503 });
+				}
+				return new Response(seg0, { status: 200 });
+			}
+			if (url === `${BASE}/seg00001.m4s`) {
+				return new Response(seg1, { status: 200 });
+			}
+			return new Response('Not Found', { status: 404 });
+		});
+
+		const blob = await fetchHlsCopy(VIDEO, undefined, { retryBaseDelayMs: 0 });
+		expect(blob).toBeDefined();
+		expect(seg0Attempts).toBe(2);
+	});
+
+	it('falls back to a single GET without a Range header when expectedSize is NaN', async () => {
+		const payload = new Uint8Array([1, 2, 3, 4]);
+		const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(payload, { status: 200 }));
+
+		const blob = await fetchDownloadBlob(VIDEO, undefined, {}, { expectedSize: Number.NaN, minParallelSize: 1 });
+		expect(Array.from(new Uint8Array(await blob!.arrayBuffer()))).toEqual(Array.from(payload));
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has('Range')).toBe(false);
 	});
 });

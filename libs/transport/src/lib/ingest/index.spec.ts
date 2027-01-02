@@ -8,6 +8,7 @@ import {
 	isFileIngestStored,
 	moovAfterMdat,
 	nextFileIngestChunk,
+	presignedUrlExpiry,
 	uploadToFileIngest
 } from './index';
 
@@ -699,5 +700,21 @@ describe('uploadToFileIngest', () => {
 		const log = serve(status(size, [[0, size - 1]]), answer(404), status(size, [[0, size - 1]], true));
 		await run(uploadToFileIngest(flat(size), PRESIGNED, INGEST));
 		expect(ranges(log)).toEqual([`bytes 0-${size - 1}/${size}`, 'GET', `bytes 0-${size - 1}/${size}`]);
+	});
+});
+
+describe('presignedUrlExpiry', () => {
+	it('reads 15-minute and 2-hour SigV4 expiries', () => {
+		expect(presignedUrlExpiry(PRESIGNED)).toBe(SIGNED_AT + 900 * 1000);
+		const twoHour = PRESIGNED.replace('X-Amz-Expires=900', 'X-Amz-Expires=7200');
+		expect(presignedUrlExpiry(twoHour)).toBe(SIGNED_AT + 7200 * 1000);
+	});
+
+	it('returns undefined for URLs without valid SigV4 expiry parameters', () => {
+		expect(presignedUrlExpiry('https://cdn.example/file.mp4')).toBeUndefined();
+		expect(presignedUrlExpiry('https://cdn.example/file.mp4?X-Amz-Date=20261031T120000Z')).toBeUndefined();
+		expect(presignedUrlExpiry('https://cdn.example/file.mp4?X-Amz-Date=20261031T120000Z&X-Amz-Expires=')).toBeUndefined();
+		expect(presignedUrlExpiry('https://cdn.example/file.mp4?X-Amz-Date=20261031T120000Z&X-Amz-Expires=-1')).toBeUndefined();
+		expect(presignedUrlExpiry('https://cdn.example/file.mp4?X-Amz-Date=not-a-date&X-Amz-Expires=900')).toBeUndefined();
 	});
 });

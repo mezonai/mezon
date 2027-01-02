@@ -1,11 +1,44 @@
-import { getCdnFileUrl, getFileIngestUrl, isFileIngestCandidate, isFileIngestStored, uploadFileToPath, uploadToFileIngest } from '@mezon/transport';
+import {
+	MULTIPART_PART_SIZE,
+	getCdnFileUrl,
+	getFileIngestUrl,
+	isFileIngestCandidate,
+	isFileIngestStored,
+	multipartPartCount,
+	uploadFileToPath,
+	uploadMultipart,
+	uploadToFileIngest
+} from '@mezon/transport';
 import type { ApiMessageAttachment, ApiMessageMention, ApiSession, Client } from 'mezon-js';
 import type { IMessageSendPayload } from '../types';
 import { AttachmentTypeUpload, ETypeLinkMedia } from '../types';
 import { isMezonMediaUrl, isTenorUrl } from './urlSanitization';
 import { wantsHlsTranscode } from './videoSource';
 
-type PreparedAttachment = ApiMessageAttachment & { uploadPath?: string; uploadName?: string; ingestUrl?: string };
+export { presignedUrlExpiry } from '@mezon/transport';
+
+export const PRESIGN_MULTIPART_MIN_FILE_SIZE = 16 * 1024 * 1024;
+
+export type PreparedMultipartPlan = {
+	uploadId: string;
+	urls: string[];
+	filename: string;
+	partSize: number;
+	mimeType: string;
+};
+
+export type FinishMultipartFn = (request: {
+	filename: string;
+	upload_id: string;
+	parts: { part_number: number; e_tag: string }[];
+}) => Promise<unknown>;
+
+type PreparedAttachment = ApiMessageAttachment & {
+	uploadPath?: string;
+	uploadName?: string;
+	ingestUrl?: string;
+	multipart?: PreparedMultipartPlan;
+};
 
 export function getPresignUploadKey(uploadName?: string): string | undefined {
 	return uploadName?.split('/').pop()?.split('.')[0];
@@ -33,13 +66,96 @@ export async function putAttachmentFile(
 	file: Blob,
 	presignedUrl: string,
 	onProgress?: (key: string, fraction: number) => void,
-	onSent?: () => void
+	onSent?: () => void,
+	finishMultipart?: FinishMultipartFn
 ): Promise<boolean> {
-	const { ingestUrl } = attachment;
-	if (!ingestUrl) return Boolean(await uploadFileToPath(presignedUrl, file, file.size));
+	const { ingestUrl, multipart } = attachment;
 	const key = getPresignUploadKey(attachment.uploadName);
+	if (multipart) {
+		if (!finishMultipart) {
+			throw new Error('Multipart upload requires finishMultipart handler');
+		}
+		const parts = await uploadMultipart({
+			file,
+			urls: multipart.urls,
+			partSize: multipart.partSize,
+			mimeType: multipart.mimeType,
+			onProgress: (fraction) => key && onProgress?.(key, fraction)
+		});
+		onSent?.();
+		await finishMultipart({
+			filename: multipart.filename,
+			upload_id: multipart.uploadId,
+			parts
+		});
+		return true;
+	}
+	if (!ingestUrl) return Boolean(await uploadFileToPath(presignedUrl, file, file.size));
 	await uploadToFileIngest(file, presignedUrl, ingestUrl, (fraction) => key && onProgress?.(key, fraction), onSent);
 	return true;
+}
+
+type PresignedAttachmentData = { filename?: string; url?: string; type_cdn?: number };
+
+async function requestMultipartUpload(
+	client: Client,
+	session: ApiSession,
+	params: {
+		filename: string;
+		filetype: AttachmentTypeUpload;
+		size: number;
+		width?: number;
+		height?: number;
+		channelId?: string;
+		mimeType: string;
+		acceptSingleUrl?: boolean;
+		warningMessage: string;
+	}
+): Promise<{ multipartPlan?: PreparedMultipartPlan; data?: PresignedAttachmentData }> {
+	if (params.size < PRESIGN_MULTIPART_MIN_FILE_SIZE || typeof client.multipartUploadAttachmentFile !== 'function') {
+		return {};
+	}
+	const expectedPartCount = multipartPartCount(params.size);
+	try {
+		const start = await client.multipartUploadAttachmentFile(session, {
+			filename: params.filename,
+			filetype: params.filetype,
+			size: params.size,
+			width: params.width,
+			height: params.height,
+			channel_id: params.channelId,
+			part_count: expectedPartCount,
+			transcode_hls: wantsHlsTranscode(params.filename)
+		});
+		if (start?.upload_id && start.filename && Array.isArray(start.urls) && start.urls.length === expectedPartCount) {
+			return {
+				multipartPlan: {
+					uploadId: start.upload_id,
+					urls: start.urls,
+					filename: start.filename,
+					partSize: MULTIPART_PART_SIZE,
+					mimeType: params.mimeType
+				},
+				data: {
+					filename: start.filename,
+					url: start.urls[0],
+					type_cdn: start.type_cdn
+				}
+			};
+		}
+		if (params.acceptSingleUrl && start?.filename && Array.isArray(start.urls) && start.urls.length === 1 && !start.upload_id && start.urls[0]) {
+			return {
+				data: {
+					filename: start.filename,
+					url: start.urls[0],
+					type_cdn: start.type_cdn
+				}
+			};
+		}
+	} catch (error) {
+		console.warn(params.warningMessage, error);
+	}
+	return {};
 }
 
 export async function generatePathAttachments(
@@ -66,17 +182,59 @@ export async function generatePathAttachments(
 						: attach.filetype?.includes(AttachmentTypeUpload.audio)
 							? AttachmentTypeUpload.audio
 							: AttachmentTypeUpload.doc;
-				const data = await client.uploadAttachmentFile(session, {
-					filename: uploadName,
-					filetype: fileType,
-					size: attach.size,
-					width: attach.width,
-					height: attach.height,
-					channel_id: channelId,
-					transcode_hls:
-						wantsHlsTranscode(uploadName) &&
-						!(ingest && isFileIngestCandidate({ type: fileType, name: attach.filename, size: attach.size }))
-				});
+				const size = attach.size ?? 0;
+				const willUseIngest = Boolean(ingest && isFileIngestCandidate({ type: fileType, name: attach.filename, size }));
+				const mimeType = attach.filetype || fileType || 'application/octet-stream';
+				let multipartPlan: PreparedMultipartPlan | undefined;
+				let data: PresignedAttachmentData | undefined;
+
+				if (!willUseIngest) {
+					const started = await requestMultipartUpload(client, session, {
+						filename: uploadName,
+						filetype: fileType,
+						size,
+						width: attach.width,
+						height: attach.height,
+						channelId,
+						mimeType,
+						acceptSingleUrl: true,
+						warningMessage: 'Multipart presign failed, falling back to single PUT:'
+					});
+					multipartPlan = started.multipartPlan;
+					data = started.data;
+				}
+
+				if (!data) {
+					data = await client.uploadAttachmentFile(session, {
+						filename: uploadName,
+						filetype: fileType,
+						size: attach.size,
+						width: attach.width,
+						height: attach.height,
+						channel_id: channelId,
+						transcode_hls: wantsHlsTranscode(uploadName) && !willUseIngest
+					});
+				}
+
+				const ingestUrl = !multipartPlan && ingest ? getFileIngestUrl(data.url, { type: fileType, name: attach.filename, size }) : undefined;
+
+				if (willUseIngest && !ingestUrl) {
+					const fallback = await requestMultipartUpload(client, session, {
+						filename: uploadName,
+						filetype: fileType,
+						size,
+						width: attach.width,
+						height: attach.height,
+						channelId,
+						mimeType,
+						warningMessage: 'Multipart presign fallback after unmapped ingest failed, using single PUT:'
+					});
+					if (fallback.multipartPlan && fallback.data) {
+						multipartPlan = fallback.multipartPlan;
+						data = fallback.data;
+					}
+				}
+
 				// The poster is uploaded HERE, before the message is posted, and its url
 				// is published only once the object is actually on the CDN. It used to
 				// ride along after the main file, with its result thrown away — so a
@@ -113,7 +271,8 @@ export async function generatePathAttachments(
 					uploadName: data.filename,
 					url: getCdnFileUrl(data.type_cdn, data.filename),
 					uploadPath: data.url,
-					ingestUrl: ingest ? getFileIngestUrl(data.url, { type: fileType, name: attach.filename, size: attach.size }) : undefined,
+					ingestUrl,
+					...(multipartPlan ? { multipart: multipartPlan } : {}),
 					thumbnail
 				};
 			} catch (error) {
@@ -123,13 +282,7 @@ export async function generatePathAttachments(
 		})
 	);
 
-	return result.filter((attachment) => Boolean(attachment) && attachment !== null) as (ApiMessageAttachment & {
-		uploadPath?: string;
-		thumbnail?: string;
-		thumbnailUpload?: string;
-		uploadName?: string;
-		ingestUrl?: string;
-	})[];
+	return result.filter((attachment) => Boolean(attachment) && attachment !== null) as PreparedAttachment[];
 }
 
 export type PendingUpload = {
@@ -145,6 +298,7 @@ export type PendingUpload = {
 	createTimeSeconds: number;
 	aliveAt: number;
 	presignFinish?: string[];
+	uploadedKeys?: string[];
 	files?: (Blob | undefined)[];
 };
 
@@ -182,7 +336,18 @@ export function updatePendingUpload(messageId: string, changes: Partial<PendingU
 	return pendingUploadRequest(changes.presignFinish ? ['meta', 'files'] : ['meta'], 'readwrite', (meta, files) => {
 		files?.delete(messageId);
 		const request = meta.get(messageId);
-		request.onsuccess = () => request.result && meta.put({ ...request.result, ...changes, aliveAt: Date.now() });
+		request.onsuccess = () => {
+			if (!request.result) return;
+			const mergedUploadedKeys = changes.uploadedKeys
+				? Array.from(new Set([...(request.result.uploadedKeys ?? []), ...changes.uploadedKeys]))
+				: request.result.uploadedKeys;
+			meta.put({
+				...request.result,
+				...changes,
+				...(mergedUploadedKeys !== undefined ? { uploadedKeys: mergedUploadedKeys } : {}),
+				aliveAt: Date.now()
+			});
+		};
 		return request;
 	});
 }

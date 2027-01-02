@@ -41,6 +41,7 @@ import { getDateLocale } from './dateI18n';
 import { getLinkType } from './embed-social';
 import { getPreSendSourceFile, getPreSendThumbnailBlob } from './file';
 import { Foreman } from './foreman';
+import type { FinishMultipartFn, PreparedMultipartPlan } from './presignUpload';
 import { getPresignUploadKey, putAttachmentFile } from './presignUpload';
 import { US_CDN_DOMAINS, isMezonCdnUrl, isMezonMediaUrl, isProfileImageUrl, isTenorUrl, isUsCdnUrl, isUsProfileImageUrl } from './urlSanitization';
 export * from './animateScroll';
@@ -767,10 +768,13 @@ const MAX_WORKERS = 4;
 const fileUploadForeman = new Foreman(MAX_WORKERS);
 
 export async function getWebUploadedAttachments(payload: {
-	attachments: (ApiMessageAttachment & { uploadPath?: string; thumbnailUpload?: string; uploadName?: string })[];
+	attachments: (ApiMessageAttachment & { uploadPath?: string; thumbnailUpload?: string; uploadName?: string; multipart?: PreparedMultipartPlan })[];
 	onProgress?: (key: string, fraction: number) => void;
+	onAttachmentUploaded?: (key: string) => void | Promise<void>;
+	onAttachmentFailed?: (key: string, error: unknown) => void | Promise<void>;
+	finishMultipart?: FinishMultipartFn;
 }) {
-	const { attachments, onProgress } = payload;
+	const { attachments, onProgress, onAttachmentUploaded, onAttachmentFailed, finishMultipart } = payload;
 	if (!attachments || attachments?.length === 0) {
 		return [];
 	}
@@ -824,7 +828,7 @@ export async function getWebUploadedAttachments(payload: {
 				throw new Error(`Upload path not found for file ${createdFile.name}`);
 			}
 
-			const result = await putAttachmentFile(attachment, createdFile, createdFile.uploadPath, onProgress, release);
+			const result = await putAttachmentFile(attachment, createdFile, createdFile.uploadPath, onProgress, release, finishMultipart);
 
 			// The id returned here becomes a presign_finish key, i.e. a promise to
 			// every client that the object is on the CDN. Returning it after a
@@ -840,17 +844,23 @@ export async function getWebUploadedAttachments(payload: {
 			// already published the url, with the result discarded.
 			release();
 			const id = getPresignUploadKey(attachment.uploadName);
+			if (id) {
+				await Promise.resolve(onAttachmentUploaded?.(id)).catch(() => undefined);
+			}
 			return id;
 		} catch (error) {
 			release();
 			console.error('Error processing file:', error);
+			const id = getPresignUploadKey(attachment.uploadName);
+			if (id) {
+				await Promise.resolve(onAttachmentFailed?.(id, error)).catch(() => undefined);
+			}
 			throw error;
 		}
 	});
 
 	try {
-		const uploadedAttachments = await Promise.all(uploadPromises);
-		return uploadedAttachments;
+		return await Promise.all(uploadPromises);
 	} catch (error) {
 		console.error('Failed to upload attachments:', error);
 		throw error;
