@@ -2,6 +2,7 @@
 const MAKEUP_GAIN = 1.0;
 const LIMITER_KNEE = 0.70794576;
 const LIMITER_CEILING = 0.8912509;
+const TIME_EPSILON_SEC = 1e-9;
 
 function applyOutputGain(sample) {
 	const amplified = sample * MAKEUP_GAIN;
@@ -39,13 +40,16 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 		this.inferencePort = null;
 		this.startupFramesToDiscard = 6;
 		this.MAX_IN_FLIGHT_FRAMES = 12;
-		this.OVERLOAD_WINDOW_SEC = 2.0;
-		this.OVERLOAD_WINDOW_DROPS = 4;
+		this.OVERLOAD_DROP_INTERVAL_SEC = 1.0;
+		this.OVERLOAD_FORGET_SEC = 2.0;
+		this.OVERLOAD_MAX_DROPS = 4;
 		this.inFlightFrames = 0;
 		this.warnedAboutBacklog = false;
-		this.overloadWindowStartSec = 0;
-		this.overloadWindowDrops = 0;
+		this.lastDropSec = 0;
+		this.lastCountedDropSec = 0;
+		this.overloadDrops = 0;
 		this.overloadFailed = false;
+		this.processedFrames = 0;
 		this.frameClockSec = 0;
 		this.port.onmessage = ({ data: msg }) => {
 			if (!msg) return;
@@ -82,8 +86,9 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 
 	resetOverloadTracking() {
 		this.inFlightFrames = 0;
-		this.overloadWindowStartSec = 0;
-		this.overloadWindowDrops = 0;
+		this.lastDropSec = 0;
+		this.lastCountedDropSec = 0;
+		this.overloadDrops = 0;
 		this.overloadFailed = false;
 	}
 
@@ -133,7 +138,8 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 				this.inReadPos = (this.inReadPos + 1) % this.RING_SIZE;
 			}
 			this.inAvailable -= this.FRAME_SIZE;
-			this.frameClockSec += this.FRAME_SIZE / 16000;
+			this.processedFrames++;
+			this.frameClockSec = (this.processedFrames * this.FRAME_SIZE) / 16000;
 			if (!this.denoisingEnabled || this.overloadFailed) continue;
 			if (this.inFlightFrames >= this.MAX_IN_FLIGHT_FRAMES) {
 				if (!this.warnedAboutBacklog) {
@@ -141,18 +147,21 @@ class MezonNSAudioProcessor extends AudioWorkletProcessor {
 					this.port.postMessage({ type: 'backlog', requestId: this.requestId });
 				}
 				const nowSec = typeof currentTime === 'number' ? currentTime : this.frameClockSec;
-				if (this.overloadWindowDrops === 0 || nowSec - this.overloadWindowStartSec >= this.OVERLOAD_WINDOW_SEC) {
-					this.overloadWindowStartSec = nowSec;
-					this.overloadWindowDrops = 0;
+				if (this.overloadDrops > 0 && nowSec - this.lastDropSec + TIME_EPSILON_SEC >= this.OVERLOAD_FORGET_SEC) {
+					this.overloadDrops = 0;
 				}
-				this.overloadWindowDrops++;
-				if (this.overloadWindowDrops >= this.OVERLOAD_WINDOW_DROPS) {
-					this.overloadFailed = true;
-					this.port.postMessage({
-						type: 'overload',
-						requestId: this.requestId,
-						error: 'Mezon-NS inference overloaded; falling back to native noise suppression'
-					});
+				this.lastDropSec = nowSec;
+				if (this.overloadDrops === 0 || nowSec - this.lastCountedDropSec + TIME_EPSILON_SEC >= this.OVERLOAD_DROP_INTERVAL_SEC) {
+					this.lastCountedDropSec = nowSec;
+					this.overloadDrops++;
+					if (this.overloadDrops >= this.OVERLOAD_MAX_DROPS) {
+						this.overloadFailed = true;
+						this.port.postMessage({
+							type: 'overload',
+							requestId: this.requestId,
+							error: 'Mezon-NS inference overloaded; falling back to native noise suppression'
+						});
+					}
 				}
 				continue;
 			}

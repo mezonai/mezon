@@ -260,7 +260,31 @@ describe('mezon-ns-processor overload tracking', () => {
 		};
 	};
 
-	it('posts backlog at frame 13 and overload after 4 drops within 2 s while capping in-flight frames', () => {
+	it('allows a single 800 ms pause without triggering overload over 30 s', () => {
+		const { instance, inferencePort, pushFrame, returnCleanFrame, advanceTime } = loadProcessor();
+
+		// 80 frames (800 ms) with no replies: 12 queued + 68 dropped
+		for (let i = 0; i < 80; i++) {
+			pushFrame();
+			advanceTime(0.01);
+		}
+		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
+		expect(instance.inFlightFrames).toBe(12);
+		expect(instance.port.postMessage.mock.calls).toEqual([[{ type: 'backlog', requestId: 0 }]]);
+
+		// Drain queued frames and continue normal 10 ms cadence to reach 30 s
+		for (let i = 0; i < 12; i++) {
+			returnCleanFrame(0);
+		}
+		for (let i = 80; i < 3000; i++) {
+			pushFrame();
+			returnCleanFrame(0);
+			advanceTime(0.01);
+		}
+		expect(instance.port.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'overload' }));
+	});
+
+	it('counts at most one drop per second and triggers overload on the 4th counted second', () => {
 		const { instance, inferencePort, pushFrame, advanceTime } = loadProcessor();
 
 		for (let i = 0; i < 12; i++) {
@@ -271,11 +295,18 @@ describe('mezon-ns-processor overload tracking', () => {
 		expect(instance.inFlightFrames).toBe(12);
 		expect(instance.port.postMessage).not.toHaveBeenCalled();
 
-		// Next 4 frames exceed MAX_IN_FLIGHT_FRAMES (12) within 2 s
-		for (let i = 0; i < 4; i++) {
-			pushFrame();
-			advanceTime(0.2);
+		// Bursts at t=0.12..0.92, t=1.12..1.92, t=2.12..2.92 count once per second
+		for (let sec = 0; sec < 3; sec++) {
+			for (let j = 0; j < 5; j++) {
+				pushFrame();
+				if (j < 4) advanceTime(0.1);
+			}
+			expect(instance.port.postMessage.mock.calls).toEqual([[{ type: 'backlog', requestId: 0 }]]);
+			advanceTime(0.6);
 		}
+
+		// 4th counted drop at t=3.12 triggers overload
+		pushFrame();
 		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
 		expect(instance.port.postMessage.mock.calls).toEqual([
 			[{ type: 'backlog', requestId: 0 }],
@@ -289,9 +320,46 @@ describe('mezon-ns-processor overload tracking', () => {
 		]);
 
 		// Further frames do not re-emit overload or send to worker
+		advanceTime(1.0);
 		pushFrame();
 		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
 		expect(instance.port.postMessage).toHaveBeenCalledTimes(2);
+	});
+
+	it('falls back ~3 s after first drop when inference takes 10.5 ms per frame', () => {
+		const { instance, pushFrame, returnCleanFrame, advanceTime } = loadProcessor();
+
+		const framePeriodSec = 0.01;
+		const inferenceSec = 0.0105;
+		let nextCompletionSec = inferenceSec;
+		let nowSec = 0;
+		let firstDropSec: number | null = null;
+		let overloadSec: number | null = null;
+
+		for (let i = 0; i < 1000 && overloadSec === null; i++) {
+			while (nextCompletionSec <= nowSec && instance.inFlightFrames > 0) {
+				returnCleanFrame(0);
+				nextCompletionSec += inferenceSec;
+			}
+			pushFrame();
+			for (const [msg] of instance.port.postMessage.mock.calls) {
+				const typed = msg as { type?: string };
+				if (typed.type === 'backlog' && firstDropSec === null) {
+					firstDropSec = nowSec;
+				}
+				if (typed.type === 'overload' && overloadSec === null) {
+					overloadSec = nowSec;
+				}
+			}
+			nowSec += framePeriodSec;
+			advanceTime(framePeriodSec);
+		}
+
+		expect(firstDropSec).not.toBeNull();
+		expect(overloadSec).not.toBeNull();
+		const delaySec = (overloadSec as number) - (firstDropSec as number);
+		expect(delaySec).toBeGreaterThanOrEqual(3.0);
+		expect(delaySec).toBeLessThanOrEqual(3.3);
 	});
 
 	it('allows 12 warmup frames and resets in-flight count as clean_frame replies arrive', () => {
@@ -317,24 +385,41 @@ describe('mezon-ns-processor overload tracking', () => {
 		expect(instance.port.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'overload' }));
 	});
 
-	it('resets drop counter after the 2 s window expires', () => {
+	it('forgets counted drops after 2 s without a drop', () => {
 		const { instance, inferencePort, pushFrame, advanceTime } = loadProcessor();
 
 		for (let i = 0; i < 12; i++) {
 			pushFrame();
 		}
-		// 3 drops at t=0.0, 0.2, 0.4
+		// 3 counted drops at t=0, 1, 2
 		for (let i = 0; i < 3; i++) {
 			pushFrame();
-			advanceTime(0.2);
+			if (i < 2) advanceTime(1.0);
 		}
-		// Wait past the 2 s window so the next 3 drops start a fresh window
+		expect(instance.port.postMessage.mock.calls).toEqual([[{ type: 'backlog', requestId: 0 }]]);
+
+		// 2 s drop-free gap forgets prior drops
 		advanceTime(2.0);
+		// 3 new counted drops at t=4, 5, 6 do not trigger overload
 		for (let i = 0; i < 3; i++) {
 			pushFrame();
-			advanceTime(0.2);
+			if (i < 2) advanceTime(1.0);
 		}
 		expect(inferencePort.postMessage).toHaveBeenCalledTimes(12);
 		expect(instance.port.postMessage.mock.calls).toEqual([[{ type: 'backlog', requestId: 0 }]]);
+
+		// 4th counted drop at t=7 triggers overload
+		advanceTime(1.0);
+		pushFrame();
+		expect(instance.port.postMessage.mock.calls).toEqual([
+			[{ type: 'backlog', requestId: 0 }],
+			[
+				{
+					type: 'overload',
+					requestId: 0,
+					error: expect.stringContaining('overloaded')
+				}
+			]
+		]);
 	});
 });
