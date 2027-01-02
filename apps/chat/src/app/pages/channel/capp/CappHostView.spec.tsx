@@ -3234,7 +3234,12 @@ describe('CappHostView', () => {
 		const origin = 'https://mezon.ai';
 		expect(isSafeDeepLinkTarget('https://example.com/docs', origin)).toBe(true);
 		expect(isSafeDeepLinkTarget('https://mezon.ai/chat/clans/1/channels/2', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('https://mezon.ai/chat/clans/1/channels/2/threads/3', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('https://mezon.ai/chat/clans/1/channels/2/canvas/4', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('https://mezon.ai/chat/direct/friends', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('https://mezon.ai/chat/direct/message/1/2', origin)).toBe(true);
 		expect(isSafeDeepLinkTarget('https://mezon.ai/invite/abc', origin)).toBe(true);
+		expect(isSafeDeepLinkTarget('mezon://invite/abc-123', origin)).toBe(true);
 		expect(isSafeDeepLinkTarget('mezon://channel/11/22', origin)).toBe(true);
 		expect(isSafeDeepLinkTarget('mezon.ai://chat/clans/1/channels/2?messageId=9', origin)).toBe(true);
 
@@ -3242,11 +3247,19 @@ describe('CappHostView', () => {
 			'mezon://invite/../logout/callback',
 			'mezon://invite/%2e%2e/logout/callback',
 			'mezon://invite/%2e%2e/developers/app/install/42',
+			'mezon://invite/x/y?redirect=%2Fa%2F..%2Flogout%2Fcallback',
+			'mezon://invite/x/y?redirect=%2Fdevelopers%2Fbot%2Finstall%2F123',
+			'mezon://invite/x/y',
+			'mezon://channel/11/22/x/..',
+			'mezon://invite/x/../abc',
 			'mezon://logout/callback',
 			'https://mezon.ai/logout/callback',
+			'https://www.mezon.ai/?redirect=%2Fa%2F..%2Flogout%2Fcallback',
 			'https://mezon.ai/settings/profile',
 			'https://mezon.ai/developers/app/install/42',
 			'https://mezon.ai/developers/bot/install/42',
+			'https://www.mezon.ai/developer/bot/install/1',
+			'https://mezon.ai/developer/app/install/1',
 			'mezon.ai://bot/install/42',
 			'mezon://app/install/42',
 			'mezon://capp/install/42',

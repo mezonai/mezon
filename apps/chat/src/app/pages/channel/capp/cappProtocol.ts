@@ -4039,10 +4039,20 @@ export type ResolvedCappDeepLink = { kind: 'internal'; url: string } | { kind: '
 const BLOCKED_DEEP_LINK_PREFIXES: ReadonlyArray<ReadonlyArray<string>> = [
 	['developers', 'app', 'install'],
 	['developers', 'bot', 'install'],
+	['developers', 'capp', 'install'],
+	['developer', 'app', 'install'],
+	['developer', 'bot', 'install'],
+	['developer', 'capp', 'install'],
 	['bot', 'install'],
 	['app', 'install'],
 	['capp', 'install']
 ];
+
+const INTERNAL_CHAT_PATH_RE =
+	/^\/(?:invite\/[\w-]+|chat\/direct\/(?:friends|message\/\d+\/\d+)|chat\/clans\/\d+(?:\/channels\/\d+(?:\/(?:threads|canvas)\/\d+)?)?)$/;
+const CHANNEL_SHORTHAND_PATH_RE = /^\/channels?\/(\d+)\/(\d+)$/i;
+const DOT_SEGMENT_PATH_RE = /\/\.(\/|\.|$)/;
+const MAX_DEEP_LINK_REDIRECT_DEPTH = 6;
 
 function hasPathPrefix(segments: ReadonlyArray<string>, prefix: ReadonlyArray<string>): boolean {
 	if (segments.length < prefix.length) return false;
@@ -4050,6 +4060,14 @@ function hasPathPrefix(segments: ReadonlyArray<string>, prefix: ReadonlyArray<st
 		if (segments[i] !== prefix[i]) return false;
 	}
 	return true;
+}
+
+function decodeDeepLinkOnce(raw: string, plusAsSpace: boolean): string {
+	try {
+		return decodeURIComponent(plusAsSpace ? raw.replace(/\+/g, ' ') : raw);
+	} catch {
+		return raw;
+	}
 }
 
 function normalizeDeepLinkSegments(rawPath: string): string[] | null {
@@ -4074,18 +4092,123 @@ function normalizeDeepLinkSegments(rawPath: string): string[] | null {
 	return segments;
 }
 
-function isInternalChatSegments(segments: ReadonlyArray<string>): boolean {
-	if (segments[0] === 'chat' && (segments[1] === 'clans' || segments[1] === 'direct') && segments.length >= 3) {
-		return true;
-	}
-	return segments[0] === 'invite' && segments.length >= 2;
-}
-
 function isBlockedInstallOrLogout(segments: ReadonlyArray<string>, checkLogout: boolean): boolean {
 	if (BLOCKED_DEEP_LINK_PREFIXES.some((prefix) => hasPathPrefix(segments, prefix))) {
 		return true;
 	}
 	return checkLogout && segments[0] === 'logout';
+}
+
+function isMezonHostName(hostname: string): boolean {
+	const host = hostname.toLowerCase().replace(/\.$/, '');
+	return host === 'mezon.ai' || host.endsWith('.mezon.ai');
+}
+
+function pathSegmentsLoose(rawPath: string): string[] {
+	let cur = rawPath;
+	for (let i = 0; i < 4; i++) {
+		const next = decodeDeepLinkOnce(cur, false);
+		if (next === cur) break;
+		cur = next;
+	}
+	const noFrag = cur.split('#')[0] ?? cur;
+	const noQuery = noFrag.split('?')[0] ?? noFrag;
+	const segments: string[] = [];
+	for (const seg of noQuery.split(/[/\\]/)) {
+		if (!seg || seg === '.') continue;
+		if (seg === '..') {
+			segments.pop();
+			continue;
+		}
+		segments.push(seg.toLowerCase());
+	}
+	return segments;
+}
+
+function candidateTargetsBlockedRoute(raw: string, checkLogout: boolean, depth: number): boolean {
+	if (depth >= MAX_DEEP_LINK_REDIRECT_DEPTH) return false;
+	const trimmed = raw.trim();
+	if (!trimmed) return false;
+	const hashIdx = trimmed.indexOf('#');
+	const withoutFrag = hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
+	const frag = hashIdx >= 0 ? trimmed.slice(hashIdx + 1) : '';
+	const qIdx = withoutFrag.indexOf('?');
+	const basePart = qIdx >= 0 ? withoutFrag.slice(0, qIdx) : withoutFrag;
+	const query = qIdx >= 0 ? withoutFrag.slice(qIdx + 1) : '';
+	const baseLower = basePart.toLowerCase();
+
+	let pathToCheck = basePart;
+	let candidateCheckLogout = checkLogout;
+	if (baseLower.startsWith('https://') || baseLower.startsWith('http://') || basePart.startsWith('//')) {
+		const afterSlashes = baseLower.startsWith('https://')
+			? basePart.slice('https://'.length)
+			: baseLower.startsWith('http://')
+				? basePart.slice('http://'.length)
+				: basePart.slice(2);
+		const slashIdx = afterSlashes.indexOf('/');
+		const hostPart = (slashIdx >= 0 ? afterSlashes.slice(0, slashIdx) : afterSlashes).split(':')[0] ?? '';
+		pathToCheck = slashIdx >= 0 ? afterSlashes.slice(slashIdx + 1) : '';
+		candidateCheckLogout = checkLogout || isMezonHostName(hostPart);
+	} else if (baseLower.startsWith('mezon://') || baseLower.startsWith('mezon.ai://') || baseLower.startsWith('mezonapp://')) {
+		const schemeLen = baseLower.startsWith('mezon://')
+			? 'mezon://'.length
+			: baseLower.startsWith('mezon.ai://')
+				? 'mezon.ai://'.length
+				: 'mezonapp://'.length;
+		pathToCheck = basePart.slice(schemeLen);
+		candidateCheckLogout = true;
+	}
+
+	const segs = pathSegmentsLoose(pathToCheck);
+	if (isBlockedInstallOrLogout(segs, candidateCheckLogout)) {
+		return true;
+	}
+	if (segs.length > 1 && (segs[0] === 'mezon' || segs[0] === 'localhost' || segs[0]!.includes('.') || segs[0]!.includes(':'))) {
+		if (isBlockedInstallOrLogout(segs.slice(1), candidateCheckLogout)) {
+			return true;
+		}
+	}
+	if (queryOrFragmentTargetsBlockedRoute(query, frag, candidateCheckLogout, depth)) {
+		return true;
+	}
+	const decoded = decodeDeepLinkOnce(trimmed, false);
+	return decoded !== trimmed && candidateTargetsBlockedRoute(decoded, checkLogout, depth + 1);
+}
+
+function queryOrFragmentTargetsBlockedRoute(query: string, fragment: string, checkLogout: boolean, depth: number): boolean {
+	if (depth >= MAX_DEEP_LINK_REDIRECT_DEPTH) return false;
+	if (query) {
+		const q = query.startsWith('?') ? query.slice(1) : query;
+		const qLower = q.toLowerCase();
+		const needle = 'redirect=';
+		let fromIdx = 0;
+		while (fromIdx < qLower.length) {
+			const pos = qLower.indexOf(needle, fromIdx);
+			if (pos < 0) break;
+			if (pos === 0 || q[pos - 1] === '&' || q[pos - 1] === ';') {
+				if (candidateTargetsBlockedRoute(q.slice(pos + needle.length), checkLogout, depth + 1)) {
+					return true;
+				}
+			}
+			fromIdx = pos + needle.length;
+		}
+		for (const part of q.split(/[&;]/)) {
+			if (!part) continue;
+			const eqIdx = part.indexOf('=');
+			const rawVal = eqIdx >= 0 ? part.slice(eqIdx + 1) : part;
+			const decoded = decodeDeepLinkOnce(rawVal, true);
+			if (decoded && candidateTargetsBlockedRoute(decoded, checkLogout, depth + 1)) {
+				return true;
+			}
+		}
+	}
+	if (fragment) {
+		const f = fragment.startsWith('#') ? fragment.slice(1) : fragment;
+		const decoded = decodeDeepLinkOnce(f, false);
+		if (candidateTargetsBlockedRoute(f, checkLogout, depth + 1)) return true;
+		if (decoded !== f && candidateTargetsBlockedRoute(decoded, checkLogout, depth + 1)) return true;
+	}
+	return false;
 }
 
 export function resolveCappDeepLink(rawTarget: string, currentOrigin?: string): ResolvedCappDeepLink | null {
@@ -4110,14 +4233,17 @@ export function resolveCappDeepLink(rawTarget: string, currentOrigin?: string): 
 		}
 		const normalized = normalizeDeepLinkSegments(parsed.pathname);
 		if (!normalized) return null;
-		const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
 		const isOwnOrigin = Boolean(ownOrigin && parsed.origin === ownOrigin);
-		const isMezonHost = host === 'mezon.ai' || host === 'www.mezon.ai';
-		if (isBlockedInstallOrLogout(normalized, isOwnOrigin || isMezonHost)) {
+		const isMezonHost = isMezonHostName(parsed.hostname);
+		const checkLogout = isOwnOrigin || isMezonHost;
+		if (isBlockedInstallOrLogout(normalized, checkLogout)) {
+			return null;
+		}
+		if (queryOrFragmentTargetsBlockedRoute(parsed.search, parsed.hash, checkLogout, 0)) {
 			return null;
 		}
 		if (isOwnOrigin) {
-			if (!isInternalChatSegments(normalized)) {
+			if (!INTERNAL_CHAT_PATH_RE.test(parsed.pathname)) {
 				return null;
 			}
 			return { kind: 'internal', url: `${parsed.pathname}${parsed.search}${parsed.hash}` };
@@ -4135,7 +4261,7 @@ export function resolveCappDeepLink(rawTarget: string, currentOrigin?: string): 
 		if (!trimmed) return null;
 		const qIdx = trimmed.search(/[?#]/);
 		const rawPath = qIdx >= 0 ? trimmed.slice(0, qIdx) : trimmed;
-		if (/%2f|%5c|%00/i.test(rawPath)) return null;
+		if (/%2f|%5c|%00/i.test(rawPath) || DOT_SEGMENT_PATH_RE.test(`/${rawPath}`)) return null;
 		let parsed: URL;
 		try {
 			parsed = new URL(`https://mezon.internal/${trimmed}`);
@@ -4146,15 +4272,14 @@ export function resolveCappDeepLink(rawTarget: string, currentOrigin?: string): 
 		if (!normalized || isBlockedInstallOrLogout(normalized, true)) {
 			return null;
 		}
-		if (
-			(normalized[0] === 'channel' || normalized[0] === 'channels') &&
-			normalized.length === 3 &&
-			/^\d+$/.test(normalized[1] ?? '') &&
-			/^\d+$/.test(normalized[2] ?? '')
-		) {
-			return { kind: 'internal', url: `/chat/clans/${normalized[1]}/channels/${normalized[2]}${parsed.search}${parsed.hash}` };
+		if (queryOrFragmentTargetsBlockedRoute(parsed.search, parsed.hash, true, 0)) {
+			return null;
 		}
-		if (isInternalChatSegments(normalized)) {
+		const channelMatch = CHANNEL_SHORTHAND_PATH_RE.exec(parsed.pathname);
+		if (channelMatch) {
+			return { kind: 'internal', url: `/chat/clans/${channelMatch[1]}/channels/${channelMatch[2]}${parsed.search}${parsed.hash}` };
+		}
+		if (INTERNAL_CHAT_PATH_RE.test(parsed.pathname)) {
 			return { kind: 'internal', url: `${parsed.pathname}${parsed.search}${parsed.hash}` };
 		}
 		return null;

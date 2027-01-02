@@ -196,10 +196,13 @@ describe('openCappDeepLink', () => {
 				payload: { clanId: 'clan-1', channelId: 'chan-app-1' }
 			});
 
-			// Traversal, logout, and real install routes must be refused (never opened or navigated)
+			// Traversal, logout, invalid internal paths, and real install routes must be refused (never opened or navigated)
 			const blocked = [
 				'mezon://invite/../logout/callback',
 				'mezon://invite/%2e%2e/logout/callback',
+				'mezon://invite/x/y?redirect=%2Fa%2F..%2Flogout%2Fcallback',
+				'mezon://invite/x/y?redirect=%2Fdevelopers%2Fbot%2Finstall%2F123',
+				'mezon://invite/x/y',
 				'mezon://logout/callback',
 				'mezon.ai://bot/install/123',
 				'mezon://developers/app/install/123',
@@ -207,6 +210,9 @@ describe('openCappDeepLink', () => {
 				'https://mezon.ai/logout/callback',
 				'https://mezon.ai/developers/app/install/123',
 				'https://mezon.ai/developers/bot/install/123',
+				'https://www.mezon.ai/developer/bot/install/1',
+				'https://mezon.ai/developer/app/install/1',
+				'https://www.mezon.ai/?redirect=%2Fa%2F..%2Flogout%2Fcallback',
 				`${window.location.origin.replace(/^http:/, 'https:')}/logout/callback`
 			];
 			for (const bad of blocked) {
