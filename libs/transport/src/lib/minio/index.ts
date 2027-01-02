@@ -555,11 +555,6 @@ function coverProfileReadBase(uploadUrl?: string) {
 				return 'https://profile.mezon.ai';
 			case 'cdn-api-dev.nccsoft.vn':
 				return 'https://cdn-dev-profile.nccsoft.vn';
-			case US_SEAWEEDFS_UPLOAD_HOST:
-				return process.env.NX_US_SEAWEEDFS_PROFILE_IMG_URL?.replace(/\/+$/, '') || 'https://profile-us.bwl.vn';
-		}
-		if (hostname.endsWith(US_R2_UPLOAD_HOST_SUFFIX)) {
-			return process.env.NX_US_PROFILE_IMG_URL?.replace(/\/+$/, '') || 'https://profile.bwl.vn';
 		}
 	} catch {
 		// Fall back to the configured profile host for a relative upload URL.

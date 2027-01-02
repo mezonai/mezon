@@ -154,10 +154,11 @@ describe('with a US CDN', () => {
 	});
 
 	it.each(['https://profile.bwl.vn/avatar.png', 'https://profile-us.bwl.vn/avatar.png'])(
-		'routes US profile host %s to US imgproxy without treating it as a signed channel CDN',
+		'keeps US profile host %s direct without treating it as a signed channel CDN',
 		(profileFile) => {
 			const mod = load();
-			expect(mod.createImgproxyUrl(profileFile)).toBe(`https://us-imgproxy.example/${path}/${profileFile}@webp`);
+			expect(mod.createImgproxyUrl(profileFile)).toBe(profileFile);
+			expect(mod.isProfileImageUrl(profileFile)).toBe(true);
 			expect(mod.isMezonCdnUrl(profileFile)).toBe(false);
 			expect(mod.appendCdnSignature(profileFile, '1-x')).toBe(profileFile);
 

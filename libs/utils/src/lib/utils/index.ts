@@ -968,12 +968,12 @@ export const createImgproxyUrl = (sourceImageUrl: string, options: ImgproxyOptio
 	// presign gate does not recognise lets imgproxy cache a not-found for an
 	// upload that has not finished. Still https-only, as before.
 	const isProxyableCdn = sourceImageUrl.startsWith('https://') && isMezonCdnUrl(sourceImageUrl);
-	if (!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) {
+	if ((!isProxyableCdn && !isProfileImageUrl(sourceImageUrl)) || isUsProfileImageUrl(sourceImageUrl)) {
 		return sourceImageUrl;
 	}
-	const isUsOrigin = isUsCdnUrl(sourceImageUrl) || isUsProfileImageUrl(sourceImageUrl);
-	const proxyBaseUrl = isUsOrigin ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
-	if (isUsOrigin && !proxyBaseUrl) return sourceImageUrl;
+	const isUsCdn = isUsCdnUrl(sourceImageUrl);
+	const proxyBaseUrl = isUsCdn ? process.env.NX_US_IMGPROXY_BASE_URL : process.env.NX_IMGPROXY_BASE_URL;
+	if (isUsCdn && !proxyBaseUrl) return sourceImageUrl;
 	const { width, height, resizeType, enlarge = true } = options;
 	const enlargeFlag = enlarge ? 1 : 0;
 	const processingOptions = `rs:${resizeType}:${width}:${height}:${enlargeFlag}/mb:2097152`;
