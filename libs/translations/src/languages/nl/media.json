@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "Aan het verwerken...",
 		"uploading": "Aan het uploaden...",
 		"finishing": "Bezig met afronden..."
 	},

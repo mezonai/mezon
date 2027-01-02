@@ -1164,6 +1164,7 @@ export type PreSendMediaAttachmentFields = {
 	local_source?: string;
 	_canChooseQuality?: boolean;
 	_highQuality?: boolean;
+	_draftUploadId?: string;
 };
 
 export type PreSendMediaAttachment = ApiMessageAttachment & PreSendMediaAttachmentFields;

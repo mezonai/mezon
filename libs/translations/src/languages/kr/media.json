@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "처리 중...",
 		"uploading": "업로드 중...",
 		"finishing": "마무리 중..."
 	},

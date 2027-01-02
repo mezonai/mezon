@@ -27,8 +27,9 @@ it.each([
 	const file = fileOf(name, type);
 	const blob = new Blob(['resized'], { type: filetype });
 	jest.mocked(runInMediaResizeWorker).mockResolvedValue({ blob, width: 1280, height: 960 });
-	const [resized] = (await resizeMediaAttachments([attachmentOf(file)])) as ReturnType<typeof attachmentOf>[];
-	expect(runInMediaResizeWorker).toHaveBeenCalledWith({ action, file, highQuality: false });
+	const [resized] = (await resizeMediaAttachments([attachmentOf(file, { _draftUploadId: 'original' })])) as ReturnType<typeof attachmentOf>[];
+	expect(jest.mocked(runInMediaResizeWorker).mock.calls.map(([request]) => request)).toEqual([{ action, file, highQuality: false }]);
+	expect(resized).toHaveProperty('_draftUploadId', undefined);
 	expect(resized).toMatchObject({ filename, filetype, size: blob.size, width: 1280, height: 960, url: 'blob:source', thumbnail: 'blob:poster' });
 	expect(resized._sourceFile).toMatchObject({ name: filename, type: filetype, size: blob.size });
 	await expect(resized._sourceFile.text()).resolves.toBe('resized');
@@ -41,6 +42,21 @@ it('asks for high quality only for the attachment that was marked', async () => 
 	expect(jest.mocked(runInMediaResizeWorker).mock.calls.map(([request]) => request)).toEqual([
 		{ action: 'resizeImage', file: photo, highQuality: false },
 		{ action: 'resizeVideo', file: clip, highQuality: true }
+	]);
+});
+
+it('reports how far a video is and clears it once the video is done', async () => {
+	jest.mocked(runInMediaResizeWorker).mockImplementation(async (_request, onProgress) => {
+		onProgress?.(0.25);
+		onProgress?.(0.5);
+		return undefined;
+	});
+	const reports: unknown[] = [];
+	await resizeMediaAttachments([attachmentOf(fileOf('clip.mp4', 'video/mp4'), { url: 'blob:clip' })], (...report) => reports.push(report));
+	expect(reports).toEqual([
+		['blob:clip', 0.25],
+		['blob:clip', 0.5],
+		['blob:clip', undefined]
 	]);
 });
 

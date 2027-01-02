@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "Bearbetar...",
 		"uploading": "Laddar upp...",
 		"finishing": "Slutför..."
 	},

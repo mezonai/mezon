@@ -37,10 +37,10 @@ export async function canChooseVideoQuality(file: File): Promise<boolean> {
 
 let videoQueue: Promise<unknown> = Promise.resolve();
 
-function resizeVideoInTurn(file: File, highQuality: boolean) {
+function resizeVideoInTurn(file: File, highQuality: boolean, onProgress: (progress: number) => void) {
 	const resizing = videoQueue.then(async () => {
 		const { runInMediaResizeWorker } = await import('./mediaResizeWorkerClient');
-		return runInMediaResizeWorker({ action: 'resizeVideo', file, highQuality });
+		return runInMediaResizeWorker({ action: 'resizeVideo', file, highQuality }, onProgress);
 	});
 	videoQueue = resizing.catch(() => undefined);
 	return resizing;
@@ -51,14 +51,16 @@ async function resizeImage(file: File, highQuality: boolean) {
 	return runInMediaResizeWorker({ action: 'resizeImage', file, highQuality });
 }
 
-async function resizeMediaAttachment(attachment: PreSendMediaAttachment): Promise<PreSendMediaAttachment> {
+async function resizeMediaAttachment(attachment: PreSendMediaAttachment, onProgress: (progress: number) => void): Promise<PreSendMediaAttachment> {
 	const file = attachment._sourceFile;
 	if (!file) return attachment;
 	try {
 		const isImage = await isResizableImage(file);
 		if (!isImage && !isResizableVideo(file)) return attachment;
-		const resize = isImage ? resizeImage : resizeVideoInTurn;
-		const resized = (await resize(file, Boolean(attachment._highQuality))) as ResizedMedia | undefined;
+		const highQuality = Boolean(attachment._highQuality);
+		const resized = (await (isImage ? resizeImage(file, highQuality) : resizeVideoInTurn(file, highQuality, onProgress))) as
+			| ResizedMedia
+			| undefined;
 		if (!resized) return attachment;
 		const { blob, width, height } = resized;
 		const filename = `${(attachment.filename || file.name).replace(/\.[^.]*$/, '')}.${isImage ? 'jpg' : 'mp4'}`;
@@ -69,17 +71,23 @@ async function resizeMediaAttachment(attachment: PreSendMediaAttachment): Promis
 			size: blob.size,
 			width,
 			height,
-			_sourceFile: new File([blob], filename, { type: blob.type })
+			_sourceFile: new File([blob], filename, { type: blob.type }),
+			_draftUploadId: undefined
 		};
 	} catch {
 		return attachment;
 	}
 }
 
-export async function resizeMediaAttachments(attachments: ApiMessageAttachment[]): Promise<ApiMessageAttachment[]> {
+export async function resizeMediaAttachments(
+	attachments: ApiMessageAttachment[],
+	onProgress?: (url: string, progress?: number) => void
+): Promise<ApiMessageAttachment[]> {
 	const resized: ApiMessageAttachment[] = [];
 	for (const attachment of attachments) {
-		resized.push(await resizeMediaAttachment(attachment));
+		const report = (progress?: number) => onProgress?.(attachment.url ?? '', progress);
+		resized.push(await resizeMediaAttachment(attachment, report));
+		report();
 	}
 	return resized.some((attachment, index) => attachment !== attachments[index]) ? resized : attachments;
 }

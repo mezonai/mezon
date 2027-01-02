@@ -440,6 +440,13 @@ describe('a video sent through the file ingest', () => {
 		expect(poster().props.disablePlay).toBe(true);
 	});
 
+	it('shows the sender how far the video is before its upload starts', async () => {
+		mockUploadProgress = { 'blob:clip': 0.419 };
+		render(<MessageVideo attachmentData={{ ...remote, url: 'blob:clip' }} isSending />);
+		await advance(0);
+		expect(labels()).toEqual(['attachment.processing 41%']);
+	});
+
 	it('shows the sender how much the ingest holds, then that it is finishing', async () => {
 		mockUploadProgress = { '1846031000000002001_clip': 0.425 };
 		render(<MessageVideo attachmentData={remote} isPresignPending isIngest />);

@@ -17,14 +17,13 @@ export type MediaResizeRequest = { id: number; file: File } & (
 	| { action: 'resizeImage' | 'resizeVideo'; highQuality: boolean }
 );
 
-export type MediaResizeReply = { id: number } & ({ working: true } | { result?: ResizedMedia | boolean } | { error: string });
+export type MediaResizeReply = { id: number } & ({ progress: number } | { result?: ResizedMedia | boolean } | { error: string });
 
 const RESIZED_IMAGE_TYPE = 'image/jpeg';
 const RESIZED_IMAGE_QUALITY = 0.9;
 const RESIZED_VIDEO_TYPE = 'video/mp4';
 const KEY_FRAME_INTERVAL_SECONDS = 2;
-const FRAME_RATE_SAMPLE_PACKETS = 120;
-const WORKING_REPORT_INTERVAL_MS = 1000;
+const PROGRESS_REPORT_INTERVAL_MS = 1000;
 
 const scope = globalThis as unknown as {
 	onmessage: ((event: MessageEvent<MediaResizeRequest>) => void) | null;
@@ -41,6 +40,13 @@ if (typeof VideoEncoder !== 'undefined') {
 	};
 }
 
+function hasTransparency({ data }: ImageData): boolean {
+	for (let alpha = 3; alpha < data.length; alpha += 4) {
+		if (data[alpha] < 255) return true;
+	}
+	return false;
+}
+
 async function resizeImage(file: File, highQuality: boolean): Promise<ResizedMedia | undefined> {
 	const bitmap = await createImageBitmap(file);
 	try {
@@ -48,10 +54,9 @@ async function resizeImage(file: File, highQuality: boolean): Promise<ResizedMed
 		const canvas = new OffscreenCanvas(width, height);
 		const context = canvas.getContext('2d');
 		if (!context) return undefined;
-		context.fillStyle = 'white';
-		context.fillRect(0, 0, width, height);
 		context.imageSmoothingQuality = 'high';
 		context.drawImage(bitmap, 0, 0, width, height);
+		if (file.type !== RESIZED_IMAGE_TYPE && hasTransparency(context.getImageData(0, 0, width, height))) return undefined;
 		const blob = await canvas.convertToBlob({ type: RESIZED_IMAGE_TYPE, quality: RESIZED_IMAGE_QUALITY });
 		return isUsefulReduction(file.size, blob.size) ? { blob, width, height } : undefined;
 	} finally {
@@ -67,7 +72,7 @@ async function readVideoSource(file: File, input: Input, track: InputVideoTrack)
 		track.getDisplayHeight(),
 		track.getCodec(),
 		input.getDurationFromMetadata(),
-		track.computePacketStats(FRAME_RATE_SAMPLE_PACKETS)
+		track.computePacketStats()
 	]);
 	return {
 		width,
@@ -79,7 +84,7 @@ async function readVideoSource(file: File, input: Input, track: InputVideoTrack)
 	};
 }
 
-async function prepareVideo(file: File, input: Input, highQuality: boolean, onWorking?: () => void) {
+async function prepareVideo(file: File, input: Input, highQuality: boolean, onProgress?: (progress?: number) => void) {
 	const track = await input.getPrimaryVideoTrack();
 	if (!track) return undefined;
 	const source = await readVideoSource(file, input, track);
@@ -93,7 +98,7 @@ async function prepareVideo(file: File, input: Input, highQuality: boolean, onWo
 			new WritableStream({
 				write: (chunk) => {
 					chunks.push(new Blob([chunk]));
-					onWorking?.();
+					onProgress?.();
 				}
 			})
 		)
@@ -134,13 +139,13 @@ async function canChooseVideoQuality(file: File): Promise<boolean> {
 	}
 }
 
-async function resizeVideo(file: File, highQuality: boolean, onWorking: () => void): Promise<ResizedMedia | undefined> {
+async function resizeVideo(file: File, highQuality: boolean, onProgress: (progress?: number) => void): Promise<ResizedMedia | undefined> {
 	const input = openVideo(file);
 	try {
-		const prepared = await prepareVideo(file, input, highQuality, onWorking);
+		const prepared = await prepareVideo(file, input, highQuality, onProgress);
 		if (!prepared) return undefined;
 		const { conversion, target, chunks } = prepared;
-		conversion.onProgress = onWorking;
+		conversion.onProgress = (progress) => onProgress(progress);
 		encoderFrameRate = target.frameRate;
 		await conversion.execute();
 
@@ -151,13 +156,15 @@ async function resizeVideo(file: File, highQuality: boolean, onWorking: () => vo
 	}
 }
 
-function workingReporter(id: number): () => void {
+function progressReporter(id: number): (progress?: number) => void {
 	let reportedAt = 0;
-	return () => {
+	let latest = 0;
+	return (progress = latest) => {
+		latest = progress;
 		const now = Date.now();
-		if (now - reportedAt < WORKING_REPORT_INTERVAL_MS) return;
+		if (now - reportedAt < PROGRESS_REPORT_INTERVAL_MS) return;
 		reportedAt = now;
-		scope.postMessage({ id, working: true });
+		scope.postMessage({ id, progress });
 	};
 }
 
@@ -168,7 +175,7 @@ function run(request: MediaResizeRequest): Promise<ResizedMedia | boolean | unde
 		case 'resizeImage':
 			return resizeImage(request.file, request.highQuality);
 		case 'resizeVideo':
-			return resizeVideo(request.file, request.highQuality, workingReporter(request.id));
+			return resizeVideo(request.file, request.highQuality, progressReporter(request.id));
 	}
 }
 

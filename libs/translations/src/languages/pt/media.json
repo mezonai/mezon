@@ -13,6 +13,7 @@
 		}
 	},
 	"attachment": {
+		"processing": "Processando...",
 		"uploading": "Carregando...",
 		"finishing": "Finalizando..."
 	},

@@ -423,14 +423,25 @@ it('presigns, uploads and remembers the resized file instead of the picked one',
 	const original = { ...attachment, _sourceFile: new File(['original'], 'photo.png') };
 	const resizedFile = new File(['small'], 'photo.jpg');
 	const resized = { ...original, filename: 'photo.jpg', filetype: 'image/jpeg', size: 5, width: 1280, height: 960, _sourceFile: resizedFile };
-	jest.mocked(resizeMediaAttachments).mockResolvedValueOnce([resized]);
+	const shown: unknown[] = [];
+	jest.mocked(resizeMediaAttachments).mockImplementationOnce(async (_attachments, onProgress) => {
+		onProgress?.('blob:original', 0.5);
+		shown.push(store.getState().messages.attachmentUploadProgress['blob:original']);
+		onProgress?.('blob:original');
+		shown.push(store.getState().messages.attachmentUploadProgress['blob:original']);
+		return [resized];
+	});
 	jest.mocked(generatePathAttachments).mockImplementationOnce(async (_client, _session, attachments) =>
 		attachments.map((item) => ({ ...item, ...upload }))
 	);
 	const upload = { url: 'https://cdn.example/photo.jpg', uploadPath: 'https://upload.example/photo', uploadName: 'photo.jpg' };
 	const { store, client } = setup();
 	await store.dispatch(sendMessage({ ...payload, content: { t: 'look' }, attachments: [original] })).unwrap();
-	expect(resizeMediaAttachments).toHaveBeenCalledWith([original]);
+	expect(jest.mocked(resizeMediaAttachments).mock.calls[0][0]).toEqual([original]);
+	expect(shown).toEqual([0.5, undefined]);
+	expect(store.getState().messages.channelMessages.channel.entities['900'].attachments).toEqual([
+		expect.objectContaining({ filename: 'photo.jpg', local_source: 'blob:independent-preview' })
+	]);
 	expect(client.writeChatMessage.mock.calls[0][7]).toEqual([
 		expect.objectContaining({ filename: 'photo.jpg', filetype: 'image/jpeg', size: 5, width: 1280, height: 960 })
 	]);

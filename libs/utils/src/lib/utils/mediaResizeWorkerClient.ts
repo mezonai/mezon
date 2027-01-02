@@ -3,6 +3,7 @@ import type { MediaResizeReply, MediaResizeRequest, ResizedMedia } from './media
 type PendingResize = {
 	resolve: (result?: ResizedMedia | boolean) => void;
 	reject: (error: Error) => void;
+	onProgress?: (progress: number) => void;
 	stallTimer: ReturnType<typeof setTimeout>;
 };
 
@@ -22,8 +23,9 @@ function settleResize(reply: MediaResizeReply) {
 	const pending = pendingResizes.get(reply.id);
 	if (!pending) return;
 	clearTimeout(pending.stallTimer);
-	if ('working' in reply) {
+	if ('progress' in reply) {
 		pending.stallTimer = startStallTimer();
+		pending.onProgress?.(reply.progress);
 		return;
 	}
 	pendingResizes.delete(reply.id);
@@ -51,11 +53,14 @@ function mediaResizeWorker(): Worker {
 	return worker;
 }
 
-export function runInMediaResizeWorker(request: DistributiveOmit<MediaResizeRequest, 'id'>): Promise<ResizedMedia | boolean | undefined> {
+export function runInMediaResizeWorker(
+	request: DistributiveOmit<MediaResizeRequest, 'id'>,
+	onProgress?: (progress: number) => void
+): Promise<ResizedMedia | boolean | undefined> {
 	return new Promise((resolve, reject) => {
 		const target = mediaResizeWorker();
 		const id = ++nextRequestId;
-		pendingResizes.set(id, { resolve, reject, stallTimer: startStallTimer() });
+		pendingResizes.set(id, { resolve, reject, onProgress, stallTimer: startStallTimer() });
 		target.postMessage({ ...request, id });
 	});
 }
