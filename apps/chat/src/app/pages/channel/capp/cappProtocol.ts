@@ -23,9 +23,6 @@ export const MAX_WASM_MEMORY_PAGES = 256;
 export const MAX_WASM_QUEUE_DEPTH = 32;
 export const MAX_WASM_INPUT_BYTES = 1024 * 1024;
 
-export const SANDBOX_CSP =
-	"default-src 'none'; script-src 'self' blob:; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';";
-
 export const RETAINED_SANDBOX_BOOTSTRAP_PATH = '/assets/capp-sandbox-bootstrap.js';
 export const RETAINED_SANDBOX_RELAY_PATH = '/assets/capp-sandbox-relay.js';
 
@@ -95,18 +92,13 @@ function escapeHtmlAttr(value: string): string {
 	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export function buildSandboxCsp(opts: { enableWasm?: boolean; scriptNonce?: string; bootstrapScriptUrl?: string } = {}): string {
+export function buildSandboxCsp(opts: { enableWasm?: boolean; bootstrapScriptUrl?: string } = {}): string {
 	const scriptParts = ["'self'"];
 	if (opts.enableWasm) scriptParts.push("'wasm-unsafe-eval'");
-	if (opts.scriptNonce) {
-		const safeNonce = opts.scriptNonce.replace(/[^a-zA-Z0-9_-]/g, '');
-		if (safeNonce) scriptParts.push(`'nonce-${safeNonce}'`);
-	}
 	if (opts.bootstrapScriptUrl) {
 		const safeBootstrapUrl = sanitizeBootstrapScriptUrl(opts.bootstrapScriptUrl);
 		if (safeBootstrapUrl && !scriptParts.includes(safeBootstrapUrl)) scriptParts.push(safeBootstrapUrl);
 	}
-	scriptParts.push('blob:');
 	const scriptSrc = scriptParts.join(' ');
 	return `default-src 'none'; script-src ${scriptSrc}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';`;
 }
@@ -121,7 +113,6 @@ export function buildSandboxRelayCsp(opts: { enableWasm?: boolean; relayScriptUr
 			scriptParts.push(safeUrl);
 		}
 	}
-	scriptParts.push('blob:');
 	return `default-src 'none'; script-src ${scriptParts.join(' ')}; frame-src 'none'; worker-src 'none'; child-src 'none'; object-src 'none'; connect-src 'none'; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none';`;
 }
 
@@ -554,23 +545,6 @@ export interface ParsedMzaBundle {
 	signedDigestHex: string;
 	hasFile(path: string): boolean;
 	readFile(path: string): Uint8Array;
-	readText(path: string): string;
-}
-
-export function isCappBundleUrl(rawUrl: string): boolean {
-	const trimmed = rawUrl.trim();
-	if (!trimmed) return false;
-	if (/^capp:\/\//i.test(trimmed)) return true;
-	try {
-		const normalized = trimmed.replace(/^capp:\/\//i, 'https://');
-		const u = new URL(normalized, 'https://placeholder.local');
-		if (u.pathname.toLowerCase().endsWith('.mza')) return true;
-		const uiMode = u.searchParams.get('ui_mode')?.toLowerCase();
-		const format = u.searchParams.get('format')?.toLowerCase();
-		return uiMode === 'retained' || format === 'mza';
-	} catch {
-		return trimmed.toLowerCase().endsWith('.mza');
-	}
 }
 
 export function resolveCappFetchUrl(rawUrl: string): string {
@@ -1313,7 +1287,6 @@ function parseMzaStructure(bytes: Uint8Array) {
 
 export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 	const parsed = parseMzaStructure(bytes);
-	const dec = new TextDecoder('utf-8', { fatal: true });
 	const actualDigestHex = toHex(sha256Bytes(bytes.subarray(0, parsed.tocEndOffset)));
 	if (actualDigestHex !== parsed.signedDigestHex) {
 		throw new Error('Bundle header/manifest/TOC SHA-256 digest mismatch');
@@ -1346,8 +1319,7 @@ export function parseMzaArchive(bytes: Uint8Array): ParsedMzaBundle {
 		tocEndOffset: parsed.tocEndOffset,
 		signedDigestHex: parsed.signedDigestHex,
 		hasFile: (p: string) => byPath.has(canonicalizeBundlePath(p)),
-		readFile,
-		readText: (p: string) => dec.decode(readFile(p))
+		readFile
 	};
 }
 
@@ -1428,7 +1400,6 @@ export async function loadAndValidateMzaBundle(bytes: Uint8Array, trustOverrides
 		}
 	}
 
-	const dec = new TextDecoder('utf-8', { fatal: true });
 	const verifiedFiles = new Map<string, Uint8Array>();
 	for (const entry of parsed.entries) {
 		const slice = bytes.subarray(entry.chunkOffset, entry.chunkOffset + entry.compressedSize);
@@ -1463,8 +1434,7 @@ export async function loadAndValidateMzaBundle(bytes: Uint8Array, trustOverrides
 		tocEndOffset: parsed.tocEndOffset,
 		signedDigestHex: parsed.signedDigestHex,
 		hasFile: (p: string) => verifiedFiles.has(canonicalizeBundlePath(p)),
-		readFile,
-		readText: (p: string) => dec.decode(readFile(p))
+		readFile
 	};
 
 	const entryBytes = bundle.readFile(parsed.manifest.entry);

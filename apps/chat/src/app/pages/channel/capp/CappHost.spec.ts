@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { CAPP_KV_DB_NAME } from '@mezon/utils';
+import { CAPP_KV_DB_NAME, isCappBundleUrl } from '@mezon/utils';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +33,6 @@ import {
 	PROTOCOL_VERSION,
 	PathVerb,
 	PropId,
-	SANDBOX_CSP,
 	SANDBOX_IFRAME_ATTRS,
 	STANDARD_CAPP_LIMITS,
 	SandboxWatchdog,
@@ -58,7 +57,6 @@ import {
 	encodeSurface2dFrame,
 	executeCappNetFetch,
 	isBlockedIpLiteral,
-	isCappBundleUrl,
 	loadAndValidateMzaBundle,
 	normalizeHttpsOrigin,
 	normalizeVoiceRoomKey,
@@ -79,7 +77,8 @@ jest.mock(
 	'@mezon/utils',
 	() => ({
 		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-kv-storage'),
-		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-remote-video')
+		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/capp-remote-video'),
+		...jest.requireActual<object>('../../../../../../../libs/utils/src/lib/channel-app-launch')
 	}),
 	{ virtual: true }
 );
@@ -424,7 +423,8 @@ describe('mezon-capp Web host protocol', () => {
 		expect(isCappBundleUrl('https://app.mezon.ai/run?ui_mode=retained')).toBe(true);
 		expect(isCappBundleUrl('https://games.example.com/index.html')).toBe(false);
 		expect(resolveCappFetchUrl('capp://apps.mezon.ai/standup')).toBe('https://apps.mezon.ai/standup');
-		expect(SANDBOX_CSP).toContain("connect-src 'none'");
+		expect(buildSandboxCsp()).toContain("connect-src 'none'");
+		expect(buildSandboxCsp()).not.toContain('blob:');
 		expect(SANDBOX_IFRAME_ATTRS.sandbox).toBe('allow-scripts');
 	});
 
@@ -774,11 +774,13 @@ describe('mezon-capp Web host protocol', () => {
 			bootstrapUrl,
 			relayUrl
 		});
-		expect(SANDBOX_CSP).toContain("frame-src 'none'");
-		expect(buildSandboxCsp({ enableWasm: true, bootstrapScriptUrl: bootstrapUrl })).toContain("frame-src 'none'");
-		expect(buildSandboxCsp({ enableWasm: true, bootstrapScriptUrl: bootstrapUrl })).toContain("connect-src 'none'");
+		const innerCsp = buildSandboxCsp({ enableWasm: true, bootstrapScriptUrl: bootstrapUrl });
+		expect(innerCsp).toContain("frame-src 'none'");
+		expect(innerCsp).toContain("connect-src 'none'");
+		expect(innerCsp).not.toContain('blob:');
 		const relayCsp = buildSandboxRelayCsp({ enableWasm: true, relayScriptUrl: relayUrl, bootstrapScriptUrl: bootstrapUrl });
 		expect(relayCsp).toContain("frame-src 'none'");
+		expect(relayCsp).not.toContain('blob:');
 		expect(relayCsp).toContain(relayUrl);
 		expect(relayCsp).toContain(bootstrapUrl);
 		expect(srcDoc).toContain('frame-src &#39;none&#39;');
