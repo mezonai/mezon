@@ -3,22 +3,23 @@ import * as ort from 'onnxruntime-web';
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.simd = true;
 
+const SAMPLE_RATE = 16000;
 const FFT_SIZE = 512;
 const FREQ_BINS = 257;
 const WIN_LENGTH = 400;
 const HOP_LENGTH = 160;
-const NUM_GRU_LAYERS = 2;
-const GRU_HIDDEN_SIZE = 256;
-const CONV_STATE_SIZE = 172544;
+const PAD_LEFT = WIN_LENGTH - HOP_LENGTH;
+
+function numel(shape) {
+	return shape.reduce((a, b) => a * b, 1);
+}
 
 /**
- * High-performance 512-point Real FFT & Periodic Hann Window (Ported from fast_fft.hpp)
+ * 512-point Complex/Real FFT & Periodic Hann Window (Ported from fast_fft.hpp)
  */
 class FastRealFFT512 {
 	constructor() {
 		this.N = FFT_SIZE;
-		this.FREQ_BINS = FREQ_BINS;
-
 		this.bitRev = new Int32Array(this.N);
 		for (let i = 0; i < this.N; i++) {
 			let rev = 0;
@@ -49,50 +50,52 @@ class FastRealFFT512 {
 		this.tempIm = new Float32Array(this.N);
 	}
 
-	forward(input512, outMag, outPhase) {
-		for (let i = 0; i < this.N; i++) {
-			const rev = this.bitRev[i];
-			this.re[rev] = input512[i];
-			this.im[rev] = 0.0;
-		}
-
+	_runRadix2() {
 		for (let len = 2; len <= this.N; len <<= 1) {
 			const half = len >> 1;
 			const step = this.N / len;
 			for (let i = 0; i < this.N; i += len) {
 				for (let j = 0; j < half; j++) {
 					const k = j * step;
-					const uRe = this.re[i + j];
-					const uIm = this.im[i + j];
-					const vRe = this.re[i + j + half] * this.twiddleRe[k] - this.im[i + j + half] * this.twiddleIm[k];
-					const vIm = this.re[i + j + half] * this.twiddleIm[k] + this.im[i + j + half] * this.twiddleRe[k];
-
-					this.re[i + j] = uRe + vRe;
-					this.im[i + j] = uIm + vIm;
-					this.re[i + j + half] = uRe - vRe;
-					this.im[i + j + half] = uIm - vIm;
+					const wr = this.twiddleRe[k];
+					const wi = this.twiddleIm[k];
+					const idxU = i + j;
+					const idxV = idxU + half;
+					const uRe = this.re[idxU];
+					const uIm = this.im[idxU];
+					const vr = this.re[idxV];
+					const vi = this.im[idxV];
+					const tRe = vr * wr - vi * wi;
+					const tIm = vr * wi + vi * wr;
+					this.re[idxU] = uRe + tRe;
+					this.im[idxU] = uIm + tIm;
+					this.re[idxV] = uRe - tRe;
+					this.im[idxV] = uIm - tIm;
 				}
 			}
 		}
-
-		for (let k = 0; k < FREQ_BINS; k++) {
-			const r = this.re[k];
-			const im = this.im[k];
-			outMag[k] = Math.sqrt(r * r + im * im);
-			outPhase[k] = Math.atan2(im, r);
-		}
 	}
 
-	inverse(inMag, inPhase, out512) {
+	forwardComplex(input512, outRe, outIm) {
+		for (let i = 0; i < this.N; i++) {
+			const rev = this.bitRev[i];
+			this.re[rev] = input512[i];
+			this.im[rev] = 0.0;
+		}
+		this._runRadix2();
+		outRe.set(this.re.subarray(0, FREQ_BINS));
+		outIm.set(this.im.subarray(0, FREQ_BINS));
+	}
+
+	inverseComplex(inRe, inIm, out512) {
 		for (let k = 0; k < FREQ_BINS; k++) {
-			this.re[k] = inMag[k] * Math.cos(inPhase[k]);
-			this.im[k] = -inMag[k] * Math.sin(inPhase[k]);
+			this.re[k] = inRe[k];
+			this.im[k] = -inIm[k];
 		}
 		for (let k = FREQ_BINS; k < this.N; k++) {
 			this.re[k] = this.re[this.N - k];
 			this.im[k] = -this.im[this.N - k];
 		}
-
 		for (let i = 0; i < this.N; i++) {
 			const rev = this.bitRev[i];
 			this.tempRe[rev] = this.re[i];
@@ -100,25 +103,7 @@ class FastRealFFT512 {
 		}
 		this.re.set(this.tempRe);
 		this.im.set(this.tempIm);
-
-		for (let len = 2; len <= this.N; len <<= 1) {
-			const half = len >> 1;
-			const step = this.N / len;
-			for (let i = 0; i < this.N; i += len) {
-				for (let j = 0; j < half; j++) {
-					const k = j * step;
-					const uRe = this.re[i + j];
-					const uIm = this.im[i + j];
-					const vRe = this.re[i + j + half] * this.twiddleRe[k] - this.im[i + j + half] * this.twiddleIm[k];
-					const vIm = this.re[i + j + half] * this.twiddleIm[k] + this.im[i + j + half] * this.twiddleRe[k];
-
-					this.re[i + j] = uRe + vRe;
-					this.im[i + j] = uIm + vIm;
-					this.re[i + j + half] = uRe - vRe;
-					this.im[i + j + half] = uIm - vIm;
-				}
-			}
-		}
+		this._runRadix2();
 
 		const scale = 1.0 / this.N;
 		for (let i = 0; i < this.N; i++) {
@@ -128,35 +113,44 @@ class FastRealFFT512 {
 }
 
 /**
- * Mezon Noise Suppression Engine for Web (React / Web Audio)
+ * Mezon-NS v2 Complex 24-Band Dual-Path Streaming Engine for Web
  */
 export class MezonNSEngine {
 	constructor(options = {}) {
 		this.suppressionIntensity = options.suppressionIntensity ?? 1.0;
 		this.enableNoiseGate = options.enableNoiseGate ?? false;
-		this.attenuationLimitDb = options.attenuationLimitDb ?? 15.0;
-		this.modelTargetRms =
-			Number.isFinite(options.modelInputTargetDbfs) && options.modelInputTargetDbfs < 0
-				? Math.pow(10.0, options.modelInputTargetDbfs / 20.0)
-				: 0.0;
-		this.modelLevelRms = 0.0;
+		this.attenuationLimitDb = options.attenuationLimitDb ?? 0.0;
+		if (options.modelInputTargetDbfs !== undefined) {
+			if (Number.isFinite(options.modelInputTargetDbfs) && options.modelInputTargetDbfs < 0) {
+				this.enableLevelGuard = true;
+				this.levelTargetDbfs = options.modelInputTargetDbfs;
+			} else {
+				this.enableLevelGuard = false;
+				this.levelTargetDbfs = -28.0;
+			}
+		} else {
+			this.enableLevelGuard = options.enableLevelGuard ?? true;
+			this.levelTargetDbfs = -28.0;
+		}
+		this.levelReleaseDbPerS = 10.0;
+		this.levelMaxGainDb = 24.0;
+
+		this.noiseFloor = 0.0;
+		this.vadState = 0.0;
 
 		this.fft = new FastRealFFT512();
-
-		this.inputBuffer = new Float32Array(WIN_LENGTH);
-		this.outputBuffer = new Float32Array(WIN_LENGTH + HOP_LENGTH);
-		this.windowedFrame = new Float32Array(FFT_SIZE);
-		this.magSpec = new Float32Array(FREQ_BINS);
-		this.modelMagSpec = new Float32Array(FREQ_BINS);
-		this.phaseSpec = new Float32Array(FREQ_BINS);
-		this.cleanMagSpec = new Float32Array(FREQ_BINS);
-		this.synthFrame = new Float32Array(FFT_SIZE);
-
-		this.gruHidden = new Float32Array(NUM_GRU_LAYERS * 1 * GRU_HIDDEN_SIZE);
-		this.convState = new Float32Array(CONV_STATE_SIZE);
+		this.modelBins = 256;
+		this.lookaheadFrames = 1;
+		this.delaySamples = PAD_LEFT + this.lookaheadFrames * HOP_LENGTH;
 
 		this.wolaNormFactors = new Float32Array(HOP_LENGTH);
 		const win = this.fft.window;
+		let winSqSum = 0.0;
+		for (let i = 0; i < WIN_LENGTH; i++) {
+			winSqSum += win[i] * win[i];
+		}
+		this.fullScale = FFT_SIZE * winSqSum;
+
 		for (let i = 0; i < HOP_LENGTH; i++) {
 			let sumSq = 0.0;
 			for (let k = 0; i + k * HOP_LENGTH < WIN_LENGTH; k++) {
@@ -166,30 +160,97 @@ export class MezonNSEngine {
 			this.wolaNormFactors[i] = sumSq > 1e-8 ? 1.0 / sumSq : 1.0;
 		}
 
-		this.noiseFloor = 0.0005;
-		this.speechPeak = 0.015;
-		this.vadState = 0.0;
-		this.hangoverFrames = 0;
-		this.startupFrames = 0;
+		this.specShape = [256, 2];
+		this.pastShape = [2, 256, 2];
+		this.hShape = [5, 24, 160];
+		this.cShape = [5, 24, 160];
 
 		this.session = null;
+		this._allocBuffers();
+		this.reset();
+	}
+
+	_allocBuffers() {
+		this.cHist = new Float32Array(PAD_LEFT);
+		this.rawFifo = new Float32Array(this.delaySamples + HOP_LENGTH);
+		this.alignedFrame = new Float32Array(HOP_LENGTH);
+		this.windowedFrame = new Float32Array(FFT_SIZE);
+		this.fftRe = new Float32Array(FREQ_BINS);
+		this.fftIm = new Float32Array(FREQ_BINS);
+		this.delayedRe = new Float32Array(FREQ_BINS);
+		this.delayedIm = new Float32Array(FREQ_BINS);
+		this.deltaRe = new Float32Array(FREQ_BINS);
+		this.deltaIm = new Float32Array(FREQ_BINS);
+		this.synthFrame = new Float32Array(FFT_SIZE);
+		this.olaDelta = new Float32Array(WIN_LENGTH);
+		this.specInBuf = new Float32Array(numel(this.specShape));
+
+		this.xFifoCap = this.lookaheadFrames + 1;
+		this.xFifoRe = new Float32Array(this.xFifoCap * FREQ_BINS);
+		this.xFifoIm = new Float32Array(this.xFifoCap * FREQ_BINS);
+		this.levelsFifo = new Float32Array(this.xFifoCap);
+
+		this.pastState = new Float32Array(numel(this.pastShape));
+		this.hState = new Float32Array(numel(this.hShape));
+		this.cState = new Float32Array(numel(this.cShape));
+	}
+
+	_readShape(metaByName, name, fallback) {
+		const m = metaByName[name];
+		const dims = m && (Array.isArray(m.shape) ? m.shape : Array.isArray(m.dims) ? m.dims : null);
+		if (dims && dims.length > 0 && dims.every((d) => typeof d === 'number' && d > 0)) {
+			return dims.slice();
+		}
+		return fallback;
 	}
 
 	/**
-	 * Load the ONNX model from URL or ArrayBuffer.
+	 * Load the ONNX model from URL or buffer.
 	 */
-	async loadModel(modelUrlOrBuffer = 'https://cdn.komu.vn/ns/mezon_ns_asym.onnx') {
+	async loadModel(modelUrlOrBuffer = 'https://cdn.komu.vn/ns/mezon_ns_v2_int8.onnx') {
 		const sessionOptions = {
 			executionProviders: ['wasm'],
 			graphOptimizationLevel: 'all'
 		};
+		const session = await ort.InferenceSession.create(modelUrlOrBuffer, sessionOptions);
 
-		if (typeof modelUrlOrBuffer === 'string') {
-			this.session = await ort.InferenceSession.create(modelUrlOrBuffer, sessionOptions);
-		} else {
-			this.session = await ort.InferenceSession.create(modelUrlOrBuffer, sessionOptions);
+		try {
+			for (const name of ['spec', 'past', 'h', 'c']) {
+				if (!session.inputNames || !session.inputNames.includes(name)) {
+					throw new Error(`Mezon-NS v2 model is missing required input "${name}"`);
+				}
+			}
+			for (const name of ['out', 'past_out', 'h_out', 'c_out']) {
+				if (!session.outputNames || !session.outputNames.includes(name)) {
+					throw new Error(`Mezon-NS v2 model is missing required output "${name}"`);
+				}
+			}
+		} catch (error) {
+			await session.release();
+			throw error;
 		}
 
+		await this.dispose();
+		this.session = session;
+
+		const metaByName = {};
+		const rawMeta = this.session.inputMetadata;
+		if (Array.isArray(rawMeta)) {
+			for (const m of rawMeta) {
+				if (m && m.name) metaByName[m.name] = m;
+			}
+		} else if (rawMeta && typeof rawMeta === 'object') {
+			Object.assign(metaByName, rawMeta);
+		}
+
+		this.specShape = this._readShape(metaByName, 'spec', [256, 2]);
+		this.pastShape = this._readShape(metaByName, 'past', [2, 256, 2]);
+		this.hShape = this._readShape(metaByName, 'h', [5, 24, 160]);
+		this.cShape = this._readShape(metaByName, 'c', [5, 24, 160]);
+		this.modelBins = this.specShape[0];
+		this.delaySamples = PAD_LEFT + this.lookaheadFrames * HOP_LENGTH;
+
+		this._allocBuffers();
 		this.reset();
 	}
 
@@ -199,16 +260,37 @@ export class MezonNSEngine {
 	}
 
 	reset() {
-		this.inputBuffer.fill(0.0);
-		this.outputBuffer.fill(0.0);
-		this.gruHidden.fill(0.0);
-		this.convState.fill(0.0);
-		this.noiseFloor = 0.0005;
-		this.speechPeak = 0.015;
+		this.cHist.fill(0.0);
+		this.rawFifo.fill(0.0);
+		this.olaDelta.fill(0.0);
+		this.pastState.fill(0.0);
+		this.hState.fill(0.0);
+		this.cState.fill(0.0);
+		this.xFifoRe.fill(0.0);
+		this.xFifoIm.fill(0.0);
+		this.xFifoHead = 0;
+		this.xFifoCount = 0;
+		this.levelsFifo.fill(1.0);
+		this.levelsHead = 0;
+		this.levelsCount = this.lookaheadFrames;
+		this.loudestDb = this.levelTargetDbfs;
+		this.noiseFloor = 0.0;
 		this.vadState = 0.0;
-		this.hangoverFrames = 0;
-		this.startupFrames = 0;
-		this.modelLevelRms = 0.0;
+		this.framePos = 0;
+	}
+
+	_computeInputGain(re, im) {
+		if (!this.enableLevelGuard) return 1.0;
+		let power = 0.0;
+		for (let k = 0; k < FREQ_BINS; k++) {
+			power += re[k] * re[k] + im[k] * im[k];
+		}
+		const levelDb = 10.0 * Math.log10((2.0 * power) / this.fullScale + 1e-12);
+		const fallen = this.loudestDb - (this.levelReleaseDbPerS * HOP_LENGTH) / SAMPLE_RATE;
+		const floorDb = this.levelTargetDbfs - this.levelMaxGainDb;
+		this.loudestDb = Math.max(levelDb, fallen, floorDb);
+		const boostDb = Math.max(this.levelTargetDbfs - this.loudestDb, 0.0);
+		return Math.pow(10.0, boostDb / 20.0);
 	}
 
 	/**
@@ -217,151 +299,113 @@ export class MezonNSEngine {
 	 * @param {Float32Array} outFrame - 160 samples output
 	 */
 	async processFrame(inFrame, outFrame) {
-		if (!this.session) {
-			outFrame.set(inFrame);
-			return;
-		}
-
-		let gate = 1.0;
-		if (this.enableNoiseGate) {
-			let sumSq = 0.0;
-			for (let i = 0; i < HOP_LENGTH; i++) {
-				sumSq += inFrame[i] * inFrame[i];
-			}
-			const frameRms = Math.sqrt(sumSq / HOP_LENGTH);
-
-			if (this.startupFrames < 30) {
-				this.startupFrames++;
-				if (frameRms < 0.01) {
-					this.noiseFloor = this.startupFrames === 1 ? frameRms : 0.9 * this.noiseFloor + 0.1 * frameRms;
-				}
-			}
-
-			if (frameRms < this.noiseFloor) {
-				this.noiseFloor = 0.95 * this.noiseFloor + 0.05 * frameRms;
-			}
-
-			const snrRatio = frameRms / Math.max(1e-6, this.noiseFloor);
-
-			if (frameRms > this.speechPeak) {
-				this.speechPeak = 0.2 * this.speechPeak + 0.8 * frameRms;
-			} else if (this.vadState > 0.5) {
-				this.speechPeak = 0.999 * this.speechPeak + 0.001 * frameRms;
-			} else if (this.speechPeak > 0.015) {
-				this.speechPeak = 0.9995 * this.speechPeak + 0.0005 * 0.015;
-			}
-
-			const peakRatio = frameRms / Math.max(1e-5, this.speechPeak);
-			const speechDetected = snrRatio > 1.8 && frameRms > 0.001 && (peakRatio >= 0.18 || frameRms >= 0.008);
-
-			if (speechDetected) {
-				this.hangoverFrames = 25;
-				this.vadState = 1.0;
-			} else {
-				if (this.hangoverFrames > 0) {
-					this.hangoverFrames--;
-					this.vadState = 1.0;
-				} else {
-					this.vadState = 0.85 * this.vadState;
-				}
-
-				if (this.hangoverFrames === 0 && this.vadState < 0.1) {
-					this.noiseFloor = 0.995 * this.noiseFloor + 0.005 * frameRms;
-				}
-			}
-
-			gate = 0.125 + 0.875 * this.vadState;
-		}
-
-		this.inputBuffer.copyWithin(0, HOP_LENGTH);
-		this.inputBuffer.set(inFrame, WIN_LENGTH - HOP_LENGTH);
-
 		const win = this.fft.window;
+
+		this.rawFifo.copyWithin(0, HOP_LENGTH);
+		this.rawFifo.set(inFrame, this.delaySamples);
+		this.alignedFrame.set(this.rawFifo.subarray(0, HOP_LENGTH));
+
+		this.windowedFrame.set(this.cHist, 0);
+		this.windowedFrame.set(inFrame, PAD_LEFT);
+		this.cHist.set(this.windowedFrame.subarray(HOP_LENGTH, WIN_LENGTH));
 		for (let i = 0; i < WIN_LENGTH; i++) {
-			this.windowedFrame[i] = this.inputBuffer[i] * win[i];
+			this.windowedFrame[i] *= win[i];
 		}
 		this.windowedFrame.fill(0.0, WIN_LENGTH);
 
-		this.fft.forward(this.windowedFrame, this.magSpec, this.phaseSpec);
-		for (let k = 0; k < FREQ_BINS; k++) {
-			if (this.magSpec[k] < 1e-5) this.magSpec[k] = 1e-5;
+		this.fft.forwardComplex(this.windowedFrame, this.fftRe, this.fftIm);
+
+		const writeSlot = (this.xFifoHead + this.xFifoCount) % this.xFifoCap;
+		this.xFifoRe.set(this.fftRe, writeSlot * FREQ_BINS);
+		this.xFifoIm.set(this.fftIm, writeSlot * FREQ_BINS);
+		this.xFifoCount++;
+
+		if (this.xFifoCount > this.lookaheadFrames) {
+			const readOffset = this.xFifoHead * FREQ_BINS;
+			this.delayedRe.set(this.xFifoRe.subarray(readOffset, readOffset + FREQ_BINS));
+			this.delayedIm.set(this.xFifoIm.subarray(readOffset, readOffset + FREQ_BINS));
+			this.xFifoHead = (this.xFifoHead + 1) % this.xFifoCap;
+			this.xFifoCount--;
+		} else {
+			this.delayedRe.fill(0.0);
+			this.delayedIm.fill(0.0);
 		}
 
-		let modelInput = this.magSpec;
-		if (this.modelTargetRms > 0.0) {
-			let sumSq = 0.0;
-			let peak = 0.0;
+		if (!this.session) {
 			for (let i = 0; i < HOP_LENGTH; i++) {
-				const sample = inFrame[i];
-				sumSq += sample * sample;
-				peak = Math.max(peak, Math.abs(sample));
+				outFrame[i] = Math.max(-1.0, Math.min(1.0, this.alignedFrame[i]));
 			}
-			const frameRms = Math.sqrt(sumSq / HOP_LENGTH);
-			this.modelLevelRms = Math.max(frameRms, this.modelLevelRms * 0.995);
-			const levelGain = Math.max(1.0, Math.min(16.0, this.modelTargetRms / Math.max(this.modelLevelRms, 1e-5)));
-			const gain = Math.min(levelGain, Math.max(1.0, 0.8 / Math.max(peak, 1e-5)));
-			for (let k = 0; k < FREQ_BINS; k++) this.modelMagSpec[k] = this.magSpec[k] * gain;
-			modelInput = this.modelMagSpec;
+			this.framePos++;
+			return;
 		}
 
-		const inputTensor = new ort.Tensor('float32', modelInput, [1, 1, 1, FREQ_BINS]);
-		const hTensor = new ort.Tensor('float32', this.gruHidden, [NUM_GRU_LAYERS, 1, GRU_HIDDEN_SIZE]);
+		const gainIn = this._computeInputGain(this.fftRe, this.fftIm);
+		const lvWrite = (this.levelsHead + this.levelsCount) % this.xFifoCap;
+		this.levelsFifo[lvWrite] = gainIn;
+		this.levelsCount++;
+		for (let k = 0; k < this.modelBins; k++) {
+			this.specInBuf[2 * k] = this.fftRe[k] * gainIn;
+			this.specInBuf[2 * k + 1] = this.fftIm[k] * gainIn;
+		}
 
 		const feeds = {
-			frame_input: inputTensor,
-			h_in: hTensor
+			spec: new ort.Tensor('float32', this.specInBuf, this.specShape),
+			past: new ort.Tensor('float32', this.pastState, this.pastShape),
+			h: new ort.Tensor('float32', this.hState, this.hShape),
+			c: new ort.Tensor('float32', this.cState, this.cShape)
 		};
-
-		if (this.session.inputNames && this.session.inputNames.includes('conv_state_in')) {
-			feeds.conv_state_in = new ort.Tensor('float32', this.convState, [1, CONV_STATE_SIZE]);
-		}
-
 		const results = await this.session.run(feeds);
-		const mask = results.mask_output.data;
-		const nextH = results.h_out.data;
+		const outSpec = results.out.data;
+		this.pastState.set(results.past_out.data);
+		this.hState.set(results.h_out.data);
+		this.cState.set(results.c_out.data);
 
-		this.gruHidden.set(nextH);
+		const gainOut = this.levelsFifo[this.levelsHead];
+		this.levelsHead = (this.levelsHead + 1) % this.xFifoCap;
+		this.levelsCount--;
+		const invGainOut = 1.0 / Math.max(gainOut, 1e-8);
 
-		if (results.conv_state_out) {
-			this.convState.set(results.conv_state_out.data);
+		for (let k = 0; k < this.modelBins; k++) {
+			const outRe = outSpec[2 * k];
+			const outIm = outSpec[2 * k + 1];
+			if (!Number.isFinite(outRe) || !Number.isFinite(outIm)) {
+				throw new Error('Mezon-NS produced a non-finite spectrum');
+			}
+			this.deltaRe[k] = outRe * invGainOut - this.delayedRe[k];
+			this.deltaIm[k] = outIm * invGainOut - this.delayedIm[k];
+		}
+		for (let k = this.modelBins; k < FREQ_BINS; k++) {
+			this.deltaRe[k] = 0.0;
+			this.deltaIm[k] = 0.0;
 		}
 
-		const gamma = this.suppressionIntensity > 0 ? this.suppressionIntensity : 1.0;
-		const minGain = this.attenuationLimitDb > 0 ? Math.pow(10.0, -this.attenuationLimitDb / 20.0) : 0.0;
-
-		for (let k = 0; k < FREQ_BINS; k++) {
-			if (!Number.isFinite(mask[k])) throw new Error('Mezon-NS produced a non-finite gain mask');
-			let m = Math.max(0.0, Math.min(1.0, mask[k]));
-
-			if (k < 3) {
-				m *= 0.001;
+		if (this.framePos >= this.lookaheadFrames) {
+			this.fft.inverseComplex(this.deltaRe, this.deltaIm, this.synthFrame);
+			for (let i = 0; i < WIN_LENGTH; i++) {
+				this.olaDelta[i] += this.synthFrame[i] * win[i];
 			}
 
-			if (gamma !== 1.0) {
-				m = Math.pow(m, gamma);
+			const baseWet = this.attenuationLimitDb > 0.0 ? 1.0 - Math.pow(10.0, -this.attenuationLimitDb / 20.0) : 1.0;
+			const intensity = this.suppressionIntensity > 0.0 ? this.suppressionIntensity : 1.0;
+			const wet = Math.max(0.0, Math.min(1.0, baseWet * intensity));
+
+			for (let i = 0; i < HOP_LENGTH; i++) {
+				const s = this.alignedFrame[i] + wet * (this.olaDelta[i] * this.wolaNormFactors[i]);
+				if (!Number.isFinite(s)) {
+					throw new Error('Mezon-NS produced non-finite audio');
+				}
+				outFrame[i] = Math.max(-1.0, Math.min(1.0, s));
 			}
 
-			m *= gate;
-
-			if (minGain > 0.0 && m < minGain) {
-				m = minGain;
+			this.olaDelta.copyWithin(0, HOP_LENGTH);
+			this.olaDelta.fill(0.0, WIN_LENGTH - HOP_LENGTH);
+		} else {
+			for (let i = 0; i < HOP_LENGTH; i++) {
+				outFrame[i] = Math.max(-1.0, Math.min(1.0, this.alignedFrame[i]));
 			}
-
-			this.cleanMagSpec[k] = this.magSpec[k] * m;
 		}
 
-		this.fft.inverse(this.cleanMagSpec, this.phaseSpec, this.synthFrame);
-
-		for (let i = 0; i < WIN_LENGTH; i++) {
-			this.outputBuffer[i] += this.synthFrame[i] * win[i];
-		}
-
-		for (let i = 0; i < HOP_LENGTH; i++) {
-			outFrame[i] = this.outputBuffer[i] * this.wolaNormFactors[i];
-		}
-
-		this.outputBuffer.copyWithin(0, HOP_LENGTH);
-		this.outputBuffer.fill(0.0, this.outputBuffer.length - HOP_LENGTH);
+		this.framePos++;
 	}
 
 	/**
@@ -369,24 +413,26 @@ export class MezonNSEngine {
 	 */
 	async processAudioBuffer(inputSamples) {
 		const totalSamples = inputSamples.length;
-		const outputSamples = new Float32Array(totalSamples);
+		const flushHops = Math.ceil(PAD_LEFT / HOP_LENGTH) + this.lookaheadFrames;
+		const padRem = (HOP_LENGTH - (totalSamples % HOP_LENGTH)) % HOP_LENGTH;
+		const totalHops = (totalSamples + padRem) / HOP_LENGTH + flushHops;
+
+		const fullOut = new Float32Array(totalHops * HOP_LENGTH);
 		const inChunk = new Float32Array(HOP_LENGTH);
 		const outChunk = new Float32Array(HOP_LENGTH);
 
 		this.reset();
-
-		let offset = 0;
-		while (offset < totalSamples) {
-			const len = Math.min(HOP_LENGTH, totalSamples - offset);
-			inChunk.fill(0);
-			inChunk.set(inputSamples.subarray(offset, offset + len));
-
+		for (let hIdx = 0; hIdx < totalHops; hIdx++) {
+			inChunk.fill(0.0);
+			const srcStart = hIdx * HOP_LENGTH;
+			if (srcStart < totalSamples) {
+				const len = Math.min(HOP_LENGTH, totalSamples - srcStart);
+				inChunk.set(inputSamples.subarray(srcStart, srcStart + len));
+			}
 			await this.processFrame(inChunk, outChunk);
-			outputSamples.set(outChunk.subarray(0, len), offset);
-
-			offset += len;
+			fullOut.set(outChunk, hIdx * HOP_LENGTH);
 		}
 
-		return outputSamples;
+		return fullOut.subarray(this.delaySamples, this.delaySamples + totalSamples).slice();
 	}
 }

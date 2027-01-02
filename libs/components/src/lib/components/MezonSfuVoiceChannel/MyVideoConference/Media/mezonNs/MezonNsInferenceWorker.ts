@@ -82,8 +82,8 @@ scope.onmessage = ({ data }) => {
 		const nextEngine = new MezonNSEngine({
 			suppressionIntensity: 1.0,
 			enableNoiseGate: false,
-			attenuationLimitDb: 15,
-			modelInputTargetDbfs: -20
+			attenuationLimitDb: 0,
+			modelInputTargetDbfs: -28
 		});
 		engine = nextEngine;
 		await nextEngine.loadModel(new Uint8Array(data.model));
