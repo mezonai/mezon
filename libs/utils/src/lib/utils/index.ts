@@ -47,6 +47,7 @@ export * from './animateScroll';
 export * from './audio';
 export * from './audioMessage';
 export * from './avatarFrames';
+export * from './bankTransfer';
 export * from './buildClassName';
 export * from './calculateAlbumLayout';
 export * from './calendarIntent';

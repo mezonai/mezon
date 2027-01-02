@@ -5,6 +5,7 @@ import type { IExtendedMessage, IMessageSendPayload, IMessageWithUser } from '@m
 import {
 	E_ERROR_CHANNEL,
 	MAX_FORWARD_MESSAGE_LENGTH,
+	applyTextBankTransfer,
 	getCdnSignatureChannelId,
 	hasFinishedHlsCopy,
 	isDMStreamMode,
@@ -186,9 +187,9 @@ export function useSendForwardMessage() {
 						throw new Error(`Additional message is too long (max ${MAX_FORWARD_MESSAGE_LENGTH} characters)`);
 					}
 
-					const additionalContent: IMessageSendPayload = {
+					const additionalContent: IMessageSendPayload = applyTextBankTransfer({
 						t: trimmedMessage
-					};
+					});
 					await client.writeChatMessage(session, targetClanId, channel_id, mode, isPublic, additionalContent, [], []);
 				}
 
