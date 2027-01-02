@@ -1,8 +1,8 @@
 import { WINDOW_EVENTS } from '@mezon/transport';
 const assetBase = () => `${process.env.NODE_ENV === 'production' ? '/chat' : ''}/assets/mezon-ns/`;
 const cdnBase = () => (['localhost', '127.0.0.1'].includes(window.location.hostname) ? '/mezon-ns-cdn/' : 'https://cdn.komu.vn/ns/');
-const ASSET_VERSION = '09704aa-asym-v2';
-const MODEL_FILE = 'mezon_ns_asym.onnx';
+const ASSET_VERSION = 'mezon-ns-v2-4';
+const MODEL_FILE = 'mezon_ns_v2_int8.onnx';
 const LOG_PREFIX = '[MezonSFU][Mezon-NS]';
 const READY_TIMEOUT_MS = 5000;
 let resourcesPromise: Promise<{ model: Uint8Array; wasm: Uint8Array }> | undefined;
@@ -279,6 +279,7 @@ export class MezonNsAudioPipeline {
 					type: string;
 					requestId?: number;
 					enabled?: boolean;
+					error?: string;
 				}>
 			) => {
 				const message = event.data;
@@ -297,6 +298,11 @@ export class MezonNsAudioPipeline {
 				} else if (message.type === 'output_underrun' && !warnedAboutUnderrun) {
 					warnedAboutUnderrun = true;
 					console.warn(`${LOG_PREFIX} filtered audio underrun; audio was briefly silent`);
+				} else if (message.type === 'backlog' && !warnedAboutBacklog) {
+					warnedAboutBacklog = true;
+					console.warn(`${LOG_PREFIX} inference worker backlog`);
+				} else if (message.type === 'overload' || message.type === 'failure') {
+					created.fail(new Error(message.error || 'Mezon-NS inference overloaded; falling back to native noise suppression'));
 				}
 			};
 			source.connect(worklet);

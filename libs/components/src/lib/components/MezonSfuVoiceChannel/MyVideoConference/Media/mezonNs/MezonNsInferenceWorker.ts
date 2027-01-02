@@ -17,13 +17,32 @@ const scope = globalThis as unknown as {
 	postMessage: (message: { type: string; error?: string }) => void;
 };
 
+export const PROBE_FRAMES = 20;
+export const PROBE_BUDGET_MS = 150;
+
+export const filterKeepsUp = async (
+	targetEngine: Pick<MezonNSEngine, 'processFrame' | 'reset'>,
+	now: () => number = () => performance.now()
+): Promise<boolean> => {
+	const probeInput = new Float32Array(160);
+	const probeOutput = new Float32Array(160);
+	const started = now();
+	for (let i = 0; i < PROBE_FRAMES; i++) {
+		await targetEngine.processFrame(probeInput, probeOutput);
+		if (now() - started > PROBE_BUDGET_MS) {
+			targetEngine.reset();
+			return false;
+		}
+	}
+	targetEngine.reset();
+	return true;
+};
+
 let engine: MezonNSEngine | undefined;
 let audioPort: MessagePort | undefined;
 let captureActive = false;
 let warmedUp = false;
 let failed = false;
-let queuedFrames = 0;
-let warnedAboutBacklog = false;
 let processing = Promise.resolve();
 
 const fail = (cause: unknown) => {
@@ -35,14 +54,6 @@ const fail = (cause: unknown) => {
 
 const processFrame = ({ requestId, frame }: FrameMessage) => {
 	if (failed || !engine) return;
-	if (queuedFrames >= 12) {
-		if (!warnedAboutBacklog) {
-			warnedAboutBacklog = true;
-			scope.postMessage({ type: 'backlog' });
-		}
-		return;
-	}
-	queuedFrames++;
 	processing = processing
 		.then(async () => {
 			if (failed || !engine || !audioPort) return;
@@ -56,13 +67,11 @@ const processFrame = ({ requestId, frame }: FrameMessage) => {
 			}
 			audioPort.postMessage({ type: 'clean_frame', requestId, frame: output }, [output.buffer]);
 		})
-		.catch(fail)
-		.finally(() => {
-			queuedFrames--;
-		});
+		.catch(fail);
 };
 
 scope.onmessage = ({ data }) => {
+	if (!data) return;
 	if (data.type === 'capture_active') {
 		captureActive = data.enabled;
 		return;
@@ -72,6 +81,10 @@ scope.onmessage = ({ data }) => {
 		return;
 	}
 	if (data.type !== 'init') return;
+	failed = false;
+	warmedUp = false;
+	processing = Promise.resolve();
+	engine = undefined;
 	captureActive = data.captureActive;
 	audioPort = data.port;
 	void (async () => {
@@ -83,13 +96,20 @@ scope.onmessage = ({ data }) => {
 			suppressionIntensity: 1.0,
 			enableNoiseGate: false,
 			attenuationLimitDb: 15,
-			modelInputTargetDbfs: -20
+			modelInputTargetDbfs: -28
 		});
-		engine = nextEngine;
 		await nextEngine.loadModel(new Uint8Array(data.model));
 		await nextEngine.processFrame(new Float32Array(160), new Float32Array(160));
 		nextEngine.reset();
-		if (failed) return;
+		if (!(await filterKeepsUp(nextEngine))) {
+			await nextEngine.dispose?.();
+			throw new Error('Mezon-NS inference is too slow for real-time audio');
+		}
+		if (failed) {
+			await nextEngine.dispose?.();
+			return;
+		}
+		engine = nextEngine;
 		audioPort.onmessage = ({ data: message }: MessageEvent<FrameMessage>) => {
 			if (message?.type === 'process_frame') processFrame(message);
 		};
